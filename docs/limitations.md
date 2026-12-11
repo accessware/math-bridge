@@ -12,7 +12,7 @@ the code book, and its output agrees with MathCAT on all but one of the
 expressions compared (see `docs/coverage.md`). A fluent Nemeth reader, who
 is not a certified transcriber, has looked over a few of the outputs and
 found them right, and agreed with the judgements about commas and function
-names listed below. That is evidence, not certification. Nobody qualified in
+names listed below, as does MathCAT. That is evidence, not certification. Nobody qualified in
 Nemeth transcription has reviewed the output, the spot check was not
 systematic, and nobody has used the library for real work. It should not
 be used to produce braille for someone to study or work from.

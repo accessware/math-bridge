@@ -46,6 +46,27 @@ const EXTRA: &[&str] = &[
 	"(x_1^2+1)^3",
 	r"A=\pi r^2",
 	r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}",
+	// Commas and function names where the code book leaves the spacing
+	// or an indicator to judgement (see docs/limitations.md).
+	r"(\sin)",
+	r"(a, \cos)",
+	r"\sqrt{\sin}",
+	r"\sqrt[\sin]{x}",
+	r"\frac{\sin}{\cos}",
+	r"x^{\sin}y",
+	r"\sin(x)",
+	r"\log\sin x",
+	r"\sin^{-1} x",
+	r"\sin x, \cos x",
+	r"(\sin x, \cos x)",
+	"A, B",
+	"x, y",
+	"(A, b=c)",
+	"x=1, 2",
+	"(x, y)=(1, 2)",
+	"(a, (b=c))",
+	"((a, b), c)",
+	"e^{x, y}, z",
 ];
 
 /// One expression, written three ways.

@@ -182,7 +182,7 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's Nemeth
   with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. They agree on 193 of 194; the difference is described in
+  expressions. They agree on 212 of 213; the difference is described in
   `docs/coverage.md`. The tool is a separate workspace so that MathCAT is
   never a dependency of the library.
 

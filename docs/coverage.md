@@ -232,8 +232,11 @@ any diagnostic.
 
 `tools/mathcat-diff` writes each expression as Nemeth and as MathML with
 this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles. Over the 176 code-book examples and 18 further expressions, the
-two programs write the same braille for 193 of 194.
+brailles. Over the 176 code-book examples and 37 further expressions, the
+two programs write the same braille for 212 of 213. Nineteen of the
+further expressions are the comma and function-name cases where the code
+book leaves the spacing or an indicator to judgement (see
+`docs/limitations.md`); MathCAT writes all of them the same way.
 
 The one difference is Example 13-25, a fraction whose numerator and
 denominator are each written with a slash. The book writes it with
