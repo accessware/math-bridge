@@ -1,0 +1,186 @@
+//! Compares the Nemeth braille written by math-bridge with the Nemeth
+//! braille written by MathCAT for the same expression.
+//!
+//! Each expression starts as LaTeX. math-bridge reads it and writes it
+//! twice: as Nemeth, and as Presentation MathML. MathCAT is given that
+//! MathML and asked for Nemeth. The two brailles are then compared, cell
+//! for cell, as ASCII braille.
+//!
+//! For the examples taken from the code book there is a third braille to
+//! compare with: the book's own. Where the two programs differ, the book
+//! decides which is right; this tool only reports.
+//!
+//! ```text
+//! cargo run            the full report
+//! cargo run -- brief   only the expressions where the two differ
+//! cargo test           fails if the differences are not the recorded ones
+//! ```
+
+#[path = "../../../crates/math-bridge/tests/support/code_book.rs"]
+mod code_book;
+
+use math_bridge::{
+	Notation, Options,
+	braille::{ascii_to_unicode, unicode_to_ascii},
+	translate,
+};
+
+/// Expressions with no code-book example behind them. These exercise
+/// nesting that the book's examples for a single rule do not.
+const EXTRA: &[&str] = &[
+	"1+2=3",
+	r"\frac{a+b}{c}",
+	r"\sqrt[3]{x}",
+	"x_1+x_2",
+	"x_i^2",
+	"a_{n+1}",
+	"(a+b)(a-b)",
+	r"\frac{\frac{1}{2}}{3}",
+	r"\frac{1}{1+\frac{1}{x}}",
+	r"\sqrt{\sqrt{x}}",
+	"x^{y^z}",
+	"e^{x^2}+1",
+	r"\frac{x^2}{\sqrt{y}}",
+	r"x^{\frac{1}{2}}",
+	r"\sqrt[n]{a^n}",
+	"(x_1^2+1)^3",
+	r"A=\pi r^2",
+	r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}",
+];
+
+/// One expression, written three ways.
+pub struct Row {
+	/// The code-book example number, or empty.
+	pub id: &'static str,
+	pub latex: &'static str,
+	/// The MathML given to MathCAT.
+	pub mathml: String,
+	/// The book's braille, if this is a code-book example. ASCII braille
+	/// has two characters for some cells (`^` and `~` are both dots 4-5);
+	/// this is respelled the way math-bridge spells it.
+	pub book: Option<String>,
+	pub ours: String,
+	/// MathCAT's braille, or its error message.
+	pub mathcat: Result<String, String>,
+}
+
+impl Row {
+	pub fn agree(&self) -> bool {
+		self.mathcat.as_deref() == Ok(self.ours.as_str())
+	}
+}
+
+fn mathcat_setup() -> Result<(), String> {
+	use libmathcat::interface::{errors_to_string, set_preference, set_rules_dir};
+	let text = |e| errors_to_string(&e);
+	set_rules_dir(libmathcat::abs_rules_dir_path()).map_err(text)?;
+	set_preference("BrailleCode", "Nemeth").map_err(text)?;
+	set_preference("BrailleNavHighlight", "Off").map_err(text)?;
+	Ok(())
+}
+
+fn mathcat_nemeth(mathml: &str) -> Result<String, String> {
+	use libmathcat::interface::{errors_to_string, get_braille, set_mathml};
+	set_mathml(mathml).map_err(|e| errors_to_string(&e))?;
+	let braille = get_braille("").map_err(|e| errors_to_string(&e))?;
+	Ok(unicode_to_ascii(&braille))
+}
+
+pub fn rows() -> Result<Vec<Row>, String> {
+	mathcat_setup()?;
+	let mut options = Options::default();
+	options.nemeth.output = math_bridge::braille::BrailleEncoding::Ascii;
+
+	let book = code_book::EXAMPLES.iter().map(|&(id, latex, braille)| (id, latex, Some(braille)));
+	let extra = EXTRA.iter().map(|&latex| ("", latex, None));
+	let mut rows = Vec::new();
+	for (id, latex, book) in book.chain(extra) {
+		let ours = translate(latex, Notation::Latex, Notation::Nemeth, &options);
+		let mathml = translate(latex, Notation::Latex, Notation::MathMl, &options);
+		if !ours.is_clean() || !mathml.is_clean() {
+			return Err(format!("{latex} did not translate cleanly; it does not belong in this comparison"));
+		}
+		let mathcat = mathcat_nemeth(mathml.text());
+		let book = book.map(|braille| unicode_to_ascii(&ascii_to_unicode(braille)));
+		rows.push(Row { id, latex, mathml: mathml.text().to_string(), book, ours: ours.text().to_string(), mathcat });
+	}
+	Ok(rows)
+}
+
+fn label(row: &Row) -> String {
+	if row.id.is_empty() { row.latex.to_string() } else { format!("Example {}: {}", row.id, row.latex) }
+}
+
+fn main() {
+	let brief = std::env::args().nth(1).as_deref() == Some("brief");
+	let rows = match rows() {
+		Ok(rows) => rows,
+		Err(problem) => {
+			eprintln!("mathcat-diff: {problem}");
+			std::process::exit(1);
+		}
+	};
+
+	let total = rows.len();
+	let agreeing = rows.iter().filter(|r| r.agree()).count();
+	let from_book = rows.iter().filter(|r| r.book.is_some()).count();
+	println!("MathCAT {}", libmathcat::interface::get_version());
+	println!("{total} expressions, {from_book} of them code-book examples");
+	println!("the two programs wrote the same braille for {agreeing}, and different braille for {}", total - agreeing);
+	println!();
+
+	for row in &rows {
+		if row.agree() && brief {
+			continue;
+		}
+		println!("{}", label(row));
+		if let Some(book) = &row.book {
+			println!("  code book:   {book}");
+		}
+		println!("  math-bridge: {}", row.ours);
+		match &row.mathcat {
+			Ok(braille) if row.agree() => println!("  MathCAT:     {braille}  (the same)"),
+			Ok(braille) => {
+				println!("  MathCAT:     {braille}");
+				println!("  MathML:      {}", row.mathml);
+			}
+			Err(message) => println!("  MathCAT:     error: {}", message.lines().next().unwrap_or_default()),
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// The expressions for which the two programs are known to differ,
+	/// each with the reason. A change to this list, in either direction,
+	/// is something to look into and then record here.
+	const KNOWN_DIFFERENCES: &[(&str, &str)] = &[(
+		"13-25",
+		"A fraction whose numerator and denominator are themselves written with a slash. The book writes it \
+		 with complex-fraction indicators (Rule 13.3), and so does math-bridge. MathCAT, given the slashes as \
+		 <mo>/</mo> in an <mrow>, which is how math-bridge writes them, uses simple-fraction indicators.",
+	)];
+
+	#[test]
+	fn the_differences_are_the_recorded_ones() {
+		let rows = rows();
+		// MathCAT installs a panic hook of its own that prints nothing.
+		// Put the default one back so that a failure here can be read.
+		drop(std::panic::take_hook());
+		let rows = rows.expect("MathCAT starts and every expression translates");
+		let differing: Vec<&str> =
+			rows.iter().filter(|r| !r.agree()).map(|r| if r.id.is_empty() { r.latex } else { r.id }).collect();
+		let known: Vec<&str> = KNOWN_DIFFERENCES.iter().map(|&(id, _)| id).collect();
+		assert_eq!(differing, known);
+
+		// The book outranks both programs. math-bridge's own tests hold it
+		// to the book; this confirms the rows here are those same rows.
+		for row in &rows {
+			if let Some(book) = &row.book {
+				assert_eq!(&row.ours, book, "Example {}", row.id);
+			}
+		}
+	}
+}
