@@ -9,7 +9,7 @@ exclude = ["tools/mathcat-diff"]
 version = "0.0.0"
 edition = "2024"
 license = "MIT"
-# Experimental. Nothing here is published; see README.md.
+# Experimental. Not for crates.io; see README.md.
 publish = false
 
 [workspace.lints.rust]
