@@ -184,7 +184,9 @@ cargo test
   never a dependency of the library.
 
 Formatting uses nightly rustfmt (`cargo +nightly fmt --all`), and
-`cargo clippy --all-targets` is expected to be clean.
+`cargo clippy --all-targets` is expected to be clean. Continuous
+integration runs all of this on Linux, macOS, and Windows, and compiles
+the library for WebAssembly, Android, and iOS.
 
 ## Documentation
 

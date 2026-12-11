@@ -62,8 +62,8 @@ it is called supported.
 
 ## Engineering
 
-- Run the tests on Windows and Linux, and build and run for WebAssembly,
-  Android, and iOS.
+- Run the tests on WebAssembly, Android, and iOS, where the library is so
+  far only compiled.
 - Fuzzing with coverage guidance, beyond the property tests.
 - Bindings (C, WebAssembly, Python, Swift, Kotlin), once the API has
   settled enough to be worth binding.

@@ -185,9 +185,10 @@ spell out. Each could turn out to be wrong.
 
 - The API is unstable and will change.
 - There are no bindings for other languages.
-- The tests have only been run on macOS. The library has no dependencies,
-  forbids unsafe code, and uses nothing specific to an operating system,
-  and it compiles for the iOS, Android (64-bit and 32-bit ARM), Windows,
-  and Linux targets it was tried with; it has not been run on any of
-  them. A WebAssembly build has not been tried.
+- The tests run on Linux, macOS, and Windows in continuous integration.
+  The library has no dependencies, forbids unsafe code, and uses nothing
+  specific to an operating system. It is also compiled there for
+  WebAssembly (`wasm32-unknown-unknown`), Android (64-bit and 32-bit
+  ARM), and iOS, but it has not been run on any of those, so nothing
+  shows that the tests pass on them.
 - The comparison with MathCAT covers only this library's subset.
