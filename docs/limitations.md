@@ -1,0 +1,192 @@
+# Known limitations
+
+MathBridge is an experimental proof of concept. This document lists what
+it does not do, where its behaviour is a judgement and not a rule, and
+what is known to be imperfect. `docs/coverage.md` is the positive
+statement of what is supported; anything not there is not.
+
+## It has not been reviewed by a braille transcriber
+
+Every Nemeth rule the library implements is tested against examples from
+the code book, and its output agrees with MathCAT on all but one of the
+expressions compared (see `docs/coverage.md`). A fluent Nemeth reader, who
+is not a certified transcriber, has looked over a few of the outputs and
+found them right. That is evidence, not certification. Nobody qualified in
+Nemeth transcription has reviewed the output, the spot check was not
+systematic, and nobody has used the library for real work. It should not
+be used to produce braille for someone to study or work from.
+
+## The subset is small
+
+Not supported in any notation:
+
+- Punctuation, including the comma. `(a,b)` and `1,000` cannot be written
+  in Nemeth; the comma is reported and left out, which leaves the numerals
+  on each side of it next to each other.
+- Words, function names (`sin`, `log`, `lim`), abbreviations, and units.
+  A run of letters is read as that many single-letter identifiers.
+- Primes, factorials, absolute-value bars, and every sign of operation or
+  comparison other than `+ − ± ∓ × ⋅ ÷ /` and `= ≠ < > ≤ ≥`.
+- Large operators (sums, integrals, and products) and limits written above
+  and below.
+- Modifiers: bars, hats, arrows, and anything else over or under an
+  expression.
+- Left superscripts and subscripts, and scripts written directly above or
+  below.
+- Matrices, tables, aligned equations, and every spatial arrangement.
+- Typefaces: bold, italic, script, blackboard bold, and so on.
+- Ellipses, omission signs, and shapes.
+- Numbers other than ASCII digits with at most one decimal point.
+- More than one expression, and any surrounding text. Switching between
+  Nemeth and UEB, with the indicators that mark the switch, is outside the
+  library.
+- Any braille code other than Nemeth.
+
+## Judgements where the code book does not decide
+
+These are the places where the library does something the book does not
+spell out. Each could turn out to be wrong.
+
+- **A dot 5 between any two of `+ − ± ∓` side by side.** Rule 20.6 and its
+  examples cover a plus sign and a minus sign. The library does the same
+  for `±` and `∓`, by analogy.
+- **Scripts that are not simultaneous, above the baseline.** Rule 14.11.2
+  separates such scripts with the baseline indicator, and its examples are
+  all on the baseline. For a base that is itself in a script the library
+  writes the scripts as if simultaneous and reports that the distinction
+  was lost.
+- **Invisible grouping.** LaTeX `{ab}^2` puts the superscript on the
+  group, and prints exactly as `ab^2` does. Nemeth has no way to write the
+  difference and no need to. The library writes `ab^2`, and reading that
+  back gives the second tree. The round trip is equal in print, not in
+  structure.
+- **Numerals side by side.** Two numerals that are separate in the tree
+  (`1 2` in LaTeX, or two `<mn>` elements) print as one numeral. Nemeth
+  writes them as one, and reads them back as one.
+- **A radical with no termination indicator.** While it is being typed,
+  this is an unfinished radical. It is also how the book writes a radical
+  sign printed without a bar (Rule 16.1.2). The library reads it as
+  unfinished and says, with a diagnostic of class `ambiguous`, that there
+  is another reading.
+- **Dots 4-6, 2 after a left grouping sign.** These cells are the sign
+  "greater than" and also the numeral `.1`, which takes no numeric
+  indicator there. The library reads the numeral unless the cells are
+  spaced like a comparison sign with an operand after them, and reports
+  the other reading when they stand alone.
+- **Dots 4-6, 1-3 with nothing before it.** These cells are the equals
+  sign and the Greek letter kappa after its indicator. The same approach
+  is taken.
+- **A script after scripts.** `x^a` followed directly by a subscript on
+  the baseline could be a later subscript of `x` (Rule 14.11.2) or a left
+  subscript of what follows (Rule 14.5). The library reads the first and
+  reports the second as an alternative.
+- **A letter followed by digits at a script level.** Rule 14.6 lets a
+  numeric subscript on a letter go without an indicator on the baseline.
+  At other levels the library reads a letter and then a numeral.
+- **Variant Greek letters.** The book gives one braille symbol for
+  epsilon and one for phi, and reserves an indicator for texts that use
+  two forms with different meanings (Rule 6.2.2). Unicode and LaTeX each
+  have two of both. The library writes both forms as the one symbol and
+  reads it back as the standard form, so `\varepsilon` becomes `\epsilon`
+  after a round trip.
+- **The English-letter indicator.** Within the subset, the only case is
+  an expression that is a single letter. Whether a letter "stands alone"
+  really depends on the text around the expression, which the library
+  never sees.
+- **Braille that breaks the rules.** What the reader does with malformed
+  braille (see `docs/coverage.md`) is the library's own choice throughout.
+
+## Things that are read, but not kept
+
+- **Diagonal fraction lines.** A fraction written with a slanted line
+  inside fraction indicators is read as an ordinary fraction and reported.
+  The tree has no place for the style of the line.
+- **Spacing.** LaTeX spacing commands, and spaces in Nemeth other than
+  those around comparison signs, are passed over. In Nemeth the latter are
+  reported, because a space there can carry meaning.
+- **`\left` and `\right`, `\dfrac` and `\tfrac`.** Sizing is not kept.
+- **MathML attributes.** All are ignored except the two on `<mfrac>` that
+  make it something other than a fraction with a horizontal line.
+  `mathvariant` is reported; the rest are not.
+- **The argument of an unsupported LaTeX command.** `\text{if}` reports
+  `\text` and then reads `if` as two letters.
+
+## Unfinished input
+
+- The diagnostics say what is missing. They do not predict what will be
+  typed, and a partial translation shows only what has been entered.
+- Nemeth output for an unfinished fraction or radical is, by default,
+  unfinished too: `\frac{1}{` becomes the opening indicator, the numerator,
+  and the fraction line. An option closes such constructs instead.
+- LaTeX output closes braces by default, so that it can be typeset, and
+  MathML output is always well formed, with an empty `<mrow>` for a
+  missing part. Neither invents content, but both are more complete in
+  form than their source. The diagnostics are the record of what was
+  actually entered.
+- `\frac{1}` (no second argument yet) and `\frac{1}{` (second argument
+  begun) are different trees and different braille: only the second has a
+  fraction line.
+- In TeX, `x^+1` has `+` as the superscript. So does the tree, and so
+  does the braille. Input that is passing through such a state while being
+  edited is translated as what it is at that moment.
+
+## Source mapping
+
+- Positions map between the two texts of one translation. There is no
+  mapping across edits other than `Edit::transform_offset`, and node ids
+  are not stable from one parse to the next.
+- A position next to text with no counterpart is resolved by rules of
+  thumb (stay with the same node; stay inside the part an indicator
+  bounds; otherwise follow the affinity). These give sensible answers for
+  the cases tested and are not derived from any standard.
+- Offsets are bytes, UTF-16 units, or Unicode scalar values. Grapheme
+  clusters are not considered. Within the subset every character is one
+  scalar value, so this does not yet matter.
+
+## MathML
+
+- The reader is not a conforming XML parser. It does not process document
+  type declarations or entity declarations, does not check that names are
+  valid, and does not resolve namespaces: a prefix is ignored, and an
+  element of the right local name in a foreign namespace would be read as
+  MathML. CDATA sections are reported, not read.
+- Only the entity names listed in `mathml.rs` are decoded. Others are
+  reported.
+- Delimiters are recognised by their characters, not by the operator
+  dictionary's `fence` property or by `form` attributes.
+- `<mfenced>` is not read.
+
+## LaTeX
+
+- The reader handles the mathematics inside math mode and nothing else.
+  It does not expand macros, has no notion of environments, and does not
+  process `%` comments or `\begin` and `\end`.
+- Unicode characters are accepted for the letters and signs in the
+  subset (`α`, `×`, `≤`). Other characters are reported.
+- A capital Greek letter that has no LaTeX command because it looks like
+  a Latin letter (capital alpha, for instance) is written as the character
+  itself and reported.
+
+## Robustness and resources
+
+- Parsers bound nesting depth (64 by default), tree height, input length
+  (1 MiB by default), and the number of diagnostics. Past the depth limit
+  input is kept as an unknown node, not parsed.
+- A tree built by hand, not by a parser, can be arbitrarily tall. The
+  renderers stop at the height limit, but the tree's own methods, and
+  dropping the tree, recurse and can exhaust the stack on a tree thousands
+  of levels tall.
+- The whole input is reparsed after every edit. That is fast for single
+  expressions and has not been measured for anything larger.
+- No fuzzing beyond the property tests has been done.
+
+## Other
+
+- The API is unstable and will change.
+- There are no bindings for other languages.
+- The tests have only been run on macOS. The library has no dependencies,
+  forbids unsafe code, and uses nothing specific to an operating system,
+  and it compiles for the iOS, Android (64-bit and 32-bit ARM), Windows,
+  and Linux targets it was tried with; it has not been run on any of
+  them. A WebAssembly build has not been tried.
+- The comparison with MathCAT covers only this library's subset.

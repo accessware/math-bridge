@@ -1,0 +1,217 @@
+# MathBridge
+
+MathBridge (`math-bridge`) is a Rust library that translates mathematical
+notation between Nemeth braille, LaTeX, and Presentation MathML, in every
+direction, and keeps translating while an expression is still being typed.
+
+> **Experimental.** This is a proof of concept. It handles a small,
+> documented subset of each notation, its API will change, and its braille
+> has not been reviewed by a certified transcriber. Do not use it to produce
+> braille that someone will study or work from. It makes no claim of
+> conformance to any standard.
+
+## What it is for
+
+Software that lets someone enter mathematics in braille, or read in
+braille what someone else is entering in print, has to translate
+expressions that are not finished yet, and has to know which braille cell
+corresponds to which part of the print. MathBridge is an attempt to build
+those two things in from the start:
+
+- **Unfinished input is ordinary input.** A fraction with no denominator
+  yet, a radical that has not been closed, an indicator typed halfway: each
+  gives a partial translation and a diagnostic saying what is missing.
+  Nothing typed is dropped, and nothing is made up to fill a gap.
+- **Positions carry across.** Every character of the input and of the
+  output is tied to the part of the expression it writes, so a cursor or a
+  selection in one notation can be placed in the other, including next to
+  indicators and delimiters that exist on one side only.
+- **Problems are classified.** Each diagnostic is `incomplete`,
+  `ambiguous`, `unsupported`, or `malformed`, so an editor can tell
+  "keep typing" from "this is wrong".
+
+## What it handles
+
+Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and
+`= ≠ < > ≤ ≥`, parentheses, brackets, and braces, fractions, radicals with
+and without an index, superscripts and subscripts, any nesting of these,
+and unfinished forms of all of them.
+
+That is all. There are no commas, function names, primes, sums, integrals,
+matrices, or typefaces yet, and Nemeth is the only braille code.
+[`docs/coverage.md`](docs/coverage.md) is the exact statement of the
+subset, and [`docs/limitations.md`](docs/limitations.md) lists what is
+missing or uncertain.
+
+## Examples
+
+The same expression in the three notations (the braille is shown as
+Unicode braille and, in parentheses, as ASCII braille):
+
+| LaTeX | Nemeth | MathML |
+|---|---|---|
+| `\frac{1}{2}` | `⠹⠂⠌⠆⠼` (`?1/2#`) | `<mfrac><mn>1</mn><mn>2</mn></mfrac>` |
+| `x^2+1` | `⠭⠘⠆⠐⠬⠂` (`x^2"+1`) | `<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn>` |
+| `\sqrt[3]{x}` | `⠣⠒⠜⠭⠻` (`<3>x]`) | `<mroot><mi>x</mi><mn>3</mn></mroot>` |
+| `x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}` | `⠭⠀⠨⠅⠀⠹⠤⠃⠬⠤⠜⠃⠘⠆⠐⠤⠲⠁⠉⠻⠌⠆⠁⠼` | (long) |
+
+A fraction typed in Nemeth one cell at a time, with the LaTeX after each
+cell (the output of `mathbridge prefixes`):
+
+```text
+⠹  =>  \frac{}{}  (incomplete)
+⠹⠂  =>  \frac{1}{}  (incomplete)
+⠹⠂⠌  =>  \frac{1}{}  (incomplete)
+⠹⠂⠌⠜  =>  \frac{1}{\sqrt{}}  (incomplete, ambiguous)
+⠹⠂⠌⠜⠭  =>  \frac{1}{\sqrt{x}}  (incomplete, ambiguous)
+⠹⠂⠌⠜⠭⠻  =>  \frac{1}{\sqrt{x}}  (incomplete)
+⠹⠂⠌⠜⠭⠻⠼  =>  \frac{1}{\sqrt{x}}  (complete)
+```
+
+(The LaTeX has its braces closed so that it can be typeset; an option
+leaves it exactly as far as the braille has got. "Ambiguous" is there
+because a radical sign with nothing to end it is also how Nemeth writes a
+radical sign printed without a bar.)
+
+Input with something wrong is translated as far as it can be, and
+reported:
+
+```text
+$ mathbridge translate --from latex --to nemeth --ascii 'a+b)'
+a+b)
+malformed at 3..4: this ")" closes nothing
+
+$ mathbridge translate --from latex --to nemeth --ascii '\int x'
+x
+unsupported at 0..4: the command \int is not supported
+unsupported at 0..4: "\\int" was not understood as latex and was left out of the braille
+```
+
+## Using the library
+
+```rust
+use math_bridge::{translate, Affinity, DiagnosticClass, Notation, Options};
+
+let options = Options::default();
+
+// A complete expression.
+let t = translate(r"\frac{1}{2}", Notation::Latex, Notation::Nemeth, &options);
+assert_eq!(t.text(), "⠹⠂⠌⠆⠼");
+assert!(t.is_clean());
+
+// Half-typed braille still translates, and says what is missing.
+let t = translate("⠹⠂⠌", Notation::Nemeth, Notation::Latex, &options);
+assert_eq!(t.text(), r"\frac{1}{}");
+assert!(t.diagnostics().all(|d| d.class() == DiagnosticClass::Incomplete));
+
+// Where is the end of the braille, in the LaTeX? Inside the empty
+// denominator. (Offsets are UTF-8 bytes; a braille cell is three.)
+let cursor = t.to_target(9, Affinity::Before).unwrap();
+assert_eq!(cursor.offset, 9);
+```
+
+There is a stateless interface (`parse`, `render`, and `translate`) and a
+stateful one (`Session`, which holds a text, applies edits to it, and
+reparses). Two runnable examples show both:
+
+```text
+cargo run -p math-bridge --example translate
+cargo run -p math-bridge --example typing
+```
+
+The library has no dependencies and forbids unsafe code.
+
+## The command-line tool
+
+```text
+cargo run -p math-bridge-cli -- help
+```
+
+- `mathbridge translate --from latex --to nemeth '\frac{1}{2}'` writes the
+  translation, with diagnostics on standard error.
+- `mathbridge inspect --from nemeth --to latex '⠹⠂⠌⠆⠼'` shows how the
+  input was read: the tree, the diagnostics, every segment of the text and
+  what it belongs to, the translation, and where each cursor position goes.
+- `mathbridge prefixes --from latex --to nemeth '\sqrt{x^2+1}'` translates
+  the text as it would be typed, one more character each time.
+- `mathbridge edit --from latex --to nemeth` is an interactive
+  demonstration: a small line-oriented editor in which you insert and
+  delete text, move a cursor, and see the translation and the cursor's
+  position in it after every change. It reads and writes plain lines
+  and does not take over the terminal.
+
+Nemeth is read as Unicode braille or ASCII braille, whichever the text
+is, and `--ascii` writes ASCII braille.
+
+## How it is built
+
+Each notation has its own parser and its own renderer, and they meet in a
+shared tree that records notation (what is written and how it is laid
+out), not meaning. Unfinished constructs are unfinished in the tree. Each
+parser and renderer also cuts its text into segments tied to tree nodes;
+pairing the segments of two texts gives the source map. Adding a notation
+means adding a module with a parser and a renderer.
+
+Nemeth is written and read by explicit code in which each rule cites the
+rule of the code book it implements. The symbol tables are data; the
+contextual rules are not, because the rule for writing an indicator is not
+the rule for reading one.
+
+[`docs/architecture.md`](docs/architecture.md) explains the design and the
+alternatives that were considered.
+
+## Testing
+
+```text
+cargo test
+```
+
+- **Against the code book.** 128 examples from *The Nemeth Braille Code
+  for Mathematics and Science Notation 2022* must be written exactly as
+  the book writes them and read back exactly, and 26 more that fall
+  outside the subset must be reported the intended way.
+  `docs/coverage.md` lists the examples behind each rule.
+- **Unfinished and damaged input.** Every prefix, every suffix, every
+  single deletion, and every single insertion of representative
+  expressions in each notation, plus generated and arbitrary text, must
+  parse without a panic, lose nothing, and produce valid trees and maps.
+- **Round trips, golden translations, and source mapping**, each stating
+  what kind of equivalence it checks.
+- **Against MathCAT.** `tools/mathcat-diff` compares this library's Nemeth
+  with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
+  expressions. They agree on 145 of 146; the difference is described in
+  `docs/coverage.md`. The tool is a separate workspace so that MathCAT is
+  never a dependency of the library.
+
+Formatting uses nightly rustfmt (`cargo +nightly fmt --all`), and
+`cargo clippy --all-targets` is expected to be clean.
+
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md): the design, and why.
+- [`docs/coverage.md`](docs/coverage.md): what is supported, rule by
+  rule, and the tests behind it.
+- [`docs/limitations.md`](docs/limitations.md): what is missing, and
+  where the library's behaviour is a judgement.
+- [`docs/research.md`](docs/research.md): the specifications, the
+  existing systems, the libraries considered, and their licences.
+- [`docs/roadmap.md`](docs/roadmap.md): what might come next.
+
+## Licence
+
+The code and documentation are under the [MIT licence](LICENSE).
+
+**Third-party material.** The test files
+`crates/math-bridge/tests/support/code_book.rs` and
+`crates/math-bridge/tests/nemeth_spec.rs` quote individual examples from
+*The Nemeth Braille Code for Mathematics and Science Notation 2022*,
+© 2022 The Braille Authority of North America, each cited by its number.
+Those examples are BANA's, are quoted to check this software against the
+code, and are **not** covered by the MIT licence; BANA's notice on the
+book is "This material may be duplicated, but not altered or sold." The
+book itself is available from
+<https://www.brailleauthority.org/nemeth-code>. See
+[`docs/research.md`](docs/research.md) for the reasoning.
+
+MathBridge is not affiliated with or endorsed by the Braille Authority of
+North America, the MathCAT project, or Desmos.
