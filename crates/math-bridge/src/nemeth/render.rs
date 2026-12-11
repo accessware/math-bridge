@@ -573,9 +573,23 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding) -> Writer 
 				e.pending = Some((t.level, t.node, slot));
 				continue;
 			}
-			Kind::Restate => {
+			Kind::Restate if t.level == BASELINE => {
 				e.flush_pending();
 				e.level_indicator(t.level, t.node, Part::Extra, level_label(t.level));
+				continue;
+			}
+			Kind::Restate => {
+				// Rule 14.11.2 separates such scripts with the baseline
+				// indicator, and says nothing of a base that is itself in a
+				// script. Restating that level instead would be read as a
+				// deeper level: `^` followed by `^;` is `^^;`.
+				e.w.diag(
+					DiagnosticCode::NotRepresentable,
+					t.node,
+					"a script placed after the scripts before it, on a base that is itself in a script, has no \
+					 Nemeth form of its own (Rule 14.11.2 covers only the baseline); it is written as if it were \
+					 directly over or under them",
+				);
 				continue;
 			}
 			_ => {}

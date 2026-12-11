@@ -177,6 +177,11 @@ impl SourceMap {
 	}
 
 	/// Maps a source offset to the target text.
+	///
+	/// The only error is an offset past the end. An offset that falls
+	/// inside a character is treated as one inside an indivisible symbol:
+	/// the result is still on a character boundary of the target, and its
+	/// kind is not [`MapKind::Exact`].
 	pub fn to_target(&self, offset: usize, affinity: Affinity) -> Result<MappedOffset, OffsetOutOfRange> {
 		if offset > self.source_len {
 			return Err(OffsetOutOfRange { offset, len: self.source_len });
@@ -184,7 +189,8 @@ impl SourceMap {
 		Ok(map_offset(&self.source, &self.to_target, &self.target, offset, affinity))
 	}
 
-	/// Maps a target offset back to the source text.
+	/// Maps a target offset back to the source text. See
+	/// [`to_target`](Self::to_target).
 	pub fn to_source(&self, offset: usize, affinity: Affinity) -> Result<MappedOffset, OffsetOutOfRange> {
 		if offset > self.target_len {
 			return Err(OffsetOutOfRange { offset, len: self.target_len });
@@ -269,8 +275,32 @@ fn map_offset(
 		return MappedOffset { offset: if nearer_start { t.start } else { t.end }, kind: MapKind::Interior };
 	}
 
-	let backward = (0..i).rev().find_map(|k| pairs[k].map(|j| to[j].span.end));
-	let forward = (i + 1..from.len()).find_map(|k| pairs[k].map(|j| to[j].span.start));
+	// The anchor has no counterpart. Find the nearest text on each side
+	// that has one.
+	let backward = (0..i).rev().find(|&k| pairs[k].is_some());
+	let forward = (i + 1..from.len()).find(|&k| pairs[k].is_some());
+	// Text with no counterpart still belongs to a node: the tags around a
+	// MathML token, the braces of a LaTeX argument. If the mapped text on
+	// one side belongs to that node and the text on the other side does
+	// not, the position stays with its own node, whatever the affinity.
+	let own = |k: Option<usize>| k.is_some_and(|k| from[k].node == from[i].node);
+	let backward_first = match (own(backward), own(forward)) {
+		(true, false) => true,
+		(false, true) => false,
+		_ => backward_first,
+	};
+	// A mark that introduces a part has that part after it, and a mark that
+	// ends one has it before. A position on the inner side of such a mark
+	// is at the edge of the part, so it goes with the part: after the `_`
+	// of `x^2_1` is the start of the subscript, wherever the other notation
+	// writes it.
+	let backward_first = match from[i].part {
+		Part::Open | Part::Before(_) if offset == from[i].span.end => false,
+		Part::Close | Part::After(_) if offset == from[i].span.start => true,
+		_ => backward_first,
+	};
+	let backward = backward.and_then(|k| pairs[k]).map(|j| to[j].span.end);
+	let forward = forward.and_then(|k| pairs[k]).map(|j| to[j].span.start);
 	let found = if backward_first { backward.or(forward) } else { forward.or(backward) };
 	match found {
 		Some(offset) => MappedOffset { offset, kind: MapKind::Snapped },
@@ -382,9 +412,18 @@ mod tests {
 	fn unmatched_text_snaps_to_its_neighbours() {
 		let m = example();
 		// Target offset 4 is after the baseline indicator, which has no
-		// source counterpart.
-		assert_eq!(m.to_source(4, Affinity::Before).unwrap(), MappedOffset { offset: 4, kind: MapKind::Snapped });
+		// source counterpart. The indicator belongs to the plus sign, so a
+		// cursor attached to it goes with the plus sign: after the brace
+		// that ends the superscript, not inside it. What is typed there
+		// lands on the baseline in both notations.
+		assert_eq!(m.to_source(4, Affinity::Before).unwrap(), MappedOffset { offset: 5, kind: MapKind::Snapped });
 		assert_eq!(m.to_source(4, Affinity::After).unwrap(), MappedOffset { offset: 5, kind: MapKind::Exact });
+		// Before the indicator, a cursor attached to the `2` stays with it.
+		assert_eq!(m.to_source(3, Affinity::Before).unwrap(), MappedOffset { offset: 4, kind: MapKind::Exact });
+		assert_eq!(m.to_source(3, Affinity::After).unwrap(), MappedOffset { offset: 5, kind: MapKind::Snapped });
+		// Inside the source's `{`, which belongs to the scripts node as the
+		// `^` before it does.
+		assert_eq!(m.to_target(3, Affinity::Before).unwrap(), MappedOffset { offset: 2, kind: MapKind::Snapped });
 	}
 
 	#[test]

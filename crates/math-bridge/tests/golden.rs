@@ -1,0 +1,332 @@
+//! Golden translations: fixed inputs with the output expected of them.
+//!
+//! These are regression tests. The braille here was written by this crate
+//! and read over by hand; it is not taken from the code book. The tests
+//! that check Nemeth against the code book's own examples are in
+//! `nemeth_spec.rs`, and every rule that the braille below relies on is
+//! tested there. What these tests add is all six directions, expressions
+//! with several constructs nested in one another, and unfinished input.
+//!
+//! Nemeth is written here in ASCII braille, and MathML without its
+//! namespace attribute, to keep the tables readable.
+
+use DiagnosticClass::{Ambiguous, Incomplete, Malformed, Unsupported};
+use Notation::{Latex, MathMl, Nemeth};
+use math_bridge::{DiagnosticClass, Notation, Options, Unclosed, braille::BrailleEncoding, translate};
+
+fn options() -> Options {
+	let mut options = Options::default();
+	options.nemeth.output = BrailleEncoding::Ascii;
+	options.mathml.xmlns = false;
+	options
+}
+
+/// LaTeX, Nemeth, and MathML for the same expression. Each is what this
+/// crate writes for the other two, so every one of the six translations
+/// must give exactly the text in the other column, with no diagnostic.
+const COMPLETE: &[(&str, &str, &str)] = &[
+	// Numbers, letters, and signs.
+	("1+2=3", "#1+2 .k #3", "<math><mn>1</mn><mo>+</mo><mn>2</mn><mo>=</mo><mn>3</mn></math>"),
+	("3.14", "#3.14", "<math><mn>3.14</mn></math>"),
+	("-5", "-#5", "<math><mo>−</mo><mn>5</mn></math>"),
+	(r"2\times3\div4", "#2@*3./4", "<math><mn>2</mn><mo>×</mo><mn>3</mn><mo>÷</mo><mn>4</mn></math>"),
+	(r"\alpha+\beta\le\gamma", r#".a+.b "k: .g"#, "<math><mi>α</mi><mo>+</mo><mi>β</mi><mo>≤</mo><mi>γ</mi></math>"),
+	(r"x\ne y", "x /.k y", "<math><mi>x</mi><mo>≠</mo><mi>y</mi></math>"),
+	("a<b", r#"a "k b"#, "<math><mi>a</mi><mo>&lt;</mo><mi>b</mi></math>"),
+	(r"a\ge b", "a .1: b", "<math><mi>a</mi><mo>≥</mo><mi>b</mi></math>"),
+	(r"A=\pi r^2", ",a .k .pr^2", "<math><mi>A</mi><mo>=</mo><mi>π</mi><msup><mi>r</mi><mn>2</mn></msup></math>"),
+	// Grouping.
+	(
+		"(a+b)(a-b)",
+		"(a+b)(a-b)",
+		"<math><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo>)</mo></mrow>\
+		 <mrow><mo>(</mo><mi>a</mi><mo>−</mo><mi>b</mi><mo>)</mo></mrow></math>",
+	),
+	(r"\{x\}", ".(x.)", "<math><mrow><mo>{</mo><mi>x</mi><mo>}</mo></mrow></math>"),
+	// Fractions.
+	(r"\frac{1}{2}", "?1/2#", "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"),
+	(r"\frac{a+b}{c}", "?a+b/c#", "<math><mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mi>c</mi></mfrac></math>"),
+	// Radicals.
+	(r"\sqrt{2}", ">2]", "<math><msqrt><mn>2</mn></msqrt></math>"),
+	(r"\sqrt[3]{x}", "<3>x]", "<math><mroot><mi>x</mi><mn>3</mn></mroot></math>"),
+	// Superscripts and subscripts.
+	(
+		"x^2+y^2=z^2",
+		r#"x^2"+y^2 .k z^2"#,
+		"<math><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup>\
+		 <mo>=</mo><msup><mi>z</mi><mn>2</mn></msup></math>",
+	),
+	("x_1+x_2", "x1+x2", "<math><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msub><mi>x</mi><mn>2</mn></msub></math>"),
+	("x_i^2", "x;i^2", "<math><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup></math>"),
+	("a_{n+1}", "a;n+1", "<math><msub><mi>a</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub></math>"),
+	// One construct inside another.
+	(
+		r"\frac{\frac{1}{2}}{3}",
+		",??1/2#,/3,#",
+		"<math><mfrac><mfrac><mn>1</mn><mn>2</mn></mfrac><mn>3</mn></mfrac></math>",
+	),
+	(
+		r"\frac{1}{1+\frac{1}{x}}",
+		",?1,/1+?1/x#,#",
+		"<math><mfrac><mn>1</mn><mrow><mn>1</mn><mo>+</mo><mfrac><mn>1</mn><mi>x</mi></mfrac></mrow></mfrac></math>",
+	),
+	(r"\sqrt{\sqrt{x}}", ">.>x.]]", "<math><msqrt><msqrt><mi>x</mi></msqrt></msqrt></math>"),
+	("x^{y^z}", "x^y^^z", "<math><msup><mi>x</mi><msup><mi>y</mi><mi>z</mi></msup></msup></math>"),
+	(
+		"e^{x^2}+1",
+		r#"e^x^^2"+1"#,
+		"<math><msup><mi>e</mi><msup><mi>x</mi><mn>2</mn></msup></msup><mo>+</mo><mn>1</mn></math>",
+	),
+	(
+		r"\frac{x^2}{\sqrt{y}}",
+		r#"?x^2"/>y]#"#,
+		"<math><mfrac><msup><mi>x</mi><mn>2</mn></msup><msqrt><mi>y</mi></msqrt></mfrac></math>",
+	),
+	(r"x^{\frac{1}{2}}", "x^?1/2#", "<math><msup><mi>x</mi><mfrac><mn>1</mn><mn>2</mn></mfrac></msup></math>"),
+	(r"\sqrt[n]{a^n}", r#"<n>a^n"]"#, "<math><mroot><msup><mi>a</mi><mi>n</mi></msup><mi>n</mi></mroot></math>"),
+	(
+		"(x_1^2+1)^3",
+		r#"(x1^2"+1)^3"#,
+		"<math><msup><mrow><mo>(</mo><msubsup><mi>x</mi><mn>1</mn><mn>2</mn></msubsup><mo>+</mo><mn>1</mn>\
+		 <mo>)</mo></mrow><mn>3</mn></msup></math>",
+	),
+	(
+		r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}",
+		r#"x .k ?-b+->b^2"-4ac]/2a#"#,
+		"<math><mi>x</mi><mo>=</mo><mfrac><mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi>\
+		 <mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi>\
+		 </mrow></mfrac></math>",
+	),
+];
+
+#[test]
+fn complete_expressions_translate_in_all_six_directions() {
+	let options = options();
+	for &(latex, nemeth, mathml) in COMPLETE {
+		let texts = [(Latex, latex), (Nemeth, nemeth), (MathMl, mathml)];
+		for (from, input) in texts {
+			for (to, expected) in texts {
+				if from == to {
+					continue;
+				}
+				let t = translate(input, from, to, &options);
+				assert_eq!(t.text(), expected, "{from} to {to}: {input}");
+				assert!(
+					t.is_clean(),
+					"{from} to {to}: {input} was not expected to give {:?}",
+					t.diagnostics().collect::<Vec<_>>()
+				);
+			}
+		}
+	}
+}
+
+/// The same, with the braille as Unicode braille patterns.
+#[test]
+fn complete_expressions_in_unicode_braille() {
+	let options = Options::default();
+	for (latex, braille) in
+		[("1+2=3", "⠼⠂⠬⠆⠀⠨⠅⠀⠼⠒"), (r"\frac{1}{2}", "⠹⠂⠌⠆⠼"), (r"\sqrt{2}", "⠜⠆⠻"), ("x^2+y^2=z^2", "⠭⠘⠆⠐⠬⠽⠘⠆⠀⠨⠅⠀⠵⠘⠆")]
+	{
+		assert_eq!(translate(latex, Latex, Nemeth, &options).text(), braille, "{latex}");
+		assert_eq!(translate(braille, Nemeth, Latex, &options).text(), latex, "{braille}");
+	}
+}
+
+/// One unfinished or faulty input: where it comes from, the text, what
+/// each of the other two notations makes of it, and the classes of
+/// diagnostic it must give (each listed once; none other is allowed).
+struct Partial {
+	from: Notation,
+	input: &'static str,
+	outputs: [(Notation, &'static str); 2],
+	classes: &'static [DiagnosticClass],
+}
+
+const fn latex(
+	input: &'static str,
+	nemeth: &'static str,
+	mathml: &'static str,
+	classes: &'static [DiagnosticClass],
+) -> Partial {
+	Partial { from: Latex, input, outputs: [(Nemeth, nemeth), (MathMl, mathml)], classes }
+}
+
+const fn nemeth(
+	input: &'static str,
+	latex: &'static str,
+	mathml: &'static str,
+	classes: &'static [DiagnosticClass],
+) -> Partial {
+	Partial { from: Nemeth, input, outputs: [(Latex, latex), (MathMl, mathml)], classes }
+}
+
+const fn mathml(
+	input: &'static str,
+	latex: &'static str,
+	nemeth: &'static str,
+	classes: &'static [DiagnosticClass],
+) -> Partial {
+	Partial { from: MathMl, input, outputs: [(Latex, latex), (Nemeth, nemeth)], classes }
+}
+
+/// With the default settings: braille is left as far as it was typed,
+/// LaTeX has its braces closed, and MathML is always well formed.
+const PARTIAL: &[Partial] = &[
+	// LaTeX being typed: a fraction, one keystroke group at a time.
+	latex(r"\fra", "", r"<math><merror><mtext>\fra</mtext></merror></math>", &[Incomplete, Unsupported]),
+	latex(r"\frac", "?", "<math><mfrac><mrow></mrow><mrow></mrow></mfrac></math>", &[Incomplete]),
+	latex(r"\frac{", "?", "<math><mfrac><mrow></mrow><mrow></mrow></mfrac></math>", &[Incomplete]),
+	latex(r"\frac{1", "?1", "<math><mfrac><mn>1</mn><mrow></mrow></mfrac></math>", &[Incomplete]),
+	latex(r"\frac{1}", "?1", "<math><mfrac><mn>1</mn><mrow></mrow></mfrac></math>", &[Incomplete]),
+	latex(r"\frac{1}{", "?1/", "<math><mfrac><mn>1</mn><mrow></mrow></mfrac></math>", &[Incomplete]),
+	latex(r"\frac{1}{2", "?1/2", "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>", &[Incomplete]),
+	// Radicals.
+	latex(r"\sqrt{x", ">x", "<math><msqrt><mi>x</mi></msqrt></math>", &[Incomplete]),
+	latex(r"\sqrt[3", "<3>", "<math><mroot><mrow></mrow><mn>3</mn></mroot></math>", &[Incomplete]),
+	// Scripts.
+	latex("x^", "x^", "<math><msup><mi>x</mi><mrow></mrow></msup></math>", &[Incomplete]),
+	latex("x_", "x;", "<math><msub><mi>x</mi><mrow></mrow></msub></math>", &[Incomplete]),
+	latex("x^{2", "x^2", "<math><msup><mi>x</mi><mn>2</mn></msup></math>", &[Incomplete]),
+	latex("x^{y^", "x^y^^", "<math><msup><mi>x</mi><msup><mi>y</mi><mrow></mrow></msup></msup></math>", &[Incomplete]),
+	// Groups and operands.
+	latex("(a+b", "(a+b", "<math><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi></mrow></math>", &[Incomplete]),
+	latex("1+", "#1+", "<math><mn>1</mn><mo>+</mo></math>", &[Incomplete]),
+	latex("2x+", "#2x+", "<math><mn>2</mn><mi>x</mi><mo>+</mo></math>", &[Incomplete]),
+	latex("=", ".k", "<math><mo>=</mo></math>", &[Incomplete]),
+	// One unfinished construct inside another.
+	latex(
+		r"\frac{1}{\sqrt{x",
+		"?1/>x",
+		"<math><mfrac><mn>1</mn><msqrt><mi>x</mi></msqrt></mfrac></math>",
+		&[Incomplete],
+	),
+	// Not unfinished: wrong, or outside the subset.
+	latex("a+b)", "a+b)", "<math><mi>a</mi><mo>+</mo><mi>b</mi><mo>)</mo></math>", &[Malformed]),
+	latex(r"\foo", "", r"<math><merror><mtext>\foo</mtext></merror></math>", &[Unsupported]),
+	// Nemeth being typed.
+	nemeth("#", "", "<math></math>", &[Incomplete]),
+	nemeth("#1+", "1+", "<math><mn>1</mn><mo>+</mo></math>", &[Incomplete]),
+	nemeth("?", r"\frac{}{}", "<math><mfrac><mrow></mrow><mrow></mrow></mfrac></math>", &[Incomplete]),
+	nemeth("?1", r"\frac{1}{}", "<math><mfrac><mn>1</mn><mrow></mrow></mfrac></math>", &[Incomplete]),
+	nemeth("?1/", r"\frac{1}{}", "<math><mfrac><mn>1</mn><mrow></mrow></mfrac></math>", &[Incomplete]),
+	nemeth("?1/2", r"\frac{1}{2}", "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>", &[Incomplete]),
+	nemeth(
+		",??1/2#,/",
+		r"\frac{\frac{1}{2}}{}",
+		"<math><mfrac><mfrac><mn>1</mn><mn>2</mn></mfrac><mrow></mrow></mfrac></math>",
+		&[Incomplete],
+	),
+	nemeth("x^", "x^{}", "<math><msup><mi>x</mi><mrow></mrow></msup></math>", &[Incomplete]),
+	nemeth("x;", "x_{}", "<math><msub><mi>x</mi><mrow></mrow></msub></math>", &[Incomplete]),
+	nemeth(
+		"x^y^^",
+		"x^{y^{}}",
+		"<math><msup><mi>x</mi><msup><mi>y</mi><mrow></mrow></msup></msup></math>",
+		&[Incomplete],
+	),
+	nemeth("(a+b", "(a+b", "<math><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi></mrow></math>", &[Incomplete]),
+	// A radical sign with nothing to end it yet may also be a radical sign
+	// printed without a vinculum (Rule 16.1.2), and the reading says so.
+	nemeth(">x", r"\sqrt{x}", "<math><msqrt><mi>x</mi></msqrt></math>", &[Incomplete, Ambiguous]),
+	nemeth("<3>x", r"\sqrt[3]{x}", "<math><mroot><mi>x</mi><mn>3</mn></mroot></math>", &[Incomplete, Ambiguous]),
+	// MathML cut off, or with a part missing.
+	mathml("<mi>x", "x", ";x", &[Incomplete]),
+	mathml("<mi>x</mi><mo>+", "x+", "x+", &[Incomplete]),
+	mathml("<mi>x</mi><mo>+</mo>", "x+", "x+", &[Incomplete]),
+	mathml("<mfrac><mn>1</mn>", r"\frac{1}{}", "?1", &[Incomplete]),
+	mathml("<msup><mi>x</mi>", "x^{}", "x^", &[Incomplete]),
+	mathml("<math><msqrt><mi>x</mi>", r"\sqrt{x}", ">x", &[Incomplete]),
+	mathml("<mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi>", "(a+b", "(a+b", &[Incomplete]),
+	// A finished element with a child missing breaks MathML's rules, and
+	// is also something still to be filled in.
+	mathml("<mfrac><mn>1</mn></mfrac>", r"\frac{1}{}", "?1", &[Malformed, Incomplete]),
+	mathml("<mn>1</mn><mo>)</mo>", "1)", "#1)", &[Malformed]),
+	mathml("<mtext>if</mtext>", "", "", &[Unsupported]),
+];
+
+#[test]
+fn unfinished_and_faulty_input() {
+	let options = options();
+	for case in PARTIAL {
+		for (to, expected) in case.outputs {
+			let t = translate(case.input, case.from, to, &options);
+			assert_eq!(t.text(), expected, "{} to {to}: {}", case.from, case.input);
+
+			let mut classes: Vec<DiagnosticClass> = Vec::new();
+			for diagnostic in t.diagnostics() {
+				if !classes.contains(&diagnostic.class()) {
+					classes.push(diagnostic.class());
+				}
+			}
+			for class in case.classes {
+				assert!(
+					classes.contains(class),
+					"{} to {to}: {} should be reported as {class}, and was reported as {classes:?}",
+					case.from,
+					case.input
+				);
+			}
+			for class in &classes {
+				assert!(
+					case.classes.contains(class),
+					"{} to {to}: {} should not be reported as {class}: {:?}",
+					case.from,
+					case.input,
+					t.diagnostics().collect::<Vec<_>>()
+				);
+			}
+		}
+	}
+}
+
+/// What was typed is always kept, whatever became of it.
+#[test]
+fn the_input_is_kept() {
+	let options = options();
+	for case in PARTIAL {
+		let t = translate(case.input, case.from, case.outputs[0].0, &options);
+		assert_eq!(t.parsed.source, case.input);
+		let rebuilt: String = t.parsed.segments.iter().filter_map(|s| s.span.slice(case.input)).collect();
+		assert_eq!(rebuilt, case.input, "the segments of {:?} do not spell it", case.input);
+	}
+}
+
+/// The two ways of writing something unfinished: as far as it was typed,
+/// or closed so that it can be displayed.
+#[test]
+fn unclosed_constructs_as_typed_or_closed() {
+	let mut as_typed = options();
+	as_typed.latex.unclosed = Unclosed::AsTyped;
+	as_typed.nemeth.unclosed = Unclosed::AsTyped;
+	let mut closed = options();
+	closed.latex.unclosed = Unclosed::Close;
+	closed.nemeth.unclosed = Unclosed::Close;
+
+	// (from, input, to, as typed, closed)
+	let cases = [
+		(Nemeth, "?1/2", Latex, r"\frac{1}{2", r"\frac{1}{2}"),
+		(Nemeth, "?1", Latex, r"\frac{1}", r"\frac{1}{}"),
+		(Nemeth, ">x", Latex, r"\sqrt{x", r"\sqrt{x}"),
+		// An empty script is empty, not unclosed: it is written the same
+		// way under both settings.
+		(Nemeth, "x^", Latex, "x^{}", "x^{}"),
+		(Latex, r"\frac{1}{2", Nemeth, "?1/2", "?1/2#"),
+		(Latex, r"\sqrt{x", Nemeth, ">x", ">x]"),
+		(Latex, r"\frac{1}{\sqrt{x", Nemeth, "?1/>x", "?1/>x]#"),
+	];
+	for (from, input, to, typed, complete) in cases {
+		assert_eq!(translate(input, from, to, &as_typed).text(), typed, "{from} to {to}, as typed: {input}");
+		assert_eq!(translate(input, from, to, &closed).text(), complete, "{from} to {to}, closed: {input}");
+	}
+
+	// Either way the diagnostics say the source was unfinished, and a
+	// parenthesis the source did not have is never supplied.
+	for options in [&as_typed, &closed] {
+		let t = translate("(a+b", Latex, Nemeth, options);
+		assert_eq!(t.text(), "(a+b");
+		assert!(t.parsed.has(Incomplete));
+		let t = translate(r"\frac{1}{2", Latex, Nemeth, options);
+		assert!(t.parsed.has(Incomplete));
+	}
+}

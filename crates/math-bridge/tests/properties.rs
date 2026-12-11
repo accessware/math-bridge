@@ -1,0 +1,405 @@
+//! Property-based tests.
+//!
+//! Two kinds of input are generated. Arbitrary text, built from the pieces
+//! each notation is made of so that it reaches deep into the parsers, must
+//! satisfy the invariants in `support/checks.rs`. Well-formed expressions,
+//! generated as trees, must also survive being written in a notation and
+//! read back.
+//!
+//! "Survive" is stated precisely for each property, because the notations
+//! do not all keep the same things; `docs/architecture.md` ("Equivalence")
+//! has the definitions.
+
+#[path = "support/checks.rs"]
+mod checks;
+
+use checks::check_everything;
+use math_bridge::{
+	Affinity, Node, NodeId, NodeKind, Notation, Options, Part, Span, parse, render, translate, tree::TreeBuilder,
+};
+use proptest::{collection::vec, option, prelude::*, sample::select, test_runner::Config};
+
+fn config(cases: u32) -> Config {
+	// `MATHBRIDGE_PROPTEST_SCALE=20 cargo test --test properties` runs twenty
+	// times as many cases, for a longer look.
+	let scale = std::env::var("MATHBRIDGE_PROPTEST_SCALE").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(1);
+	// Failures found here are turned into ordinary tests by hand; no
+	// regression files are written.
+	Config { cases: cases * scale, failure_persistence: None, ..Config::default() }
+}
+
+// ----- arbitrary text -----
+
+const LATEX_PIECES: &[&str] = &[
+	"{", "}", "^", "_", "(", ")", "[", "]", "\\{", "\\}", "\\frac", "\\sqrt", "\\left", "\\right", "\\alpha", "\\pm",
+	"\\le", "\\foo", "\\", "+", "-", "=", "<", "/", ".", ",", " ", "0", "1", "23", "4.5", "x", "y", "A", "$", "&", "#",
+	"é", "α", "−",
+];
+
+const NEMETH_PIECES: &[&str] = &[
+	"?", "/", "#", ">", "<", "]", "(", ")", "@(", "@)", ".(", ".)", "^", ";", "\"", ",", ".", "_", "@", "+", "-", "*",
+	"@*", "./", "_/", " .k ", " \"k ", " .1 ", ":", " ", "0", "1", "23", "4.5", "x", "y", "a", "_?", "_#", ",?", ",/",
+	",#", ".k", "k", "%", "$", "=", "é",
+];
+
+const MATHML_PIECES: &[&str] = &[
+	"<math>",
+	"</math>",
+	"<mrow>",
+	"</mrow>",
+	"<mfrac>",
+	"</mfrac>",
+	"<msqrt>",
+	"</msqrt>",
+	"<mroot>",
+	"</mroot>",
+	"<msup>",
+	"</msup>",
+	"<msub>",
+	"</msub>",
+	"<msubsup>",
+	"</msubsup>",
+	"<mn>",
+	"</mn>",
+	"<mi>",
+	"</mi>",
+	"<mo>",
+	"</mo>",
+	"<mtext>",
+	"</mtext>",
+	"<mspace/>",
+	"<mrow/>",
+	"<bogus>",
+	"<",
+	">",
+	"</",
+	"/>",
+	"&",
+	"&amp;",
+	"&lt;",
+	"&minus;",
+	"&#x2212;",
+	"&bogus;",
+	"<!--",
+	"-->",
+	"(",
+	")",
+	"[",
+	"+",
+	"=",
+	"1",
+	"23",
+	"4.5",
+	"x",
+	" ",
+	"é",
+	" a='b'",
+	"<mfrac linethickness=\"0\">",
+	"<m:mi>",
+	"</m:mi>",
+];
+
+fn pieces(of: &'static [&'static str]) -> impl Strategy<Value = String> {
+	vec(select(of), 0..24).prop_map(|parts| parts.concat())
+}
+
+proptest! {
+	#![proptest_config(config(400))]
+
+	#[test]
+	fn latex_made_of_latex_pieces(input in pieces(LATEX_PIECES)) {
+		check_everything(&input, Notation::Latex, &Options::default());
+	}
+
+	#[test]
+	fn nemeth_made_of_nemeth_pieces(input in pieces(NEMETH_PIECES)) {
+		check_everything(&input, Notation::Nemeth, &Options::default());
+		check_everything(&math_bridge::braille::ascii_to_unicode(&input), Notation::Nemeth, &Options::default());
+	}
+
+	#[test]
+	fn mathml_made_of_mathml_pieces(input in pieces(MATHML_PIECES)) {
+		check_everything(&input, Notation::MathMl, &Options::default());
+	}
+
+	#[test]
+	fn any_text_in_any_notation(input in any::<String>()) {
+		for notation in Notation::ALL {
+			check_everything(&input, notation, &Options::default());
+		}
+	}
+
+	#[test]
+	fn a_small_depth_limit_is_respected(input in pieces(LATEX_PIECES), nemeth in pieces(NEMETH_PIECES), depth in 1usize..4) {
+		let mut options = Options::default();
+		options.limits.max_depth = depth;
+		check_everything(&input, Notation::Latex, &options);
+		check_everything(&nemeth, Notation::Nemeth, &options);
+	}
+}
+
+// ----- well-formed expressions -----
+
+/// An expression as the generator thinks of it. `into_node` turns it into
+/// a notation tree.
+#[derive(Clone, Debug)]
+enum Expr {
+	Number(String),
+	Letter(&'static str),
+	Group(&'static str, Row, &'static str),
+	Fraction(Row, Row),
+	Sqrt(Row),
+	Root(Row, Row),
+	Scripts(Box<Expr>, Option<Row>, Option<Row>),
+}
+
+/// Operands, each with the operator written before it, if any.
+type Row = Vec<(Option<&'static str>, Expr)>;
+
+const LETTERS: &[&str] = &["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "ϵ", "ϕ", "Σ", "Γ"];
+const OPERATORS: &[&str] = &["+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠"];
+const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")")];
+
+fn number() -> impl Strategy<Value = Expr> {
+	prop_oneof![
+		4 => (0u32..1000).prop_map(|n| n.to_string()),
+		1 => (0u32..100, 0u32..100).prop_map(|(a, b)| format!("{a}.{b}")),
+		1 => (0u32..100).prop_map(|b| format!(".{b}")),
+	]
+	.prop_map(Expr::Number)
+}
+
+fn row(operand: BoxedStrategy<Expr>) -> BoxedStrategy<Row> {
+	vec((option::weighted(0.7, select(OPERATORS)), operand), 1..4).boxed()
+}
+
+fn expr() -> BoxedStrategy<Expr> {
+	let leaf = prop_oneof![number(), select(LETTERS).prop_map(Expr::Letter)];
+	leaf.prop_recursive(4, 32, 3, |inner| {
+		let row = row(inner.clone());
+		prop_oneof![
+			(select(DELIMITERS), row.clone()).prop_map(|((open, close), body)| Expr::Group(open, body, close)),
+			(row.clone(), row.clone()).prop_map(|(n, d)| Expr::Fraction(n, d)),
+			row.clone().prop_map(Expr::Sqrt),
+			(row.clone(), row.clone()).prop_map(|(i, r)| Expr::Root(i, r)),
+			(inner.clone(), option::of(row.clone()), row.clone()).prop_map(|(b, sub, sup)| Expr::Scripts(
+				Box::new(b),
+				sub,
+				Some(sup)
+			)),
+			(inner, row).prop_map(|(b, sub)| Expr::Scripts(Box::new(b), Some(sub), None)),
+		]
+	})
+	.boxed()
+}
+
+/// True if the expression's first printed thing is a digit or decimal point.
+fn starts_with_digit(e: &Expr) -> bool {
+	match e {
+		Expr::Number(_) => true,
+		Expr::Scripts(base, ..) => starts_with_digit(base),
+		_ => false,
+	}
+}
+
+fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
+	let mut items: Vec<Node> = Vec::new();
+	for (i, (operator, operand)) in row.iter().enumerate() {
+		match operator {
+			// Only a sign can begin a row.
+			Some(op) if i > 0 || matches!(*op, "+" | "−") => items.push(b.operator(op)),
+			// Two numerals side by side print as one numeral, so no
+			// notation can keep them apart. Put a sign between them.
+			_ if i > 0 && starts_with_digit(operand) && matches!(row[i - 1].1, Expr::Number(_)) => {
+				items.push(b.operator("+"));
+			}
+			_ => {}
+		}
+		items.push(into_node(b, operand));
+	}
+	items
+}
+
+fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
+	match e {
+		Expr::Number(text) => b.number(text),
+		Expr::Letter(text) => b.identifier(text),
+		Expr::Group(open, body, close) => {
+			let body = into_row(b, body);
+			b.group(open, body, close)
+		}
+		Expr::Fraction(n, d) => {
+			let (n, d) = (into_row(b, n), into_row(b, d));
+			b.fraction(n, d)
+		}
+		Expr::Sqrt(r) => {
+			let r = into_row(b, r);
+			b.sqrt(r)
+		}
+		Expr::Root(i, r) => {
+			let (i, r) = (into_row(b, i), into_row(b, r));
+			b.root(i, r)
+		}
+		Expr::Scripts(base, sub, sup) => {
+			let base = into_node(b, base);
+			let sub = sub.as_ref().map(|r| into_row(b, r));
+			let sup = sup.as_ref().map(|r| into_row(b, r));
+			b.scripts(base, sub, sup)
+		}
+	}
+}
+
+fn tree() -> impl Strategy<Value = Node> {
+	row(expr()).prop_map(|row| {
+		let mut b = TreeBuilder::new();
+		let items = into_row(&mut b, &row);
+		b.row(items)
+	})
+}
+
+/// The node ids in the subtree at `node`.
+fn subtree(node: &Node) -> std::collections::HashSet<NodeId> {
+	let mut ids = std::collections::HashSet::new();
+	node.walk(&mut |n| {
+		ids.insert(n.id);
+	});
+	ids
+}
+
+proptest! {
+	#![proptest_config(config(300))]
+
+	/// Structural round trip: a tree that a notation can write without any
+	/// complaint is read back from that notation as the same tree, and
+	/// writing it again gives the same text.
+	#[test]
+	fn written_and_read_back_is_the_same_tree(tree in tree()) {
+		let options = Options::default();
+		prop_assert!(tree.check_invariants().is_ok());
+		for notation in Notation::ALL {
+			let written = render(&tree, notation, &options);
+			if !written.diagnostics.is_empty() {
+				continue;
+			}
+			let read = parse(&written.text, notation, &options);
+			prop_assert!(
+				read.tree.same_structure(&tree),
+				"{notation}: {:?}\n  was written from {tree}\n  and read back as {}",
+				written.text, read.tree
+			);
+			let again = read.render(notation, &options);
+			prop_assert_eq!(&again.text, &written.text, "{}: not stable", notation);
+		}
+	}
+
+	/// Going through a second notation changes nothing either: A to B to A
+	/// is A, when A and B can both write the tree without complaint.
+	#[test]
+	fn through_another_notation_and_back(tree in tree()) {
+		let options = Options::default();
+		for a in Notation::ALL {
+			let first = render(&tree, a, &options);
+			if !first.diagnostics.is_empty() {
+				continue;
+			}
+			for b in Notation::ALL {
+				let there = translate(&first.text, a, b, &options);
+				if !there.rendered.diagnostics.is_empty() {
+					continue;
+				}
+				let back = translate(there.text(), b, a, &options);
+				prop_assert_eq!(back.text(), &first.text, "{} through {}, which was {:?}", a, b, there.text());
+			}
+		}
+	}
+
+}
+
+proptest! {
+	#![proptest_config(config(60))]
+
+	/// Every prefix of a well-formed expression, in every notation, is
+	/// handled like any other input.
+	#[test]
+	fn prefixes_of_generated_expressions(tree in tree()) {
+		let options = Options::default();
+		for notation in Notation::ALL {
+			let written = render(&tree, notation, &options);
+			let text = &written.text;
+			// MathML is long. Take a spread of prefixes, not every one.
+			let ends: Vec<usize> = text.char_indices().map(|(i, _)| i).chain([text.len()]).collect();
+			let step = ends.len().div_ceil(40);
+			for &end in ends.iter().step_by(step).chain(ends.iter().rev().take(6)) {
+				check_everything(&text[..end], notation, &options);
+			}
+		}
+	}
+
+}
+
+proptest! {
+	#![proptest_config(config(300))]
+
+	/// A cursor inside a structure maps to a position inside, or at the edge
+	/// of, the same structure in the translation.
+	#[test]
+	fn a_cursor_stays_inside_its_structure(tree in tree()) {
+		let options = Options::default();
+		for a in Notation::ALL {
+			let first = render(&tree, a, &options);
+			if !first.diagnostics.is_empty() {
+				continue;
+			}
+			for b in Notation::ALL {
+				let t = translate(&first.text, a, b, &options);
+				if !t.is_clean() {
+					continue;
+				}
+				let mut structures: Vec<&Node> = Vec::new();
+				t.parsed.tree.walk(&mut |n| {
+					if matches!(n.kind, NodeKind::Fraction { .. } | NodeKind::Radical { .. } | NodeKind::Group { .. }) {
+						structures.push(n);
+					}
+				});
+				for node in structures {
+					let ids = subtree(node);
+					let extent = |segments: &[math_bridge::Segment]| {
+						segments.iter().filter(|s| ids.contains(&s.node)).map(|s| s.span).reduce(Span::cover)
+					};
+					let (Some(source), Some(target)) = (extent(&t.parsed.segments), extent(&t.rendered.segments)) else {
+						continue;
+					};
+					for offset in (source.start + 1..source.end).filter(|&o| first.text.is_char_boundary(o)) {
+						for affinity in [Affinity::Before, Affinity::After] {
+							let mapped = t.to_target(offset, affinity).expect("in range").offset;
+							prop_assert!(
+								target.start <= mapped && mapped <= target.end,
+								"{a} {:?} to {b} {:?}: offset {offset} ({affinity:?}) inside node {} at {source} mapped to {mapped}, outside {target}",
+								first.text, t.text(), node.id.0
+							);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	/// The parts that correspond are the same parts: an opening maps to an
+	/// opening, a digit to the same digit.
+	#[test]
+	fn corresponding_segments_write_the_same_part(tree in tree()) {
+		let options = Options::default();
+		for a in Notation::ALL {
+			let first = render(&tree, a, &options);
+			for b in Notation::ALL {
+				let t = translate(&first.text, a, b, &options);
+				for (source, target) in t.map.source_segments() {
+					let Some(target) = target else { continue };
+					prop_assert_eq!(source.node, target.node);
+					prop_assert_eq!(source.part, target.part);
+					prop_assert!(source.part != Part::Extra, "text with no counterpart was given one");
+				}
+			}
+		}
+	}
+}

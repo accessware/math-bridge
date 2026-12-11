@@ -46,6 +46,12 @@ impl DiagnosticClass {
 	}
 }
 
+impl fmt::Display for DiagnosticClass {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.write_str(self.name())
+	}
+}
+
 /// What exactly was found. Every code belongs to one [`DiagnosticClass`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[non_exhaustive]
@@ -89,6 +95,11 @@ pub enum DiagnosticCode {
 	NotRepresentable,
 	/// A space that carries meaning the tree cannot hold.
 	SignificantSpace,
+	/// Structures are nested more deeply than the configured limit. The
+	/// notation may be perfectly good; this crate declines to follow it.
+	NestingTooDeep,
+	/// The input is longer than the configured limit.
+	InputTooLong,
 
 	// Malformed
 	/// A closing delimiter or terminator with nothing open to close.
@@ -107,10 +118,6 @@ pub enum DiagnosticCode {
 	Syntax,
 	/// A construct has the wrong number of parts.
 	WrongArity,
-	/// Structures are nested more deeply than the configured limit.
-	NestingTooDeep,
-	/// The input is longer than the configured limit.
-	InputTooLong,
 }
 
 impl DiagnosticCode {
@@ -122,9 +129,10 @@ impl DiagnosticCode {
 			| MissingNumerator | MissingDenominator | MissingRadicand | MissingIndex | MissingScript | MissingBase
 			| PartialToken => DiagnosticClass::Incomplete,
 			AmbiguousSymbol => DiagnosticClass::Ambiguous,
-			UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace => DiagnosticClass::Unsupported,
+			UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace | NestingTooDeep
+			| InputTooLong => DiagnosticClass::Unsupported,
 			UnmatchedClose | UnexpectedToken | InvalidCharacter | DoubleScript | MissingIndicator
-			| MisplacedIndicator | Syntax | WrongArity | NestingTooDeep | InputTooLong => DiagnosticClass::Malformed,
+			| MisplacedIndicator | Syntax | WrongArity => DiagnosticClass::Malformed,
 		}
 	}
 }

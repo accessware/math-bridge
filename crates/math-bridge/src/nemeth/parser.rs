@@ -291,16 +291,7 @@ impl<'a> Parser<'a> {
 				Context::ComparisonSpace => true,
 				// With nothing before it, it is an equals sign only if it is
 				// spaced like one and an operand follows.
-				Context::Start | Context::Open => {
-					let mut after = end;
-					while self.is_blank(after) {
-						after += 1;
-					}
-					let operand_follows =
-						after > end && after < self.cells.len() && self.sign_at(after, COMPARISON_SIGNS).is_none();
-					let joined = self.cell(end) == Some(nem::DOT5) && self.sign_at(end + 1, COMPARISON_SIGNS).is_some();
-					!(operand_follows || joined)
-				}
+				Context::Start | Context::Open => !self.stands_as_comparison(end),
 				_ => false,
 			};
 			if kappa {
@@ -312,8 +303,29 @@ impl<'a> Parser<'a> {
 			if !self.sign_ends_at(end) {
 				return None;
 			}
+			// A numeral after a left grouping sign has no numeric indicator
+			// (Rule 3.3), so there the same cells are also the numeral
+			// `.1`. As with kappa, they are a comparison sign only if they
+			// are spaced like one and an operand follows.
+			if sign.print == sym::GREATER && context == Context::Open && !self.stands_as_comparison(end) {
+				return None;
+			}
 		}
 		Some(sign)
+	}
+
+	/// True if a comparison sign that ends before `end` and has nothing
+	/// before it is nevertheless written like one: a space and then an
+	/// operand follow it, or a dot 5 joins it to another comparison sign.
+	fn stands_as_comparison(&self, end: usize) -> bool {
+		let mut after = end;
+		while self.is_blank(after) {
+			after += 1;
+		}
+		let operand_follows =
+			after > end && after < self.cells.len() && self.sign_at(after, COMPARISON_SIGNS).is_none();
+		let joined = self.cell(end) == Some(nem::DOT5) && self.sign_at(end + 1, COMPARISON_SIGNS).is_some();
+		operand_follows || joined
 	}
 
 	/// Reads whatever begins at cell `i` and returns the index after it.
@@ -459,6 +471,20 @@ impl<'a> Parser<'a> {
 				DiagnosticCode::MissingIndicator,
 				span,
 				"a numeral at the start or after a space takes the numeric indicator (Nemeth Rule 3.3.1)",
+			);
+		}
+		// Dots 4-6, 2 right after a left grouping sign, with nothing joined
+		// to it, is the numeral `.1` and also the sign "greater than".
+		let lone_point_one = self.context == Context::Open
+			&& j == i + 2
+			&& self.cell(i) == Some(nem::DOTS46)
+			&& self.sign_at(i, COMPARISON_SIGNS).is_some_and(|sign| sign.print == sym::GREATER)
+			&& (j >= self.cells.len() || self.close_sign_at(j));
+		if lone_point_one {
+			self.sink.diag_full(
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as the numeral .1")
+					.with_node(number.id)
+					.with_alternatives(&["a greater-than sign with nothing before it"]),
 			);
 		}
 		self.push_item(number);

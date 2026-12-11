@@ -119,14 +119,33 @@ impl<'a> Sink<'a> {
 		}
 	}
 
-	/// Changes which node an already recorded piece of text belongs to. Used
-	/// when a parser only learns later what a token was (a `(` that turns out
-	/// to open a group).
-	pub(crate) fn reattribute(&mut self, span: Span, node: NodeId, part: Part, label: &'static str) {
-		if let Some(seg) = self.segments.iter_mut().rev().find(|s| s.span == span) {
-			seg.node = node;
-			seg.part = part;
-			seg.label = label;
+	/// How many segments have been recorded. A parser that may have to
+	/// revise what it records next notes this first; the segments it then
+	/// records are the ones from this position on.
+	pub(crate) fn mark(&self) -> usize {
+		self.segments.len()
+	}
+
+	/// Gives the segments at `range` (positions from [`Sink::mark`]) to
+	/// another node. Used when a parser only learns later what some text
+	/// was: a `)` that turns out to close a group belongs to the group.
+	/// With `demote`, the segments also stop standing for any part of the
+	/// node.
+	pub(crate) fn give(&mut self, range: std::ops::Range<usize>, node: NodeId, demote: bool) {
+		for segment in self.segments.get_mut(range).unwrap_or_default() {
+			segment.node = node;
+			if demote {
+				segment.part = Part::Extra;
+			}
+		}
+	}
+
+	/// Changes which part of its node the segment at `index` (a position
+	/// from [`Sink::mark`]) writes.
+	pub(crate) fn set_part(&mut self, index: usize, part: Part, label: &'static str) {
+		if let Some(segment) = self.segments.get_mut(index) {
+			segment.part = part;
+			segment.label = label;
 		}
 	}
 

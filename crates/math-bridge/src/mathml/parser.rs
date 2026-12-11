@@ -37,12 +37,13 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		pos: 0,
 		sink,
 		open: Vec::new(),
-		delimiter_text: HashMap::new(),
+		delimiters: HashMap::new(),
 	};
 	let (arguments, _) = parser.children(root_id, 0);
 	let items = arguments.into_iter().flat_map(|a| a.items).collect();
 	let items = parser.pair_delimiters(items, 0);
 	let root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
+	parser.report_unpaired(&root);
 	parser.sink.finish(root)
 }
 
@@ -92,6 +93,15 @@ const UNSUPPORTED: &[&str] = &[
 	"annotation-xml",
 ];
 
+/// Where the sink keeps the segments of one `<mo>` element, so that they
+/// can be revised if the element turns out to be a delimiter of a group.
+struct TokenSegments {
+	/// All of the element's segments, as positions in the sink.
+	all: std::ops::Range<usize>,
+	/// The segment holding the element's text.
+	text: usize,
+}
+
 struct Parser<'a> {
 	text: &'a str,
 	tokens: Vec<(Token<'a>, Span)>,
@@ -100,7 +110,7 @@ struct Parser<'a> {
 	/// The names of the elements that are open, outermost first.
 	open: Vec<&'a str>,
 	/// For each `<mo>` holding a delimiter, where its text is.
-	delimiter_text: HashMap<NodeId, Span>,
+	delimiters: HashMap<NodeId, TokenSegments>,
 }
 
 impl<'a> Parser<'a> {
@@ -231,7 +241,7 @@ impl<'a> Parser<'a> {
 				let items = self.pair_delimiters(items, depth);
 				Argument { items, span: Span::new(start.start, self.offset()) }
 			}
-			"mn" | "mi" | "mo" => self.token_element(local, name, attributes, self_closing, start),
+			"mn" | "mi" | "mo" => self.token_element(local, name, attributes, self_closing, start, owner),
 			"mfrac" | "msqrt" | "mroot" | "msub" | "msup" | "msubsup" => {
 				if depth >= self.sink.max_depth() {
 					return self.skip_element(
@@ -383,8 +393,10 @@ impl<'a> Parser<'a> {
 		attributes: &str,
 		self_closing: bool,
 		start: Span,
+		owner: NodeId,
 	) -> Argument {
 		self.pos += 1;
+		let first = self.sink.mark();
 		let id = self.sink.fresh();
 		self.sink.seg(start, id, Part::Extra, "start tag");
 		let mut texts: Vec<Span> = Vec::new();
@@ -455,6 +467,7 @@ impl<'a> Parser<'a> {
 		let content = decoded.trim();
 
 		let simple = texts.len() == 1 && !raw.contains('&');
+		let mut text_segment = None;
 		for (k, span) in texts.iter().enumerate() {
 			let text = &self.text[span.start..span.end];
 			let lead = text.len() - text.trim_start().len();
@@ -470,15 +483,21 @@ impl<'a> Parser<'a> {
 			} else if local == "mn" {
 				self.sink.seg(core, id, Part::Char(0), "digits");
 			} else {
+				text_segment = Some(self.sink.mark());
 				self.sink.seg(core, id, Part::Atom, "text");
-				self.delimiter_text.insert(id, core);
 			}
 			self.sink.seg(Span::new(core.end, span.end), id, Part::Extra, "white space");
 		}
 
+		let all = first..self.sink.mark();
 		if content.is_empty() {
 			// An empty token element is a placeholder: nothing is there yet.
+			// It makes no node, so its markup belongs to what it is in.
+			self.sink.give(all, owner, true);
 			return Argument { items: Vec::new(), span: whole };
+		}
+		if let ("mo", Some(text)) = (local, text_segment) {
+			self.delimiters.insert(id, TokenSegments { all, text });
 		}
 		let kind = match local {
 			"mn" => NodeKind::Number(content.to_string()),
@@ -538,9 +557,6 @@ impl<'a> Parser<'a> {
 		let is_open = |n: &Node| matches!(&n.kind, NodeKind::Operator(op) if is_open_delimiter(op));
 		let is_close = |n: &Node| matches!(&n.kind, NodeKind::Operator(op) if is_close_delimiter(op));
 		if !items.iter().any(is_open) {
-			for item in items.iter().filter(|n| is_close(n)) {
-				self.unmatched(item);
-			}
 			return items;
 		}
 
@@ -552,20 +568,10 @@ impl<'a> Parser<'a> {
 			if is_open(&item) {
 				if depth + opens.len() < self.sink.max_depth() {
 					opens.push(out.len());
-				} else {
-					let span = self.sink.span(item.id);
-					self.sink.diag(
-						DiagnosticCode::NestingTooDeep,
-						span,
-						"groups are nested too deeply; this delimiter was left unpaired",
-					);
 				}
 				out.push(item);
 			} else if is_close(&item) || scripted_close {
 				let Some(open_at) = opens.pop() else {
-					if !scripted_close {
-						self.unmatched(&item);
-					}
 					out.push(item);
 					continue;
 				};
@@ -598,10 +604,38 @@ impl<'a> Parser<'a> {
 		out
 	}
 
-	fn unmatched(&mut self, close: &Node) {
-		let span = self.sink.span(close.id);
-		let message = "this right delimiter closes nothing".to_string();
-		self.sink.diag_full(Diagnostic::new(DiagnosticCode::UnmatchedClose, span, message).with_node(close.id));
+	/// Reports the delimiters that are still on their own once the whole
+	/// tree is built. A delimiter left over in an `<mrow>` may yet find its
+	/// partner in the row around it, so this cannot be said any earlier.
+	fn report_unpaired(&mut self, root: &Node) {
+		let mut unpaired: Vec<(NodeId, bool)> = Vec::new();
+		root.walk(&mut |node| {
+			let NodeKind::Row(items) = &node.kind else { return };
+			for item in items {
+				if let NodeKind::Operator(op) = &item.kind {
+					if is_close_delimiter(op) {
+						unpaired.push((item.id, false));
+					} else if is_open_delimiter(op) {
+						unpaired.push((item.id, true));
+					}
+				}
+			}
+		});
+		for (id, open) in unpaired {
+			let span = self.sink.span(id);
+			let diagnostic = if open {
+				// Every left delimiter is paired or begins an unclosed
+				// group, unless that would nest too deeply.
+				Diagnostic::new(
+					DiagnosticCode::NestingTooDeep,
+					span,
+					"groups are nested too deeply; this delimiter was left unpaired".to_string(),
+				)
+			} else {
+				Diagnostic::new(DiagnosticCode::UnmatchedClose, span, "this right delimiter closes nothing".to_string())
+			};
+			self.sink.diag_full(diagnostic.with_node(id));
+		}
 	}
 
 	/// Builds a group from its left delimiter, body, and right delimiter.
@@ -609,15 +643,17 @@ impl<'a> Parser<'a> {
 	fn group(&mut self, open: Node, body: Vec<Node>, close: Option<Node>) -> Node {
 		let open_span = self.sink.span(open.id);
 		let NodeKind::Operator(open_text) = open.kind else { return open };
-		if let Some(&text) = self.delimiter_text.get(&open.id) {
-			self.sink.reattribute(text, open.id, Part::Open, "left delimiter");
+		if let Some(segments) = self.delimiters.get(&open.id) {
+			self.sink.set_part(segments.text, Part::Open, "left delimiter");
 		}
 		let body_end = self.content_end(&body, open_span.end);
 		let mut end = body_end;
 		let mut close_text = None;
 		if let Some(Node { id, kind: NodeKind::Operator(text) }) = close {
-			if let Some(&at) = self.delimiter_text.get(&id) {
-				self.sink.reattribute(at, open.id, Part::Close, "right delimiter");
+			// The right delimiter's node is gone; its text closes the group.
+			if let Some(segments) = self.delimiters.remove(&id) {
+				self.sink.set_part(segments.text, Part::Close, "right delimiter");
+				self.sink.give(segments.all, open.id, false);
 			}
 			end = self.sink.span(id).end;
 			close_text = Some(text);
