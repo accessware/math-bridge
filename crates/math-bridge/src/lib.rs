@@ -44,12 +44,12 @@ pub mod latex;
 pub mod map;
 pub mod mathml;
 pub mod nemeth;
+pub mod session;
 pub mod symbols;
 pub mod text;
 pub mod tree;
 
 mod analysis;
-mod session;
 mod sink;
 
 pub use diag::{Diagnostic, DiagnosticClass, DiagnosticCode};

@@ -33,6 +33,17 @@
 //! produced for it; they say nothing about structure. Two trees are compared
 //! with [`Node::same_structure`], which ignores ids, or by comparing their
 //! [`Display`](std::fmt::Display) output.
+//!
+//! # Height
+//!
+//! The methods of [`Node`], and cloning, comparing, printing, and dropping
+//! a tree, recurse over it. Every tree a parser returns is at most
+//! [`Limits::max_tree_height`](crate::Limits::max_tree_height) high, so
+//! for those the recursion is bounded. A tree built by hand with
+//! [`TreeBuilder`] has whatever height it is given. The renderers stop
+//! descending at the same limit and report it, but nothing else in this
+//! module guards against a tree tall enough to exhaust the stack; keeping
+//! hand-built trees to a sensible height is the caller's part.
 
 use std::fmt;
 

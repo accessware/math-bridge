@@ -552,8 +552,13 @@ fn english_letter_indicator_at(tokens: &[Token]) -> Option<usize> {
 	(!enclosed).then_some(i)
 }
 
-fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding) -> Writer {
-	let single_letter = english_letter_indicator_at(tokens);
+/// Writes the tokens. `whole` is false if something in the tree was left
+/// out of them.
+fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: bool) -> Writer {
+	// A letter is a "single letter" by what stands around it in print. If
+	// part of the expression could not be written, what remains says
+	// nothing about that, and no indicator is added on the strength of it.
+	let single_letter = if whole { english_letter_indicator_at(tokens) } else { None };
 	let minus = cells(sign_for(OPERATION_SIGNS, sym::MINUS).map_or("", |s| s.braille));
 	let mut e = Emitter {
 		w: Writer::new(),
@@ -701,7 +706,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		Some(items) => lin.row(items, BASELINE, 0, 1),
 		None => lin.node(tree, None, BASELINE, 0, 1),
 	}
-	let mut w = emit(&lin.tokens, &lin.levels, options.nemeth.output);
+	let mut w = emit(&lin.tokens, &lin.levels, options.nemeth.output, lin.problems.is_empty());
 	for (code, node, message) in lin.problems {
 		w.diag(code, node, message);
 	}
