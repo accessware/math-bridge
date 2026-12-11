@@ -1,0 +1,307 @@
+//! MathBridge translates mathematical notation between Nemeth braille, LaTeX,
+//! and Presentation MathML, and keeps doing so while the expression is still
+//! being typed.
+//!
+//! **Experimental.** The supported subset is small and documented in
+//! `docs/coverage.md`. The API will change.
+//!
+//! # Model
+//!
+//! Each notation has a parser and a renderer. They meet in a shared
+//! [notation tree](tree) that records what is written (grouping, fraction
+//! layout, script placement) rather than what it means.
+//!
+//! * [`parse`] never fails. It returns a [`Parsed`] holding the tree, the
+//!   original text, a lossless list of [segments](map) accounting for every
+//!   byte of it, and [diagnostics](diag).
+//! * [`render`] never fails either. What it cannot write in the target
+//!   notation it reports and leaves out.
+//! * [`translate`] does both and adds a [`SourceMap`] between the two texts.
+//! * [`Session`] keeps an input buffer, applies edits to it, and reparses.
+//!
+//! ```
+//! use math_bridge::{translate, Notation, Options};
+//!
+//! let t = translate(r"\frac{1}{2}", Notation::Latex, Notation::Nemeth, &Options::default());
+//! assert_eq!(t.text(), "⠹⠂⠌⠆⠼");
+//! assert!(t.diagnostics().next().is_none());
+//!
+//! // Half-typed input still translates, and says what is missing.
+//! let t = translate("⠹⠂⠌", Notation::Nemeth, Notation::Latex, &Options::default());
+//! assert_eq!(t.text(), r"\frac{1}{}");
+//! assert!(t.diagnostics().all(|d| d.class() == math_bridge::DiagnosticClass::Incomplete));
+//! ```
+//!
+//! # Positions
+//!
+//! All offsets are UTF-8 byte offsets on character boundaries. See [`text`]
+//! for conversion to UTF-16 units and braille cells, and [`map`] for how a
+//! position in one notation relates to a position in another.
+
+pub mod braille;
+pub mod diag;
+pub mod latex;
+pub mod map;
+pub mod mathml;
+pub mod nemeth;
+pub mod symbols;
+pub mod text;
+pub mod tree;
+
+mod analysis;
+mod session;
+mod sink;
+
+pub use diag::{Diagnostic, DiagnosticClass, DiagnosticCode};
+pub use map::{MapKind, MappedOffset, OffsetOutOfRange, Part, Segment, SourceMap};
+pub use session::{Edit, EditError, Session};
+pub use text::{Affinity, OffsetUnit, Span};
+pub use tree::{Node, NodeId, NodeKind, Slot};
+
+/// A notation this crate can read and write.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
+pub enum Notation {
+	/// LaTeX mathematics, as written between `$` signs.
+	Latex,
+	/// Presentation MathML.
+	MathMl,
+	/// Nemeth braille, in Unicode braille patterns or ASCII braille.
+	Nemeth,
+}
+
+impl Notation {
+	/// Every notation, in a fixed order.
+	pub const ALL: [Notation; 3] = [Notation::Latex, Notation::MathMl, Notation::Nemeth];
+
+	/// A lower-case name: `latex`, `mathml`, or `nemeth`.
+	pub fn name(self) -> &'static str {
+		match self {
+			Notation::Latex => "latex",
+			Notation::MathMl => "mathml",
+			Notation::Nemeth => "nemeth",
+		}
+	}
+
+	/// The notation with the given [`name`](Notation::name), ignoring case.
+	pub fn from_name(name: &str) -> Option<Notation> {
+		Notation::ALL.into_iter().find(|n| n.name().eq_ignore_ascii_case(name))
+	}
+}
+
+impl std::fmt::Display for Notation {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.write_str(self.name())
+	}
+}
+
+/// Bounds that keep hostile input from exhausting the stack or memory.
+#[derive(Clone, Debug)]
+pub struct Limits {
+	/// How deeply constructs may nest. Deeper input is kept as unknown text
+	/// and reported, not parsed. The default is 64.
+	pub max_depth: usize,
+	/// The longest input, in bytes, that is parsed. Longer input is kept
+	/// whole as unknown text and reported. The default is 1 MiB.
+	pub max_input_bytes: usize,
+}
+
+impl Limits {
+	/// The tallest tree a parser will build, in levels of nodes. Each nested
+	/// construct adds two levels (itself and the row it holds), under one
+	/// root row and above one leaf.
+	pub fn max_tree_height(&self) -> usize {
+		self.max_depth.saturating_mul(2).saturating_add(2)
+	}
+}
+
+impl Default for Limits {
+	fn default() -> Self {
+		Limits { max_depth: 64, max_input_bytes: 1 << 20 }
+	}
+}
+
+/// How a renderer writes a construct the source left unfinished.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Unclosed {
+	/// Leave it open, as the source did. A braille reader following along
+	/// sees exactly how far the entry has got.
+	AsTyped,
+	/// Write the closing delimiter anyway, so that the output is well formed
+	/// and other software can display it. The diagnostics still say that the
+	/// source was unfinished.
+	Close,
+}
+
+/// Settings for parsing and rendering. `Options::default()` is a sensible
+/// starting point for every notation.
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+	/// Resource bounds.
+	pub limits: Limits,
+	/// LaTeX settings.
+	pub latex: latex::LatexOptions,
+	/// MathML settings.
+	pub mathml: mathml::MathMlOptions,
+	/// Nemeth settings.
+	pub nemeth: nemeth::NemethOptions,
+}
+
+/// The result of parsing: the tree, plus everything needed to relate it back
+/// to the text it came from.
+#[derive(Clone, Debug)]
+pub struct Parsed {
+	/// The notation the input was read as.
+	pub notation: Notation,
+	/// The input, unchanged.
+	pub source: String,
+	/// The notation tree. Its root is always a row.
+	pub tree: Node,
+	/// The input cut into pieces, each attributed to a node. Sorted, and
+	/// covering every byte exactly once. See [`map`].
+	pub segments: Vec<Segment>,
+	/// What the parser found, in source order.
+	pub diagnostics: Vec<Diagnostic>,
+	pub(crate) spans: Vec<Span>,
+}
+
+impl Parsed {
+	/// The stretch of source text `node` was parsed from. `None` if the node
+	/// is not from this parse.
+	pub fn span_of(&self, node: NodeId) -> Option<Span> {
+		self.spans.get(node.0 as usize).copied()
+	}
+
+	/// True if no diagnostic says more input is needed.
+	pub fn is_complete(&self) -> bool {
+		!self.has(DiagnosticClass::Incomplete)
+	}
+
+	/// True if some diagnostic has the given class.
+	pub fn has(&self, class: DiagnosticClass) -> bool {
+		self.diagnostics.iter().any(|d| d.class() == class)
+	}
+
+	/// Writes the tree in another notation (or the same one). Diagnostics from
+	/// the renderer get the source span of the node they concern.
+	pub fn render(&self, to: Notation, options: &Options) -> Rendered {
+		let mut rendered = render(&self.tree, to, options);
+		for d in &mut rendered.diagnostics {
+			if d.span.is_none() {
+				d.span = d.node.and_then(|n| self.span_of(n));
+			}
+		}
+		rendered
+	}
+
+	/// The correspondence between this parse's source text and `rendered`,
+	/// which must be a rendering of this parse's tree.
+	pub fn map_to(&self, rendered: &Rendered) -> SourceMap {
+		SourceMap::new(&self.segments, self.source.len(), &rendered.segments, rendered.text.len())
+	}
+}
+
+/// The result of rendering a tree.
+#[derive(Clone, Debug)]
+pub struct Rendered {
+	/// The notation that was written.
+	pub notation: Notation,
+	/// The text.
+	pub text: String,
+	/// The text cut into pieces, each attributed to a node. Sorted, and
+	/// covering every byte exactly once. See [`map`].
+	pub segments: Vec<Segment>,
+	/// What could not be written faithfully.
+	pub diagnostics: Vec<Diagnostic>,
+}
+
+/// A parse, a rendering of it, and the map between the two texts.
+#[derive(Clone, Debug)]
+pub struct Translation {
+	/// The parse of the input.
+	pub parsed: Parsed,
+	/// The output.
+	pub rendered: Rendered,
+	/// How positions in the input relate to positions in the output.
+	pub map: SourceMap,
+}
+
+impl Translation {
+	/// The translated text.
+	pub fn text(&self) -> &str {
+		&self.rendered.text
+	}
+
+	/// Every diagnostic: the parser's first, then the renderer's.
+	pub fn diagnostics(&self) -> impl Iterator<Item = &Diagnostic> {
+		self.parsed.diagnostics.iter().chain(&self.rendered.diagnostics)
+	}
+
+	/// True if the input parsed without any diagnostic and the output lost
+	/// nothing. This is the only case in which the translation can be taken
+	/// at face value.
+	pub fn is_clean(&self) -> bool {
+		self.diagnostics().next().is_none()
+	}
+
+	/// Maps an input offset to the output. See [`SourceMap::to_target`].
+	pub fn to_target(&self, offset: usize, affinity: Affinity) -> Result<MappedOffset, OffsetOutOfRange> {
+		self.map.to_target(offset, affinity)
+	}
+
+	/// Maps an output offset to the input. See [`SourceMap::to_source`].
+	pub fn to_source(&self, offset: usize, affinity: Affinity) -> Result<MappedOffset, OffsetOutOfRange> {
+		self.map.to_source(offset, affinity)
+	}
+}
+
+/// Parses `input` as `notation`.
+///
+/// This never fails and never panics. Input that is incomplete, ambiguous,
+/// unsupported, or wrong still yields a tree, with [`Parsed::diagnostics`]
+/// saying which of those it was and where.
+pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
+	if input.len() > options.limits.max_input_bytes {
+		return sink::too_long(input, notation, &options.limits);
+	}
+	match notation {
+		Notation::Latex => latex::parse(input, options),
+		Notation::MathMl => mathml::parse(input, options),
+		Notation::Nemeth => nemeth::parse(input, options),
+	}
+}
+
+/// Writes `tree` in `notation`.
+///
+/// This never fails and never panics. Whatever the target notation cannot
+/// express (or this crate cannot yet write) is left out of the text and
+/// listed in [`Rendered::diagnostics`].
+pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
+	match notation {
+		Notation::Latex => latex::render(tree, options),
+		Notation::MathMl => mathml::render(tree, options),
+		Notation::Nemeth => nemeth::render(tree, options),
+	}
+}
+
+/// Parses `input` as `from` and writes it as `to`.
+pub fn translate(input: &str, from: Notation, to: Notation, options: &Options) -> Translation {
+	let parsed = parse(input, from, options);
+	let rendered = parsed.render(to, options);
+	let map = parsed.map_to(&rendered);
+	Translation { parsed, rendered, map }
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn notation_names_round_trip() {
+		for n in Notation::ALL {
+			assert_eq!(Notation::from_name(n.name()), Some(n));
+			assert_eq!(Notation::from_name(&n.name().to_uppercase()), Some(n));
+		}
+		assert_eq!(Notation::from_name("ueb"), None);
+	}
+}

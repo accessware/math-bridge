@@ -1,0 +1,245 @@
+//! Plain-text reports about a parse or a translation.
+//!
+//! Everything here is written one item per line with words, not layout, so
+//! that it reads well with a screen reader or on a braille display.
+//! Positions are counted in characters (Unicode scalar values), which for
+//! braille are cells; the library itself counts in UTF-8 bytes.
+
+use std::{collections::HashMap, fmt::Write};
+
+use math_bridge::{
+	Notation, Parsed, Rendered, Translation,
+	braille::{BrailleEncoding, unicode_to_ascii},
+	diag::{Diagnostic, DiagnosticClass},
+	map::{MapKind, Segment},
+	text::{Affinity, OffsetUnit, Span, convert_offset},
+	tree::{Node, NodeId, NodeKind},
+};
+
+/// A byte offset in `text` as a character position.
+pub fn char_offset(text: &str, offset: usize) -> usize {
+	convert_offset(text, offset, OffsetUnit::Utf8, OffsetUnit::Scalar).unwrap_or_else(|| text.chars().count())
+}
+
+/// A character position in `text` as a byte offset, if it is in range.
+pub fn byte_offset(text: &str, position: usize) -> Option<usize> {
+	convert_offset(text, position, OffsetUnit::Scalar, OffsetUnit::Utf8)
+}
+
+fn char_span(text: &str, span: Span) -> String {
+	format!("{}..{}", char_offset(text, span.start), char_offset(text, span.end))
+}
+
+/// `text` in quotation marks, with control characters made visible.
+fn quoted(text: &str) -> String {
+	let mut out = String::from("\"");
+	for c in text.chars() {
+		match c {
+			'\n' => out.push_str("\\n"),
+			'\t' => out.push_str("\\t"),
+			'\r' => out.push_str("\\r"),
+			c if c.is_control() => write!(out, "\\u{{{:x}}}", c as u32).unwrap_or(()),
+			c => out.push(c),
+		}
+	}
+	out.push('"');
+	out
+}
+
+/// One line for a diagnostic. Diagnostics from rendering have no position
+/// of their own; they are placed at the source text of the node they are
+/// about.
+pub fn diagnostic(d: &Diagnostic, parsed: &Parsed) -> String {
+	let span = d.span.or_else(|| d.node.and_then(|id| parsed.span_of(id)));
+	let mut line = d.class().name().to_string();
+	if let Some(span) = span {
+		write!(line, " at {}", char_span(&parsed.source, span)).unwrap_or(());
+	}
+	write!(line, ": {}", d.message).unwrap_or(());
+	if !d.alternatives.is_empty() {
+		write!(line, " (other readings: {})", d.alternatives.join("; ")).unwrap_or(());
+	}
+	line
+}
+
+/// A few words on the state of things: `complete`, or the classes of the
+/// diagnostics present.
+pub fn status<'a>(diagnostics: impl Iterator<Item = &'a Diagnostic>) -> String {
+	let mut present: Vec<DiagnosticClass> = Vec::new();
+	for d in diagnostics {
+		if !present.contains(&d.class()) {
+			present.push(d.class());
+		}
+	}
+	if present.is_empty() {
+		return "complete".to_string();
+	}
+	present.iter().map(|c| c.name()).collect::<Vec<_>>().join(", ")
+}
+
+/// `label: text`, and for Unicode braille a second line with the same cells
+/// as ASCII braille.
+pub fn text_lines(notation: Notation, text: &str) -> String {
+	let mut out = format!("{notation}: {text}\n");
+	if notation == Notation::Nemeth && !text.is_empty() && BrailleEncoding::detect(text) == BrailleEncoding::Unicode {
+		writeln!(out, "{notation} as ASCII braille: {}", unicode_to_ascii(text)).unwrap_or(());
+	}
+	out
+}
+
+fn kinds(tree: &Node) -> HashMap<NodeId, &'static str> {
+	let mut kinds = HashMap::new();
+	tree.walk(&mut |node| {
+		let name = match node.kind {
+			NodeKind::Row(_) => "row",
+			NodeKind::Number(_) => "number",
+			NodeKind::Identifier(_) => "identifier",
+			NodeKind::Operator(_) => "operator",
+			NodeKind::Group { .. } => "group",
+			NodeKind::Fraction { .. } => "fraction",
+			NodeKind::Radical { .. } => "radical",
+			NodeKind::Scripts { .. } => "scripts",
+			NodeKind::Unknown { .. } => "unknown",
+		};
+		kinds.insert(node.id, name);
+	});
+	kinds
+}
+
+fn segment_line(text: &str, segment: &Segment, kinds: &HashMap<NodeId, &'static str>) -> String {
+	let piece = segment.span.slice(text).unwrap_or("");
+	let kind = kinds.get(&segment.node).copied().unwrap_or("node");
+	format!(
+		"{} {}: {}, {} of {kind} {}",
+		char_span(text, segment.span),
+		quoted(piece),
+		segment.label,
+		segment.part,
+		segment.node.0
+	)
+}
+
+/// The tree, the diagnostics, and the segments of a parse.
+pub fn parsed(parsed: &Parsed) -> String {
+	let mut out = String::new();
+	out.push_str(&text_lines(parsed.notation, &parsed.source));
+	writeln!(out, "status: {}", status(parsed.diagnostics.iter())).unwrap_or(());
+	out.push_str("\ntree:\n");
+	for line in parsed.tree.pretty().lines() {
+		writeln!(out, "  {line}").unwrap_or(());
+	}
+	writeln!(out, "\ntree on one line: {}", parsed.tree).unwrap_or(());
+	out.push_str(&diagnostics("diagnostics from reading", parsed.diagnostics.iter(), parsed));
+	out.push_str("\nsegments (positions in characters):\n");
+	let kinds = kinds(&parsed.tree);
+	for segment in &parsed.segments {
+		writeln!(out, "  {}", segment_line(&parsed.source, segment, &kinds)).unwrap_or(());
+	}
+	out
+}
+
+/// A headed list of diagnostics, or a line saying there are none.
+pub fn diagnostics<'a>(heading: &str, list: impl Iterator<Item = &'a Diagnostic>, parsed: &Parsed) -> String {
+	let lines: Vec<String> = list.map(|d| diagnostic(d, parsed)).collect();
+	if lines.is_empty() {
+		return format!("\n{heading}: none\n");
+	}
+	let mut out = format!("\n{heading}:\n");
+	for line in lines {
+		writeln!(out, "  {line}").unwrap_or(());
+	}
+	out
+}
+
+/// The translation and how its text corresponds to the source text.
+pub fn translation(t: &Translation) -> String {
+	let mut out = String::new();
+	out.push_str(&text_lines(t.rendered.notation, &t.rendered.text));
+	out.push_str(&diagnostics("diagnostics from writing", t.rendered.diagnostics.iter(), &t.parsed));
+	out.push_str(&correspondence(t));
+	out.push_str(&cursors(t));
+	out
+}
+
+fn correspondence(t: &Translation) -> String {
+	let source = &t.parsed.source;
+	let target = &t.rendered.text;
+	let kinds = kinds(&t.parsed.tree);
+	let mut out =
+		format!("\ncorrespondence, {} to {} (positions in characters):\n", t.parsed.notation, t.rendered.notation);
+	for (segment, counterpart) in t.map.source_segments() {
+		let from = format!("{} {}", char_span(source, segment.span), quoted(segment.span.slice(source).unwrap_or("")));
+		let kind = kinds.get(&segment.node).copied().unwrap_or("node");
+		match counterpart {
+			Some(c) => writeln!(
+				out,
+				"  {from} is {} {} ({} of {kind} {})",
+				char_span(target, c.span),
+				quoted(c.span.slice(target).unwrap_or("")),
+				segment.part,
+				segment.node.0
+			),
+			None => writeln!(out, "  {from} has no counterpart ({})", segment.label),
+		}
+		.unwrap_or(());
+	}
+	let unmatched: Vec<&Segment> = t.map.target_segments().filter(|(_, c)| c.is_none()).map(|(s, _)| s).collect();
+	if !unmatched.is_empty() {
+		writeln!(out, "\nonly in the {}:", t.rendered.notation).unwrap_or(());
+		for segment in unmatched {
+			let piece = quoted(segment.span.slice(target).unwrap_or(""));
+			writeln!(out, "  {} {piece} ({})", char_span(target, segment.span), segment.label).unwrap_or(());
+		}
+	}
+	out
+}
+
+fn kind_name(kind: MapKind) -> &'static str {
+	match kind {
+		MapKind::Exact => "exact",
+		MapKind::Interior => "inside a symbol",
+		MapKind::Snapped => "moved to the nearest mapped text",
+		MapKind::Unmapped => "nothing corresponds",
+	}
+}
+
+/// Where a cursor at byte `offset` of the source is in the translation, for
+/// one affinity.
+pub fn cursor(t: &Translation, offset: usize, affinity: Affinity) -> String {
+	match t.to_target(offset, affinity) {
+		Ok(mapped) => format!("{} ({})", char_offset(&t.rendered.text, mapped.offset), kind_name(mapped.kind)),
+		Err(e) => e.to_string(),
+	}
+}
+
+fn cursors(t: &Translation) -> String {
+	let source = &t.parsed.source;
+	let mut out = String::from(
+		"\ncursor positions (source, then target for a cursor attached to the character before it, then after it):\n",
+	);
+	let boundaries = source.char_indices().map(|(i, _)| i).chain([source.len()]);
+	for offset in boundaries {
+		let before = cursor(t, offset, Affinity::Before);
+		let after = cursor(t, offset, Affinity::After);
+		let position = char_offset(source, offset);
+		if before == after {
+			writeln!(out, "  {position} is {before}").unwrap_or(());
+		} else {
+			writeln!(out, "  {position} is {before}, or {after}").unwrap_or(());
+		}
+	}
+	out
+}
+
+/// The current state of an editing session in a few lines.
+pub fn summary(parsed: &Parsed, rendered: &Rendered) -> String {
+	let mut out = String::new();
+	out.push_str(&text_lines(parsed.notation, &parsed.source));
+	out.push_str(&text_lines(rendered.notation, &rendered.text));
+	let all = parsed.diagnostics.iter().chain(&rendered.diagnostics);
+	writeln!(out, "status: {}", status(all.clone())).unwrap_or(());
+	for d in all {
+		writeln!(out, "  {}", diagnostic(d, parsed)).unwrap_or(());
+	}
+	out
+}

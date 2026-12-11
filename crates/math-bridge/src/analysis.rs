@@ -1,0 +1,193 @@
+//! Completeness checks that are the same for every notation.
+//!
+//! Parsers record gaps in the tree itself: an empty row where a numerator
+//! should be, no denominator, no closing delimiter. This pass walks the
+//! finished tree and turns each gap into an
+//! [`Incomplete`](crate::DiagnosticClass::Incomplete) diagnostic, so that
+//! `1+`, `⠼⠂⠬`, and `<mn>1</mn><mo>+</mo>` are reported the same way.
+//!
+//! It deliberately does not interpret the mathematics. "Operand" here means
+//! only "something that is not an operator".
+
+use crate::{
+	diag::{self, Diagnostic, DiagnosticCode},
+	symbols::{OperatorClass, operator_class},
+	text::Span,
+	tree::{Node, NodeKind},
+};
+
+pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
+	let span_of = |n: &Node| spans.get(n.id.0 as usize).copied().unwrap_or_default();
+	root.walk(&mut |node| match &node.kind {
+		NodeKind::Row(items) => check_row(items, &span_of, out),
+		NodeKind::Group { open, close: None, .. } => {
+			let msg = format!("the group opened by {open:?} is not closed");
+			push(out, DiagnosticCode::UnclosedGroup, span_of(node), node, msg);
+		}
+		NodeKind::Fraction { numerator, denominator, closed } => {
+			if numerator.is_empty_row() {
+				let msg = "the fraction has no numerator";
+				push(out, DiagnosticCode::MissingNumerator, span_of(numerator), node, msg.into());
+			}
+			match denominator {
+				None => {
+					let at = Span::empty(span_of(node).end);
+					let msg = "the fraction has no denominator yet";
+					push(out, DiagnosticCode::MissingDenominator, at, node, msg.into());
+				}
+				Some(d) => {
+					if d.is_empty_row() {
+						let msg = "the fraction has an empty denominator";
+						push(out, DiagnosticCode::MissingDenominator, span_of(d), node, msg.into());
+					}
+					if !closed {
+						let msg = "the fraction is not closed";
+						push(out, DiagnosticCode::UnclosedFraction, span_of(node), node, msg.into());
+					}
+				}
+			}
+		}
+		NodeKind::Radical { index, radicand, closed } => {
+			if let Some(i) = index
+				&& i.is_empty_row()
+			{
+				let msg = "the radical has an empty index";
+				push(out, DiagnosticCode::MissingIndex, span_of(i), node, msg.into());
+			}
+			if radicand.is_empty_row() {
+				let msg = "the radical has nothing under it";
+				push(out, DiagnosticCode::MissingRadicand, span_of(radicand), node, msg.into());
+			}
+			if !closed {
+				let msg = "the radical is not closed";
+				push(out, DiagnosticCode::UnclosedRadical, span_of(node), node, msg.into());
+			}
+		}
+		NodeKind::Scripts { base, sub, sup } => {
+			if base.is_empty_row() {
+				let msg = "the script has nothing to attach to";
+				push(out, DiagnosticCode::MissingBase, span_of(base), node, msg.into());
+			}
+			for (script, name) in [(sub, "subscript"), (sup, "superscript")] {
+				if let Some(s) = script
+					&& s.is_empty_row()
+				{
+					let msg = format!("the {name} is empty");
+					push(out, DiagnosticCode::MissingScript, span_of(s), node, msg);
+				}
+			}
+		}
+		_ => {}
+	});
+}
+
+fn push(out: &mut Vec<Diagnostic>, code: DiagnosticCode, span: Span, node: &Node, message: String) {
+	diag::push_capped(out, Diagnostic::new(code, span, message).with_node(node.id));
+}
+
+/// What an item of a row is, as far as operand checking cares.
+#[derive(Clone, Copy, PartialEq)]
+enum Role {
+	Operand,
+	Operator(OperatorClass),
+}
+
+fn role(node: &Node) -> Role {
+	match &node.kind {
+		NodeKind::Operator(op) => Role::Operator(operator_class(op)),
+		_ => Role::Operand,
+	}
+}
+
+fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diagnostic>) {
+	// Invisible operators are not on the page, so they neither need operands
+	// nor count as one.
+	let visible: Vec<&Node> = items.iter().filter(|n| role(n) != Role::Operator(OperatorClass::Invisible)).collect();
+	for (i, node) in visible.iter().enumerate() {
+		let (NodeKind::Operator(op), Role::Operator(class)) = (&node.kind, role(node)) else { continue };
+		let (needs_left, needs_right) = match class {
+			OperatorClass::Sign => (false, true),
+			OperatorClass::Operation | OperatorClass::Comparison => (true, true),
+			_ => continue,
+		};
+		let prev = i.checked_sub(1).map(|j| role(visible[j]));
+		let next = visible.get(i + 1).map(|n| role(n));
+		// On the left: anything but another operator will do. A stray closing
+		// delimiter or an unclassified symbol (a factorial sign, say) ends an
+		// operand, so those are accepted too.
+		let has_left =
+			matches!(prev, Some(Role::Operand | Role::Operator(OperatorClass::Close | OperatorClass::Other)));
+		// On the right: an operand, or something that can begin one.
+		let has_right = matches!(
+			next,
+			Some(Role::Operand | Role::Operator(OperatorClass::Sign | OperatorClass::Open | OperatorClass::Other))
+		);
+		let span = span_of(node);
+		if needs_left && !has_left {
+			let msg = format!("{op:?} has nothing before it");
+			push(out, DiagnosticCode::MissingOperand, Span::empty(span.start), node, msg);
+		}
+		if needs_right && !has_right {
+			let msg = format!("{op:?} has nothing after it");
+			push(out, DiagnosticCode::MissingOperand, Span::empty(span.end), node, msg);
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::tree::TreeBuilder;
+
+	fn codes(root: &Node) -> Vec<DiagnosticCode> {
+		let spans = vec![Span::empty(0); root.node_count() + 8];
+		let mut out = Vec::new();
+		check(root, &spans, &mut out);
+		out.into_iter().map(|d| d.code).collect()
+	}
+
+	#[test]
+	fn operands() {
+		let mut b = TreeBuilder::new();
+		let items = vec![b.number("1"), b.operator("+")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand]);
+
+		let items = vec![b.operator("\u{2212}"), b.number("1")];
+		assert_eq!(codes(&b.row(items)), [], "a leading sign is fine");
+
+		let items = vec![b.operator("\u{00D7}"), b.number("1")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand]);
+
+		let items = vec![b.operator("=")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand, DiagnosticCode::MissingOperand]);
+
+		let items = vec![b.number("2"), b.operator("\u{00D7}"), b.operator("\u{2212}"), b.number("3")];
+		assert_eq!(codes(&b.row(items)), [], "a sign may follow an operation");
+
+		let items = vec![b.number("2"), b.operator("="), b.operator("="), b.number("3")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand, DiagnosticCode::MissingOperand]);
+
+		let items = vec![b.number("2"), b.operator("\u{2062}"), b.identifier("x")];
+		assert_eq!(codes(&b.row(items)), [], "invisible times needs nothing");
+	}
+
+	#[test]
+	fn structures() {
+		let mut b = TreeBuilder::new();
+		let one = b.number("1");
+		let f = b.fraction(vec![], vec![one]);
+		assert_eq!(codes(&b.row(vec![f])), [DiagnosticCode::MissingNumerator]);
+
+		let r = b.sqrt(vec![]);
+		assert_eq!(codes(&b.row(vec![r])), [DiagnosticCode::MissingRadicand]);
+
+		let x = b.identifier("x");
+		let s = b.scripts(x, None, Some(vec![]));
+		assert_eq!(codes(&b.row(vec![s])), [DiagnosticCode::MissingScript]);
+
+		let empty = b.row(vec![]);
+		let two = b.number("2");
+		let s = b.scripts(empty, None, Some(vec![two]));
+		assert_eq!(codes(&b.row(vec![s])), [DiagnosticCode::MissingBase]);
+	}
+}

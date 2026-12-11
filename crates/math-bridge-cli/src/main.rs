@@ -1,0 +1,209 @@
+//! `mathbridge`: a command-line front end for the `math-bridge` library.
+//!
+//! It translates between notations, shows how an expression was read (the
+//! tree, the diagnostics, the segments, and the source mapping), replays an
+//! expression prefix by prefix, and runs a line-oriented interactive editor.
+//! Run `mathbridge help` for the details.
+
+mod repl;
+mod report;
+
+use std::{
+	io::{self, IsTerminal, Read},
+	process::ExitCode,
+};
+
+use math_bridge::{Notation, Options, Unclosed, braille::BrailleEncoding, parse, translate};
+
+const USAGE: &str = "\
+mathbridge: experimental translation between mathematical notations
+
+Usage:
+  mathbridge translate --from NOTATION --to NOTATION [OPTIONS] [TEXT]
+      Write the translation. Diagnostics go to standard error.
+  mathbridge inspect --from NOTATION [--to NOTATION] [OPTIONS] [TEXT]
+      Show how TEXT was read: the tree, the diagnostics, and the segments.
+      With --to, also the translation and how positions correspond.
+  mathbridge prefixes --from NOTATION --to NOTATION [OPTIONS] [TEXT]
+      Translate TEXT as it would be typed, one more character each time.
+  mathbridge edit --from NOTATION --to NOTATION [OPTIONS] [TEXT]
+      Edit interactively, starting from TEXT if it is given.
+  mathbridge help
+
+NOTATION is latex, mathml, or nemeth. Nemeth is read as Unicode braille or
+ASCII braille, whichever the text is. If TEXT is left out (or is -), it is
+read from standard input. Put -- before a TEXT that begins with a hyphen.
+
+Options:
+  -f, --from NOTATION   the notation of TEXT
+  -t, --to NOTATION     the notation to translate to
+  --ascii               write Nemeth as ASCII braille, not Unicode braille
+  --unclosed MODE       how LaTeX and Nemeth write a fraction, radical, or
+                        group that was not closed: as-typed leaves it open,
+                        close writes the closing. LaTeX closes by default,
+                        Nemeth does not.
+  --no-xmlns            write <math> without the namespace declaration
+  --max-depth N         the deepest nesting that is read (default 64)
+
+Positions in reports count characters, which for braille are cells.
+";
+
+struct Args {
+	command: String,
+	from: Option<Notation>,
+	to: Option<Notation>,
+	options: Options,
+	text: Option<String>,
+}
+
+fn notation(value: Option<String>, flag: &str) -> Result<Notation, String> {
+	let value = value.ok_or_else(|| format!("{flag} needs a notation"))?;
+	Notation::from_name(&value).ok_or_else(|| format!("{value:?} is not a notation; use latex, mathml, or nemeth"))
+}
+
+fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
+	let command = args.next().ok_or("no command given")?;
+	let mut parsed = Args { command, from: None, to: None, options: Options::default(), text: None };
+	let mut words: Vec<String> = Vec::new();
+	let mut only_text = false;
+	while let Some(arg) = args.next() {
+		if only_text || arg == "-" || !arg.starts_with('-') {
+			words.push(arg);
+			continue;
+		}
+		match arg.as_str() {
+			"--" => only_text = true,
+			"-f" | "--from" => parsed.from = Some(notation(args.next(), "--from")?),
+			"-t" | "--to" => parsed.to = Some(notation(args.next(), "--to")?),
+			"--ascii" => parsed.options.nemeth.output = BrailleEncoding::Ascii,
+			"--no-xmlns" => parsed.options.mathml.xmlns = false,
+			"--unclosed" => {
+				let mode = match args.next().as_deref() {
+					Some("as-typed") => Unclosed::AsTyped,
+					Some("close") => Unclosed::Close,
+					_ => return Err("--unclosed needs as-typed or close".to_string()),
+				};
+				parsed.options.latex.unclosed = mode;
+				parsed.options.nemeth.unclosed = mode;
+			}
+			"--max-depth" => {
+				let depth = args.next().and_then(|v| v.parse::<usize>().ok()).filter(|d| (1..=1024).contains(d));
+				parsed.options.limits.max_depth = depth.ok_or("--max-depth needs a number from 1 to 1024")?;
+			}
+			"-h" | "--help" => parsed.command = "help".to_string(),
+			other => return Err(format!("{other:?} is not an option; put -- before text that begins with a hyphen")),
+		}
+	}
+	if !(words.is_empty() || words.len() == 1 && words[0] == "-") {
+		parsed.text = Some(words.join(" "));
+	}
+	Ok(parsed)
+}
+
+fn read_stdin() -> io::Result<String> {
+	let mut text = String::new();
+	io::stdin().read_to_string(&mut text)?;
+	// One trailing line break is the shell's, not the expression's.
+	if text.ends_with('\n') {
+		text.pop();
+		if text.ends_with('\r') {
+			text.pop();
+		}
+	}
+	Ok(text)
+}
+
+fn run(args: Args) -> Result<(), String> {
+	let need =
+		|notation: Option<Notation>, flag: &str| notation.ok_or_else(|| format!("{} needs {flag}", args.command));
+	let text = |args: &Args| match &args.text {
+		Some(text) => Ok(text.clone()),
+		None => read_stdin().map_err(|e| format!("could not read standard input: {e}")),
+	};
+	match args.command.as_str() {
+		"help" | "-h" | "--help" => print!("{USAGE}"),
+		"translate" => {
+			let (from, to) = (need(args.from, "--from")?, need(args.to, "--to")?);
+			let t = translate(&text(&args)?, from, to, &args.options);
+			println!("{}", t.text());
+			for d in t.diagnostics() {
+				eprintln!("{}", report::diagnostic(d, &t.parsed));
+			}
+		}
+		"inspect" => {
+			let from = need(args.from, "--from")?;
+			let text = text(&args)?;
+			match args.to {
+				Some(to) => {
+					let t = translate(&text, from, to, &args.options);
+					print!("{}\n{}", report::parsed(&t.parsed), report::translation(&t));
+				}
+				None => print!("{}", report::parsed(&parse(&text, from, &args.options))),
+			}
+		}
+		"prefixes" => {
+			let (from, to) = (need(args.from, "--from")?, need(args.to, "--to")?);
+			let text = text(&args)?;
+			let ends = text.char_indices().map(|(i, c)| i + c.len_utf8());
+			for end in ends {
+				let prefix = &text[..end];
+				let t = translate(prefix, from, to, &args.options);
+				let shown = if t.text().is_empty() { "(nothing)" } else { t.text() };
+				println!("{prefix}  =>  {shown}  ({})", report::status(t.diagnostics()));
+			}
+		}
+		"edit" => {
+			let (from, to) = (need(args.from, "--from")?, need(args.to, "--to")?);
+			let stdin = io::stdin();
+			let prompt = stdin.is_terminal();
+			let initial = args.text.as_deref().unwrap_or("");
+			repl::run(from, to, args.options.clone(), initial, stdin.lock(), io::stdout().lock(), prompt)
+				.map_err(|e| format!("could not read or write: {e}"))?;
+		}
+		other => return Err(format!("{other:?} is not a command")),
+	}
+	Ok(())
+}
+
+fn main() -> ExitCode {
+	let args = match parse_args(std::env::args().skip(1)) {
+		Ok(args) => args,
+		Err(message) => {
+			eprintln!("mathbridge: {message}\nRun `mathbridge help` for how to use it.");
+			return ExitCode::from(2);
+		}
+	};
+	match run(args) {
+		Ok(()) => ExitCode::SUCCESS,
+		Err(message) => {
+			eprintln!("mathbridge: {message}\nRun `mathbridge help` for how to use it.");
+			ExitCode::from(2)
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn args(line: &str) -> Result<Args, String> {
+		parse_args(line.split(' ').map(String::from))
+	}
+
+	#[test]
+	fn arguments() {
+		let a = args("translate -f latex --to nemeth --ascii x + 1").expect("valid");
+		assert_eq!((a.from, a.to), (Some(Notation::Latex), Some(Notation::Nemeth)));
+		assert_eq!(a.options.nemeth.output, BrailleEncoding::Ascii);
+		assert_eq!(a.text.as_deref(), Some("x + 1"));
+
+		let a = args("translate -f latex -t mathml -- -x").expect("valid");
+		assert_eq!(a.text.as_deref(), Some("-x"));
+
+		assert!(args("translate -f latex -t mathml -").expect("valid").text.is_none());
+		assert!(args("translate -f braille").is_err());
+		assert!(args("translate -x").is_err());
+		assert!(args("translate --max-depth 0").is_err());
+		assert_eq!(args("inspect --unclosed as-typed").expect("valid").options.latex.unclosed, Unclosed::AsTyped);
+	}
+}

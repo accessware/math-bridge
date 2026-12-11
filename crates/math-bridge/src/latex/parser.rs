@@ -1,0 +1,626 @@
+//! LaTeX to tree.
+//!
+//! A recursive-descent parser over the characters of the input. There is no
+//! separate token list; [`Parser::peek`] reads the token at the current
+//! position when it is asked.
+//!
+//! Braces are TeX's own grouping and bound everything: a parenthesis opened
+//! inside `{...}` cannot be closed outside it. Parentheses and brackets are
+//! only characters to TeX, but they are notation, so they are paired into
+//! [`NodeKind::Group`] nodes here, and one that is never closed stays open
+//! in the tree.
+//!
+//! Nothing stops the parser. A missing argument leaves an empty or absent
+//! slot, an unknown command becomes an unknown node, and a `}` or `)` with
+//! nothing to close is kept and reported.
+
+use super::{CommandKind, command, is_command_prefix};
+use crate::{
+	Notation, Options, Parsed,
+	diag::{Diagnostic, DiagnosticCode},
+	map::Part,
+	sink::Sink,
+	symbols::{OperatorClass, canonical_operator, operator_class},
+	text::Span,
+	tree::{Node, NodeId, NodeKind, Slot},
+};
+
+pub(super) fn parse(input: &str, options: &Options) -> Parsed {
+	let mut sink = Sink::new(input, Notation::Latex, &options.limits);
+	let root_id = sink.fresh();
+	let mut parser = Parser { text: input, pos: 0, sink };
+	let items = parser.row(root_id, Stop::NOTHING, 0);
+	let root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
+	parser.sink.finish(root)
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Tok<'a> {
+	End,
+	Space,
+	/// A control word or control symbol, without its backslash. Empty for a
+	/// backslash at the very end of the input.
+	Command(&'a str),
+	Char(char),
+}
+
+/// What ends the row being parsed, besides the end of the input.
+#[derive(Clone, Copy)]
+struct Stop {
+	/// A `}`: the row is somewhere inside a brace group.
+	brace: bool,
+	/// A right delimiter: the row is the body of a group.
+	close: bool,
+	/// A `]`: the row is the optional argument of `\sqrt`.
+	bracket: bool,
+}
+
+impl Stop {
+	const NOTHING: Stop = Stop { brace: false, close: false, bracket: false };
+	const BRACE: Stop = Stop { brace: true, close: false, bracket: false };
+}
+
+/// What [`Parser::atom`] found.
+enum Piece {
+	One(Node),
+	/// The contents of a brace group, which has no node of its own.
+	Many(Vec<Node>, Span),
+	Nothing,
+}
+
+fn open_delimiter(tok: Tok) -> Option<&'static str> {
+	match tok {
+		Tok::Char('(') => Some("("),
+		Tok::Char('[') => Some("["),
+		Tok::Command(name) => match command(name) {
+			Some(CommandKind::Open(c)) => Some(c),
+			_ => None,
+		},
+		_ => None,
+	}
+}
+
+fn close_delimiter(tok: Tok) -> Option<&'static str> {
+	match tok {
+		Tok::Char(')') => Some(")"),
+		Tok::Char(']') => Some("]"),
+		Tok::Command(name) => match command(name) {
+			Some(CommandKind::Close(c)) => Some(c),
+			_ => None,
+		},
+		_ => None,
+	}
+}
+
+struct Parser<'a> {
+	text: &'a str,
+	pos: usize,
+	sink: Sink<'a>,
+}
+
+impl<'a> Parser<'a> {
+	/// The token at the current position and where it ends.
+	fn peek(&self) -> (Tok<'a>, usize) {
+		let rest = &self.text[self.pos..];
+		let Some(c) = rest.chars().next() else { return (Tok::End, self.pos) };
+		if c.is_whitespace() {
+			return (Tok::Space, self.pos + rest.len() - rest.trim_start().len());
+		}
+		if c != '\\' {
+			return (Tok::Char(c), self.pos + c.len_utf8());
+		}
+		let after = &rest[1..];
+		match after.chars().next() {
+			None => (Tok::Command(""), self.pos + 1),
+			Some(a) if a.is_ascii_alphabetic() => {
+				let len = after.bytes().take_while(u8::is_ascii_alphabetic).count();
+				(Tok::Command(&after[..len]), self.pos + 1 + len)
+			}
+			Some(a) => (Tok::Command(&after[..a.len_utf8()]), self.pos + 1 + a.len_utf8()),
+		}
+	}
+
+	fn skip_space(&mut self, owner: NodeId) {
+		while let (Tok::Space, end) = self.peek() {
+			self.sink.seg(Span::new(self.pos, end), owner, Part::Extra, "space");
+			self.pos = end;
+		}
+	}
+
+	fn leaf(&mut self, kind: NodeKind, span: Span, label: &'static str) -> Node {
+		self.pos = span.end;
+		let node = self.sink.node(kind, span);
+		self.sink.seg(span, node.id, Part::Atom, label);
+		node
+	}
+
+	fn unknown(&mut self, span: Span, code: DiagnosticCode, message: String) -> Node {
+		let text = self.text[span.start..span.end].to_string();
+		let node = self.leaf(NodeKind::Unknown { notation: Notation::Latex, text }, span, "unrecognized");
+		self.sink.diag_full(Diagnostic::new(code, span, message).with_node(node.id));
+		node
+	}
+
+	/// Parses items until something in `stop` (which is left unread) or the
+	/// end of the input. `depth` counts the constructs the row is inside.
+	fn row(&mut self, owner: NodeId, stop: Stop, depth: usize) -> Vec<Node> {
+		let mut items = Vec::new();
+		loop {
+			self.skip_space(owner);
+			let (tok, end) = self.peek();
+			let span = Span::new(self.pos, end);
+			if tok == Tok::End {
+				break;
+			}
+			if tok == Tok::Char('}') {
+				if stop.brace {
+					break;
+				}
+				let node =
+					self.unknown(span, DiagnosticCode::UnmatchedClose, "this right brace closes nothing".to_string());
+				items.push(node);
+				continue;
+			}
+			if let Some(close) = close_delimiter(tok) {
+				if stop.close || (stop.bracket && tok == Tok::Char(']')) {
+					break;
+				}
+				let node = self.leaf(NodeKind::Operator(close.to_string()), span, "right delimiter");
+				let message = format!("this {close:?} closes nothing");
+				self.sink.diag_full(Diagnostic::new(DiagnosticCode::UnmatchedClose, span, message).with_node(node.id));
+				items.push(node);
+				continue;
+			}
+			let before = self.pos;
+			self.item(owner, stop, depth, &mut items);
+			if self.pos == before {
+				// Every path through `item` consumes something. This keeps a
+				// mistake there from becoming an endless loop.
+				debug_assert!(false, "the LaTeX parser stalled at {before}");
+				let node = self.unknown(span, DiagnosticCode::UnexpectedToken, "this could not be read".to_string());
+				items.push(node);
+			}
+		}
+		items
+	}
+
+	/// One atom with the scripts attached to it.
+	fn item(&mut self, owner: NodeId, stop: Stop, depth: usize, out: &mut Vec<Node>) {
+		let piece = self.atom(owner, stop, depth, false);
+		self.skip_space(owner);
+		let (tok, end) = self.peek();
+		if !matches!(tok, Tok::Char('^' | '_')) {
+			match piece {
+				Piece::One(node) => out.push(node),
+				Piece::Many(items, _) => out.extend(items),
+				Piece::Nothing => {}
+			}
+			return;
+		}
+		if depth >= self.sink.max_depth() {
+			match piece {
+				Piece::One(node) => out.push(node),
+				Piece::Many(items, _) => out.extend(items),
+				Piece::Nothing => {}
+			}
+			let span = Span::new(self.pos, end);
+			out.push(self.unknown(
+				span,
+				DiagnosticCode::NestingTooDeep,
+				"this is nested too deeply to be read".to_string(),
+			));
+			return;
+		}
+
+		let mut base = match piece {
+			Piece::One(node) => node,
+			Piece::Many(mut items, span) => match items.len() {
+				1 => items.remove(0),
+				_ => self.sink.node(NodeKind::Row(items), span),
+			},
+			Piece::Nothing => self.sink.empty_row(self.pos),
+		};
+		if !self.sink.can_wrap(&base, depth) {
+			let span = Span::new(self.pos, end);
+			self.sink.diag(
+				DiagnosticCode::NestingTooDeep,
+				span,
+				"scripts are stacked too deeply; this one was read as having no base",
+			);
+			out.push(base);
+			base = self.sink.empty_row(self.pos);
+		}
+		let mut start = self.sink.span(base.id).start;
+		let mut id = self.sink.fresh();
+		let mut sub: Option<Node> = None;
+		let mut sup: Option<Node> = None;
+		loop {
+			self.skip_space(owner);
+			let (tok, end) = self.peek();
+			let slot = match tok {
+				Tok::Char('^') => Slot::Superscript,
+				Tok::Char('_') => Slot::Subscript,
+				_ => break,
+			};
+			let mark = Span::new(self.pos, end);
+			let taken = if slot == Slot::Superscript { sup.is_some() } else { sub.is_some() };
+			if taken {
+				// TeX reports "Double superscript" (or subscript) and then
+				// carries on as if `{}` stood before the second one.
+				let which = if slot == Slot::Superscript { "superscript" } else { "subscript" };
+				self.sink.diag(DiagnosticCode::DoubleScript, mark, format!("the base already has a {which}"));
+				let kind = NodeKind::Scripts {
+					base: Box::new(base),
+					sub: sub.take().map(Box::new),
+					sup: sup.take().map(Box::new),
+				};
+				out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
+				base = self.sink.empty_row(self.pos);
+				start = self.pos;
+				id = self.sink.fresh();
+			}
+			let label = if slot == Slot::Superscript { "superscript mark" } else { "subscript mark" };
+			self.sink.seg(mark, id, Part::Before(slot), label);
+			self.pos = end;
+			let script = self.script_argument(id, slot, stop, depth);
+			if slot == Slot::Superscript {
+				sup = Some(script);
+			} else {
+				sub = Some(script);
+			}
+		}
+		let kind = NodeKind::Scripts { base: Box::new(base), sub: sub.map(Box::new), sup: sup.map(Box::new) };
+		out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
+	}
+
+	/// What follows `^` or `_`: a brace group or a single token.
+	fn script_argument(&mut self, id: NodeId, slot: Slot, stop: Stop, depth: usize) -> Node {
+		self.skip_space(id);
+		let (tok, end) = self.peek();
+		match tok {
+			Tok::Char('{') => {
+				let open = Span::new(self.pos, end);
+				self.sink.seg(open, id, Part::Extra, "left brace");
+				self.pos = end;
+				let start = self.pos;
+				let items = self.row(id, Stop::BRACE, depth + 1);
+				let row = self.sink.node(NodeKind::Row(items), Span::new(start, self.pos));
+				match self.peek() {
+					(Tok::Char('}'), end) => {
+						self.sink.seg(Span::new(self.pos, end), id, Part::After(slot), "right brace");
+						self.pos = end;
+					}
+					_ => self.sink.diag(DiagnosticCode::UnclosedDelimiter, open, "this left brace is not closed"),
+				}
+				row
+			}
+			Tok::End | Tok::Char('}' | '^' | '_') => self.sink.empty_row(self.pos),
+			_ if close_delimiter(tok).is_some() => self.sink.empty_row(self.pos),
+			_ => {
+				let start = self.pos;
+				let items = match self.atom(id, stop, depth + 1, true) {
+					Piece::One(node) => vec![node],
+					Piece::Many(items, _) => items,
+					Piece::Nothing => Vec::new(),
+				};
+				self.sink.node(NodeKind::Row(items), Span::new(start, self.pos))
+			}
+		}
+	}
+
+	/// One atom: a leaf, a group, or a command with its arguments. With
+	/// `single`, exactly one token is taken, as TeX does for an argument
+	/// without braces: one digit, not a whole numeral, and a delimiter on
+	/// its own.
+	fn atom(&mut self, owner: NodeId, stop: Stop, depth: usize, single: bool) -> Piece {
+		loop {
+			let (tok, end) = self.peek();
+			let span = Span::new(self.pos, end);
+			if let Some(open) = open_delimiter(tok) {
+				if single || depth >= self.sink.max_depth() {
+					let node = self.leaf(NodeKind::Operator(open.to_string()), span, "left delimiter");
+					if !single {
+						self.sink.diag(
+							DiagnosticCode::NestingTooDeep,
+							span,
+							"groups are nested too deeply; this delimiter was left unpaired",
+						);
+					}
+					return Piece::One(node);
+				}
+				return Piece::One(self.group(open, span, stop, depth));
+			}
+			if close_delimiter(tok).is_some() {
+				return Piece::Nothing;
+			}
+			match tok {
+				Tok::End => return Piece::Nothing,
+				Tok::Space => self.skip_space(owner),
+				Tok::Char(c) => match c {
+					'0'..='9' => return Piece::One(self.number(single)),
+					'.' if !single && self.text[end..].starts_with(|d: char| d.is_ascii_digit()) => {
+						return Piece::One(self.number(false));
+					}
+					'a'..='z' | 'A'..='Z' => {
+						return Piece::One(self.leaf(NodeKind::Identifier(c.to_string()), span, "letter"));
+					}
+					'{' => return self.brace_group(owner, depth),
+					'}' | '^' | '_' => return Piece::Nothing,
+					'+' | '-' | '=' | '<' | '>' | '/' | '!' | ',' | ';' | ':' | '*' | '|' | '.' => {
+						let op = canonical_operator(&self.text[span.start..span.end]).to_string();
+						return Piece::One(self.leaf(NodeKind::Operator(op), span, "operator"));
+					}
+					'$' if self.is_outer_math_shift(span) => {
+						self.sink.seg(span, owner, Part::Extra, "math shift");
+						self.pos = end;
+					}
+					c if !c.is_ascii() => {
+						let written = &self.text[span.start..span.end];
+						let op = canonical_operator(written);
+						if operator_class(op) != OperatorClass::Other {
+							let op = op.to_string();
+							return Piece::One(self.leaf(NodeKind::Operator(op), span, "operator"));
+						}
+						if c.is_alphabetic() {
+							return Piece::One(self.leaf(NodeKind::Identifier(c.to_string()), span, "letter"));
+						}
+						let message = format!("the character {c:?} is not supported");
+						return Piece::One(self.unknown(span, DiagnosticCode::UnsupportedConstruct, message));
+					}
+					c => {
+						let message = format!("the character {c:?} is not supported here");
+						return Piece::One(self.unknown(span, DiagnosticCode::UnsupportedConstruct, message));
+					}
+				},
+				Tok::Command(name) => match command(name) {
+					Some(CommandKind::Identifier(c)) => {
+						return Piece::One(self.leaf(NodeKind::Identifier(c.to_string()), span, "letter command"));
+					}
+					Some(CommandKind::Operator(c)) => {
+						return Piece::One(self.leaf(NodeKind::Operator(c.to_string()), span, "operator command"));
+					}
+					Some(CommandKind::Fraction) => return Piece::One(self.fraction(span, stop, depth)),
+					Some(CommandKind::Root) => return Piece::One(self.root(span, stop, depth)),
+					Some(CommandKind::Sizing) => {
+						// `\left` and `\right` only size the delimiter that
+						// follows. `\left.` is a delimiter that prints
+						// nothing.
+						self.sink.seg(span, owner, Part::Extra, "sizing command");
+						self.pos = end;
+						self.skip_space(owner);
+						if let (Tok::Char('.'), end) = self.peek() {
+							self.sink.seg(Span::new(self.pos, end), owner, Part::Extra, "null delimiter");
+							self.pos = end;
+						}
+					}
+					Some(CommandKind::Spacing) => {
+						self.sink.seg(span, owner, Part::Extra, "spacing command");
+						self.pos = end;
+					}
+					// Delimiters were dealt with above.
+					Some(CommandKind::Open(_) | CommandKind::Close(_)) => return Piece::Nothing,
+					None => {
+						let at_end = end == self.text.len();
+						let (code, message) = if name.is_empty() {
+							(DiagnosticCode::PartialToken, "a backslash with no command name after it yet".to_string())
+						} else if at_end && is_command_prefix(name) {
+							(
+								DiagnosticCode::PartialToken,
+								format!("\\{name} is not a command, but it is the beginning of one"),
+							)
+						} else {
+							(DiagnosticCode::UnknownName, format!("the command \\{name} is not supported"))
+						};
+						return Piece::One(self.unknown(span, code, message));
+					}
+				},
+			}
+		}
+	}
+
+	/// A `$` or `$$` around the whole input is accepted and ignored.
+	fn is_outer_math_shift(&self, span: Span) -> bool {
+		let blank = |s: &str| s.chars().all(|c| c == '$' || c.is_whitespace());
+		blank(&self.text[..span.start]) || blank(&self.text[span.end..])
+	}
+
+	fn number(&mut self, single: bool) -> Node {
+		let bytes = self.text.as_bytes();
+		let start = self.pos;
+		let mut end = start;
+		if single {
+			end += 1;
+		} else {
+			let mut point = false;
+			while end < bytes.len() {
+				match bytes[end] {
+					b'0'..=b'9' => end += 1,
+					// A point is part of the numeral if a digit follows it
+					// or comes before it (`3.` is written as such).
+					b'.' if !point && (end > start || bytes.get(end + 1).is_some_and(u8::is_ascii_digit)) => {
+						point = true;
+						end += 1;
+					}
+					_ => break,
+				}
+			}
+		}
+		let span = Span::new(start, end);
+		let node = self.sink.node(NodeKind::Number(self.text[start..end].to_string()), span);
+		for (i, offset) in (start..end).enumerate() {
+			let label = if bytes[offset] == b'.' { "decimal point" } else { "digit" };
+			self.sink.seg(Span::new(offset, offset + 1), node.id, Part::Char(i as u32), label);
+		}
+		self.pos = end;
+		node
+	}
+
+	/// `{...}`: invisible grouping. Its items join the row they are in,
+	/// unless a script follows, in which case they are its base.
+	fn brace_group(&mut self, owner: NodeId, depth: usize) -> Piece {
+		let (_, end) = self.peek();
+		let open = Span::new(self.pos, end);
+		if depth >= self.sink.max_depth() {
+			let span = Span::new(self.pos, self.matching_brace(self.pos));
+			return Piece::One(self.unknown(
+				span,
+				DiagnosticCode::NestingTooDeep,
+				"this is nested too deeply to be read".to_string(),
+			));
+		}
+		self.sink.seg(open, owner, Part::Extra, "left brace");
+		self.pos = end;
+		let items = self.row(owner, Stop::BRACE, depth + 1);
+		match self.peek() {
+			(Tok::Char('}'), end) => {
+				self.sink.seg(Span::new(self.pos, end), owner, Part::Extra, "right brace");
+				self.pos = end;
+			}
+			_ => self.sink.diag(DiagnosticCode::UnclosedDelimiter, open, "this left brace is not closed"),
+		}
+		Piece::Many(items, Span::new(open.start, self.pos))
+	}
+
+	/// The offset just past the `}` that matches the `{` at `start`, or the
+	/// end of the input.
+	fn matching_brace(&self, start: usize) -> usize {
+		let mut open = 0usize;
+		let mut chars = self.text[start..].char_indices();
+		while let Some((i, c)) = chars.next() {
+			match c {
+				'\\' => {
+					chars.next();
+				}
+				'{' => open += 1,
+				'}' => {
+					open = open.saturating_sub(1);
+					if open == 0 {
+						return start + i + 1;
+					}
+				}
+				_ => {}
+			}
+		}
+		self.text.len()
+	}
+
+	/// A left delimiter, what it encloses, and the right delimiter if there
+	/// is one.
+	fn group(&mut self, open: &'static str, open_span: Span, stop: Stop, depth: usize) -> Node {
+		let id = self.sink.fresh();
+		self.sink.seg(open_span, id, Part::Open, "left delimiter");
+		self.pos = open_span.end;
+		let start = self.pos;
+		let items = self.row(id, Stop { close: true, ..stop }, depth + 1);
+		let body = self.sink.node(NodeKind::Row(items), Span::new(start, self.pos));
+		let (tok, end) = self.peek();
+		let close = close_delimiter(tok).map(|close| {
+			self.sink.seg(Span::new(self.pos, end), id, Part::Close, "right delimiter");
+			self.pos = end;
+			close.to_string()
+		});
+		let kind = NodeKind::Group { open: open.to_string(), body: Box::new(body), close };
+		self.sink.node_with(id, kind, Span::new(open_span.start, self.pos))
+	}
+
+	/// One argument of a command: a brace group or a single token. `None`
+	/// if nothing is there. The flag is false if a brace was left open.
+	fn argument(&mut self, id: NodeId, open: Part, close: Part, stop: Stop, depth: usize) -> Option<(Node, bool)> {
+		self.skip_space(id);
+		let (tok, end) = self.peek();
+		match tok {
+			Tok::Char('{') => {
+				self.sink.seg(Span::new(self.pos, end), id, open, "left brace");
+				self.pos = end;
+				let start = self.pos;
+				let items = self.row(id, Stop::BRACE, depth + 1);
+				let row = self.sink.node(NodeKind::Row(items), Span::new(start, self.pos));
+				let closed = match self.peek() {
+					(Tok::Char('}'), end) => {
+						self.sink.seg(Span::new(self.pos, end), id, close, "right brace");
+						self.pos = end;
+						true
+					}
+					_ => false,
+				};
+				Some((row, closed))
+			}
+			Tok::End | Tok::Char('}' | '^' | '_') => None,
+			_ if close_delimiter(tok).is_some() => None,
+			_ => {
+				let start = self.pos;
+				let items = match self.atom(id, stop, depth + 1, true) {
+					Piece::One(node) => vec![node],
+					Piece::Many(items, _) => items,
+					Piece::Nothing => return None,
+				};
+				Some((self.sink.node(NodeKind::Row(items), Span::new(start, self.pos)), true))
+			}
+		}
+	}
+
+	fn fraction(&mut self, command: Span, stop: Stop, depth: usize) -> Node {
+		if depth >= self.sink.max_depth() {
+			return self.unknown(
+				command,
+				DiagnosticCode::NestingTooDeep,
+				"this is nested too deeply to be read".to_string(),
+			);
+		}
+		let id = self.sink.fresh();
+		self.sink.seg(command, id, Part::Open, "fraction command");
+		self.pos = command.end;
+		let first = self.argument(id, Part::Before(Slot::Numerator), Part::After(Slot::Numerator), stop, depth);
+		let (numerator, denominator, closed) = match first {
+			None => (self.sink.empty_row(self.pos), None, false),
+			Some((numerator, false)) => (numerator, None, false),
+			Some((numerator, true)) => {
+				match self.argument(id, Part::Before(Slot::Denominator), Part::Close, stop, depth) {
+					None => (numerator, None, false),
+					Some((denominator, closed)) => (numerator, Some(denominator), closed),
+				}
+			}
+		};
+		let kind =
+			NodeKind::Fraction { numerator: Box::new(numerator), denominator: denominator.map(Box::new), closed };
+		self.sink.node_with(id, kind, Span::new(command.start, self.pos))
+	}
+
+	fn root(&mut self, command: Span, stop: Stop, depth: usize) -> Node {
+		if depth >= self.sink.max_depth() {
+			return self.unknown(
+				command,
+				DiagnosticCode::NestingTooDeep,
+				"this is nested too deeply to be read".to_string(),
+			);
+		}
+		let id = self.sink.fresh();
+		self.sink.seg(command, id, Part::Open, "root command");
+		self.pos = command.end;
+		self.skip_space(id);
+		let mut index = None;
+		let mut index_closed = true;
+		if let (Tok::Char('['), end) = self.peek() {
+			self.sink.seg(Span::new(self.pos, end), id, Part::Before(Slot::Index), "left bracket");
+			self.pos = end;
+			let start = self.pos;
+			let items = self.row(id, Stop { brace: stop.brace, close: false, bracket: true }, depth + 1);
+			index = Some(self.sink.node(NodeKind::Row(items), Span::new(start, self.pos)));
+			match self.peek() {
+				(Tok::Char(']'), end) => {
+					self.sink.seg(Span::new(self.pos, end), id, Part::After(Slot::Index), "right bracket");
+					self.pos = end;
+				}
+				_ => index_closed = false,
+			}
+		}
+		let argument =
+			if index_closed { self.argument(id, Part::Before(Slot::Radicand), Part::Close, stop, depth) } else { None };
+		let (radicand, closed) = match argument {
+			Some(found) => found,
+			None => (self.sink.empty_row(self.pos), false),
+		};
+		let kind = NodeKind::Radical { index: index.map(Box::new), radicand: Box::new(radicand), closed };
+		self.sink.node_with(id, kind, Span::new(command.start, self.pos))
+	}
+}

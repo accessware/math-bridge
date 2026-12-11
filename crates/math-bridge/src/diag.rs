@@ -1,0 +1,223 @@
+//! Diagnostics: what a parser or renderer wants the caller to know.
+//!
+//! Nothing in this crate fails on bad input. Parsing always yields a tree and
+//! rendering always yields text; a [`Diagnostic`] is how either one reports
+//! that the result is partial, uncertain, or lossy.
+//!
+//! Each diagnostic belongs to exactly one [`DiagnosticClass`], and the class
+//! is the part an interactive caller acts on:
+//!
+//! * [`Incomplete`](DiagnosticClass::Incomplete): more typing can fix it. Do
+//!   not treat it as an error while the user is still entering the expression.
+//! * [`Ambiguous`](DiagnosticClass::Ambiguous): there was more than one
+//!   reading and one was chosen. The alternatives are listed.
+//! * [`Unsupported`](DiagnosticClass::Unsupported): the input may well be
+//!   valid, but this crate does not handle it. The translation is missing
+//!   something.
+//! * [`Malformed`](DiagnosticClass::Malformed): the input breaks a rule of its
+//!   notation in a way that more typing at the end cannot repair.
+
+use std::fmt;
+
+use crate::{text::Span, tree::NodeId};
+
+/// The four kinds of problem. See the [module docs](self).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DiagnosticClass {
+	/// Something is missing that further input could supply.
+	Incomplete,
+	/// More than one reading was possible.
+	Ambiguous,
+	/// Recognised or plausible notation that this crate does not handle.
+	Unsupported,
+	/// The input breaks a rule of its notation.
+	Malformed,
+}
+
+impl DiagnosticClass {
+	/// A lower-case name: `incomplete`, `ambiguous`, `unsupported`, `malformed`.
+	pub fn name(self) -> &'static str {
+		match self {
+			DiagnosticClass::Incomplete => "incomplete",
+			DiagnosticClass::Ambiguous => "ambiguous",
+			DiagnosticClass::Unsupported => "unsupported",
+			DiagnosticClass::Malformed => "malformed",
+		}
+	}
+}
+
+/// What exactly was found. Every code belongs to one [`DiagnosticClass`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
+pub enum DiagnosticCode {
+	// Incomplete
+	/// A grouping delimiter was opened and not closed.
+	UnclosedGroup,
+	/// A fraction was started and not finished.
+	UnclosedFraction,
+	/// A radical was started and not terminated.
+	UnclosedRadical,
+	/// A LaTeX `{` or a MathML element was opened and not closed.
+	UnclosedDelimiter,
+	/// An operator or relation has nothing on a side where it needs something.
+	MissingOperand,
+	/// A fraction has an empty numerator.
+	MissingNumerator,
+	/// A fraction has no denominator, or an empty one.
+	MissingDenominator,
+	/// A radical has nothing under it.
+	MissingRadicand,
+	/// A radical index was announced but is empty.
+	MissingIndex,
+	/// A subscript or superscript was announced but is empty.
+	MissingScript,
+	/// A subscript or superscript has nothing to attach to.
+	MissingBase,
+	/// The input ends in the middle of a symbol, command, tag, or indicator.
+	PartialToken,
+
+	// Ambiguous
+	/// The same characters have more than one reading here.
+	AmbiguousSymbol,
+
+	// Unsupported
+	/// A construct this crate recognises but does not implement.
+	UnsupportedConstruct,
+	/// A name this crate has no meaning for, such as an unknown LaTeX command.
+	UnknownName,
+	/// A node cannot be written in the target notation by this crate.
+	NotRepresentable,
+	/// A space that carries meaning the tree cannot hold.
+	SignificantSpace,
+
+	// Malformed
+	/// A closing delimiter or terminator with nothing open to close.
+	UnmatchedClose,
+	/// A token that cannot appear where it is.
+	UnexpectedToken,
+	/// A character that is not part of the notation at all.
+	InvalidCharacter,
+	/// Two superscripts, or two subscripts, on the same base.
+	DoubleScript,
+	/// An indicator the notation requires here is absent.
+	MissingIndicator,
+	/// An indicator that is redundant, misplaced, or at the wrong level.
+	MisplacedIndicator,
+	/// The markup itself is broken (XML syntax, mismatched tags).
+	Syntax,
+	/// A construct has the wrong number of parts.
+	WrongArity,
+	/// Structures are nested more deeply than the configured limit.
+	NestingTooDeep,
+	/// The input is longer than the configured limit.
+	InputTooLong,
+}
+
+impl DiagnosticCode {
+	/// The class this code belongs to.
+	pub fn class(self) -> DiagnosticClass {
+		use DiagnosticCode::*;
+		match self {
+			UnclosedGroup | UnclosedFraction | UnclosedRadical | UnclosedDelimiter | MissingOperand
+			| MissingNumerator | MissingDenominator | MissingRadicand | MissingIndex | MissingScript | MissingBase
+			| PartialToken => DiagnosticClass::Incomplete,
+			AmbiguousSymbol => DiagnosticClass::Ambiguous,
+			UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace => DiagnosticClass::Unsupported,
+			UnmatchedClose | UnexpectedToken | InvalidCharacter | DoubleScript | MissingIndicator
+			| MisplacedIndicator | Syntax | WrongArity | NestingTooDeep | InputTooLong => DiagnosticClass::Malformed,
+		}
+	}
+}
+
+/// One finding from a parser or a renderer.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Diagnostic {
+	/// What was found.
+	pub code: DiagnosticCode,
+	/// A sentence for people. The wording is not stable; match on `code`.
+	pub message: String,
+	/// Where in the **source** text, if known. Parsers always set this. For a
+	/// renderer's finding it is the source span of the node concerned, which
+	/// only exists if the tree came from parsing.
+	pub span: Option<Span>,
+	/// The tree node concerned, if any.
+	pub node: Option<NodeId>,
+	/// For [`DiagnosticClass::Ambiguous`]: the readings that were not chosen.
+	pub alternatives: Vec<String>,
+}
+
+impl Diagnostic {
+	/// A diagnostic at `span` with no node and no alternatives.
+	pub fn new(code: DiagnosticCode, span: Span, message: impl Into<String>) -> Self {
+		Diagnostic { code, message: message.into(), span: Some(span), node: None, alternatives: Vec::new() }
+	}
+
+	/// A diagnostic about a tree node whose source position is not known yet.
+	pub fn for_node(code: DiagnosticCode, node: NodeId, message: impl Into<String>) -> Self {
+		Diagnostic { code, message: message.into(), span: None, node: Some(node), alternatives: Vec::new() }
+	}
+
+	/// Attaches the node concerned.
+	pub fn with_node(mut self, node: NodeId) -> Self {
+		self.node = Some(node);
+		self
+	}
+
+	/// Attaches the readings that were not chosen.
+	pub fn with_alternatives(mut self, alternatives: &[&str]) -> Self {
+		self.alternatives = alternatives.iter().map(|s| s.to_string()).collect();
+		self
+	}
+
+	/// The class of this diagnostic.
+	pub fn class(&self) -> DiagnosticClass {
+		self.code.class()
+	}
+}
+
+impl fmt::Display for Diagnostic {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		write!(f, "{}", self.class().name())?;
+		if let Some(span) = self.span {
+			write!(f, " at {span}")?;
+		}
+		write!(f, ": {}", self.message)?;
+		if !self.alternatives.is_empty() {
+			write!(f, " (other readings: {})", self.alternatives.join("; "))?;
+		}
+		Ok(())
+	}
+}
+
+/// How many diagnostics one parse or render keeps. Hostile input could
+/// otherwise produce one per byte; past this the list just stops growing.
+pub(crate) const MAX_DIAGNOSTICS: usize = 256;
+
+/// Appends `d` unless the list is full.
+pub(crate) fn push_capped(list: &mut Vec<Diagnostic>, d: Diagnostic) {
+	if list.len() < MAX_DIAGNOSTICS {
+		list.push(d);
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn display_mentions_class_span_and_alternatives() {
+		let d = Diagnostic::new(DiagnosticCode::AmbiguousSymbol, Span::new(2, 4), "read as equals")
+			.with_alternatives(&["Greek kappa"]);
+		assert_eq!(d.class(), DiagnosticClass::Ambiguous);
+		assert_eq!(d.to_string(), "ambiguous at 2..4: read as equals (other readings: Greek kappa)");
+	}
+
+	#[test]
+	fn cap_holds() {
+		let mut v = Vec::new();
+		for _ in 0..(MAX_DIAGNOSTICS + 10) {
+			push_capped(&mut v, Diagnostic::new(DiagnosticCode::InvalidCharacter, Span::empty(0), "x"));
+		}
+		assert_eq!(v.len(), MAX_DIAGNOSTICS);
+	}
+}

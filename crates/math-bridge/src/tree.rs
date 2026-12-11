@@ -1,0 +1,646 @@
+//! The shared notation tree.
+//!
+//! Every parser produces this tree and every renderer consumes it. It models
+//! mathematical **notation**: what is written and how it is laid out, not what
+//! it means. `1/2` written with a slash and `½` written as a stacked fraction
+//! are different trees; `a+b*c` is a flat row of five items because nothing on
+//! the page groups `b*c`; an explicit pair of parentheses is a node.
+//!
+//! The tree is also where incompleteness lives. A fraction whose line has not
+//! been typed yet has no denominator (`None`), a group that was never closed
+//! has no closing delimiter, and input no parser understood is kept verbatim
+//! in an [`NodeKind::Unknown`] node. Nothing is invented to fill a gap.
+//!
+//! # Shape
+//!
+//! * The root is always a [`NodeKind::Row`].
+//! * Every child slot that can hold a sequence (numerator, denominator,
+//!   radicand, index, group body, subscript, superscript) holds a `Row`, even
+//!   when it has one item or none.
+//! * A `Row` never directly contains another `Row`. Invisible grouping
+//!   (`{...}` in LaTeX, `<mrow>` in MathML) is flattened, because it has no
+//!   printed form.
+//! * The base of a [`NodeKind::Scripts`] is the single item the scripts
+//!   attach to. It is a `Row` only when that row is empty (nothing to attach
+//!   to) or has several items (an invisible group such as `{ab}^2`).
+//!
+//! [`Node::check_invariants`] verifies these rules.
+//!
+//! # Identity and equality
+//!
+//! Each node carries a [`NodeId`] that is unique within its tree. Ids connect
+//! a node to the source text it was parsed from and to the text a renderer
+//! produced for it; they say nothing about structure. Two trees are compared
+//! with [`Node::same_structure`], which ignores ids, or by comparing their
+//! [`Display`](std::fmt::Display) output.
+
+use std::fmt;
+
+use crate::Notation;
+
+/// Identifies a node within one tree.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct NodeId(pub u32);
+
+/// Hands out fresh [`NodeId`]s for one tree.
+#[derive(Debug, Default, Clone)]
+pub struct NodeIds {
+	next: u32,
+}
+
+impl NodeIds {
+	/// A generator starting at id 0.
+	pub fn new() -> Self {
+		Self::default()
+	}
+
+	/// The next unused id.
+	pub fn fresh(&mut self) -> NodeId {
+		let id = NodeId(self.next);
+		self.next += 1;
+		id
+	}
+
+	/// How many ids have been handed out.
+	pub fn count(&self) -> usize {
+		self.next as usize
+	}
+}
+
+/// One node of the notation tree. See the [module docs](self).
+#[derive(Clone, Debug)]
+pub struct Node {
+	/// Identity within the tree.
+	pub id: NodeId,
+	/// What the node is.
+	pub kind: NodeKind,
+}
+
+/// The kinds of notation the tree can express.
+#[derive(Clone, Debug)]
+pub enum NodeKind {
+	/// A horizontal sequence of items, in reading order.
+	Row(Vec<Node>),
+	/// A numeral, as written: digits with at most one decimal point, which
+	/// may be first (`.5`) or last (`3.`). Other spellings that MathML allows
+	/// in `<mn>` are kept verbatim and reported by renderers that cannot
+	/// express them.
+	Number(String),
+	/// A letter used as a symbol: one Unicode letter such as `x`, `A`, or `α`.
+	/// Multi-letter names from MathML (`<mi>sin</mi>`) are kept verbatim.
+	Identifier(String),
+	/// An operator, relation, or stray delimiter, as its Unicode character
+	/// (`+`, `−` U+2212, `×`, `≤`, ...). See [`crate::symbols`].
+	Operator(String),
+	/// Explicit grouping with printed delimiters.
+	Group {
+		/// The opening delimiter: `(`, `[`, or `{`.
+		open: String,
+		/// What the delimiters enclose. Always a `Row`.
+		body: Box<Node>,
+		/// The closing delimiter, or `None` if the group was never closed.
+		close: Option<String>,
+	},
+	/// A fraction with a horizontal line.
+	Fraction {
+		/// Above the line. Always a `Row`.
+		numerator: Box<Node>,
+		/// Below the line. `None` if the input ended before the fraction line
+		/// (or its equivalent) was written. Always a `Row` when present.
+		denominator: Option<Box<Node>>,
+		/// False if the input ended inside the fraction.
+		closed: bool,
+	},
+	/// A radical with a vinculum.
+	Radical {
+		/// The index (the `3` of a cube root), if one is written. Always a
+		/// `Row` when present.
+		index: Option<Box<Node>>,
+		/// Under the vinculum. Always a `Row`.
+		radicand: Box<Node>,
+		/// False if the input ended inside the radical.
+		closed: bool,
+	},
+	/// A base carrying a subscript, a superscript, or both at once (one
+	/// directly above the other). Scripts that are *not* simultaneous, as in
+	/// `{x^2}_1`, are two nested `Scripts` nodes.
+	Scripts {
+		/// What the scripts attach to.
+		base: Box<Node>,
+		/// The subscript. Always a `Row` when present.
+		sub: Option<Box<Node>>,
+		/// The superscript. Always a `Row` when present.
+		sup: Option<Box<Node>>,
+	},
+	/// Input that was not understood, kept exactly as written.
+	Unknown {
+		/// The notation the text is in.
+		notation: Notation,
+		/// The text.
+		text: String,
+	},
+}
+
+/// Names a child position of a node.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Slot {
+	/// The body of a [`NodeKind::Group`].
+	Body,
+	/// The numerator of a [`NodeKind::Fraction`].
+	Numerator,
+	/// The denominator of a [`NodeKind::Fraction`].
+	Denominator,
+	/// The index of a [`NodeKind::Radical`].
+	Index,
+	/// The radicand of a [`NodeKind::Radical`].
+	Radicand,
+	/// The base of a [`NodeKind::Scripts`].
+	Base,
+	/// The subscript of a [`NodeKind::Scripts`].
+	Subscript,
+	/// The superscript of a [`NodeKind::Scripts`].
+	Superscript,
+}
+
+impl Node {
+	/// A node with the given id and kind.
+	pub fn new(id: NodeId, kind: NodeKind) -> Self {
+		Node { id, kind }
+	}
+
+	/// The items of a row, or `None` if this is not a row.
+	pub fn row_items(&self) -> Option<&[Node]> {
+		match &self.kind {
+			NodeKind::Row(items) => Some(items),
+			_ => None,
+		}
+	}
+
+	/// True if this is a row with no items.
+	pub fn is_empty_row(&self) -> bool {
+		matches!(&self.kind, NodeKind::Row(items) if items.is_empty())
+	}
+
+	/// The direct children, each with the slot it occupies. Row items come
+	/// back with `None`. The order is the canonical one used throughout the
+	/// crate: index before radicand, base before subscript before superscript.
+	pub fn children(&self) -> Vec<(Option<Slot>, &Node)> {
+		match &self.kind {
+			NodeKind::Row(items) => items.iter().map(|n| (None, n)).collect(),
+			NodeKind::Number(_) | NodeKind::Identifier(_) | NodeKind::Operator(_) | NodeKind::Unknown { .. } => {
+				Vec::new()
+			}
+			NodeKind::Group { body, .. } => vec![(Some(Slot::Body), body.as_ref())],
+			NodeKind::Fraction { numerator, denominator, .. } => {
+				let mut v = vec![(Some(Slot::Numerator), numerator.as_ref())];
+				if let Some(d) = denominator {
+					v.push((Some(Slot::Denominator), d.as_ref()));
+				}
+				v
+			}
+			NodeKind::Radical { index, radicand, .. } => {
+				let mut v = Vec::new();
+				if let Some(i) = index {
+					v.push((Some(Slot::Index), i.as_ref()));
+				}
+				v.push((Some(Slot::Radicand), radicand.as_ref()));
+				v
+			}
+			NodeKind::Scripts { base, sub, sup } => {
+				let mut v = vec![(Some(Slot::Base), base.as_ref())];
+				if let Some(s) = sub {
+					v.push((Some(Slot::Subscript), s.as_ref()));
+				}
+				if let Some(s) = sup {
+					v.push((Some(Slot::Superscript), s.as_ref()));
+				}
+				v
+			}
+		}
+	}
+
+	/// Calls `f` on this node and then on every descendant, parents first.
+	pub fn walk<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
+		f(self);
+		for (_, child) in self.children() {
+			child.walk(f);
+		}
+	}
+
+	/// The number of nodes in this subtree, including this one.
+	pub fn node_count(&self) -> usize {
+		let mut n = 0;
+		self.walk(&mut |_| n += 1);
+		n
+	}
+
+	/// How many levels of nodes this subtree has. A leaf has depth 1.
+	pub fn depth(&self) -> usize {
+		1 + self.children().iter().map(|(_, c)| c.depth()).max().unwrap_or(0)
+	}
+
+	/// True if the two subtrees denote the same notation: same kinds, same
+	/// text, same completeness, in the same arrangement. Node ids are ignored.
+	pub fn same_structure(&self, other: &Node) -> bool {
+		fn opt(a: &Option<Box<Node>>, b: &Option<Box<Node>>) -> bool {
+			match (a, b) {
+				(None, None) => true,
+				(Some(a), Some(b)) => a.same_structure(b),
+				_ => false,
+			}
+		}
+		match (&self.kind, &other.kind) {
+			(NodeKind::Row(a), NodeKind::Row(b)) => {
+				a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.same_structure(b))
+			}
+			(NodeKind::Number(a), NodeKind::Number(b)) => a == b,
+			(NodeKind::Identifier(a), NodeKind::Identifier(b)) => a == b,
+			(NodeKind::Operator(a), NodeKind::Operator(b)) => a == b,
+			(NodeKind::Group { open: ao, body: ab, close: ac }, NodeKind::Group { open: bo, body: bb, close: bc }) => {
+				ao == bo && ac == bc && ab.same_structure(bb)
+			}
+			(
+				NodeKind::Fraction { numerator: an, denominator: ad, closed: ac },
+				NodeKind::Fraction { numerator: bn, denominator: bd, closed: bc },
+			) => ac == bc && an.same_structure(bn) && opt(ad, bd),
+			(
+				NodeKind::Radical { index: ai, radicand: ar, closed: ac },
+				NodeKind::Radical { index: bi, radicand: br, closed: bc },
+			) => ac == bc && opt(ai, bi) && ar.same_structure(br),
+			(
+				NodeKind::Scripts { base: ab, sub: asub, sup: asup },
+				NodeKind::Scripts { base: bb, sub: bsub, sup: bsup },
+			) => ab.same_structure(bb) && opt(asub, bsub) && opt(asup, bsup),
+			(NodeKind::Unknown { notation: an, text: at }, NodeKind::Unknown { notation: bn, text: bt }) => {
+				an == bn && at == bt
+			}
+			_ => false,
+		}
+	}
+
+	/// Checks the shape rules listed in the [module docs](self) and that ids
+	/// are unique. Returns a description of the first violation.
+	pub fn check_invariants(&self) -> Result<(), String> {
+		fn slot_is_row(what: &str, n: &Node) -> Result<(), String> {
+			if n.row_items().is_none() {
+				return Err(format!("{what} of node {} is not a Row", n.id.0));
+			}
+			Ok(())
+		}
+		fn check(n: &Node, seen: &mut std::collections::HashSet<NodeId>) -> Result<(), String> {
+			if !seen.insert(n.id) {
+				return Err(format!("node id {} is used twice", n.id.0));
+			}
+			match &n.kind {
+				NodeKind::Row(items) => {
+					if items.iter().any(|i| i.row_items().is_some()) {
+						return Err(format!("Row {} directly contains a Row", n.id.0));
+					}
+				}
+				NodeKind::Group { body, .. } => slot_is_row("body", body)?,
+				NodeKind::Fraction { numerator, denominator, closed } => {
+					slot_is_row("numerator", numerator)?;
+					if let Some(d) = denominator {
+						slot_is_row("denominator", d)?;
+					} else if *closed {
+						return Err(format!("Fraction {} is closed but has no denominator", n.id.0));
+					}
+				}
+				NodeKind::Radical { index, radicand, .. } => {
+					if let Some(i) = index {
+						slot_is_row("index", i)?;
+					}
+					slot_is_row("radicand", radicand)?;
+				}
+				NodeKind::Scripts { base, sub, sup } => {
+					if let Some(items) = base.row_items()
+						&& items.len() == 1
+					{
+						return Err(format!("base of Scripts {} is a one-item Row", n.id.0));
+					}
+					if sub.is_none() && sup.is_none() {
+						return Err(format!("Scripts {} has neither script", n.id.0));
+					}
+					for s in [sub, sup].into_iter().flatten() {
+						slot_is_row("script", s)?;
+					}
+				}
+				NodeKind::Number(_) | NodeKind::Identifier(_) | NodeKind::Operator(_) | NodeKind::Unknown { .. } => {}
+			}
+			for (_, c) in n.children() {
+				check(c, seen)?;
+			}
+			Ok(())
+		}
+		if self.row_items().is_none() {
+			return Err("the root is not a Row".to_string());
+		}
+		check(self, &mut std::collections::HashSet::new())
+	}
+
+	/// A multi-line, indented rendering of the tree for people to read.
+	pub fn pretty(&self) -> String {
+		fn go(n: &Node, slot: Option<Slot>, depth: usize, out: &mut String) {
+			for _ in 0..depth {
+				out.push_str("  ");
+			}
+			if let Some(slot) = slot {
+				out.push_str(&format!("{}: ", slot.name()));
+			}
+			let head = match &n.kind {
+				NodeKind::Row(items) if items.is_empty() => "row (empty)".to_string(),
+				NodeKind::Row(_) => "row".to_string(),
+				NodeKind::Number(t) => format!("number {t:?}"),
+				NodeKind::Identifier(t) => format!("identifier {t:?}"),
+				NodeKind::Operator(t) => format!("operator {t:?}"),
+				NodeKind::Group { open, close, .. } => match close {
+					Some(c) => format!("group {open:?} {c:?}"),
+					None => format!("group {open:?} (unclosed)"),
+				},
+				NodeKind::Fraction { denominator, closed, .. } => {
+					let mut s = "fraction".to_string();
+					if denominator.is_none() {
+						s.push_str(" (no denominator yet)");
+					}
+					if !closed {
+						s.push_str(" (unclosed)");
+					}
+					s
+				}
+				NodeKind::Radical { closed, .. } => {
+					if *closed {
+						"radical".to_string()
+					} else {
+						"radical (unclosed)".to_string()
+					}
+				}
+				NodeKind::Scripts { .. } => "scripts".to_string(),
+				NodeKind::Unknown { notation, text } => format!("unknown {} {text:?}", notation.name()),
+			};
+			out.push_str(&head);
+			out.push_str(&format!("  #{}\n", n.id.0));
+			for (slot, c) in n.children() {
+				go(c, slot, depth + 1, out);
+			}
+		}
+		let mut out = String::new();
+		go(self, None, 0, &mut out);
+		out
+	}
+}
+
+impl Slot {
+	/// The slot's name in lower case, for example `"numerator"`.
+	pub fn name(self) -> &'static str {
+		match self {
+			Slot::Body => "body",
+			Slot::Numerator => "numerator",
+			Slot::Denominator => "denominator",
+			Slot::Index => "index",
+			Slot::Radicand => "radicand",
+			Slot::Base => "base",
+			Slot::Subscript => "subscript",
+			Slot::Superscript => "superscript",
+		}
+	}
+}
+
+/// A compact, single-line S-expression. It contains everything
+/// [`Node::same_structure`] compares and nothing else, so two trees print the
+/// same text exactly when they have the same structure.
+///
+/// ```text
+/// (row (num "1") (op "+") (frac (row (id "x")) (row (num "2"))))
+/// ```
+impl fmt::Display for Node {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match &self.kind {
+			NodeKind::Row(items) => {
+				f.write_str("(row")?;
+				for i in items {
+					write!(f, " {i}")?;
+				}
+				f.write_str(")")
+			}
+			NodeKind::Number(t) => write!(f, "(num {t:?})"),
+			NodeKind::Identifier(t) => write!(f, "(id {t:?})"),
+			NodeKind::Operator(t) => write!(f, "(op {t:?})"),
+			NodeKind::Group { open, body, close } => {
+				write!(f, "(group {open:?} {body} ")?;
+				match close {
+					Some(c) => write!(f, "{c:?})"),
+					None => f.write_str("unclosed)"),
+				}
+			}
+			NodeKind::Fraction { numerator, denominator, closed } => {
+				write!(f, "(frac {numerator} ")?;
+				match denominator {
+					Some(d) => write!(f, "{d}")?,
+					None => f.write_str("none")?,
+				}
+				if !closed {
+					f.write_str(" unclosed")?;
+				}
+				f.write_str(")")
+			}
+			NodeKind::Radical { index, radicand, closed } => {
+				match index {
+					Some(i) => write!(f, "(root {i} {radicand}")?,
+					None => write!(f, "(sqrt {radicand}")?,
+				}
+				if !closed {
+					f.write_str(" unclosed")?;
+				}
+				f.write_str(")")
+			}
+			NodeKind::Scripts { base, sub, sup } => {
+				write!(f, "(scripts {base}")?;
+				if let Some(s) = sub {
+					write!(f, " (sub {s})")?;
+				}
+				if let Some(s) = sup {
+					write!(f, " (sup {s})")?;
+				}
+				f.write_str(")")
+			}
+			NodeKind::Unknown { notation, text } => write!(f, "(unknown {} {text:?})", notation.name()),
+		}
+	}
+}
+
+/// Builds trees by hand, for tests and for consumers that construct notation
+/// rather than parse it. Each method allocates a fresh id.
+///
+/// ```
+/// use math_bridge::tree::TreeBuilder;
+/// let mut b = TreeBuilder::new();
+/// let one = b.number("1");
+/// let two = b.number("2");
+/// let half = b.fraction(vec![one], vec![two]);
+/// let tree = b.row(vec![half]);
+/// assert_eq!(tree.to_string(), r#"(row (frac (row (num "1")) (row (num "2"))))"#);
+/// ```
+#[derive(Debug, Default)]
+pub struct TreeBuilder {
+	ids: NodeIds,
+}
+
+impl TreeBuilder {
+	/// A builder whose first node gets id 0.
+	pub fn new() -> Self {
+		Self::default()
+	}
+
+	fn node(&mut self, kind: NodeKind) -> Node {
+		Node { id: self.ids.fresh(), kind }
+	}
+
+	/// A row of `items`. Rows among the items are spliced in, so the result
+	/// never nests rows directly.
+	pub fn row(&mut self, items: Vec<Node>) -> Node {
+		let mut flat = Vec::with_capacity(items.len());
+		for item in items {
+			match item.kind {
+				NodeKind::Row(inner) => flat.extend(inner),
+				_ => flat.push(item),
+			}
+		}
+		self.node(NodeKind::Row(flat))
+	}
+
+	/// A numeral.
+	pub fn number(&mut self, text: &str) -> Node {
+		self.node(NodeKind::Number(text.to_string()))
+	}
+
+	/// An identifier.
+	pub fn identifier(&mut self, text: &str) -> Node {
+		self.node(NodeKind::Identifier(text.to_string()))
+	}
+
+	/// An operator.
+	pub fn operator(&mut self, text: &str) -> Node {
+		self.node(NodeKind::Operator(text.to_string()))
+	}
+
+	/// A closed group.
+	pub fn group(&mut self, open: &str, body: Vec<Node>, close: &str) -> Node {
+		let body = Box::new(self.row(body));
+		self.node(NodeKind::Group { open: open.to_string(), body, close: Some(close.to_string()) })
+	}
+
+	/// A complete fraction.
+	pub fn fraction(&mut self, numerator: Vec<Node>, denominator: Vec<Node>) -> Node {
+		let numerator = Box::new(self.row(numerator));
+		let denominator = Some(Box::new(self.row(denominator)));
+		self.node(NodeKind::Fraction { numerator, denominator, closed: true })
+	}
+
+	/// A complete square root.
+	pub fn sqrt(&mut self, radicand: Vec<Node>) -> Node {
+		let radicand = Box::new(self.row(radicand));
+		self.node(NodeKind::Radical { index: None, radicand, closed: true })
+	}
+
+	/// A complete radical with an index.
+	pub fn root(&mut self, index: Vec<Node>, radicand: Vec<Node>) -> Node {
+		let index = Some(Box::new(self.row(index)));
+		let radicand = Box::new(self.row(radicand));
+		self.node(NodeKind::Radical { index, radicand, closed: true })
+	}
+
+	/// `base` with a subscript, a superscript, or both. `base` is used as is
+	/// unless it is a one-item row, which is unwrapped.
+	///
+	/// # Panics
+	///
+	/// Panics if both scripts are `None`.
+	pub fn scripts(&mut self, base: Node, sub: Option<Vec<Node>>, sup: Option<Vec<Node>>) -> Node {
+		assert!(sub.is_some() || sup.is_some(), "a Scripts node needs at least one script");
+		let base = match base.kind {
+			NodeKind::Row(mut items) if items.len() == 1 => items.pop().expect("one item"),
+			kind => Node { id: base.id, kind },
+		};
+		let sub = sub.map(|s| Box::new(self.row(s)));
+		let sup = sup.map(|s| Box::new(self.row(s)));
+		self.node(NodeKind::Scripts { base: Box::new(base), sub, sup })
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn sample(b: &mut TreeBuilder) -> Node {
+		let x = b.identifier("x");
+		let two = b.number("2");
+		let x2 = b.scripts(x, None, Some(vec![two]));
+		let plus = b.operator("+");
+		let one = b.number("1");
+		let rad = b.sqrt(vec![x2, plus, one]);
+		b.row(vec![rad])
+	}
+
+	#[test]
+	fn display_is_structural() {
+		let mut b = TreeBuilder::new();
+		let t = sample(&mut b);
+		assert_eq!(t.to_string(), r#"(row (sqrt (row (scripts (id "x") (sup (row (num "2")))) (op "+") (num "1"))))"#);
+		t.check_invariants().unwrap();
+	}
+
+	#[test]
+	fn same_structure_ignores_ids() {
+		let mut b1 = TreeBuilder::new();
+		let t1 = sample(&mut b1);
+		let mut b2 = TreeBuilder::new();
+		let _burn = b2.number("9");
+		let t2 = sample(&mut b2);
+		assert_ne!(t1.id, t2.id);
+		assert!(t1.same_structure(&t2));
+		assert_eq!(t1.to_string(), t2.to_string());
+	}
+
+	#[test]
+	fn same_structure_sees_incompleteness() {
+		let mut b = TreeBuilder::new();
+		let one = b.number("1");
+		let two = b.number("2");
+		let closed = b.fraction(vec![one], vec![two]);
+		let mut open = closed.clone();
+		if let NodeKind::Fraction { closed, .. } = &mut open.kind {
+			*closed = false;
+		}
+		assert!(!closed.same_structure(&open));
+		assert_ne!(closed.to_string(), open.to_string());
+	}
+
+	#[test]
+	fn invariants_catch_bad_shapes() {
+		let mut b = TreeBuilder::new();
+		let leaf = b.number("1");
+		assert!(leaf.check_invariants().is_err(), "root must be a row");
+
+		let inner = b.row(vec![]);
+		let outer = Node::new(NodeId(99), NodeKind::Row(vec![inner]));
+		assert!(outer.check_invariants().is_err(), "nested rows");
+
+		let a = Node::new(NodeId(1), NodeKind::Number("1".into()));
+		let dup = Node::new(NodeId(1), NodeKind::Row(vec![a]));
+		assert!(dup.check_invariants().is_err(), "duplicate ids");
+	}
+
+	#[test]
+	fn builder_flattens_rows_and_unwraps_bases() {
+		let mut b = TreeBuilder::new();
+		let x = b.identifier("x");
+		let inner = b.row(vec![x]);
+		let two = b.number("2");
+		let s = b.scripts(inner, None, Some(vec![two]));
+		let t = b.row(vec![s]);
+		t.check_invariants().unwrap();
+		assert_eq!(t.to_string(), r#"(row (scripts (id "x") (sup (row (num "2")))))"#);
+		assert_eq!(t.depth(), 4);
+		assert_eq!(t.node_count(), 5);
+	}
+}

@@ -1,0 +1,265 @@
+//! Braille cells and their two text encodings.
+//!
+//! This module is shared by every braille code. It knows what a cell is and
+//! how cells are written as text; it knows nothing about what any cell means.
+//!
+//! # Encodings
+//!
+//! * **Unicode braille**: the Braille Patterns block. A six-dot cell is
+//!   U+2800 plus a bit mask in which bit 0 is dot 1 and bit 5 is dot 6. One
+//!   cell is one `char`, three UTF-8 bytes, and one UTF-16 unit.
+//! * **ASCII braille** (North American Braille ASCII, the encoding of BRF
+//!   files): each of the 64 cells is one ASCII character from U+0020 to
+//!   U+005F. Lower-case letters and `` ` { | } ~ `` stand for the same cells
+//!   as their upper-case counterparts `@ [ \ ] ^`. One cell is one byte.
+//!
+//! The 64-character table below is the de facto standard one. It was checked
+//! against the liblouis display table `en-us-brf.dis` and BANA's Computer
+//! Braille Code (2000); see `docs/research.md`.
+
+use std::fmt;
+
+/// ASCII braille, indexed by dot mask.
+const ASCII: &[u8; 64] = b" A1B'K2L@CIF/MSP\"E3H9O6R^DJG>NTQ,*5<-U8V.%[$+X!&;:4\\0Z7(_?W]#Y)=";
+
+/// A six-dot braille cell.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Cell(u8);
+
+impl Cell {
+	/// The blank cell (no dots).
+	pub const BLANK: Cell = Cell(0);
+
+	/// The cell with the given dots raised, written as digits: `"3456"`.
+	/// Characters other than `1` to `6` are ignored.
+	pub const fn from_dots(dots: &str) -> Cell {
+		let bytes = dots.as_bytes();
+		let mut mask = 0u8;
+		let mut i = 0;
+		while i < bytes.len() {
+			let b = bytes[i];
+			if b >= b'1' && b <= b'6' {
+				mask |= 1 << (b - b'1');
+			}
+			i += 1;
+		}
+		Cell(mask)
+	}
+
+	/// The cell an ASCII braille character stands for, in a constant.
+	///
+	/// # Panics
+	///
+	/// Panics (at compile time, when used in a constant) if `c` is not an
+	/// ASCII braille character.
+	pub const fn ascii(c: u8) -> Cell {
+		match Cell::from_ascii_byte(c) {
+			Some(cell) => cell,
+			None => panic!("not an ASCII braille character"),
+		}
+	}
+
+	const fn from_ascii_byte(c: u8) -> Option<Cell> {
+		// Fold U+0060..=U+007E onto U+0040..=U+005E.
+		let c = if c >= 0x60 && c <= 0x7E { c - 0x20 } else { c };
+		let mut i = 0;
+		while i < 64 {
+			if ASCII[i] == c {
+				return Some(Cell(i as u8));
+			}
+			i += 1;
+		}
+		None
+	}
+
+	/// The cell an ASCII braille character stands for.
+	pub fn from_ascii(c: char) -> Option<Cell> {
+		u8::try_from(c).ok().and_then(Cell::from_ascii_byte)
+	}
+
+	/// The cell a Unicode braille pattern stands for. Patterns with dot 7 or
+	/// dot 8 are not six-dot cells and give `None`.
+	pub fn from_unicode(c: char) -> Option<Cell> {
+		let code = c as u32;
+		(0x2800..=0x283F).contains(&code).then(|| Cell((code - 0x2800) as u8))
+	}
+
+	/// The dot mask: bit 0 is dot 1, bit 5 is dot 6.
+	pub fn mask(self) -> u8 {
+		self.0
+	}
+
+	/// The Unicode braille pattern for this cell.
+	pub fn to_unicode(self) -> char {
+		char::from_u32(0x2800 + self.0 as u32).expect("U+2800..=U+283F are all valid")
+	}
+
+	/// The ASCII braille character for this cell (upper case for letters).
+	pub fn to_ascii(self) -> char {
+		ASCII[self.0 as usize] as char
+	}
+
+	/// The raised dots as digits, for example `"3456"`. The blank cell gives
+	/// an empty string.
+	pub fn dots(self) -> String {
+		(0..6).filter(|i| self.0 & (1 << i) != 0).map(|i| (b'1' + i) as char).collect()
+	}
+}
+
+impl fmt::Debug for Cell {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		write!(f, "{}(dots {})", self.to_unicode(), self.dots())
+	}
+}
+
+/// How braille cells are written as text. See the [module docs](self).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum BrailleEncoding {
+	/// Unicode braille patterns.
+	#[default]
+	Unicode,
+	/// North American Braille ASCII.
+	Ascii,
+}
+
+impl BrailleEncoding {
+	/// Guesses the encoding of `text`: Unicode if it contains any braille
+	/// pattern, ASCII otherwise.
+	pub fn detect(text: &str) -> BrailleEncoding {
+		if text.chars().any(|c| ('\u{2800}'..='\u{28FF}').contains(&c)) {
+			BrailleEncoding::Unicode
+		} else {
+			BrailleEncoding::Ascii
+		}
+	}
+
+	/// The cell `c` stands for in this encoding. In both encodings an ASCII
+	/// space is the blank cell.
+	pub fn decode(self, c: char) -> Option<Cell> {
+		match self {
+			BrailleEncoding::Unicode if c == ' ' => Some(Cell::BLANK),
+			BrailleEncoding::Unicode => Cell::from_unicode(c),
+			BrailleEncoding::Ascii => Cell::from_ascii(c),
+		}
+	}
+
+	/// How this encoding writes `cell`. Letters come out in lower case in
+	/// ASCII braille, which is how braille examples are usually printed.
+	pub fn encode(self, cell: Cell) -> char {
+		match self {
+			BrailleEncoding::Unicode => cell.to_unicode(),
+			BrailleEncoding::Ascii => cell.to_ascii().to_ascii_lowercase(),
+		}
+	}
+}
+
+/// Rewrites ASCII braille as Unicode braille. Characters that are not ASCII
+/// braille are copied unchanged.
+pub fn ascii_to_unicode(text: &str) -> String {
+	text.chars().map(|c| Cell::from_ascii(c).map_or(c, Cell::to_unicode)).collect()
+}
+
+/// Rewrites Unicode braille as ASCII braille (lower-case letters). Characters
+/// that are not six-dot braille patterns are copied unchanged.
+pub fn unicode_to_ascii(text: &str) -> String {
+	text.chars().map(|c| Cell::from_unicode(c).map_or(c, |cell| BrailleEncoding::Ascii.encode(cell))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn table_is_a_bijection() {
+		let mut seen = std::collections::HashSet::new();
+		for (mask, &b) in ASCII.iter().enumerate() {
+			assert!((0x20..=0x5F).contains(&b));
+			assert!(seen.insert(b), "duplicate {}", b as char);
+			assert_eq!(Cell::from_ascii(b as char), Some(Cell(mask as u8)));
+			assert_eq!(Cell(mask as u8).to_ascii(), b as char);
+		}
+	}
+
+	#[test]
+	fn unicode_round_trip() {
+		for mask in 0..64u8 {
+			let cell = Cell(mask);
+			assert_eq!(Cell::from_unicode(cell.to_unicode()), Some(cell));
+		}
+		assert_eq!(Cell::from_unicode('\u{2840}'), None, "dot 7 is not a six-dot cell");
+		assert_eq!(Cell::from_unicode('a'), None);
+	}
+
+	/// Cells whose dot numbers the Nemeth code book states in words or that
+	/// can be read off its indicator list (Rule 2), against the table.
+	#[test]
+	fn known_cells() {
+		let cases = [
+			('#', "3456"), // numeric indicator
+			('"', "5"),    // baseline indicator
+			('^', "45"),   // superscript indicator
+			(';', "56"),   // subscript indicator
+			(',', "6"),    // capitalization indicator
+			('.', "46"),   // decimal point, Greek-letter indicator
+			('_', "456"),  // punctuation indicator
+			('@', "4"),
+			('?', "1456"),
+			('/', "34"),
+			('>', "345"),
+			(']', "12456"),
+			('<', "126"),
+			('(', "12356"),
+			(')', "23456"),
+			('+', "346"),
+			('-', "36"),
+			('*', "16"),
+			('=', "123456"),
+			('1', "2"),
+			('0', "356"),
+			('a', "1"),
+			('k', "13"),
+		];
+		for (ascii, dots) in cases {
+			assert_eq!(Cell::from_ascii(ascii), Some(Cell::from_dots(dots)), "{ascii}");
+			assert_eq!(Cell::from_dots(dots).dots(), dots);
+		}
+	}
+
+	#[test]
+	fn lower_case_and_high_punctuation_fold() {
+		assert_eq!(Cell::from_ascii('k'), Cell::from_ascii('K'));
+		assert_eq!(Cell::from_ascii('`'), Cell::from_ascii('@'));
+		assert_eq!(Cell::from_ascii('{'), Cell::from_ascii('['));
+		assert_eq!(Cell::from_ascii('|'), Cell::from_ascii('\\'));
+		assert_eq!(Cell::from_ascii('}'), Cell::from_ascii(']'));
+		assert_eq!(Cell::from_ascii('~'), Cell::from_ascii('^'));
+		assert_eq!(Cell::from_ascii('\u{7F}'), None);
+		assert_eq!(Cell::from_ascii('é'), None);
+	}
+
+	/// The same expressions as transcribed independently in the Nemeth code
+	/// book (ASCII braille, via its SimBraille font) and in MathCAT's test
+	/// suite (Unicode braille). They agree only if the table is right.
+	#[test]
+	fn agrees_with_independent_transcriptions() {
+		// Nemeth 2022 Example 3-11 and MathCAT `num_indicator_9_a_14`: -1
+		assert_eq!(ascii_to_unicode("-#1"), "⠤⠼⠂");
+		// Nemeth 2022 Example 3-12 and MathCAT `num_indicator_9_a_15`: -.3
+		assert_eq!(ascii_to_unicode("-#.3"), "⠤⠼⠨⠒");
+		// Nemeth 2022 Example 3-15 and MathCAT `num_indicator_9_a_4`: y = 2 sin x
+		assert_eq!(ascii_to_unicode("y .k #2sin x"), "⠽⠀⠨⠅⠀⠼⠆⠎⠊⠝⠀⠭");
+		assert_eq!(unicode_to_ascii("⠽⠀⠨⠅⠀⠼⠆⠎⠊⠝⠀⠭"), "y .k #2sin x");
+	}
+
+	#[test]
+	fn detection_and_decoding() {
+		assert_eq!(BrailleEncoding::detect("⠼⠂"), BrailleEncoding::Unicode);
+		assert_eq!(BrailleEncoding::detect("#1"), BrailleEncoding::Ascii);
+		assert_eq!(BrailleEncoding::detect(""), BrailleEncoding::Ascii);
+		assert_eq!(BrailleEncoding::Unicode.decode(' '), Some(Cell::BLANK));
+		assert_eq!(BrailleEncoding::Unicode.decode('⠀'), Some(Cell::BLANK));
+		assert_eq!(BrailleEncoding::Unicode.decode('#'), None);
+		assert_eq!(BrailleEncoding::Ascii.decode('#'), Some(Cell::from_dots("3456")));
+		assert_eq!(BrailleEncoding::Ascii.encode(Cell::from_dots("13")), 'k');
+	}
+}

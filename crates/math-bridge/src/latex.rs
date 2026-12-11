@@ -1,0 +1,196 @@
+//! LaTeX mathematics.
+//!
+//! This reads and writes what goes between the `$` signs: a subset of plain
+//! LaTeX math with the `amsmath` spellings of fractions. It is not a TeX
+//! engine. There is no macro expansion, and a command this crate does not
+//! know is kept as written and reported. `docs/coverage.md` lists what is
+//! supported.
+//!
+//! * This file: the options and the command table, as data.
+//! * `parser`: recursive descent. LaTeX nests with explicit braces, so the
+//!   grammar is the program.
+//! * `render`: a tree walk.
+
+mod parser;
+mod render;
+
+use crate::{Options, Parsed, Rendered, Unclosed, tree::Node};
+
+/// Settings for reading and writing LaTeX.
+#[derive(Clone, Debug)]
+pub struct LatexOptions {
+	/// What to do about braces the source left open. The default,
+	/// [`Unclosed::Close`], writes them, because unbalanced braces make the
+	/// output useless to anything that typesets LaTeX. A missing
+	/// parenthesis is never supplied: it is part of the mathematics, not of
+	/// the markup.
+	pub unclosed: Unclosed,
+}
+
+impl Default for LatexOptions {
+	fn default() -> Self {
+		LatexOptions { unclosed: Unclosed::Close }
+	}
+}
+
+pub(crate) fn parse(input: &str, options: &Options) -> Parsed {
+	parser::parse(input, options)
+}
+
+pub(crate) fn render(tree: &Node, options: &Options) -> Rendered {
+	render::render(tree, options)
+}
+
+/// What a command is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum CommandKind {
+	/// A letter, given as the character the tree stores.
+	Identifier(&'static str),
+	/// An operator or relation.
+	Operator(&'static str),
+	/// A left delimiter.
+	Open(&'static str),
+	/// A right delimiter.
+	Close(&'static str),
+	/// `\frac` and its size variants.
+	Fraction,
+	/// `\sqrt`.
+	Root,
+	/// `\left` and `\right`, which only size the delimiter after them.
+	Sizing,
+	/// Explicit spacing, which is not notation.
+	Spacing,
+}
+
+/// The commands this crate knows, by name without the backslash. Where
+/// several commands give the same character, the first is the one the
+/// renderer writes.
+///
+/// Sources: the LaTeX2e kernel's math symbol declarations (`fontmath.ltx`)
+/// for the symbols and `amsmath` for `\dfrac`, `\tfrac`, `\lt`-style
+/// aliases being MathJax and KaTeX extensions. `\epsilon` is the lunate
+/// form U+03F5 and `\varepsilon` is U+03B5; `\phi` is U+03D5 and `\varphi`
+/// is U+03C6, following the `unicode-math` symbol table.
+pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
+	("alpha", CommandKind::Identifier("α")),
+	("beta", CommandKind::Identifier("β")),
+	("gamma", CommandKind::Identifier("γ")),
+	("delta", CommandKind::Identifier("δ")),
+	("epsilon", CommandKind::Identifier("ϵ")),
+	("varepsilon", CommandKind::Identifier("ε")),
+	("zeta", CommandKind::Identifier("ζ")),
+	("eta", CommandKind::Identifier("η")),
+	("theta", CommandKind::Identifier("θ")),
+	("iota", CommandKind::Identifier("ι")),
+	("kappa", CommandKind::Identifier("κ")),
+	("lambda", CommandKind::Identifier("λ")),
+	("mu", CommandKind::Identifier("μ")),
+	("nu", CommandKind::Identifier("ν")),
+	("xi", CommandKind::Identifier("ξ")),
+	("omicron", CommandKind::Identifier("ο")),
+	("pi", CommandKind::Identifier("π")),
+	("rho", CommandKind::Identifier("ρ")),
+	("sigma", CommandKind::Identifier("σ")),
+	("tau", CommandKind::Identifier("τ")),
+	("upsilon", CommandKind::Identifier("υ")),
+	("phi", CommandKind::Identifier("ϕ")),
+	("varphi", CommandKind::Identifier("φ")),
+	("chi", CommandKind::Identifier("χ")),
+	("psi", CommandKind::Identifier("ψ")),
+	("omega", CommandKind::Identifier("ω")),
+	("Gamma", CommandKind::Identifier("Γ")),
+	("Delta", CommandKind::Identifier("Δ")),
+	("Theta", CommandKind::Identifier("Θ")),
+	("Lambda", CommandKind::Identifier("Λ")),
+	("Xi", CommandKind::Identifier("Ξ")),
+	("Pi", CommandKind::Identifier("Π")),
+	("Sigma", CommandKind::Identifier("Σ")),
+	("Upsilon", CommandKind::Identifier("Υ")),
+	("Phi", CommandKind::Identifier("Φ")),
+	("Psi", CommandKind::Identifier("Ψ")),
+	("Omega", CommandKind::Identifier("Ω")),
+	("pm", CommandKind::Operator("\u{00B1}")),
+	("mp", CommandKind::Operator("\u{2213}")),
+	("times", CommandKind::Operator("\u{00D7}")),
+	("cdot", CommandKind::Operator("\u{22C5}")),
+	("div", CommandKind::Operator("\u{00F7}")),
+	("le", CommandKind::Operator("\u{2264}")),
+	("leq", CommandKind::Operator("\u{2264}")),
+	("ge", CommandKind::Operator("\u{2265}")),
+	("geq", CommandKind::Operator("\u{2265}")),
+	("ne", CommandKind::Operator("\u{2260}")),
+	("neq", CommandKind::Operator("\u{2260}")),
+	("lt", CommandKind::Operator("<")),
+	("gt", CommandKind::Operator(">")),
+	("{", CommandKind::Open("{")),
+	("lbrace", CommandKind::Open("{")),
+	("}", CommandKind::Close("}")),
+	("rbrace", CommandKind::Close("}")),
+	("lbrack", CommandKind::Open("[")),
+	("rbrack", CommandKind::Close("]")),
+	("lparen", CommandKind::Open("(")),
+	("rparen", CommandKind::Close(")")),
+	("frac", CommandKind::Fraction),
+	("dfrac", CommandKind::Fraction),
+	("tfrac", CommandKind::Fraction),
+	("sqrt", CommandKind::Root),
+	("left", CommandKind::Sizing),
+	("right", CommandKind::Sizing),
+	(",", CommandKind::Spacing),
+	(":", CommandKind::Spacing),
+	(";", CommandKind::Spacing),
+	("!", CommandKind::Spacing),
+	(" ", CommandKind::Spacing),
+	("quad", CommandKind::Spacing),
+	("qquad", CommandKind::Spacing),
+];
+
+/// Looks a command up by name.
+pub(crate) fn command(name: &str) -> Option<CommandKind> {
+	COMMANDS.iter().find(|(n, _)| *n == name).map(|&(_, kind)| kind)
+}
+
+/// True if some command's name begins with `prefix` and is longer.
+pub(crate) fn is_command_prefix(prefix: &str) -> bool {
+	COMMANDS.iter().any(|(n, _)| n.len() > prefix.len() && n.starts_with(prefix))
+}
+
+/// The command that writes the letter `c`, if there is one.
+pub(crate) fn command_for_identifier(c: &str) -> Option<&'static str> {
+	COMMANDS.iter().find(|(_, kind)| matches!(kind, CommandKind::Identifier(i) if *i == c)).map(|&(n, _)| n)
+}
+
+/// The command that writes the operator `c`, if there is one.
+pub(crate) fn command_for_operator(c: &str) -> Option<&'static str> {
+	COMMANDS.iter().find(|(_, kind)| matches!(kind, CommandKind::Operator(o) if *o == c)).map(|&(n, _)| n)
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn names_are_unique() {
+		for (i, (a, _)) in COMMANDS.iter().enumerate() {
+			for (b, _) in &COMMANDS[i + 1..] {
+				assert_ne!(a, b);
+			}
+		}
+	}
+
+	#[test]
+	fn lookups() {
+		assert_eq!(command("alpha"), Some(CommandKind::Identifier("α")));
+		assert_eq!(command("nosuch"), None);
+		assert_eq!(command_for_identifier("α"), Some("alpha"));
+		assert_eq!(command_for_identifier("ε"), Some("varepsilon"));
+		assert_eq!(command_for_identifier("ϵ"), Some("epsilon"));
+		assert_eq!(command_for_identifier("x"), None);
+		assert_eq!(command_for_operator("\u{2264}"), Some("le"));
+		assert_eq!(command_for_operator("+"), None);
+		assert!(is_command_prefix("fra"));
+		assert!(is_command_prefix("le"), "\\le is a prefix of \\left and \\leq");
+		assert!(!is_command_prefix("frac"));
+		assert!(!is_command_prefix("zzz"));
+	}
+}

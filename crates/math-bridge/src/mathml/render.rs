@@ -1,0 +1,186 @@
+//! Tree to MathML.
+//!
+//! The output is always well-formed XML, whatever state the tree is in: a
+//! part that is missing is written as an empty `<mrow>`, because `<mfrac>`
+//! and the script elements require a fixed number of children. What was
+//! incomplete is in the diagnostics of the parse, not in broken markup.
+//!
+//! Characters are written as themselves (`−`, not `&minus;`), apart from
+//! the three that XML reserves.
+
+use super::{NAMESPACE, escape, xml};
+use crate::{
+	Notation, Options, Rendered,
+	diag::DiagnosticCode,
+	map::Part,
+	sink::Writer,
+	tree::{Node, NodeId, NodeKind},
+};
+
+pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
+	let mut r = Renderer { w: Writer::new(), max_height: options.limits.max_tree_height() };
+	let open = if options.mathml.xmlns { format!("<math xmlns=\"{NAMESPACE}\">") } else { "<math>".to_string() };
+	r.w.push(&open, tree.id, Part::Open, "start tag");
+	match tree.row_items() {
+		Some(items) => {
+			for item in items {
+				r.node(item, 2);
+			}
+		}
+		None => r.node(tree, 1),
+	}
+	r.w.push("</math>", tree.id, Part::Close, "end tag");
+	r.w.finish(Notation::MathMl)
+}
+
+struct Renderer {
+	w: Writer,
+	max_height: usize,
+}
+
+impl Renderer {
+	fn tag(&mut self, text: &str, node: NodeId) {
+		let label = if text.starts_with("</") { "end tag" } else { "start tag" };
+		self.w.push(text, node, Part::Extra, label);
+	}
+
+	/// A token element holding `text`.
+	fn token(&mut self, name: &str, text: &str, node: NodeId, part: Part, label: &'static str) {
+		self.tag(&format!("<{name}>"), node);
+		let mut escaped = String::with_capacity(text.len());
+		escape(text, &mut escaped);
+		self.w.push(&escaped, node, part, label);
+		self.tag(&format!("</{name}>"), node);
+	}
+
+	/// Writes a row as exactly one element: its only item if it has one,
+	/// otherwise an `<mrow>`.
+	fn argument(&mut self, row: &Node, height: usize) {
+		match row.row_items() {
+			Some([only]) if !matches!(only.kind, NodeKind::Row(_)) && height < self.max_height => {
+				self.node(only, height + 1);
+			}
+			Some(items) => {
+				self.tag("<mrow>", row.id);
+				for item in items {
+					self.node(item, height + 1);
+				}
+				self.tag("</mrow>", row.id);
+			}
+			None => self.node(row, height),
+		}
+	}
+
+	fn node(&mut self, node: &Node, height: usize) {
+		if height > self.max_height {
+			let message = "this part of the tree is nested too deeply and was left out".to_string();
+			self.w.diag(DiagnosticCode::NestingTooDeep, node.id, message);
+			return;
+		}
+		match &node.kind {
+			NodeKind::Row(items) => {
+				self.tag("<mrow>", node.id);
+				for item in items {
+					self.node(item, height + 1);
+				}
+				self.tag("</mrow>", node.id);
+			}
+			NodeKind::Number(text) => {
+				if text.contains(['<', '>', '&']) {
+					self.token("mn", text, node.id, Part::Char(0), "digits");
+				} else {
+					self.tag("<mn>", node.id);
+					self.w.push_chars(text, node.id, "digit");
+					self.tag("</mn>", node.id);
+				}
+			}
+			NodeKind::Identifier(text) => self.token("mi", text, node.id, Part::Atom, "letter"),
+			NodeKind::Operator(text) => self.token("mo", text, node.id, Part::Atom, "operator"),
+			NodeKind::Group { open, body, close } => {
+				// The `<mrow>` keeps the group one element, as the MathML
+				// specification recommends for fenced expressions.
+				self.tag("<mrow>", node.id);
+				self.token("mo", open, node.id, Part::Open, "left delimiter");
+				match body.row_items() {
+					Some(items) => {
+						for item in items {
+							self.node(item, height + 2);
+						}
+					}
+					None => self.node(body, height + 1),
+				}
+				if let Some(close) = close {
+					self.token("mo", close, node.id, Part::Close, "right delimiter");
+				}
+				self.tag("</mrow>", node.id);
+			}
+			NodeKind::Fraction { numerator, denominator, .. } => {
+				self.w.push("<mfrac>", node.id, Part::Open, "start tag");
+				self.argument(numerator, height + 1);
+				match denominator {
+					Some(denominator) => self.argument(denominator, height + 1),
+					None => self.placeholder(node.id),
+				}
+				self.w.push("</mfrac>", node.id, Part::Close, "end tag");
+			}
+			NodeKind::Radical { index: None, radicand, .. } => {
+				// `<msqrt>` treats its children as one row.
+				self.w.push("<msqrt>", node.id, Part::Open, "start tag");
+				match radicand.row_items() {
+					Some(items) => {
+						for item in items {
+							self.node(item, height + 2);
+						}
+					}
+					None => self.node(radicand, height + 1),
+				}
+				self.w.push("</msqrt>", node.id, Part::Close, "end tag");
+			}
+			NodeKind::Radical { index: Some(index), radicand, .. } => {
+				// The radicand comes first in `<mroot>`, the index second.
+				self.w.push("<mroot>", node.id, Part::Open, "start tag");
+				self.argument(radicand, height + 1);
+				self.argument(index, height + 1);
+				self.w.push("</mroot>", node.id, Part::Close, "end tag");
+			}
+			NodeKind::Scripts { base, sub, sup } => {
+				let name = match (sub, sup) {
+					(Some(_), Some(_)) => "msubsup",
+					(Some(_), None) => "msub",
+					(None, Some(_)) => "msup",
+					(None, None) => {
+						self.node(base, height + 1);
+						return;
+					}
+				};
+				self.w.push(&format!("<{name}>"), node.id, Part::Open, "start tag");
+				// A base that is a row is an argument like the others; any
+				// other base is one element already.
+				self.node(base, height + 1);
+				for script in [sub, sup].into_iter().flatten() {
+					self.argument(script, height + 1);
+				}
+				self.w.push(&format!("</{name}>"), node.id, Part::Close, "end tag");
+			}
+			NodeKind::Unknown { notation: Notation::MathMl, text } if xml::is_one_element(text) => {
+				self.w.push(text, node.id, Part::Atom, "unrecognized");
+			}
+			NodeKind::Unknown { notation, text } => {
+				// What could not be read is shown as it was written, in the
+				// element MathML provides for reporting errors.
+				self.tag("<merror>", node.id);
+				self.token("mtext", text, node.id, Part::Atom, "unrecognized");
+				self.tag("</merror>", node.id);
+				let message =
+					format!("{text:?} was not understood as {notation}; it is shown as written inside <merror>");
+				self.w.diag(DiagnosticCode::NotRepresentable, node.id, message);
+			}
+		}
+	}
+
+	/// An empty `<mrow>` where a required child does not exist.
+	fn placeholder(&mut self, node: NodeId) {
+		self.tag("<mrow>", node);
+		self.tag("</mrow>", node);
+	}
+}

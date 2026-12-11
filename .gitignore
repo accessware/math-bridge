@@ -1,0 +1,5 @@
+/target
+/tools/mathcat-diff/target
+**/*.rs.bk
+.DS_Store
+proptest-regressions/

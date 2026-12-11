@@ -1,0 +1,290 @@
+//! Bookkeeping shared by the parsers and renderers.
+//!
+//! A parser builds nodes and, as it consumes input, records which node each
+//! piece of text belongs to. [`Sink`] collects that. A renderer does the same
+//! in the other direction through [`Writer`]. Neither knows anything about a
+//! particular notation.
+//!
+//! # Bounding the tree
+//!
+//! Everything that walks a tree recurses, so the height of a parsed tree must
+//! be bounded however hostile the input. The bound is
+//! [`Limits::max_tree_height`]. Parsers keep to it by construction:
+//!
+//! * they never nest constructs more than [`Limits::max_depth`] deep, and
+//! * before wrapping an already finished node as the base of a script (the
+//!   one operation that makes an existing subtree deeper) they ask
+//!   [`Sink::can_wrap`].
+//!
+//! [`Sink::node`] checks the result anyway and, if a node would still be too
+//! tall, keeps its source text as an unknown node instead.
+
+use crate::{
+	Limits, Notation, Parsed, Rendered, analysis,
+	diag::{self, Diagnostic, DiagnosticCode},
+	map::{Part, Segment},
+	text::Span,
+	tree::{Node, NodeId, NodeIds, NodeKind},
+};
+
+/// Collects what a parser produces besides the tree itself.
+pub(crate) struct Sink<'a> {
+	source: &'a str,
+	notation: Notation,
+	max_depth: usize,
+	max_height: usize,
+	ids: NodeIds,
+	spans: Vec<Span>,
+	/// Height of each built node, by id. Zero for ids not built yet.
+	heights: Vec<u32>,
+	segments: Vec<Segment>,
+	diagnostics: Vec<Diagnostic>,
+}
+
+impl<'a> Sink<'a> {
+	pub(crate) fn new(source: &'a str, notation: Notation, limits: &Limits) -> Self {
+		Sink {
+			source,
+			notation,
+			max_depth: limits.max_depth,
+			max_height: limits.max_tree_height(),
+			ids: NodeIds::new(),
+			spans: Vec::new(),
+			heights: Vec::new(),
+			segments: Vec::new(),
+			diagnostics: Vec::new(),
+		}
+	}
+
+	/// How deeply the parser may nest constructs.
+	pub(crate) fn max_depth(&self) -> usize {
+		self.max_depth
+	}
+
+	/// Reserves an id for a node that will be built later with
+	/// [`Sink::node_with`].
+	pub(crate) fn fresh(&mut self) -> NodeId {
+		self.spans.push(Span::empty(0));
+		self.heights.push(0);
+		self.ids.fresh()
+	}
+
+	/// The source text a node covers, as recorded so far.
+	pub(crate) fn span(&self, id: NodeId) -> Span {
+		self.spans[id.0 as usize]
+	}
+
+	/// Builds a node with a fresh id covering `span`.
+	pub(crate) fn node(&mut self, kind: NodeKind, span: Span) -> Node {
+		let id = self.fresh();
+		self.node_with(id, kind, span)
+	}
+
+	/// Builds a node with a previously reserved id.
+	pub(crate) fn node_with(&mut self, id: NodeId, kind: NodeKind, span: Span) -> Node {
+		let mut node = Node { id, kind };
+		let mut height = 1 + node.children().iter().map(|(_, c)| self.height(c)).max().unwrap_or(0);
+		if height > self.max_height {
+			// The parser should not have let this happen; see the module docs.
+			let text = self.source.get(span.start..span.end).unwrap_or_default().to_string();
+			node.kind = NodeKind::Unknown { notation: self.notation, text };
+			height = 1;
+			self.diag(DiagnosticCode::NestingTooDeep, span, "this is nested too deeply and was kept as unparsed text");
+		}
+		self.spans[id.0 as usize] = span;
+		self.heights[id.0 as usize] = height as u32;
+		node
+	}
+
+	/// An empty row at `offset`, for a slot the input left empty.
+	pub(crate) fn empty_row(&mut self, offset: usize) -> Node {
+		self.node(NodeKind::Row(Vec::new()), Span::empty(offset))
+	}
+
+	/// How many levels of nodes `node` has. A leaf has height 1.
+	pub(crate) fn height(&self, node: &Node) -> usize {
+		self.heights[node.id.0 as usize] as usize
+	}
+
+	/// Whether `base`, an item of a row nested `depth` constructs deep, can
+	/// become the base of a script without the tree growing too tall.
+	pub(crate) fn can_wrap(&self, base: &Node, depth: usize) -> bool {
+		self.height(base) + 2 * depth + 2 <= self.max_height
+	}
+
+	/// Attributes a piece of source text to a node. Empty spans are ignored.
+	pub(crate) fn seg(&mut self, span: Span, node: NodeId, part: Part, label: &'static str) {
+		if !span.is_empty() {
+			self.segments.push(Segment { span, node, part, label });
+		}
+	}
+
+	/// Changes which node an already recorded piece of text belongs to. Used
+	/// when a parser only learns later what a token was (a `(` that turns out
+	/// to open a group).
+	pub(crate) fn reattribute(&mut self, span: Span, node: NodeId, part: Part, label: &'static str) {
+		if let Some(seg) = self.segments.iter_mut().rev().find(|s| s.span == span) {
+			seg.node = node;
+			seg.part = part;
+			seg.label = label;
+		}
+	}
+
+	pub(crate) fn diag(&mut self, code: DiagnosticCode, span: Span, message: impl Into<String>) {
+		diag::push_capped(&mut self.diagnostics, Diagnostic::new(code, span, message));
+	}
+
+	pub(crate) fn diag_full(&mut self, d: Diagnostic) {
+		diag::push_capped(&mut self.diagnostics, d);
+	}
+
+	/// Finishes a parse. Sorts the segments, attributes any text the parser
+	/// left unclaimed to the root so that coverage always holds, and runs the
+	/// notation-independent completeness checks.
+	pub(crate) fn finish(mut self, root: Node) -> Parsed {
+		self.segments.sort_by_key(|s| (s.span.start, s.span.end));
+		let mut segments = Vec::with_capacity(self.segments.len());
+		let mut at = 0;
+		for mut seg in self.segments {
+			if seg.span.end <= at {
+				debug_assert!(false, "overlapping segment {seg:?}");
+				continue;
+			}
+			if seg.span.start < at {
+				debug_assert!(false, "overlapping segment {seg:?}");
+				seg.span.start = at;
+			}
+			if seg.span.start > at {
+				debug_assert!(false, "unclaimed source text {at}..{}", seg.span.start);
+				segments.push(unattributed(at, seg.span.start, root.id));
+			}
+			at = seg.span.end;
+			segments.push(seg);
+		}
+		if at < self.source.len() {
+			debug_assert!(false, "unclaimed source text {at}..{}", self.source.len());
+			segments.push(unattributed(at, self.source.len(), root.id));
+		}
+
+		let spans = self.spans;
+		let mut diagnostics = self.diagnostics;
+		analysis::check(&root, &spans, &mut diagnostics);
+		diagnostics.sort_by_key(|d| d.span.map_or((usize::MAX, usize::MAX), |s| (s.start, s.end)));
+		Parsed { notation: self.notation, source: self.source.to_string(), tree: root, segments, diagnostics, spans }
+	}
+}
+
+fn unattributed(start: usize, end: usize, root: NodeId) -> Segment {
+	Segment { span: Span::new(start, end), node: root, part: Part::Extra, label: "unattributed" }
+}
+
+/// The parse of an input that exceeds [`Limits::max_input_bytes`]: the whole
+/// text kept as one unknown node.
+pub(crate) fn too_long(input: &str, notation: Notation, limits: &Limits) -> Parsed {
+	let mut sink = Sink::new(input, notation, limits);
+	let all = Span::new(0, input.len());
+	let root_id = sink.fresh();
+	let unknown = sink.node(NodeKind::Unknown { notation, text: input.to_string() }, all);
+	sink.seg(all, unknown.id, Part::Atom, "unparsed input");
+	sink.diag(
+		DiagnosticCode::InputTooLong,
+		all,
+		format!(
+			"the input is {} bytes long, and the limit is {}; it was not parsed",
+			input.len(),
+			limits.max_input_bytes
+		),
+	);
+	let root = sink.node_with(root_id, NodeKind::Row(vec![unknown]), all);
+	sink.finish(root)
+}
+
+/// Collects what a renderer produces.
+pub(crate) struct Writer {
+	pub(crate) text: String,
+	segments: Vec<Segment>,
+	diagnostics: Vec<Diagnostic>,
+}
+
+impl Writer {
+	pub(crate) fn new() -> Self {
+		Writer { text: String::new(), segments: Vec::new(), diagnostics: Vec::new() }
+	}
+
+	/// Appends `text` and attributes it to `node`. Empty text is ignored.
+	pub(crate) fn push(&mut self, text: &str, node: NodeId, part: Part, label: &'static str) {
+		if text.is_empty() {
+			return;
+		}
+		let start = self.text.len();
+		self.text.push_str(text);
+		self.segments.push(Segment { span: Span::new(start, self.text.len()), node, part, label });
+	}
+
+	/// Appends `text` one character at a time, as the characters of a number.
+	pub(crate) fn push_chars(&mut self, text: &str, node: NodeId, label: &'static str) {
+		let mut buf = [0u8; 4];
+		for (i, ch) in text.chars().enumerate() {
+			self.push(ch.encode_utf8(&mut buf), node, Part::Char(i as u32), label);
+		}
+	}
+
+	pub(crate) fn diag(&mut self, code: DiagnosticCode, node: NodeId, message: impl Into<String>) {
+		diag::push_capped(&mut self.diagnostics, Diagnostic::for_node(code, node, message));
+	}
+
+	pub(crate) fn finish(self, notation: Notation) -> Rendered {
+		Rendered { notation, text: self.text, segments: self.segments, diagnostics: self.diagnostics }
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::map::check_coverage;
+
+	#[test]
+	fn too_long_keeps_everything() {
+		let limits = Limits { max_input_bytes: 3, ..Limits::default() };
+		let p = too_long("abcdef", Notation::Latex, &limits);
+		assert_eq!(p.source, "abcdef");
+		assert_eq!(p.tree.to_string(), r#"(row (unknown latex "abcdef"))"#);
+		check_coverage(&p.segments, 6).unwrap();
+		assert_eq!(p.diagnostics.len(), 1);
+		assert_eq!(p.diagnostics[0].code, DiagnosticCode::InputTooLong);
+	}
+
+	#[test]
+	fn heights_and_the_backstop() {
+		let limits = Limits { max_depth: 1, ..Limits::default() };
+		assert_eq!(limits.max_tree_height(), 4);
+		let source = "abcdefgh";
+		let mut sink = Sink::new(source, Notation::Latex, &limits);
+		let all = Span::new(0, source.len());
+		let leaf = sink.node(NodeKind::Identifier("a".into()), all);
+		assert_eq!(sink.height(&leaf), 1);
+		assert!(sink.can_wrap(&leaf, 0));
+		assert!(!sink.can_wrap(&leaf, 1));
+		let mut node = leaf;
+		for expected in 2..=4 {
+			node = sink.node(NodeKind::Row(vec![node]), all);
+			assert_eq!(sink.height(&node), expected);
+		}
+		let too_tall = sink.node(NodeKind::Row(vec![node]), all);
+		assert_eq!(sink.height(&too_tall), 1);
+		assert_eq!(too_tall.to_string(), r#"(unknown latex "abcdefgh")"#);
+	}
+
+	#[test]
+	fn writer_tracks_spans() {
+		let mut w = Writer::new();
+		w.push("", NodeId(0), Part::Extra, "nothing");
+		w.push("⠼", NodeId(1), Part::Extra, "numeric indicator");
+		w.push_chars("12", NodeId(1), "digit");
+		let r = w.finish(Notation::Nemeth);
+		assert_eq!(r.text, "⠼12");
+		check_coverage(&r.segments, r.text.len()).unwrap();
+		assert_eq!(r.segments[2].part, Part::Char(1));
+		assert_eq!(r.segments[2].span, Span::new(4, 5));
+	}
+}
