@@ -16,18 +16,16 @@ everything below.
 
 In rough order of how often the notation occurs:
 
-1. **The comma and other punctuation**, including numerals with commas.
-   This needs the punctuation indicator and the rules for when a comma is
-   mathematical.
-2. **Function names and words** (`sin`, `log`, `lim`), which need
-   Nemeth's rules for abbreviated function names and their spacing, and a
-   node for a multi-letter name.
-3. **More signs**: primes, factorial, absolute value, the remaining
+1. **More signs**: primes, factorial, absolute value, the remaining
    comparison signs, set notation, arrows.
-4. **Left scripts, and scripts above and below** (Rule 14.5 and the
+2. **Other punctuation, and words and abbreviations**, which need the
+   punctuation indicator and the rules for words in Nemeth.
+3. **Left scripts, and scripts above and below** (Rule 14.5 and the
    modifier rules). The tree needs places for them.
-5. **Modified expressions** (Rule 15): bars, hats, and limits above and
-   below large operators.
+4. **Modified expressions** (Rule 15): bars, hats, and limits above and
+   below large operators, and with them `lim`, `max`, and `min`.
+5. **The ellipsis and omission signs**, which many of the code book's
+   examples of lists use.
 6. **The style of a fraction line**: diagonal and bevelled fractions as
    something the tree keeps, not only reads.
 7. **Typefaces.**

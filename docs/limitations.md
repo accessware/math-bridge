@@ -20,11 +20,13 @@ be used to produce braille for someone to study or work from.
 
 Not supported in any notation:
 
-- Punctuation, including the comma. `(a,b)` and `1,000` cannot be written
-  in Nemeth; the comma is reported and left out, which leaves the numerals
-  on each side of it next to each other.
-- Words, function names (`sin`, `log`, `lim`), abbreviations, and units.
-  A run of letters is read as that many single-letter identifiers.
+- Punctuation other than the comma, and the punctuation indicator.
+- Words, abbreviations, and units. A run of letters is read as that many
+  single-letter identifiers.
+- Function names other than the seventeen in `docs/coverage.md`. Names
+  that take limits underneath (`lim`, `max`, `min`) are among them. In
+  braille, a name that is not listed is read as letters, so `arcsec` is
+  read as the letters a, r, c and the function name `sec`.
 - Primes, factorials, absolute-value bars, and every sign of operation or
   comparison other than `+ − ± ∓ × ⋅ ÷ /` and `= ≠ < > ≤ ≥`.
 - Large operators (sums, integrals, and products) and limits written above
@@ -36,7 +38,8 @@ Not supported in any notation:
 - Matrices, tables, aligned equations, and every spatial arrangement.
 - Typefaces: bold, italic, script, blackboard bold, and so on.
 - Ellipses, omission signs, and shapes.
-- Numbers other than ASCII digits with at most one decimal point.
+- Numbers other than ASCII digits with at most one decimal point and
+  commas grouping the whole part.
 - More than one expression, and any surrounding text. Switching between
   Nemeth and UEB, with the indicators that mark the switch, is outside the
   library.
@@ -90,10 +93,42 @@ spell out. Each could turn out to be wrong.
   have two of both. The library writes both forms as the one symbol and
   reads it back as the standard form, so `\varepsilon` becomes `\epsilon`
   after a round trip.
-- **The English-letter indicator.** Within the subset, the only case is
-  an expression that is a single letter. Whether a letter "stands alone"
-  really depends on the text around the expression, which the library
-  never sees.
+- **The English-letter indicator.** Within the subset, a letter stands
+  alone next to commas or when it is the whole expression. Whether it
+  "stands alone" also depends on the text around the expression, which the
+  library never sees. Inside a superscript or subscript the library never
+  writes the indicator, since the contracted comma there has no space
+  after it.
+- **No space after a function name before a closing sign.** Rule 18.4.3
+  leaves the spacing after a function name to the other rules, and Example
+  18-21 shows no space before a closing fraction indicator. The library
+  also writes no space before a closing grouping sign, a fraction line, the
+  radical sign after an index, or a termination indicator, by analogy.
+- **Letters and function names.** A function name is written as its
+  letters (Rule 18.1), so `sin` and the letters s, i, n side by side are
+  the same braille. The reader takes letters for a function name only
+  where one could stand: before a space, a script, a comma, a closing
+  sign, or the end. It reports the reading as `ambiguous` unless the space
+  that Rule 18.4.1 requires has come. The writer reports letters that will
+  be taken for a function name.
+- **Two function names, one inside the other's script.** When a function
+  name ends a superscript or subscript of another function name, the
+  space after that script reads as the inner name's. Both sides report it.
+- **Enclosed lists being typed.** Whether grouping signs enclose a list
+  (Rule 3.5) depends on all of their contents. The writer judges a group
+  that is still open by what it holds so far, and the reader checks the
+  numeric indicators at the start of items only when the group closes.
+- **A comma at the end of a numerator or denominator.** Dot 6 before a
+  fraction line or a closing fraction indicator is a complex-fraction
+  indicator. The library writes the comma, and reports that it will be
+  read the other way.
+- **A comma with nothing after it.** No space is written after a comma at
+  the end of the expression or before a closing sign. While braille is
+  being typed, dot 6 at the very end may also become a capital letter or
+  a complex-fraction indicator, and the reading says so.
+- **`1,000` in LaTeX.** TeX sets it as two numbers with a comma between,
+  and the library reads it that way, with a diagnostic of class
+  `ambiguous`. `1{,}000` is one numeral.
 - **Braille that breaks the rules.** What the reader does with malformed
   braille (see `docs/coverage.md`) is the library's own choice throughout.
 
@@ -103,8 +138,9 @@ spell out. Each could turn out to be wrong.
   inside fraction indicators is read as an ordinary fraction and reported.
   The tree has no place for the style of the line.
 - **Spacing.** LaTeX spacing commands, and spaces in Nemeth other than
-  those around comparison signs, are passed over. In Nemeth the latter are
-  reported, because a space there can carry meaning.
+  those around comparison signs, after commas, and after function names,
+  are passed over. In Nemeth the latter are reported, because a space
+  there can carry meaning.
 - **`\left` and `\right`, `\dfrac` and `\tfrac`.** Sizing is not kept.
 - **MathML attributes.** All are ignored except the two on `<mfrac>` that
   make it something other than a fraction with a horizontal line.

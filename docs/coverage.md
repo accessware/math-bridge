@@ -14,10 +14,11 @@ own, and `docs/roadmap.md` for what might come next.
 
 | Construct | Notes |
 |---|---|
-| Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`). |
-| Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital. One letter each. |
+| Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`), and with commas grouping the digits before the point (`1,000`). |
+| Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; and the function names `arccos arcsin arctan arg cos cosh cot coth csc exp ln log sec sin sinh tan tanh`. |
 | Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`. |
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`. |
+| Punctuation | The comma between items. |
 | Groups | `( )`, `[ ]`, and `{ }`, closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
@@ -37,6 +38,9 @@ own, and `docs/roadmap.md` for what might come next.
 | `\pm \mp \times \cdot \div` | Signs of operation. |
 | `\le \leq \ge \geq \ne \neq \lt \gt` | Signs of comparison. |
 | `\alpha` to `\omega`, `\varepsilon`, `\varphi`, and the capital Greek letters that have commands | Identifiers. |
+| `\sin`, `\log`, and the other function names above | Function names. |
+| `,` | A comma between items. Directly between one to three digits and exactly three digits, as in `1,000`, it is still read that way, as TeX sets it, and reported as `ambiguous`. |
+| `{,}` between two digits | A comma inside the numeral. |
 | `( ) [ ]`, `\{ \}`, `\lbrace \rbrace \lbrack \rbrack \lparen \rparen` | Delimiters, paired into groups. |
 | `\left`, `\right` | Passed over; the delimiter after them is read as usual. `\left.` and `\right.` are null delimiters. |
 | `{ ... }` | Invisible grouping. It is kept only where it changes what a script attaches to. |
@@ -54,7 +58,10 @@ in which case it is `incomplete`.
 
 `\frac` and `\sqrt` always have braces. A script is written without braces
 only when it is a single digit, letter, or Greek-letter command. `≤`, `≥`,
-and `≠` are written `\le`, `\ge`, and `\ne`. By default, braces that the
+and `≠` are written `\le`, `\ge`, and `\ne`. A function name is written as
+its command, followed by a space when what comes next is a letter, a digit,
+or a command (`\sin x`, `\sin^2 x`). A comma inside a numeral is written
+`{,}`. By default, braces that the
 source left open are closed (`Unclosed::Close`); parentheses never are.
 
 ## Presentation MathML
@@ -64,8 +71,8 @@ source left open are closed (`Unclosed::Close`); parentheses never are.
 | Element | Read as |
 |---|---|
 | `<math>`, `<mrow>` | A row. `<mrow>` has no printed form and its children join the row around it. |
-| `<mn>` | A number. |
-| `<mi>` | An identifier. |
+| `<mn>` | A number. Commas inside it are kept. |
+| `<mi>` | An identifier. A function name such as `<mi>sin</mi>` is one identifier; other names of more than one letter are kept and reported by the renderers. |
 | `<mo>` | An operator or a delimiter. Delimiters are paired into groups within a row. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
@@ -121,20 +128,24 @@ wrong, the script is wrong; the example number is the reference.
 | Rule | What is implemented | Examples tested |
 |---|---|---|
 | 3.2 | Digits in the lower part of the cell; the decimal point. | 3-5, 3-6 |
-| 3.3 | The numeric indicator: at the start, after a space, and after a minus sign in either of those places; not after a grouping sign. | 3-11, 3-12, 3-14, 3-24, 3-25, 3-31, 3-46 |
+| 3.3 | The numeric indicator: at the start, after a space (including the spaces after commas and function names), and after a minus sign in either of those places; not after a grouping sign. | 3-11, 3-12, 3-14, 3-15, 3-17, 3-19, 3-20, 3-22, 3-24, 3-25, 3-31, 3-46, 3-85 |
+| 3.2, 8.6.2 | The comma inside a numeral: dot 6, with no space. | 3-48 and 8-50 (the numerals only), 14-52, 14-70 |
+| 3.5 | Enclosed lists: grouping signs around items separated by commas, with no sign of comparison anywhere inside. No numeric indicator at the start of an item. | 3-65, 3-66, 3-67, 3-68, 3-72, 3-73, 6-23, 6-24; 3-84 and 6-30 are not lists |
 | 3.4.1 | No numeric indicator elsewhere. | 3-49, 3-50, 3-51, 3-52, 3-53, 3-54 |
 | 4.6.5 | A fraction inside grouping signs. | 4-30 |
 | 5.1 | The capitalization indicator before a capital letter. | 5-2, 14-43, 14-44 |
 | 6.2 | The Greek-letter indicator; the Greek alphabet. | 6-1 (three letters), 6-6 |
-| 6.3.1, 6.4.7, 6.4.8, 6.4.9 | The English-letter indicator for a letter standing alone, and not for a letter next to a comparison sign or enclosed in grouping signs. | 6-31. See the note below. |
+| 6.3.1, 6.4 | The English-letter indicator for a letter on the baseline that stands alone between commas, or between a comma and the beginning or end of the expression; capitals included. Not after a function name (6.4.2), for an item of an enclosed list (6.4.5), next to a comparison sign (6.4.7), or touching grouping signs on both sides (6.4.8); a grouping sign on one side only is looked through (6.4.9). | 6-8, 6-15, 6-23, 6-24, 6-30, 6-31, 3-85. See the note below. |
+| 8.6 | The comma between items: dot 6 and a space, with no space before a closing sign. | 8-51, 8-52, 14-62, 14-63, 14-69 |
 | 13.2 | Simple fractions: opening indicator, horizontal line, closing indicator. | 13-1, 13-2, 13-3, 13-4 |
 | 13.3.2 | The slash as a sign of operation outside fraction indicators. | 13-10, 13-11, 13-12, 13-13, 13-14, 13-15 |
 | 13.4 | Mixed numbers: a whole number followed by a fraction of whole numbers. | 13-8, 13-18, 13-20, 13-22 |
 | 13.6 | Complex fractions, with one dot 6 before each indicator. | 13-23, 13-24, 13-25, 13-27 |
 | 13.7 | Fractions at a script level. | 13-31 |
 | 14.4 | Level indicators for superscripts and subscripts, of any order. | 14-3, 14-4, 14-6 to 14-20 |
-| 14.6 | A numeric subscript on a letter, written without the subscript indicator. | 14-36, 14-37, 14-40, 14-42, 14-43, 14-44, 14-46, 14-48, 14-49, 14-53, 14-54, 14-55 |
-| 14.8 | The baseline indicator when the level returns to the baseline; not before a space (14.8.7). | 14-64, 14-65, 14-66, 14-91, 14-92 |
+| 14.6 | A numeric subscript on a letter or a function name, written without the subscript indicator. | 3-22, 6-8, 14-36, 14-37, 14-40, 14-41, 14-42, 14-43, 14-44, 14-46, 14-48, 14-49, 14-52, 14-53, 14-54, 14-55 |
+| 14.7 | The contracted comma between items in a superscript or subscript, with no space. | 14-58, 14-59, 14-60, 14-61, 14-62 |
+| 14.8 | The baseline indicator when the level returns to the baseline; not before a space (14.8.7). A comma ends the effect of a level indicator, and a contracted or numeric comma does not (14.8.2). The space after a function name keeps its level, and brings it back after the name's own script (14.8.4). | 14-64, 14-65, 14-66, 14-69, 14-70, 14-78 to 14-83, 14-91, 14-92 |
 | 14.9.1 | The level in effect inside radicals, fractions, and grouping signs, and restating it. | 14-95, 14-96, 14-97, 14-98, 14-101, 14-102 |
 | 14.10 | Numeric subscripts within grouping signs. | 14-116, 14-117 |
 | 14.11.1 | A subscript and a superscript on the same base: the subscript first. | 14-121, 14-123 |
@@ -142,6 +153,7 @@ wrong, the script is wrong; the example number is the reference.
 | 16.1 | The radical sign and the termination indicator. | 16-1 to 16-7 |
 | 16.2 | The index of a radical. | 16-10, 16-11, 16-12, 16-13 |
 | 16.3 | Radicals inside radicals: the order-of-radical indicator. | 16-14, 16-15, 16-16, 16-17, 19-39 |
+| 18 | Abbreviated function names, written as their letters, with a space after the name or after its script (18.4.1), and none before a comma, a comparison sign's own space, or a closing fraction indicator. No English-letter indicator after one (18.1). | 18-2, 18-8, 18-9, 18-10, 18-12, 18-14, 18-15, 18-17, 18-18, 18-19, 6-15, and 18-20 and 18-21 (see below) |
 | 19 | Parentheses, brackets, and braces. | 19-9, 19-10, 19-36, 19-37 |
 | 20 | The signs of operation `+ − ± ∓ × ⋅ ÷ /`, unspaced. | 20-1, 20-10, 20-39, 20-40, 20-41, 20-42 |
 | 20.6 | A dot 5 between a plus and a minus sign printed side by side. | 20-36, 20-37, 20-38 |
@@ -153,13 +165,15 @@ wrong, the script is wrong; the example number is the reference.
 
 Notes:
 
-- **The English-letter indicator.** The library's subset has no words and
-  no punctuation, so the only case of Rule 6.3.1 that arises is an
-  expression that is one letter and nothing else. That case is implemented
-  from the text of the rule; the examples in the book for it are letters in
-  running text, which the library does not read, so it has no code-book
-  example of its own in the tests. Example 6-31 tests the opposite case
-  (no indicator next to a comparison sign).
+- **The English-letter indicator.** Within the subset a letter stands
+  alone only next to commas, or when it is the whole expression. The first
+  case is tested by Examples 6-8 and 6-30. The second is implemented from
+  the text of the rule; the book's examples of it are letters in running
+  text, which the library does not read.
+- **Function names.** The names are those on the book's list at the head
+  of Rule 18 that LaTeX has a command for and sets with ordinary scripts.
+  `lim`, `max`, `min`, `sup`, `inf`, and `det`, whose limits LaTeX sets
+  underneath, wait for modified expressions (Rule 15).
 - **`≤` and `≥`.** The cells are taken from the symbol list of Rule 21 and
   from Examples 21-38 and 25-82, where the signs appear inside larger
   expressions that are outside the subset. The tests check them only in
@@ -179,6 +193,7 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | Left superscripts and subscripts | 14.5 | `unsupported` | 14-23 to 14-26, 14-122, 14-126, 14-127 |
 | A script that may be a left script of what follows, or a later script of what came before | 14.5, 14.11.2, 24.1.d | `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
 | Modified expressions, a letter used as a digit, and other braille that resembles supported braille | 15, 3.6, and others | `unsupported`, and never `malformed` | 8-37, 14-99, 15-79, 19-17, 24-4 |
+| A function name with no space after it, which is the same braille as its letters side by side | 18.1, 18.4.3 | Read as the function name; `ambiguous` | 18-20, 18-21 |
 
 ### Input that breaks the rules
 
@@ -186,16 +201,20 @@ The reader accepts braille that breaks a rule when what was meant is
 still clear, and reports it as `malformed`: digits with no numeric
 indicator, a closing indicator at the wrong level, a fraction line that
 does not match its opening indicator, a termination indicator with no
-radical open. These behaviours are the library's own; the book describes
-correct braille and has nothing to say about them. They are tested in the
-unit tests of `nemeth/parser.rs`.
+radical open, a numeric indicator at the start of an item of an enclosed
+list or a missing one where the group is not a list, the contracted comma
+on the baseline or a full comma in a script, a comma with no space after
+it, and an English-letter indicator after a function name. These
+behaviours are the library's own; the book describes correct braille and
+has nothing to say about them. They are tested in the unit tests of
+`nemeth/parser.rs` and in `tests/regressions.rs`.
 
 ## Where each kind of evidence is
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 128 examples from the code book, in both directions, and 26 more examples, outside the subset or with more than one reading, are reported the intended way. |
-| `tests/golden.rs` | Twenty-nine expressions translate exactly in all six directions; forty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the book. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 176 examples from the code book, in both directions, and 28 more examples, outside the subset or with more than one reading, are reported the intended way. |
+| `tests/golden.rs` | Thirty-four expressions translate exactly in all six directions; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the book. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
 | `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. |
@@ -213,8 +232,8 @@ any diagnostic.
 
 `tools/mathcat-diff` writes each expression as Nemeth and as MathML with
 this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles. Over the 128 code-book examples and 18 further expressions, the
-two programs write the same braille for 145 of 146.
+brailles. Over the 176 code-book examples and 18 further expressions, the
+two programs write the same braille for 193 of 194.
 
 The one difference is Example 13-25, a fraction whose numerator and
 denominator are each written with a slash. The book writes it with

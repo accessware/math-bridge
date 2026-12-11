@@ -33,12 +33,14 @@ those two things in from the start:
 ## What it handles
 
 Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and
-`= ≠ < > ≤ ≥`, parentheses, brackets, and braces, fractions, radicals with
-and without an index, superscripts and subscripts, any nesting of these,
-and unfinished forms of all of them.
+`= ≠ < > ≤ ≥`, the comma, seventeen function names such as `sin` and
+`log`, parentheses, brackets, and braces, fractions, radicals with and
+without an index, superscripts and subscripts, any nesting of these, and
+unfinished forms of all of them.
 
-That is all. There are no commas, function names, primes, sums, integrals,
-matrices, or typefaces yet, and Nemeth is the only braille code.
+That is all. There is no other punctuation, and there are no words,
+primes, limits, sums, integrals, matrices, or typefaces yet, and Nemeth is
+the only braille code.
 [`docs/coverage.md`](docs/coverage.md) is the exact statement of the
 subset, and [`docs/limitations.md`](docs/limitations.md) lists what is
 missing or uncertain.
@@ -166,10 +168,11 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code book.** 128 examples from *The Nemeth Braille Code
+- **Against the code book.** 176 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
-  the book writes them and read back exactly, and 26 more that fall
-  outside the subset must be reported the intended way.
+  the book writes them and read back exactly, and 28 more that fall
+  outside the subset or have a second reading must be reported the
+  intended way.
   `docs/coverage.md` lists the examples behind each rule.
 - **Unfinished and damaged input.** Every prefix, every suffix, every
   single deletion, and every single insertion of representative
@@ -179,7 +182,7 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's Nemeth
   with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. They agree on 145 of 146; the difference is described in
+  expressions. They agree on 193 of 194; the difference is described in
   `docs/coverage.md`. The tool is a separate workspace so that MathCAT is
   never a dependency of the library.
 
