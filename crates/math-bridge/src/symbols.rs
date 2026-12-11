@@ -38,6 +38,13 @@ pub const LESS_EQUAL: &str = "\u{2264}";
 pub const GREATER_EQUAL: &str = "\u{2265}";
 /// `≠` NOT EQUAL TO, U+2260.
 pub const NOT_EQUAL: &str = "\u{2260}";
+/// `!` FACTORIAL, written after what it applies to.
+pub const FACTORIAL: &str = "!";
+/// `…` HORIZONTAL ELLIPSIS, U+2026, which stands for terms left out.
+pub const ELLIPSIS: &str = "\u{2026}";
+/// `⋯` MIDLINE HORIZONTAL ELLIPSIS, U+22EF. Nemeth writes it as it writes
+/// [`ELLIPSIS`] (Rule 8.8), so it does not survive a trip through braille.
+pub const MIDLINE_ELLIPSIS: &str = "\u{22EF}";
 /// `,` used as a mark of punctuation between items. A comma inside a
 /// numeral (`1,000`) is part of the numeral, not an operator.
 pub const COMMA: &str = ",";
@@ -82,6 +89,10 @@ pub enum OperatorClass {
 	/// `,`: a mark of punctuation that separates items. It needs nothing
 	/// on either side, and it is not an operand.
 	Separator,
+	/// `!`: written after an operand, and ending one.
+	Postfix,
+	/// `…` and `⋯`: terms left out. It takes the place of an operand.
+	Ellipsis,
 	/// Anything else.
 	Other,
 }
@@ -97,6 +108,8 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		")" | "]" | "}" => OperatorClass::Close,
 		"\u{2061}" | "\u{2062}" | "\u{2063}" | "\u{2064}" => OperatorClass::Invisible,
 		COMMA => OperatorClass::Separator,
+		FACTORIAL => OperatorClass::Postfix,
+		ELLIPSIS | MIDLINE_ELLIPSIS => OperatorClass::Ellipsis,
 		_ => OperatorClass::Other,
 	}
 }
@@ -175,7 +188,9 @@ mod tests {
 		assert_eq!(operator_class("("), OperatorClass::Open);
 		assert_eq!(operator_class("}"), OperatorClass::Close);
 		assert_eq!(operator_class("\u{2062}"), OperatorClass::Invisible);
-		assert_eq!(operator_class("!"), OperatorClass::Other);
+		assert_eq!(operator_class("!"), OperatorClass::Postfix);
+		assert_eq!(operator_class("…"), OperatorClass::Ellipsis);
+		assert_eq!(operator_class(";"), OperatorClass::Other);
 		assert_eq!(operator_class(","), OperatorClass::Separator);
 	}
 

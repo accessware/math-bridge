@@ -24,7 +24,7 @@ In rough order of how often the notation occurs:
    modifier rules). The tree needs places for them.
 4. **Modified expressions** (Rule 15): bars, hats, and limits above and
    below large operators, and with them `lim`, `max`, and `min`.
-5. **The ellipsis and omission signs**, which many of the code book's
+5. **Omission signs and the long dash**, which several of the code book's
    examples of lists use.
 6. **The style of a fraction line**: diagonal and bevelled fractions as
    something the tree keeps, not only reads.

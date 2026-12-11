@@ -123,6 +123,9 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("geq", CommandKind::Operator("\u{2265}")),
 	("ne", CommandKind::Operator("\u{2260}")),
 	("neq", CommandKind::Operator("\u{2260}")),
+	("ldots", CommandKind::Operator("\u{2026}")),
+	("dots", CommandKind::Operator("\u{2026}")),
+	("cdots", CommandKind::Operator("\u{22EF}")),
 	("lt", CommandKind::Operator("<")),
 	("gt", CommandKind::Operator(">")),
 	// The function names of `crate::symbols::FUNCTION_NAMES`. Each command

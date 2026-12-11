@@ -28,7 +28,7 @@ Not supported in any notation:
   that take limits underneath (`lim`, `max`, `min`) are among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- Primes, factorials, absolute-value bars, and every sign of operation or
+- Primes, absolute-value bars, and every sign of operation or
   comparison other than `+ − ± ∓ × ⋅ ÷ /` and `= ≠ < > ≤ ≥`.
 - Large operators (sums, integrals, and products) and limits written above
   and below.
@@ -38,7 +38,7 @@ Not supported in any notation:
   below.
 - Matrices, tables, aligned equations, and every spatial arrangement.
 - Typefaces: bold, italic, script, blackboard bold, and so on.
-- Ellipses, omission signs, and shapes.
+- Omission signs, the long dash, and shapes.
 - Numbers other than ASCII digits with at most one decimal point and
   commas grouping the whole part.
 - More than one expression, and any surrounding text. Switching between
@@ -127,6 +127,18 @@ spell out. Each could turn out to be wrong.
   the end of the expression or before a closing sign. While braille is
   being typed, dot 6 at the very end may also become a capital letter or
   a complex-fraction indicator, and the reading says so.
+- **An ellipsis that ends a script.** Rule 14.8.6 says the space after an
+  ellipsis keeps the level in effect, so a space there cannot also end the
+  script. Where the script ends after the ellipsis, the library writes the
+  level indicator straight after it (`x^a+ '''"+b`). The book has no
+  example of this.
+- **An ellipsis beside the scripts of a function name.** A space next to
+  the ellipsis there and the space after a function name's script (Rule
+  18.4.1) are the same braille, and do different things to the level. The
+  reader takes such a space for the function name's, and both sides report
+  it.
+- **The midline ellipsis.** Rule 8.8 writes every ellipsis as three dot
+  3s. `\cdots` is written that way and read back as `\ldots`.
 - **`1,000` in LaTeX.** TeX sets it as two numbers with a comma between,
   and the library reads it that way, with a diagnostic of class
   `ambiguous`. `1{,}000` is one numeral.

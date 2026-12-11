@@ -151,6 +151,11 @@ enum Expr {
 	Sqrt(Row),
 	Root(Row, Row),
 	Scripts(Box<Expr>, Option<Row>, Option<Row>),
+	/// An ellipsis, standing for terms left out.
+	Ellipsis,
+	/// An operand followed by the factorial sign, in a row. As the base of
+	/// scripts, the sign is left off.
+	Factorial(Box<Expr>),
 }
 
 /// Operands, each with the operator written before it, if any.
@@ -181,6 +186,7 @@ fn expr() -> BoxedStrategy<Expr> {
 		3 => number(),
 		3 => select(LETTERS).prop_map(Expr::Letter),
 		1 => select(FUNCTIONS).prop_map(Expr::Letter),
+		1 => Just(Expr::Ellipsis),
 	];
 	leaf.prop_recursive(4, 32, 3, |inner| {
 		let row = row(inner.clone());
@@ -194,7 +200,8 @@ fn expr() -> BoxedStrategy<Expr> {
 				sub,
 				Some(sup)
 			)),
-			(inner, row).prop_map(|(b, sub)| Expr::Scripts(Box::new(b), Some(sub), None)),
+			(inner.clone(), row).prop_map(|(b, sub)| Expr::Scripts(Box::new(b), Some(sub), None)),
+			inner.prop_map(|e| Expr::Factorial(Box::new(e))),
 		]
 	})
 	.boxed()
@@ -204,7 +211,7 @@ fn expr() -> BoxedStrategy<Expr> {
 fn starts_with_digit(e: &Expr) -> bool {
 	match e {
 		Expr::Number(_) => true,
-		Expr::Scripts(base, ..) => starts_with_digit(base),
+		Expr::Scripts(base, ..) | Expr::Factorial(base) => starts_with_digit(base),
 		_ => false,
 	}
 }
@@ -222,7 +229,13 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 			}
 			_ => {}
 		}
-		items.push(into_node(b, operand));
+		match operand {
+			Expr::Factorial(inner) => {
+				items.push(into_node(b, inner));
+				items.push(b.operator("!"));
+			}
+			_ => items.push(into_node(b, operand)),
+		}
 	}
 	items
 }
@@ -231,6 +244,8 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 	match e {
 		Expr::Number(text) => b.number(text),
 		Expr::Letter(text) => b.identifier(text),
+		Expr::Ellipsis => b.operator("\u{2026}"),
+		Expr::Factorial(inner) => into_node(b, inner),
 		Expr::Group(open, body, close) => {
 			let body = into_row(b, body);
 			b.group(open, body, close)

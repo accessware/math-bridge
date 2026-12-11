@@ -177,12 +177,30 @@ mod tests {
 	/// The expressions for which the two programs are known to differ,
 	/// each with the reason. A change to this list, in either direction,
 	/// is something to look into and then record here.
-	const KNOWN_DIFFERENCES: &[(&str, &str)] = &[(
-		"13-25",
-		"A fraction whose numerator and denominator are themselves written with a slash. The book writes it \
-		 with complex-fraction indicators (Rule 13.3), and so does math-bridge. MathCAT, given the slashes as \
-		 <mo>/</mo> in an <mrow>, which is how math-bridge writes them, uses simple-fraction indicators.",
-	)];
+	const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
+		(
+			"8-66",
+			"An ellipsis at the end of a radicand. The book leaves no space between the ellipsis and the \
+			 termination indicator (Rule 8.8.2), and neither does math-bridge. MathCAT leaves one.",
+		),
+		(
+			"13-25",
+			"A fraction whose numerator and denominator are themselves written with a slash. The book writes it \
+			 with complex-fraction indicators (Rule 13.3), and so does math-bridge. MathCAT, given the slashes as \
+			 <mo>/</mo> in an <mrow>, which is how math-bridge writes them, uses simple-fraction indicators.",
+		),
+		(
+			"14-114",
+			"An ellipsis in a first-order subscript after a second-order one. The book restates the subscript \
+			 level after the space before the ellipsis, and so does math-bridge. MathCAT does not.",
+		),
+		(
+			"14-115",
+			"An ellipsis on the baseline after a second-order subscript. The book puts a space and then the \
+			 baseline indicator before the ellipsis (Rule 14.8.6), and so does math-bridge. MathCAT writes the \
+			 baseline indicator with no space.",
+		),
+	];
 
 	#[test]
 	fn the_differences_are_the_recorded_ones() {

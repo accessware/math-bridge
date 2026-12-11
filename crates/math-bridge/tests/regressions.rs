@@ -256,3 +256,48 @@ fn commas_in_latex_numerals() {
 	assert!(translate("1,2", Latex, Nemeth, &ascii()).is_clean());
 	assert!(translate("1.5,000", Latex, Nemeth, &ascii()).is_clean());
 }
+
+/// Next to an ellipsis in the scripts of a function name, a space may keep
+/// the level (Rule 14.8.6) or end the scripts (Rule 18.4.1). Found by the
+/// property tests, in three arrangements.
+#[test]
+fn an_ellipsis_beside_a_function_names_scripts() {
+	for latex in [r"\sin^{\ldots} 0", r"\sin^{\ldots 0}", r"\sin^{0} \ldots"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+		let back = translate(t.text(), Nemeth, Latex, &ascii());
+		assert!(back.parsed.has(DiagnosticClass::Ambiguous), "{latex}");
+	}
+}
+
+/// Rule 8.8: the ellipsis is spaced, and where the script it ends is over,
+/// the level indicator follows it directly. Primes, also dot 3s, are not
+/// supported yet.
+#[test]
+fn ellipsis_spacing() {
+	let t = translate(r"x^{a+\ldots}+b", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r#"x^a+ '''"+b"#);
+	assert!(t.is_clean());
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"x^{a+\ldots}+b");
+	// The midline ellipsis is written the same way, and read back as the
+	// other.
+	let t = translate(r"1+\cdots+n", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#1+ ''' +n");
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"1+\ldots+n");
+	// Unspaced, it is still an ellipsis, and the missing space is reported.
+	let t = translate("#1+'''", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"1+\ldots");
+	assert_eq!(codes(&t), [DiagnosticCode::MissingSpace]);
+	let t = translate("x''", Nemeth, Latex, &ascii());
+	assert!(t.parsed.diagnostics.iter().all(|d| d.code == DiagnosticCode::UnsupportedConstruct));
+}
+
+/// The factorial sign needs something before it.
+#[test]
+fn factorial() {
+	let t = translate("+!", Latex, Nemeth, &ascii());
+	assert!(t.parsed.has(DiagnosticClass::Incomplete));
+	let t = translate("3!+x!", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#3&+x&");
+	assert!(t.is_clean());
+}

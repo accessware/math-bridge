@@ -125,6 +125,8 @@ enum Context {
 	CommaMinus,
 	/// The space after a function name.
 	FunctionSpace,
+	/// An ellipsis.
+	Ellipsis,
 	/// The numeric indicator.
 	Numeric,
 	/// Something that was not understood. Whether a numeral after it takes
@@ -456,6 +458,8 @@ impl<'a> Parser<'a> {
 			',' => self.dot_6(i),
 			'"' => self.dot_5(i),
 			'[' => self.contracted_comma(i),
+			'&' => self.factorial(i),
+			'\'' => self.dots_3(i),
 			'^' | ';' => self.level_or_letter_indicator(i, after_numeric_subscript),
 			'?' => self.open_fraction(i, i + 1, 0, false),
 			'/' => self.fraction_line(i, i + 1, 0),
@@ -974,6 +978,31 @@ impl<'a> Parser<'a> {
 			return k;
 		}
 
+		// Rule 14.8.6: the spaces before and after an ellipsis preserve the
+		// level in effect. A level indicator may follow the first to give
+		// the ellipsis a level of its own.
+		// Next to an ellipsis in the scripts of a function name, the space
+		// may be the ellipsis's, which keeps the level, or the function
+		// name's (Rule 18.4.1), which ends the scripts. The name needs its
+		// space, so it is read that way, and reported.
+		let owed_fits = self.owed.last().is_some_and(|owed| self.function_space_fits(owed));
+		let by_ellipsis = self.context == Context::Ellipsis || self.ellipsis_at(self.after_level_indicators(j));
+		if by_ellipsis && owed_fits {
+			self.sink.diag_full(
+				Diagnostic::new(
+					DiagnosticCode::AmbiguousSymbol,
+					span,
+					"read as the space after a function name and its superscript or subscript",
+				)
+				.with_alternatives(&[
+					"a space next to the ellipsis, inside the superscript or subscript (Nemeth Rule 14.8.6)",
+				]),
+			);
+		} else if by_ellipsis {
+			self.context = Context::Space;
+			return j;
+		}
+
 		// Rule 18.4.1: the space after a function name, or after what the
 		// name carries. Rule 14.8.4: it leaves the level of the name in
 		// effect, and brings that level back after a superscript or
@@ -1018,6 +1047,65 @@ impl<'a> Parser<'a> {
 		);
 		self.set_level(&[], Span::empty(span.end), Why::Space, false);
 		self.context = Context::Space;
+		j
+	}
+
+	/// The first cell at or after `i` that is not a level indicator.
+	fn after_level_indicators(&self, mut i: usize) -> usize {
+		while self.level_step(i).is_some() || self.cell(i) == Some(nem::DOT5) {
+			i += 1;
+		}
+		i
+	}
+
+	/// True if exactly three dot 3s begin at `i`.
+	fn ellipsis_at(&self, i: usize) -> bool {
+		(i..i + 3).all(|k| self.cell(k) == Some(nem::DOT3)) && self.cell(i + 3) != Some(nem::DOT3)
+	}
+
+	fn factorial(&mut self, i: usize) -> usize {
+		let span = self.span(i, i + 1);
+		let node = self.sink.node(NodeKind::Operator(sym::FACTORIAL.to_string()), span);
+		self.sink.seg(span, node.id, Part::Atom, "factorial sign");
+		self.push_item(node);
+		self.context = Context::Other;
+		i + 1
+	}
+
+	/// Dot 3: three of them are an ellipsis (Rule 8.8).
+	fn dots_3(&mut self, i: usize) -> usize {
+		let mut j = i;
+		while self.cell(j) == Some(nem::DOT3) {
+			j += 1;
+		}
+		if j - i != 3 {
+			let message = format!("{} dot 3s in a row: primes are not supported, and an ellipsis is three", j - i);
+			return self.unknown(i, j, DiagnosticCode::UnsupportedConstruct, message);
+		}
+		let span = self.span(i, j);
+		let node = self.sink.node(NodeKind::Operator(sym::ELLIPSIS.to_string()), span);
+		let id = node.id;
+		self.sink.seg(span, id, Part::Atom, "ellipsis");
+		// Rule 8.8.1: an ellipsis is spaced, except from a sign that applies
+		// to it, which here is an opening grouping sign or indicator, a
+		// comma, or a level indicator (Rule 8.8.2).
+		let applies = matches!(
+			self.context,
+			Context::Start | Context::Space | Context::ComparisonSpace | Context::CommaSpace | Context::Open
+		) || matches!(self.cell(i.wrapping_sub(1)), Some(c) if c == nem::CONTRACTED_COMMA || c == nem::DOT5 || self.level_step(i - 1).is_some())
+			|| self.top().items.is_empty();
+		if !applies {
+			self.sink.diag_full(
+				Diagnostic::new(
+					DiagnosticCode::MissingSpace,
+					Span::empty(span.start),
+					"a space is left before an ellipsis (Nemeth Rule 8.8.1)",
+				)
+				.with_node(id),
+			);
+		}
+		self.push_item(node);
+		self.context = Context::Ellipsis;
 		j
 	}
 
@@ -1816,7 +1904,10 @@ impl<'a> Parser<'a> {
 		// still to come. It is taken for a comma only where a comma could
 		// stand: alone, and after something that can end an item.
 		let after_item = self.top().items.last().is_some_and(|last| match &last.kind {
-			NodeKind::Operator(op) => matches!(operator_class(op), OperatorClass::Close | OperatorClass::Other),
+			NodeKind::Operator(op) => matches!(
+				operator_class(op),
+				OperatorClass::Close | OperatorClass::Other | OperatorClass::Postfix | OperatorClass::Ellipsis
+			),
 			_ => true,
 		});
 		if j >= self.cells.len() && (j > i + 1 || !after_item) {

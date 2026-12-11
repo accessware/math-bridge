@@ -94,6 +94,8 @@ enum Role {
 
 fn role(node: &Node) -> Role {
 	match &node.kind {
+		// An ellipsis stands where terms were left out.
+		NodeKind::Operator(op) if operator_class(op) == OperatorClass::Ellipsis => Role::Operand,
 		NodeKind::Operator(op) => Role::Operator(operator_class(op)),
 		_ => Role::Operand,
 	}
@@ -108,6 +110,7 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 		let (needs_left, needs_right) = match class {
 			OperatorClass::Sign => (false, true),
 			OperatorClass::Operation | OperatorClass::Comparison => (true, true),
+			OperatorClass::Postfix => (true, false),
 			_ => continue,
 		};
 		let prev = i.checked_sub(1).map(|j| role(visible[j]));
@@ -115,8 +118,10 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 		// On the left: anything but another operator will do. A stray closing
 		// delimiter or an unclassified symbol (a factorial sign, say) ends an
 		// operand, so those are accepted too.
-		let has_left =
-			matches!(prev, Some(Role::Operand | Role::Operator(OperatorClass::Close | OperatorClass::Other)));
+		let has_left = matches!(
+			prev,
+			Some(Role::Operand | Role::Operator(OperatorClass::Close | OperatorClass::Other | OperatorClass::Postfix))
+		);
 		// On the right: an operand, or something that can begin one.
 		let has_right = matches!(
 			next,

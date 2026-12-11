@@ -19,6 +19,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`. |
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`. |
 | Punctuation | The comma between items. |
+| Other signs | `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
 | Groups | `( )`, `[ ]`, and `{ }`, closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
@@ -36,6 +37,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Letters | One identifier each. |
 | `+ - * / = < >` | Operators. `-` is read as the minus sign U+2212. `*` is kept as written and is not a supported sign in Nemeth. |
 | `\pm \mp \times \cdot \div` | Signs of operation. |
+| `!`, `\ldots`, `\dots`, `\cdots` | The factorial sign; the ellipsis (`\ldots` and `\dots`) and the midline ellipsis. |
 | `\le \leq \ge \geq \ne \neq \lt \gt` | Signs of comparison. |
 | `\alpha` to `\omega`, `\varepsilon`, `\varphi`, and the capital Greek letters that have commands | Identifiers. |
 | `\sin`, `\log`, and the other function names above | Function names. |
@@ -137,6 +139,7 @@ wrong, the script is wrong; the example number is the reference.
 | 6.2 | The Greek-letter indicator; the Greek alphabet. | 6-1 (three letters), 6-6 |
 | 6.3.1, 6.4 | The English-letter indicator for a letter on the baseline that stands alone between commas, or between a comma and the beginning or end of the expression; capitals included. Not after a function name (6.4.2), for an item of an enclosed list (6.4.5), next to a comparison sign (6.4.7), or touching grouping signs on both sides (6.4.8); a grouping sign on one side only is looked through (6.4.9). | 6-8, 6-15, 6-23, 6-24, 6-30, 6-31, 3-85. See the note below. |
 | 8.6 | The comma between items: dot 6 and a space, with no space before a closing sign. | 8-51, 8-52, 14-62, 14-63, 14-69 |
+| 8.8 | The ellipsis: three dot 3s, with a space on each side except next to a comma, a grouping sign, or an indicator that applies to it. A numeral after the space takes the numeric indicator. | 3-21, 3-75, 3-83, 6-29, 6-45, 8-54, 8-63, 8-66, 8-67, 11-11, 14-87, 20-3, 24-12, 26-23 |
 | 13.2 | Simple fractions: opening indicator, horizontal line, closing indicator. | 13-1, 13-2, 13-3, 13-4 |
 | 13.3.2 | The slash as a sign of operation outside fraction indicators. | 13-10, 13-11, 13-12, 13-13, 13-14, 13-15 |
 | 13.4 | Mixed numbers: a whole number followed by a fraction of whole numbers. | 13-8, 13-18, 13-20, 13-22 |
@@ -148,6 +151,7 @@ wrong, the script is wrong; the example number is the reference.
 | 14.8 | The baseline indicator when the level returns to the baseline; not before a space (14.8.7). A comma ends the effect of a level indicator, and a contracted or numeric comma does not (14.8.2). The space after a function name keeps its level, and brings it back after the name's own script (14.8.4). | 14-64, 14-65, 14-66, 14-69, 14-70, 14-78 to 14-83, 14-91, 14-92 |
 | 14.9.1 | The level in effect inside radicals, fractions, and grouping signs, and restating it. | 14-95, 14-96, 14-97, 14-98, 14-101, 14-102 |
 | 14.10 | Numeric subscripts within grouping signs. | 14-116, 14-117 |
+| 14.8.6 | The spaces before and after an ellipsis keep the level in effect; a level indicator after the first gives the ellipsis a level of its own. | 14-86, 14-114, 14-115 |
 | 14.11.1 | A subscript and a superscript on the same base: the subscript first. | 14-121, 14-123 |
 | 14.11.2 | Scripts that are not simultaneous, separated by the baseline indicator. | 14-124, 14-125, 14-128 |
 | 16.1 | The radical sign and the termination indicator. | 16-1 to 16-7 |
@@ -158,6 +162,7 @@ wrong, the script is wrong; the example number is the reference.
 | 20 | The signs of operation `+ − ± ∓ × ⋅ ÷ /`, unspaced. | 20-1, 20-10, 20-39, 20-40, 20-41, 20-42 |
 | 20.6 | A dot 5 between a plus and a minus sign printed side by side. | 20-36, 20-37, 20-38 |
 | 21 | The signs of comparison `= ≠ < > ≤ ≥`, with a space on each side (21.13). | 21-26, 21-29, the comparison signs in 3-14, 3-24, 14-91, 14-92, and 16-16, and 21-1 (a sign on its own, tested separately) |
+| 23.9 | The factorial sign, unspaced. | 23-11, 23-12 |
 | 24.1.b | A dot 5 between a letter and a numeral on the baseline. | 24-1, 24-2, 24-3 |
 | 24.1.c | A dot 5 between a numeric subscript and a numeral on the baseline. | 24-5, 24-6 |
 | 24.1.f | A dot 5 between two comparison signs printed side by side. | 24-11 |
@@ -213,7 +218,7 @@ has nothing to say about them. They are tested in the unit tests of
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 176 examples from the code book, in both directions, and 28 more examples, outside the subset or with more than one reading, are reported the intended way. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 195 examples from the code book, in both directions, and 28 more examples, outside the subset or with more than one reading, are reported the intended way. |
 | `tests/golden.rs` | Thirty-four expressions translate exactly in all six directions; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the book. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
@@ -232,18 +237,26 @@ any diagnostic.
 
 `tools/mathcat-diff` writes each expression as Nemeth and as MathML with
 this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles. Over the 176 code-book examples and 37 further expressions, the
-two programs write the same braille for 212 of 213. Nineteen of the
+brailles. Over the 195 code-book examples and 37 further expressions, the
+two programs write the same braille for 228 of 232. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-The one difference is Example 13-25, a fraction whose numerator and
-denominator are each written with a slash. The book writes it with
-complex-fraction indicators, and so does this library. MathCAT writes
-simple-fraction indicators for the MathML this library gives it, in which
-the slashes are `<mo>/</mo>`; other MathML for the same print might be
-treated differently.
+The four differences are all code-book examples, and in each the book
+agrees with this library:
+
+- Example 13-25, a fraction whose numerator and denominator are each
+  written with a slash. The book writes it with complex-fraction
+  indicators. MathCAT writes simple-fraction indicators for the MathML this
+  library gives it, in which the slashes are `<mo>/</mo>`; other MathML
+  for the same print might be treated differently.
+- Example 8-66, an ellipsis at the end of a radicand. MathCAT leaves a
+  space before the termination indicator; the book does not (Rule 8.8.2).
+- Examples 14-114 and 14-115, an ellipsis after a deeper script. The book
+  leaves a space and then states the ellipsis's level (Rule 14.8.6).
+  MathCAT leaves out the level indicator in the first and the space in
+  the second.
 
 This comparison covers only expressions inside this library's subset,
 which is a small part of what MathCAT handles, and it measures agreement,

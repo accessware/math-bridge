@@ -113,6 +113,14 @@ enum Kind {
 	/// fraction line, the closing fraction indicator, the radical sign after
 	/// an index, and the termination indicator.
 	CloseIndicator,
+	/// The factorial sign (Rule 23.9).
+	Factorial,
+	/// The ellipsis (Rule 8.8). Spaces around it are added when it is
+	/// written. `in_function_script` is true if it is in the scripts of a
+	/// function name, where a space after it reads as the name's own.
+	Ellipsis {
+		in_function_script: bool,
+	},
 	/// `+ − ± ∓`
 	Sign,
 	/// `× ⋅ ÷ /`
@@ -244,6 +252,9 @@ struct Linearizer {
 	/// A function name has been written whose space is still to be placed:
 	/// its level and node.
 	owed_space: Option<(LevelId, NodeId)>,
+	/// What is being flattened is in the scripts of a function name, with
+	/// only other scripts in between.
+	in_function_script: bool,
 }
 
 impl Linearizer {
@@ -295,6 +306,17 @@ impl Linearizer {
 	/// `previous` is the item before `node` in its row, `radicals` the number
 	/// of radicals `node` is inside, and `height` how deep in the tree it is.
 	fn node(&mut self, node: &Node, previous: Option<&Node>, level: LevelId, radicals: usize, height: usize) {
+		// What a group, fraction, or radical holds is no longer directly in
+		// the scripts of a function name.
+		let in_function_script = self.in_function_script;
+		if matches!(node.kind, NodeKind::Group { .. } | NodeKind::Fraction { .. } | NodeKind::Radical { .. }) {
+			self.in_function_script = false;
+		}
+		self.flatten(node, previous, level, radicals, height);
+		self.in_function_script = in_function_script;
+	}
+
+	fn flatten(&mut self, node: &Node, previous: Option<&Node>, level: LevelId, radicals: usize, height: usize) {
 		if height > self.max_height {
 			self.problems.push((
 				DiagnosticCode::NestingTooDeep,
@@ -457,7 +479,14 @@ impl Linearizer {
 	}
 
 	fn operator(&mut self, node: &Node, op: &str, level: LevelId) {
-		if op == sym::COMMA {
+		if op == sym::FACTORIAL {
+			self.push(Kind::Factorial, vec![nem::FACTORIAL], level, node.id, Part::Atom, "factorial sign");
+		} else if op == sym::ELLIPSIS || op == sym::MIDLINE_ELLIPSIS {
+			// Rule 8.8: three dot 3s "regardless of the number of dots
+			// printed", and wherever they are printed.
+			let kind = Kind::Ellipsis { in_function_script: self.in_function_script };
+			self.push(kind, vec![nem::DOT3; 3], level, node.id, Part::Atom, "ellipsis");
+		} else if op == sym::COMMA {
 			let kind = Kind::Comma { list: self.in_list };
 			if level == BASELINE {
 				// Rule 8.6.
@@ -499,6 +528,8 @@ impl Linearizer {
 		// If the base is a function name, its space comes after these
 		// scripts (Rule 18.4.1), not inside them.
 		let owed_space = self.owed_space.take();
+		let in_function_script = self.in_function_script;
+		self.in_function_script |= owed_space.is_some();
 		if matches!(base.kind, NodeKind::Scripts { .. }) {
 			// Rule 14.11.2: scripts that are not simultaneous keep their
 			// printed order, with the level of the base stated in between.
@@ -539,6 +570,7 @@ impl Linearizer {
 			}
 		}
 		self.owed_space = owed_space;
+		self.in_function_script = in_function_script;
 	}
 }
 
@@ -645,6 +677,14 @@ impl Emitter<'_> {
 		self.last = Last::Space;
 		self.adjacent = None;
 	}
+}
+
+/// True if the space after a function name, at token `i`, is written.
+fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
+	next_sign(tokens, i).is_some_and(|next| {
+		next.level == tokens[i].level
+			&& !matches!(next.kind, Kind::Comparison | Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator)
+	})
 }
 
 /// The next sign after token `i`, passing over the tokens that are not
@@ -817,13 +857,7 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				// something. Nothing is written at the end of the
 				// expression, or where the script the name is in ends.
 				e.flush_pending();
-				let wanted = next_sign(tokens, i).is_some_and(|next| {
-					next.level == t.level
-						&& !matches!(
-							next.kind,
-							Kind::Comparison | Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator
-						)
-				});
+				let wanted = function_space_wanted(tokens, i);
 				// A function name that ends a script of another function
 				// name gets no space of its own, and the space after the
 				// script that comes next reads as its.
@@ -848,6 +882,75 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					// function name in effect, and brings it back if the
 					// name carried a superscript or a subscript.
 					e.level = t.level;
+				}
+				continue;
+			}
+			Kind::Ellipsis { in_function_script } => {
+				// Rule 8.8.1: a space before the ellipsis, except where it
+				// begins the expression or a script, or where a sign that
+				// applies to it comes first: an opening grouping sign or
+				// indicator (Rule 8.8.2), or a contracted comma, which stands
+				// for a comma and its space (Rule 14.7). Rule 14.8.6: the
+				// space preserves the level in effect, so it goes before any
+				// level indicator.
+				let applies = matches!(e.adjacent, Some(Kind::OpenGroup | Kind::Indicator | Kind::Comma { .. }));
+				let mut spaced_before = false;
+				if !matches!(e.last, Last::Start | Last::Space | Last::ListSpace) && !applies && e.pending.is_none() {
+					e.space(t.node);
+					spaced_before = true;
+				}
+				// The space after a function name's scripts, straight before
+				// the ellipsis.
+				let after_function_space = e.last == Last::Space
+					&& tokens[..i]
+						.iter()
+						.rev()
+						.find(|n| !matches!(n.kind, Kind::Enter(_) | Kind::Restate))
+						.is_some_and(|n| n.kind == Kind::FunctionSpace);
+				e.flush_pending();
+				if t.level != e.level {
+					e.level_indicator(t.level, t.node, Part::Extra, level_label(t.level));
+				}
+				e.after_point = false;
+				e.write(&t.cells, t.node, t.part, t.label);
+				e.last = Last::Other;
+				e.adjacent = Some(t.kind);
+				// And a space after it, preserving the level again (Rule
+				// 14.8.6), except before a comma or a closing sign or
+				// indicator (Rule 8.8.2), or a comparison sign, which makes
+				// its own. Where the script the ellipsis is in ends, the
+				// level indicator follows it directly: a space there would
+				// keep the script's level.
+				let spaced = next_sign(tokens, i).is_some_and(|next| {
+					next.level == t.level
+						&& !matches!(
+							next.kind,
+							Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator | Kind::Comparison
+						)
+				});
+				if spaced {
+					e.space(t.node);
+				}
+				// In the scripts of a function name, a space after the
+				// ellipsis and the space after the name's scripts (Rule
+				// 18.4.1) are the same braille. The reader takes it for the
+				// name's.
+				let function_space = tokens[i + 1..]
+					.iter()
+					.position(|n| !matches!(n.kind, Kind::Enter(_) | Kind::Restate))
+					.map(|k| i + 1 + k)
+					.filter(|&k| tokens[k].kind == Kind::FunctionSpace && tokens[k].level != t.level);
+				let followed_by_space = spaced || function_space.is_some_and(|k| function_space_wanted(tokens, k));
+				if (in_function_script && (spaced_before || followed_by_space)) || after_function_space {
+					e.w.diag_full(
+						Diagnostic::for_node(
+							DiagnosticCode::AmbiguousSymbol,
+							t.node,
+							"this ellipsis is next to the scripts of a function name, and a space beside it will be \
+							 read as the space after the function name's script",
+						)
+						.with_alternatives(&["a space beside the ellipsis that keeps the level (Nemeth Rule 14.8.6)"]),
+					);
 				}
 				continue;
 			}
@@ -1012,6 +1115,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		list_row: false,
 		in_list: false,
 		owed_space: None,
+		in_function_script: false,
 	};
 	match tree.row_items() {
 		Some(items) => lin.row(items, BASELINE, 0, 1),

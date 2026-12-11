@@ -28,6 +28,11 @@ pub(crate) const SUBSCRIPT: Cell = Cell::ascii(b';');
 /// mathematical comma (Rule 8.6), and the comma inside a numeral (Rule
 /// 8.6.2, Example 8-50).
 pub(crate) const DOT6: Cell = Cell::ascii(b',');
+/// The factorial sign (Rule 23.9), unspaced from what it applies to.
+pub(crate) const FACTORIAL: Cell = Cell::ascii(b'&');
+/// Dot 3: the prime (Rule 23.16). Three of them are also the ellipsis
+/// (Rule 8.8), which is spaced where primes are not.
+pub(crate) const DOT3: Cell = Cell::ascii(b'\'');
 /// The contracted comma: a comma, and the space after it if there is one,
 /// between items in a superscript or subscript (Rule 14.7).
 pub(crate) const CONTRACTED_COMMA: Cell = Cell::ascii(b'[');
