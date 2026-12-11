@@ -980,8 +980,9 @@ The project also treats them as BANA's material and not its own:
 
 - The examples are **not covered by this repository's MIT licence**. The
   files that hold them say so, and so does the README.
-- No rule text, table, or prose from the book is in the repository. Rules
-  are cited by number.
+- No rule text or prose from the book is in the repository. Rules are cited
+  by number, and the symbol tables in the code state which cells stand for
+  which signs in the code's own form.
 - The examples are 154 of the roughly 1,200 in the book.
 
 This is a judgement, not legal advice, and the project owner can revisit it.

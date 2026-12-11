@@ -48,8 +48,9 @@ These are the places where the library does something the book does not
 spell out. Each could turn out to be wrong.
 
 - **A dot 5 between any two of `+ − ± ∓` side by side.** Rule 20.6 and its
-  examples cover a plus sign and a minus sign. The library does the same
-  for `±` and `∓`, by analogy.
+  examples put a dot 5 between plus and minus signs printed side by side.
+  The library also puts one between `±` or `∓` and a plus or minus sign next
+  to it. The book has no example of that.
 - **Scripts that are not simultaneous, above the baseline.** Rule 14.11.2
   separates such scripts with the baseline indicator, and its examples are
   all on the baseline. For a base that is itself in a script the library
