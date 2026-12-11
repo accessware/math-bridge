@@ -59,6 +59,31 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 	("x_1+x_2", "x1+x2", "<math><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msub><mi>x</mi><mn>2</mn></msub></math>"),
 	("x_i^2", "x;i^2", "<math><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup></math>"),
 	("a_{n+1}", "a;n+1", "<math><msub><mi>a</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub></math>"),
+	// Function names and commas.
+	(
+		r"\sin^2 x+\cos^2 x=1",
+		"sin^2 x+cos^2 x .k #1",
+		"<math><msup><mi>sin</mi><mn>2</mn></msup><mi>x</mi><mo>+</mo><msup><mi>cos</mi><mn>2</mn></msup><mi>x</mi>\
+		 <mo>=</mo><mn>1</mn></math>",
+	),
+	(
+		r"\log_{10} 1{,}000=3",
+		"log10 #1,000 .k #3",
+		"<math><msub><mi>log</mi><mn>10</mn></msub><mn>1,000</mn><mo>=</mo><mn>3</mn></math>",
+	),
+	(
+		"(x,y)=(1,2)",
+		"(x, y) .k (1, 2)",
+		"<math><mrow><mo>(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo>)</mo></mrow><mo>=</mo>\
+		 <mrow><mo>(</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>)</mo></mrow></math>",
+	),
+	(
+		"f(x_1,x_2)",
+		"f(x1, x2)",
+		"<math><mi>f</mi><mrow><mo>(</mo><msub><mi>x</mi><mn>1</mn></msub><mo>,</mo><msub><mi>x</mi><mn>2</mn></msub>\
+		 <mo>)</mo></mrow></math>",
+	),
+	("a_{i,j}", "a;i[j", "<math><msub><mi>a</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub></math>"),
 	// One construct inside another.
 	(
 		r"\frac{\frac{1}{2}}{3}",
@@ -194,6 +219,8 @@ const PARTIAL: &[Partial] = &[
 	latex("1+", "#1+", "<math><mn>1</mn><mo>+</mo></math>", &[Incomplete]),
 	latex("2x+", "#2x+", "<math><mn>2</mn><mi>x</mi><mo>+</mo></math>", &[Incomplete]),
 	latex("=", ".k", "<math><mo>=</mo></math>", &[Incomplete]),
+	latex("(1,", "(1,", "<math><mrow><mo>(</mo><mn>1</mn><mo>,</mo></mrow></math>", &[Incomplete]),
+	latex(r"\si", "", r"<math><merror><mtext>\si</mtext></merror></math>", &[Incomplete, Unsupported]),
 	// One unfinished construct inside another.
 	latex(
 		r"\frac{1}{\sqrt{x",
@@ -226,6 +253,13 @@ const PARTIAL: &[Partial] = &[
 		&[Incomplete],
 	),
 	nemeth("(a+b", "(a+b", "<math><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi></mrow></math>", &[Incomplete]),
+	// Letters that spell a function name are the name only once its space
+	// has come; until then, either reading is open.
+	nemeth("sin", r"\sin", "<math><mi>sin</mi></math>", &[Ambiguous]),
+	nemeth("sin x", r"\sin x", "<math><mi>sin</mi><mi>x</mi></math>", &[]),
+	// A comma at the end may still become a capital letter.
+	nemeth("(1,", "(1,", "<math><mrow><mo>(</mo><mn>1</mn><mo>,</mo></mrow></math>", &[Incomplete, Ambiguous]),
+	nemeth("(1, 2", "(1,2", "<math><mrow><mo>(</mo><mn>1</mn><mo>,</mo><mn>2</mn></mrow></math>", &[Incomplete]),
 	// A radical sign with nothing to end it yet may also be a radical sign
 	// printed without a vinculum (Rule 16.1.2), and the reading says so.
 	nemeth(">x", r"\sqrt{x}", "<math><msqrt><mi>x</mi></msqrt></math>", &[Incomplete, Ambiguous]),

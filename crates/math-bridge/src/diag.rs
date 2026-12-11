@@ -114,6 +114,8 @@ pub enum DiagnosticCode {
 	MissingIndicator,
 	/// An indicator that is redundant, misplaced, or at the wrong level.
 	MisplacedIndicator,
+	/// A space the notation requires here is absent.
+	MissingSpace,
 	/// The markup itself is broken (XML syntax, mismatched tags).
 	Syntax,
 	/// A construct has the wrong number of parts.
@@ -132,7 +134,7 @@ impl DiagnosticCode {
 			UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace | NestingTooDeep
 			| InputTooLong => DiagnosticClass::Unsupported,
 			UnmatchedClose | UnexpectedToken | InvalidCharacter | DoubleScript | MissingIndicator
-			| MisplacedIndicator | Syntax | WrongArity => DiagnosticClass::Malformed,
+			| MisplacedIndicator | MissingSpace | Syntax | WrongArity => DiagnosticClass::Malformed,
 		}
 	}
 }

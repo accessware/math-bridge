@@ -348,7 +348,25 @@ impl<'a> Parser<'a> {
 					'}' | '^' | '_' => return Piece::Nothing,
 					'+' | '-' | '=' | '<' | '>' | '/' | '!' | ',' | ';' | ':' | '*' | '|' | '.' => {
 						let op = canonical_operator(&self.text[span.start..span.end]).to_string();
-						return Piece::One(self.leaf(NodeKind::Operator(op), span, "operator"));
+						let groups_digits = c == ',' && self.comma_may_group_digits(span);
+						let node = self.leaf(NodeKind::Operator(op), span, "operator");
+						if groups_digits {
+							// TeX sets `1,000` as two numbers with a comma and a
+							// space between them, and that is how it is read.
+							// Whoever typed it may have meant one numeral.
+							self.sink.diag_full(
+								Diagnostic::new(
+									DiagnosticCode::AmbiguousSymbol,
+									span,
+									"read as a comma between two numbers",
+								)
+								.with_node(node.id)
+								.with_alternatives(&[
+									"a comma that groups the digits of one numeral, which LaTeX writes {,}",
+								]),
+							);
+						}
+						return Piece::One(node);
 					}
 					'$' if self.is_outer_math_shift(span) => {
 						self.sink.seg(span, owner, Part::Extra, "math shift");
@@ -378,6 +396,9 @@ impl<'a> Parser<'a> {
 					}
 					Some(CommandKind::Operator(c)) => {
 						return Piece::One(self.leaf(NodeKind::Operator(c.to_string()), span, "operator command"));
+					}
+					Some(CommandKind::Function(name)) => {
+						return Piece::One(self.leaf(NodeKind::Identifier(name.to_string()), span, "function name"));
 					}
 					Some(CommandKind::Fraction) => return Piece::One(self.fraction(span, stop, depth)),
 					Some(CommandKind::Root) => return Piece::One(self.root(span, stop, depth)),
@@ -424,32 +445,66 @@ impl<'a> Parser<'a> {
 		blank(&self.text[..span.start]) || blank(&self.text[span.end..])
 	}
 
+	/// True if the comma at `span` stands where a comma that groups the
+	/// digits of a numeral would: one to three digits directly before it and
+	/// exactly three directly after.
+	fn comma_may_group_digits(&self, span: Span) -> bool {
+		let bytes = self.text.as_bytes();
+		let before = bytes[..span.start].iter().rev().take_while(|b| b.is_ascii_digit()).count();
+		let led_by_point = span.start > before && bytes[span.start - before - 1] == b'.';
+		let after = bytes[span.end..].iter().take_while(|b| b.is_ascii_digit()).count();
+		(1..=3).contains(&before) && !led_by_point && after == 3
+	}
+
 	fn number(&mut self, single: bool) -> Node {
 		let bytes = self.text.as_bytes();
 		let start = self.pos;
 		let mut end = start;
+		// The numeral as the tree keeps it, and where each of its characters
+		// is in the source.
+		let mut text = String::new();
+		let mut characters: Vec<(Span, &'static str)> = Vec::new();
 		if single {
 			end += 1;
+			text.push(bytes[start] as char);
+			characters.push((Span::new(start, end), "digit"));
 		} else {
 			let mut point = false;
 			while end < bytes.len() {
 				match bytes[end] {
-					b'0'..=b'9' => end += 1,
+					b'0'..=b'9' => {
+						text.push(bytes[end] as char);
+						characters.push((Span::new(end, end + 1), "digit"));
+						end += 1;
+					}
 					// A point is part of the numeral if a digit follows it
 					// or comes before it (`3.` is written as such).
 					b'.' if !point && (end > start || bytes.get(end + 1).is_some_and(u8::is_ascii_digit)) => {
 						point = true;
+						text.push('.');
+						characters.push((Span::new(end, end + 1), "decimal point"));
 						end += 1;
+					}
+					// `{,}` between two digits is the comma that groups the
+					// digits of a numeral: the braces keep TeX from setting
+					// it as punctuation, with a space after it.
+					b'{' if !point
+						&& end > start
+						&& bytes[end - 1].is_ascii_digit()
+						&& bytes[end..].starts_with(b"{,}")
+						&& bytes.get(end + 3).is_some_and(u8::is_ascii_digit) =>
+					{
+						text.push(',');
+						characters.push((Span::new(end, end + 3), "comma"));
+						end += 3;
 					}
 					_ => break,
 				}
 			}
 		}
-		let span = Span::new(start, end);
-		let node = self.sink.node(NodeKind::Number(self.text[start..end].to_string()), span);
-		for (i, offset) in (start..end).enumerate() {
-			let label = if bytes[offset] == b'.' { "decimal point" } else { "digit" };
-			self.sink.seg(Span::new(offset, offset + 1), node.id, Part::Char(i as u32), label);
+		let node = self.sink.node(NodeKind::Number(text), Span::new(start, end));
+		for (i, (span, label)) in characters.into_iter().enumerate() {
+			self.sink.seg(span, node.id, Part::Char(i as u32), label);
 		}
 		self.pos = end;
 		node

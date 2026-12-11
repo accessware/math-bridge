@@ -93,15 +93,20 @@ pub enum NodeKind {
 	/// A horizontal sequence of items, in reading order.
 	Row(Vec<Node>),
 	/// A numeral, as written: digits with at most one decimal point, which
-	/// may be first (`.5`) or last (`3.`). Other spellings that MathML allows
-	/// in `<mn>` are kept verbatim and reported by renderers that cannot
-	/// express them.
+	/// may be first (`.5`) or last (`3.`), and with commas between digits
+	/// where the numeral is grouped (`1,000`). Other spellings that MathML
+	/// allows in `<mn>` are kept verbatim and reported by renderers that
+	/// cannot express them.
 	Number(String),
-	/// A letter used as a symbol: one Unicode letter such as `x`, `A`, or `α`.
-	/// Multi-letter names from MathML (`<mi>sin</mi>`) are kept verbatim.
+	/// A letter used as a symbol: one Unicode letter such as `x`, `A`, or
+	/// `α`. Or a function name, in lower case: one of
+	/// [`FUNCTION_NAMES`](crate::symbols::FUNCTION_NAMES), such as `sin`.
+	/// Other multi-letter names from MathML (`<mi>max</mi>`) are kept
+	/// verbatim and reported by renderers that cannot express them.
 	Identifier(String),
-	/// An operator, relation, or stray delimiter, as its Unicode character
-	/// (`+`, `−` U+2212, `×`, `≤`, ...). See [`crate::symbols`].
+	/// An operator, relation, mark of punctuation, or stray delimiter, as
+	/// its Unicode character (`+`, `−` U+2212, `×`, `≤`, `,`, ...). See
+	/// [`crate::symbols`].
 	Operator(String),
 	/// Explicit grouping with printed delimiters.
 	Group {

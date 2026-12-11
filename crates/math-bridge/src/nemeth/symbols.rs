@@ -24,9 +24,13 @@ pub(crate) const SUPERSCRIPT: Cell = Cell::ascii(b'^');
 /// (Rule 6.3).
 pub(crate) const SUBSCRIPT: Cell = Cell::ascii(b';');
 /// Capitalization indicator (Rule 5). Also the prefix that turns a fraction
-/// indicator into a complex-fraction indicator (Rule 13.5), and the
-/// mathematical comma (Rule 3).
+/// indicator into a complex-fraction indicator (Rule 13.5), the
+/// mathematical comma (Rule 8.6), and the comma inside a numeral (Rule
+/// 8.6.2, Example 8-50).
 pub(crate) const DOT6: Cell = Cell::ascii(b',');
+/// The contracted comma: a comma, and the space after it if there is one,
+/// between items in a superscript or subscript (Rule 14.7).
+pub(crate) const CONTRACTED_COMMA: Cell = Cell::ascii(b'[');
 /// Decimal point (Rule 3.2), Greek-letter indicator (Rule 6.2), and
 /// order-of-radical indicator (Rule 16.3).
 pub(crate) const DOTS46: Cell = Cell::ascii(b'.');

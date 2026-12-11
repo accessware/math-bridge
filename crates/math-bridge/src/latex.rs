@@ -48,6 +48,8 @@ pub(crate) enum CommandKind {
 	Identifier(&'static str),
 	/// An operator or relation.
 	Operator(&'static str),
+	/// A function name such as `\sin`, given as the name the tree stores.
+	Function(&'static str),
 	/// A left delimiter.
 	Open(&'static str),
 	/// A right delimiter.
@@ -67,7 +69,8 @@ pub(crate) enum CommandKind {
 /// renderer writes.
 ///
 /// Sources: the LaTeX2e kernel's math symbol declarations (`fontmath.ltx`)
-/// for the symbols and `amsmath` for `\dfrac`, `\tfrac`, `\lt`-style
+/// for the symbols and its "log-like" function names (`ltmath.dtx`), and
+/// `amsmath` for `\dfrac`, `\tfrac`, `\lt`-style
 /// aliases being MathJax and KaTeX extensions. `\epsilon` is the lunate
 /// form U+03F5 and `\varepsilon` is U+03B5; `\phi` is U+03D5 and `\varphi`
 /// is U+03C6, following the `unicode-math` symbol table.
@@ -122,6 +125,25 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("neq", CommandKind::Operator("\u{2260}")),
 	("lt", CommandKind::Operator("<")),
 	("gt", CommandKind::Operator(">")),
+	// The function names of `crate::symbols::FUNCTION_NAMES`. Each command
+	// has the name of its function.
+	("arccos", CommandKind::Function("arccos")),
+	("arcsin", CommandKind::Function("arcsin")),
+	("arctan", CommandKind::Function("arctan")),
+	("arg", CommandKind::Function("arg")),
+	("cos", CommandKind::Function("cos")),
+	("cosh", CommandKind::Function("cosh")),
+	("cot", CommandKind::Function("cot")),
+	("coth", CommandKind::Function("coth")),
+	("csc", CommandKind::Function("csc")),
+	("exp", CommandKind::Function("exp")),
+	("ln", CommandKind::Function("ln")),
+	("log", CommandKind::Function("log")),
+	("sec", CommandKind::Function("sec")),
+	("sin", CommandKind::Function("sin")),
+	("sinh", CommandKind::Function("sinh")),
+	("tan", CommandKind::Function("tan")),
+	("tanh", CommandKind::Function("tanh")),
 	("{", CommandKind::Open("{")),
 	("lbrace", CommandKind::Open("{")),
 	("}", CommandKind::Close("}")),
@@ -176,6 +198,15 @@ mod tests {
 				assert_ne!(a, b);
 			}
 		}
+	}
+
+	#[test]
+	fn every_function_name_has_its_command() {
+		for &name in crate::symbols::FUNCTION_NAMES {
+			assert_eq!(command(name), Some(CommandKind::Function(name)), "\\{name}");
+		}
+		let functions = COMMANDS.iter().filter(|(_, kind)| matches!(kind, CommandKind::Function(_))).count();
+		assert_eq!(functions, crate::symbols::FUNCTION_NAMES.len());
 	}
 
 	#[test]

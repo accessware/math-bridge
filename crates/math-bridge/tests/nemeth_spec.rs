@@ -29,7 +29,7 @@ use code_book::EXAMPLES;
 use math_bridge::{
 	DiagnosticClass, Notation, Options,
 	braille::{BrailleEncoding, ascii_to_unicode},
-	parse, translate,
+	parse, render, translate,
 };
 
 /// Examples that are a sign on its own. The sign must be written and read
@@ -85,6 +85,15 @@ const LOOKALIKES: &[(&str, &str, &str)] = &[
 	("19-17", r#""x+y<.(]"#, "a brace over an expression"),
 	("8-37", "#6.5--#7.5", "a dash; two minus signs would have a dot 5 between them"),
 	("24-4", "#t1e4", "a numeral with letters for digits"),
+];
+
+/// Examples whose braille has a function name with no space after it, so
+/// that the letters could as well be letters side by side (Rule 18.1). They
+/// must be written exactly, and read back to the same tree with nothing
+/// reported but that ambiguity.
+const UNSPACED_FUNCTION_NAMES: &[(&str, &str, &str)] = &[
+	("18-20", r"1/\cos-\cos=\tan\cdot\sin", "#1_/cos -cos .k tan *sin"),
+	("18-21", r"\frac{1}{\cos}-\cos=\tan\cdot\sin", "?1/cos#-cos .k tan *sin"),
 ];
 
 fn ascii_options() -> Options {
@@ -195,6 +204,28 @@ fn a_script_that_may_be_a_left_script_is_reported_as_ambiguous() {
 	for &(id, braille) in LEFT_OR_DISPLACED_SCRIPTS {
 		let read = parse(braille, Notation::Nemeth, &options);
 		assert!(read.has(DiagnosticClass::Ambiguous), "Example {id}: read as {} without a word", read.tree);
+	}
+}
+
+#[test]
+fn function_names_without_a_space_are_read_and_reported() {
+	let options = ascii_options();
+	for &(id, latex, braille) in UNSPACED_FUNCTION_NAMES {
+		let print = parse(latex, Notation::Latex, &options);
+		assert!(print.diagnostics.is_empty(), "Example {id}: {:?}", print.diagnostics);
+		let written = render(&print.tree, Notation::Nemeth, &options);
+		assert_eq!(written.text, canonical(braille), "Example {id}");
+		assert!(written.diagnostics.is_empty(), "Example {id}: {:?}", written.diagnostics);
+		let read = parse(braille, Notation::Nemeth, &options);
+		assert!(read.tree.same_structure(&print.tree), "Example {id}: read as {}", read.tree);
+		assert!(read.has(DiagnosticClass::Ambiguous), "Example {id}");
+		let other: Vec<String> = read
+			.diagnostics
+			.iter()
+			.filter(|d| d.class() != DiagnosticClass::Ambiguous)
+			.map(|d| d.to_string())
+			.collect();
+		assert!(other.is_empty(), "Example {id}: {}", other.join("; "));
 	}
 }
 

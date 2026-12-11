@@ -6,12 +6,13 @@
 //!    tagged with the level (baseline, superscript, subscript of a
 //!    superscript, ...) at which it is written. This step decides everything
 //!    that depends on structure: which fraction indicators a fraction takes,
-//!    how many order-of-radical indicators a radical needs, and whether a
-//!    subscript may be written without its indicator.
+//!    how many order-of-radical indicators a radical needs, whether a
+//!    subscript may be written without its indicator, which groups are
+//!    enclosed lists, and where the space after a function name belongs.
 //! 2. [`emit`] writes the tokens out and adds what depends on neighbours:
 //!    level indicators where the level changes, the numeric indicator, the
 //!    multipurpose indicator, the English-letter indicator, and the spaces
-//!    around comparison signs.
+//!    around comparison signs, after commas, and after function names.
 //!
 //! Rule numbers refer to the Nemeth Code 2022; see `docs/coverage.md`.
 
@@ -24,10 +25,10 @@ use super::{
 use crate::{
 	Notation, Options, Rendered, Unclosed,
 	braille::{BrailleEncoding, Cell},
-	diag::DiagnosticCode,
+	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Writer,
-	symbols::{self as sym, OperatorClass, is_plain_number, operator_class, single_char},
+	symbols::{self as sym, OperatorClass, is_function_name, is_grouped_number, operator_class, single_char},
 	tree::{Node, NodeId, NodeKind, Slot},
 };
 
@@ -92,7 +93,26 @@ enum Kind {
 	NumericSubscript,
 	Letter {
 		english: bool,
+		/// The letter is an item of an enclosed list, or part of one.
+		list_item: bool,
 	},
+	/// A function name such as `sin` (Rule 18).
+	Function,
+	/// Not a sign: the place after a function name and its scripts, where
+	/// its space goes if anything follows that calls for one (Rule 18.4.1).
+	/// The token's level is the level of the function name.
+	FunctionSpace,
+	/// A comma between items. On the baseline it is dot 6 and a space; in a
+	/// superscript or subscript it is the contracted comma (Rule 14.7).
+	/// `list` is true for a comma that separates the items of an enclosed
+	/// list (Rule 3.5).
+	Comma {
+		list: bool,
+	},
+	/// An indicator that ends a part of a fraction or of a radical: the
+	/// fraction line, the closing fraction indicator, the radical sign after
+	/// an index, and the termination indicator.
+	CloseIndicator,
 	/// `+ − ± ∓`
 	Sign,
 	/// `× ⋅ ÷ /`
@@ -174,12 +194,56 @@ fn contained_order(node: &Node, budget: usize) -> Option<usize> {
 	}
 }
 
+/// The cells of a numeral: digits, a decimal point (Rule 3.2), and commas
+/// that group the digits (Rule 8.6.2).
+fn numeral_cells(text: &str) -> Vec<Cell> {
+	text.bytes()
+		.map(|b| match b {
+			b'.' => nem::DOTS46,
+			b',' => nem::DOT6,
+			digit => nem::digit_cell(digit),
+		})
+		.collect()
+}
+
+fn is_comma(node: &Node) -> bool {
+	matches!(&node.kind, NodeKind::Operator(op) if op == sym::COMMA)
+}
+
+/// True if a sign of comparison is written anywhere inside `node`.
+fn contains_comparison(node: &Node, budget: usize) -> bool {
+	let Some(budget) = budget.checked_sub(1) else { return false };
+	match &node.kind {
+		NodeKind::Operator(op) => operator_class(op) == OperatorClass::Comparison,
+		_ => node.children().into_iter().any(|(_, child)| contains_comparison(child, budget)),
+	}
+}
+
+/// Rule 3.5.1: an enclosed list is a sequence of items inside grouping
+/// signs, separated by commas, with no sign of comparison anywhere in it.
+/// (The rule also excludes words, abbreviations, and other punctuation,
+/// none of which this crate can write.) `body` is what the grouping signs
+/// enclose.
+///
+/// A group that has not been closed yet is judged by what it holds so far,
+/// so that the braille does not change when its closing sign arrives.
+fn is_enclosed_list(body: &Node, budget: usize) -> bool {
+	body.row_items().is_some_and(|items| items.iter().any(is_comma)) && !contains_comparison(body, budget)
+}
+
 struct Linearizer {
 	tokens: Vec<Token>,
 	levels: Levels,
 	problems: Vec<(DiagnosticCode, NodeId, String)>,
 	close_unclosed: bool,
 	max_height: usize,
+	/// The next row to be flattened is the body of an enclosed list.
+	list_row: bool,
+	/// The item being flattened stands directly in an enclosed list.
+	in_list: bool,
+	/// A function name has been written whose space is still to be placed:
+	/// its level and node.
+	owed_space: Option<(LevelId, NodeId)>,
 }
 
 impl Linearizer {
@@ -199,14 +263,32 @@ impl Linearizer {
 	fn slot(&mut self, slot: &Node, level: LevelId, radicals: usize, height: usize) {
 		match slot.row_items() {
 			Some(items) => self.row(items, level, radicals, height + 1),
-			None => self.node(slot, None, level, radicals, height),
+			None => {
+				self.list_row = false;
+				self.in_list = false;
+				self.node(slot, None, level, radicals, height);
+				self.settle_function_space();
+			}
 		}
 	}
 
 	fn row(&mut self, items: &[Node], level: LevelId, radicals: usize, height: usize) {
+		let list = std::mem::take(&mut self.list_row);
 		for (i, item) in items.iter().enumerate() {
 			let previous = i.checked_sub(1).map(|j| &items[j]);
+			self.in_list = list;
 			self.node(item, previous, level, radicals, height);
+			self.settle_function_space();
+		}
+		self.in_list = false;
+	}
+
+	/// Rule 18.4.1: the space after a function name follows whatever the
+	/// name carries. This is called when an item is finished, which is
+	/// after the scripts of a function name that is their base.
+	fn settle_function_space(&mut self) {
+		if let Some((level, node)) = self.owed_space.take() {
+			self.push(Kind::FunctionSpace, Vec::new(), level, node, Part::Extra, "");
 		}
 	}
 
@@ -224,13 +306,17 @@ impl Linearizer {
 		match &node.kind {
 			NodeKind::Row(items) => self.row(items, level, radicals, height + 1),
 			NodeKind::Number(text) => {
-				if is_plain_number(text) {
-					let cells =
-						text.bytes().map(|b| if b == b'.' { nem::DOTS46 } else { nem::digit_cell(b) }).collect();
-					self.push(Kind::Number, cells, level, node.id, Part::Char(0), "digit");
+				if is_grouped_number(text) {
+					self.push(Kind::Number, numeral_cells(text), level, node.id, Part::Char(0), "digit");
 				} else {
 					self.unsupported(node, format!("the numeral {text:?} is not plain digits and was left out"));
 				}
+			}
+			NodeKind::Identifier(text) if is_function_name(text) => {
+				// Rule 18.1: a function name is written as its letters.
+				let cells = text.bytes().map(|b| Cell::ascii(b.to_ascii_uppercase())).collect();
+				self.push(Kind::Function, cells, level, node.id, Part::Atom, "function name");
+				self.owed_space = Some((level, node.id));
 			}
 			NodeKind::Identifier(text) => match single_char(text).and_then(nem::letter_spelling) {
 				Some(spelling) => {
@@ -245,11 +331,13 @@ impl Linearizer {
 					}
 					cells.push(spelling.cell);
 					let label = if spelling.greek { "Greek letter" } else { "letter" };
-					self.push(Kind::Letter { english: !spelling.greek }, cells, level, node.id, Part::Atom, label);
+					let kind = Kind::Letter { english: !spelling.greek, list_item: self.in_list };
+					self.push(kind, cells, level, node.id, Part::Atom, label);
 				}
-				None => {
-					self.unsupported(node, format!("{text:?} is not a single English or Greek letter and was left out"))
-				}
+				None => self.unsupported(
+					node,
+					format!("{text:?} is not a letter or a function name that is supported, and was left out"),
+				),
 			},
 			NodeKind::Operator(op) => self.operator(node, op, level),
 			NodeKind::Group { open, body, close } => {
@@ -257,7 +345,9 @@ impl Linearizer {
 					Some(sign) => self.sign(Kind::OpenGroup, sign, level, node.id, Part::Open),
 					None => self.unsupported(node, format!("the delimiter {open:?} is not supported and was left out")),
 				}
+				self.list_row = is_enclosed_list(body, self.max_height);
 				self.slot(body, level, radicals, height + 1);
+				self.list_row = false;
 				if let Some(close) = close {
 					match sign_for(GROUPING_SIGNS, close) {
 						Some(sign) => self.sign(Kind::CloseGroup, sign, level, node.id, Part::Close),
@@ -292,14 +382,15 @@ impl Linearizer {
 				if denominator.is_some() || self.close_unclosed {
 					// The line inside mixed-number indicators is the plain one.
 					let line = if mixed { vec![nem::FRACTION_LINE] } else { with(nem::FRACTION_LINE) };
-					self.push(Kind::Indicator, line, level, node.id, Part::Before(Slot::Denominator), "fraction line");
+					let part = Part::Before(Slot::Denominator);
+					self.push(Kind::CloseIndicator, line, level, node.id, part, "fraction line");
 				}
 				if let Some(denominator) = denominator {
 					self.slot(denominator, level, radicals, height + 1);
 				}
 				if *closed || self.close_unclosed {
 					self.push(
-						Kind::Indicator,
+						Kind::CloseIndicator,
 						with(nem::NUMERIC),
 						level,
 						node.id,
@@ -323,7 +414,7 @@ impl Linearizer {
 						self.push(Kind::Indicator, open, level, node.id, Part::Open, "index-of-radical indicator");
 						self.slot(index, level, radicals + 1, height + 1);
 						let part = Part::Before(Slot::Radicand);
-						self.push(Kind::Indicator, vec![nem::RADICAL], level, node.id, part, "radical sign");
+						self.push(Kind::CloseIndicator, vec![nem::RADICAL], level, node.id, part, "radical sign");
 					}
 					None => self.push(Kind::Indicator, with(nem::RADICAL), level, node.id, Part::Open, "radical sign"),
 				}
@@ -331,7 +422,7 @@ impl Linearizer {
 				if *closed || self.close_unclosed {
 					// Rule 16.1.1.
 					self.push(
-						Kind::Indicator,
+						Kind::CloseIndicator,
 						with(nem::TERMINATION),
 						level,
 						node.id,
@@ -366,7 +457,16 @@ impl Linearizer {
 	}
 
 	fn operator(&mut self, node: &Node, op: &str, level: LevelId) {
-		if let Some(sign) = sign_for(OPERATION_SIGNS, op) {
+		if op == sym::COMMA {
+			let kind = Kind::Comma { list: self.in_list };
+			if level == BASELINE {
+				// Rule 8.6.
+				self.push(kind, vec![nem::DOT6], level, node.id, Part::Atom, "comma");
+			} else {
+				// Rule 14.7.
+				self.push(kind, vec![nem::CONTRACTED_COMMA], level, node.id, Part::Atom, "contracted comma");
+			}
+		} else if let Some(sign) = sign_for(OPERATION_SIGNS, op) {
 			let kind = if operator_class(op) == OperatorClass::Sign { Kind::Sign } else { Kind::Operation };
 			self.sign(kind, sign, level, node.id, Part::Atom);
 		} else if let Some(sign) = sign_for(COMPARISON_SIGNS, op) {
@@ -396,6 +496,9 @@ impl Linearizer {
 			NodeKind::Row(items) => self.row(items, level, radicals, height + 2),
 			_ => self.node(base, None, level, radicals, height + 1),
 		}
+		// If the base is a function name, its space comes after these
+		// scripts (Rule 18.4.1), not inside them.
+		let owed_space = self.owed_space.take();
 		if matches!(base.kind, NodeKind::Scripts { .. }) {
 			// Rule 14.11.2: scripts that are not simultaneous keep their
 			// printed order, with the level of the base stated in between.
@@ -404,17 +507,26 @@ impl Linearizer {
 
 		// Rule 14.6: a numeric subscript needs no indicator when it is a
 		// right subscript of first order (so the base is on the baseline),
-		// its base is a letter, and it consists of a numeral only.
+		// its base is a letter or an abbreviated function name, and it
+		// consists of a numeral only.
 		let mut sub = sub;
-		let base_is_letter =
-			matches!(&base.kind, NodeKind::Identifier(t) if single_char(t).and_then(nem::letter_spelling).is_some());
+		let base_is_letter = matches!(
+			&base.kind,
+			NodeKind::Identifier(t) if is_function_name(t) || single_char(t).and_then(nem::letter_spelling).is_some()
+		);
 		if level == BASELINE
 			&& base_is_letter
 			&& let Some([number @ Node { kind: NodeKind::Number(text), .. }]) = sub.and_then(|s| s.row_items())
-			&& is_plain_number(text)
+			&& is_grouped_number(text)
 		{
-			let cells = text.bytes().map(|b| if b == b'.' { nem::DOTS46 } else { nem::digit_cell(b) }).collect();
-			self.push(Kind::NumericSubscript, cells, level, number.id, Part::Char(0), "numeric subscript");
+			self.push(
+				Kind::NumericSubscript,
+				numeral_cells(text),
+				level,
+				number.id,
+				Part::Char(0),
+				"numeric subscript",
+			);
 			sub = None;
 		}
 
@@ -426,6 +538,7 @@ impl Linearizer {
 				self.slot(script, inner, radicals, height + 1);
 			}
 		}
+		self.owed_space = owed_space;
 	}
 }
 
@@ -436,6 +549,10 @@ enum Last {
 	/// Nothing has been written.
 	Start,
 	Space,
+	/// The space after a comma between the items of an enclosed list. A
+	/// numeral that begins the next item takes no numeric indicator (Rule
+	/// 3.5.2).
+	ListSpace,
 	/// A minus sign that began the expression or followed a space.
 	LeadingMinus,
 	Other,
@@ -530,35 +647,128 @@ impl Emitter<'_> {
 	}
 }
 
+/// The next sign after token `i`, passing over the tokens that are not
+/// signs themselves.
+fn next_sign(tokens: &[Token], i: usize) -> Option<&Token> {
+	tokens[i + 1..].iter().find(|n| !matches!(n.kind, Kind::Enter(_) | Kind::Restate | Kind::FunctionSpace))
+}
+
+fn is_baseline_comma(token: &Token) -> bool {
+	matches!(token.kind, Kind::Comma { .. }) && token.level == BASELINE
+}
+
 /// Rule 6.3.1: a "single letter" takes the English-letter indicator: an
-/// English letter in regular type with a space or punctuation mark (or
-/// nothing) on each side. Within this crate's subset the only spaces are
-/// those around comparison signs, and Rule 6.4.7 excludes a letter next to a
-/// comparison sign, so the rule applies only when the whole expression is
-/// one letter. Rule 6.4.8 excludes a letter touching grouping signs on both
-/// sides, and Rule 6.4.9 says a grouping sign on one side only is ignored.
-fn english_letter_indicator_at(tokens: &[Token]) -> Option<usize> {
-	let mut found = None;
-	for (i, token) in tokens.iter().enumerate() {
-		match token.kind {
-			Kind::OpenGroup | Kind::CloseGroup => {}
-			Kind::Letter { english: true } if found.is_none() => found = Some(i),
-			_ => return None,
+/// English letter in regular type with a space or a mark of punctuation on
+/// each side. The spaces this crate writes are those around comparison
+/// signs, after function names, and after commas. Rule 6.4.7 excludes a
+/// letter next to a comparison sign and Rule 6.4.2 one that follows a
+/// function name, which leaves a letter that stands alone between commas,
+/// or between a comma and the beginning or the end of the expression.
+///
+/// Rule 6.4.5 excludes a letter that is an item of an enclosed list. Rule
+/// 6.4.8 excludes a letter touching grouping signs on both sides, and Rule
+/// 6.4.9 says a grouping sign on one side only is treated as absent.
+/// Example 6-30, `(;a, #2x, y .k z)`, shows all of these at once.
+///
+/// Nothing inside a superscript or subscript qualifies: the contracted
+/// comma used there has no space after it (Examples 14-58 to 14-61).
+fn is_single_letter(tokens: &[Token], i: usize) -> bool {
+	let token = &tokens[i];
+	if !matches!(token.kind, Kind::Letter { english: true, list_item: false }) || token.level != BASELINE {
+		return false;
+	}
+	let opened = i > 0 && tokens[i - 1].kind == Kind::OpenGroup;
+	let closed = tokens.get(i + 1).is_some_and(|t| t.kind == Kind::CloseGroup);
+	if opened && closed {
+		return false;
+	}
+	let before = tokens[..i].iter().rev().find(|t| t.kind != Kind::OpenGroup);
+	let after = tokens[i + 1..].iter().find(|t| t.kind != Kind::CloseGroup);
+	before.is_none_or(is_baseline_comma) && after.is_none_or(is_baseline_comma)
+}
+
+/// The lower-case English letter a token is, if it is one and nothing else.
+fn plain_letter(token: &Token) -> Option<char> {
+	match (token.kind, token.cells.as_slice()) {
+		(Kind::Letter { english: true, .. }, [cell]) => Some(cell.to_ascii().to_ascii_lowercase()),
+		_ => None,
+	}
+}
+
+/// The longest function name that `letters` ends with and that is longer
+/// than `at_least`, as the number of letters it takes up.
+fn function_name_at_end(letters: &str, at_least: usize) -> Option<&'static str> {
+	sym::FUNCTION_NAMES
+		.iter()
+		.copied()
+		.filter(|name| name.len() > at_least && letters.ends_with(name))
+		.max_by_key(|name| name.len())
+}
+
+/// Letters written side by side are the same cells as a function name they
+/// spell (Rule 18.1 writes a function name as its letters), and print tells
+/// the two apart only by its typeface. Where such letters stand as a
+/// function name would, with a space, a script, a comma, a closing sign, or
+/// nothing after them, a reader takes them for the function name. The same
+/// happens to the letters a, r, c directly before `sin`, `cos`, or `tan`.
+///
+/// Returns the first of the letters and the name they are taken for.
+fn function_lookalikes(tokens: &[Token]) -> Vec<(NodeId, &'static str)> {
+	let mut found = Vec::new();
+	// The letters of the run being followed, and the token it began at.
+	let mut run = String::new();
+	let mut began = 0;
+	for i in 0..=tokens.len() {
+		let token = tokens.get(i);
+		let level = tokens.get(began).map(|t| t.level);
+		if let Some(letter) = token.and_then(plain_letter)
+			&& (run.is_empty() || token.map(|t| t.level) == level)
+		{
+			if run.is_empty() {
+				began = i;
+			}
+			run.push(letter);
+			continue;
+		}
+		if !run.is_empty() {
+			let name = match token {
+				Some(t) if t.kind == Kind::Function && Some(t.level) == level => {
+					let own: String = t.cells.iter().map(|c| c.to_ascii().to_ascii_lowercase()).collect();
+					run.push_str(&own);
+					function_name_at_end(&run, own.len()).map(|name| (name, name.len() - own.len()))
+				}
+				Some(t) if Some(t.level) == level => matches!(
+					t.kind,
+					Kind::Enter(_)
+						| Kind::Restate
+						| Kind::NumericSubscript
+						| Kind::Comparison
+						| Kind::Comma { .. }
+						| Kind::CloseGroup
+						| Kind::CloseIndicator
+				)
+				.then(|| function_name_at_end(&run, 0).map(|name| (name, name.len())))
+				.flatten(),
+				// The end, or a sign at another level, which a level
+				// indicator comes before.
+				_ => function_name_at_end(&run, 0).map(|name| (name, name.len())),
+			};
+			if let Some((name, letters)) = name {
+				found.push((tokens[i - letters].node, name));
+			}
+			run.clear();
+		}
+		if let Some(letter) = token.and_then(plain_letter) {
+			began = i;
+			run.push(letter);
 		}
 	}
-	let i = found?;
-	let enclosed =
-		i > 0 && tokens[i - 1].kind == Kind::OpenGroup && tokens.get(i + 1).is_some_and(|t| t.kind == Kind::CloseGroup);
-	(!enclosed).then_some(i)
+	found
 }
 
 /// Writes the tokens. `whole` is false if something in the tree was left
 /// out of them.
 fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: bool) -> Writer {
-	// A letter is a "single letter" by what stands around it in print. If
-	// part of the expression could not be written, what remains says
-	// nothing about that, and no indicator is added on the strength of it.
-	let single_letter = if whole { english_letter_indicator_at(tokens) } else { None };
 	let minus = cells(sign_for(OPERATION_SIGNS, sym::MINUS).map_or("", |s| s.braille));
 	let mut e = Emitter {
 		w: Writer::new(),
@@ -597,6 +807,90 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				);
 				continue;
 			}
+			Kind::FunctionSpace => {
+				// Rule 18.4.1: a space after a function name, or after what
+				// the name carries. Rule 18.4.3 leaves what comes next to
+				// the other rules: a comparison sign makes its own space, a
+				// comma takes none before it (Example 18-22), and neither
+				// does a closing fraction indicator (Example 18-21), which
+				// is taken here to hold for the other signs that close
+				// something. Nothing is written at the end of the
+				// expression, or where the script the name is in ends.
+				e.flush_pending();
+				let wanted = next_sign(tokens, i).is_some_and(|next| {
+					next.level == t.level
+						&& !matches!(
+							next.kind,
+							Kind::Comparison | Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator
+						)
+				});
+				// A function name that ends a script of another function
+				// name gets no space of its own, and the space after the
+				// script that comes next reads as its.
+				let outer_space_follows = tokens[i + 1..]
+					.iter()
+					.find(|n| !matches!(n.kind, Kind::Enter(_) | Kind::Restate))
+					.is_some_and(|n| n.kind == Kind::FunctionSpace && n.level != t.level);
+				if !wanted && outer_space_follows {
+					e.w.diag_full(
+						Diagnostic::for_node(
+							DiagnosticCode::AmbiguousSymbol,
+							t.node,
+							"this function name ends a superscript or subscript of another function name; the space \
+							 after that script will be read as the space after this name, inside the script",
+						)
+						.with_alternatives(&["the space after the script, back at the level of the other name"]),
+					);
+				}
+				if wanted {
+					e.space(t.node);
+					// Rule 14.8.4: this space keeps the level of the
+					// function name in effect, and brings it back if the
+					// name carried a superscript or a subscript.
+					e.level = t.level;
+				}
+				continue;
+			}
+			Kind::Comma { list } if t.level == BASELINE => {
+				// Rule 14.8.2: a comma ends the effect of any level
+				// indicator, so no baseline indicator is written before it.
+				// Rule 24.1.g: nor is anything needed after a decimal point.
+				e.flush_pending();
+				e.level = BASELINE;
+				e.after_point = false;
+				e.write(&t.cells, t.node, t.part, t.label);
+				e.last = Last::Other;
+				e.adjacent = Some(t.kind);
+				// Rule 8.6.2: a space after a comma that separates items.
+				// A comma with nothing after it, or only the end of what it
+				// is inside, separates nothing yet.
+				let next = next_sign(tokens, i);
+				let separates = next.is_some_and(|next| !matches!(next.kind, Kind::CloseGroup | Kind::CloseIndicator));
+				// Dot 6 before a fraction line or a closing fraction
+				// indicator is how a complex fraction's are written (Rule
+				// 13.6), so a comma there is read as part of one.
+				if let Some(next) = next
+					&& next.kind == Kind::CloseIndicator
+					&& next.cells.first().is_some_and(|&c| matches!(c, nem::FRACTION_LINE | nem::NUMERIC | nem::DOT6))
+				{
+					e.w.diag_full(
+						Diagnostic::for_node(
+							DiagnosticCode::AmbiguousSymbol,
+							t.node,
+							"a comma directly before a fraction line or a closing fraction indicator is the same braille \
+							 as a complex-fraction indicator, which is how it will be read",
+						)
+						.with_alternatives(&["a comma at the end of the numerator or denominator"]),
+					);
+				}
+				if separates {
+					e.space(t.node);
+					if list {
+						e.last = Last::ListSpace;
+					}
+				}
+				continue;
+			}
 			_ => {}
 		}
 
@@ -610,7 +904,9 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				e.write(&[nem::DOT5], t.node, Part::Extra, "multipurpose indicator");
 				e.adjacent = None;
 				e.last = Last::Other;
-			} else if !matches!(e.last, Last::Start | Last::Space) && e.adjacent != Some(Kind::OpenGroup) {
+			} else if !matches!(e.last, Last::Start | Last::Space | Last::ListSpace)
+				&& e.adjacent != Some(Kind::OpenGroup)
+			{
 				// Rule 21.13: a space before a comparison sign, except
 				// after a grouping sign. Rule 14.8.7: that space returns
 				// the braille to the baseline.
@@ -635,10 +931,11 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				} else {
 					e.guard_point(t.node);
 				}
-				if e.last != Last::Other {
+				if matches!(e.last, Last::Start | Last::Space | Last::LeadingMinus) {
 					// Rule 3.3.1: at the start, after a space, and after a
 					// minus sign that is itself at the start or after a
-					// space. Rule 3.4.1: nowhere else.
+					// space. Rule 3.4.1: nowhere else. Rule 3.5.2: and not
+					// at the beginning of an item in an enclosed list.
 					e.write(&[nem::NUMERIC], t.node, Part::Extra, "numeric indicator");
 				} else if e.level == BASELINE
 					&& matches!(e.adjacent, Some(Kind::Letter { .. } | Kind::NumericSubscript))
@@ -656,9 +953,15 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					e.separate(t.node, "a plus or minus sign directly after another");
 				}
 			}
+			// Rule 24.1.g: the contracted comma is a comma.
+			Kind::Comma { .. } => e.after_point = false,
 			Kind::Letter { .. } => {
 				e.guard_point(t.node);
-				if single_letter == Some(i) {
+				// A letter is a "single letter" by what stands around it in
+				// print. If part of the expression could not be written,
+				// what remains says nothing about that, and no indicator is
+				// added on the strength of it.
+				if whole && is_single_letter(tokens, i) {
 					e.write(&[nem::SUBSCRIPT], t.node, Part::Extra, "English-letter indicator");
 				}
 			}
@@ -667,7 +970,11 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 
 		if matches!(t.kind, Kind::Number | Kind::NumericSubscript) {
 			for (k, cell) in t.cells.iter().enumerate() {
-				let label = if *cell == nem::DOTS46 { "decimal point" } else { t.label };
+				let label = match *cell {
+					nem::DOTS46 => "decimal point",
+					nem::DOT6 => "comma",
+					_ => t.label,
+				};
 				e.write(&[*cell], t.node, Part::Char(k as u32), label);
 			}
 		} else {
@@ -684,8 +991,9 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 			// grouping sign. Nothing is written at the very end, and a
 			// comparison sign that follows makes its own arrangements. This
 			// space leaves the level alone (Rule 14.8.7).
-			let next = tokens[i + 1..].iter().map(|n| n.kind).find(|k| !matches!(k, Kind::Enter(_) | Kind::Restate));
-			if !matches!(next, None | Some(Kind::CloseGroup | Kind::Comparison)) {
+			// Nor is a space written before a comma (Example 18-22).
+			let next = next_sign(tokens, i).map(|n| n.kind);
+			if !matches!(next, None | Some(Kind::CloseGroup | Kind::Comparison | Kind::Comma { .. })) {
 				e.space(t.node);
 			}
 		}
@@ -701,14 +1009,33 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		problems: Vec::new(),
 		close_unclosed: options.nemeth.unclosed == Unclosed::Close,
 		max_height: options.limits.max_tree_height(),
+		list_row: false,
+		in_list: false,
+		owed_space: None,
 	};
 	match tree.row_items() {
 		Some(items) => lin.row(items, BASELINE, 0, 1),
-		None => lin.node(tree, None, BASELINE, 0, 1),
+		None => {
+			lin.node(tree, None, BASELINE, 0, 1);
+			lin.settle_function_space();
+		}
 	}
 	let mut w = emit(&lin.tokens, &lin.levels, options.nemeth.output, lin.problems.is_empty());
 	for (code, node, message) in lin.problems {
 		w.diag(code, node, message);
+	}
+	for (node, name) in function_lookalikes(&lin.tokens) {
+		w.diag_full(
+			Diagnostic::for_node(
+				DiagnosticCode::AmbiguousSymbol,
+				node,
+				format!(
+					"letters written side by side here are the same braille as the function name {name:?}, which is \
+					 how they will be read"
+				),
+			)
+			.with_alternatives(&["the letters, each on its own"]),
+		);
 	}
 	w.finish(Notation::Nemeth)
 }

@@ -252,6 +252,10 @@ impl Writer {
 		diag::push_capped(&mut self.diagnostics, Diagnostic::for_node(code, node, message));
 	}
 
+	pub(crate) fn diag_full(&mut self, d: Diagnostic) {
+		diag::push_capped(&mut self.diagnostics, d);
+	}
+
 	pub(crate) fn finish(self, notation: Notation) -> Rendered {
 		Rendered { notation, text: self.text, segments: self.segments, diagnostics: self.diagnostics }
 	}

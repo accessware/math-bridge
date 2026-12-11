@@ -38,6 +38,31 @@ pub const LESS_EQUAL: &str = "\u{2264}";
 pub const GREATER_EQUAL: &str = "\u{2265}";
 /// `≠` NOT EQUAL TO, U+2260.
 pub const NOT_EQUAL: &str = "\u{2260}";
+/// `,` used as a mark of punctuation between items. A comma inside a
+/// numeral (`1,000`) is part of the numeral, not an operator.
+pub const COMMA: &str = ",";
+
+/// The function names the tree knows: an [`Identifier`] whose text is one
+/// of these is a function name, written upright in print, and not a
+/// letter.
+///
+/// They are the abbreviated function names in the list at the head of Rule
+/// 18 of the Nemeth Code that LaTeX has a command for and typesets with
+/// ordinary subscripts and superscripts, together with `arcsin`, `arccos`,
+/// and `arctan`, which the code writes as `arc` joined to the name that
+/// follows (Rule 18.4.2). Names that take limits underneath (`lim`, `max`,
+/// and the like) are left out until modified expressions are supported.
+///
+/// [`Identifier`]: crate::NodeKind::Identifier
+pub const FUNCTION_NAMES: &[&str] = &[
+	"arccos", "arcsin", "arctan", "arg", "cos", "cosh", "cot", "coth", "csc", "exp", "ln", "log", "sec", "sin", "sinh",
+	"tan", "tanh",
+];
+
+/// True if `text` is one of [`FUNCTION_NAMES`].
+pub fn is_function_name(text: &str) -> bool {
+	FUNCTION_NAMES.contains(&text)
+}
 
 /// The role an operator character plays in a row.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -54,6 +79,9 @@ pub enum OperatorClass {
 	Close,
 	/// An invisible operator (U+2061 to U+2064). It has no printed form.
 	Invisible,
+	/// `,`: a mark of punctuation that separates items. It needs nothing
+	/// on either side, and it is not an operand.
+	Separator,
 	/// Anything else.
 	Other,
 }
@@ -68,6 +96,7 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		"(" | "[" | "{" => OperatorClass::Open,
 		")" | "]" | "}" => OperatorClass::Close,
 		"\u{2061}" | "\u{2062}" | "\u{2063}" | "\u{2064}" => OperatorClass::Invisible,
+		COMMA => OperatorClass::Separator,
 		_ => OperatorClass::Other,
 	}
 }
@@ -110,6 +139,20 @@ pub fn is_plain_number(text: &str) -> bool {
 	digits > 0 && points <= 1
 }
 
+/// True if `text` is a numeral as [`is_plain_number`] has it, or one whose
+/// whole part is also grouped by commas: every comma stands between two
+/// digits and before the decimal point, as in `1,000,000` and `12,345.5`.
+pub fn is_grouped_number(text: &str) -> bool {
+	let bytes = text.as_bytes();
+	let digit_at = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_digit);
+	let whole_part = text.find('.').unwrap_or(text.len());
+	let commas_group_the_whole_part = bytes
+		.iter()
+		.enumerate()
+		.all(|(i, &b)| b != b',' || (i > 0 && i < whole_part && digit_at(i - 1) && digit_at(i + 1)));
+	commas_group_the_whole_part && is_plain_number(&text.replace(',', ""))
+}
+
 /// The one character of `text`, if it is exactly one character long.
 pub fn single_char(text: &str) -> Option<char> {
 	let mut chars = text.chars();
@@ -133,6 +176,31 @@ mod tests {
 		assert_eq!(operator_class("}"), OperatorClass::Close);
 		assert_eq!(operator_class("\u{2062}"), OperatorClass::Invisible);
 		assert_eq!(operator_class("!"), OperatorClass::Other);
+		assert_eq!(operator_class(","), OperatorClass::Separator);
+	}
+
+	#[test]
+	fn function_names() {
+		assert!(is_function_name("sin"));
+		assert!(is_function_name("arctan"));
+		assert!(!is_function_name("Sin"));
+		assert!(!is_function_name("lim"), "limits underneath are not supported yet");
+		assert!(!is_function_name("s"));
+		assert!(!is_function_name(""));
+		for (i, a) in FUNCTION_NAMES.iter().enumerate() {
+			assert!(a.bytes().all(|b| b.is_ascii_lowercase()), "{a}");
+			assert!(!FUNCTION_NAMES[i + 1..].contains(a), "{a} is listed twice");
+		}
+	}
+
+	#[test]
+	fn grouped_numbers() {
+		for ok in ["0", "3.14", ".5", "1,000", "1,000,000", "12,345.5", "1,2"] {
+			assert!(is_grouped_number(ok), "{ok}");
+		}
+		for bad in ["", ",", "1,", ",1", "1,,2", "1.,2", "1,.2", "1.5,000", "1.2.3", "1 000", "-1,000"] {
+			assert!(!is_grouped_number(bad), "{bad}");
+		}
 	}
 
 	#[test]

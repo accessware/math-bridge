@@ -133,3 +133,126 @@ fn a_cdata_section_is_reported() {
 	assert_eq!(t.text(), "x");
 	assert!(t.is_clean());
 }
+
+fn codes(t: &math_bridge::Translation) -> Vec<DiagnosticCode> {
+	t.diagnostics().map(|d| d.code).collect()
+}
+
+/// A function name that ends a subscript of another function name gets no
+/// space of its own (Rule 18.4.1 puts the space after the script), and the
+/// space after that script then reads as the inner name's. Both sides say
+/// so. Found by the property tests.
+#[test]
+fn a_function_name_ending_a_script_of_another() {
+	let t = translate(r"0_{\sin_{\sin} 0}", Latex, Nemeth, &ascii());
+	assert!(t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::AmbiguousSymbol));
+	let read = translate(t.text(), Nemeth, Latex, &ascii());
+	assert!(read.parsed.has(DiagnosticClass::Ambiguous));
+
+	// With something after the inner name there is no doubt, and both
+	// spaces are read (Example 14-80 has the same shape).
+	let t = translate(r"0_{\sin_{\sin 0} 0}", Latex, Nemeth, &ascii());
+	assert!(t.is_clean());
+	let back = translate(t.text(), Nemeth, Latex, &ascii());
+	assert_eq!(back.text(), r"0_{\sin_{\sin 0} 0}");
+}
+
+/// A numeric subscript of a function name may begin with a decimal point.
+/// Found by the property tests.
+#[test]
+fn a_function_name_before_a_decimal_subscript() {
+	let t = translate(r"\sin_{.0}", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "sin.0");
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sin_{.0}");
+}
+
+/// Dot 6 before a fraction line is a complex-fraction line (Rule 13.6), so
+/// a comma there cannot be written plainly.
+#[test]
+fn a_comma_before_a_fraction_line_is_reported() {
+	let t = translate(r"\frac{a,}{b}", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "?a,/b#");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	// Before a closing grouping sign or a termination indicator there is no
+	// such clash, and no space either.
+	for (latex, braille) in [("(a,)", "(a,)"), (r"\sqrt{a,}", ">a,]")] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex);
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+}
+
+/// Rule 3.5.2 against Rule 3.3.1: whether a numeral that begins an item
+/// takes the numeric indicator depends on whether the grouping signs turn
+/// out to enclose a list, which is known only when they close.
+#[test]
+fn numeric_indicators_in_lists_are_checked_at_the_closing_sign() {
+	let mistake = |braille: &str| translate(braille, Nemeth, Latex, &ascii());
+	assert_eq!(codes(&mistake("(1, #2)")), [DiagnosticCode::MisplacedIndicator]);
+	assert_eq!(codes(&mistake("(x .k #1, 2)")), [DiagnosticCode::MissingIndicator]);
+	assert!(mistake("(x .k #1, #2)").is_clean());
+	assert!(mistake("(1, 2)").is_clean());
+	// Outside grouping signs there is no list, and Rule 3.3.1 applies.
+	assert_eq!(codes(&mistake("x, 2")), [DiagnosticCode::MissingIndicator]);
+	// While the group is open, nothing is said either way.
+	assert_eq!(codes(&mistake("(1, #2")), [DiagnosticCode::UnclosedGroup]);
+}
+
+/// Commas written wrongly are read as commas and reported.
+#[test]
+fn misplaced_commas_are_reported() {
+	let read = |braille: &str| translate(braille, Nemeth, Latex, &ascii());
+	// Rule 14.7: the contracted comma belongs in scripts.
+	let t = read("x[y");
+	assert_eq!(t.text(), "x,y");
+	assert_eq!(codes(&t), [DiagnosticCode::UnexpectedToken]);
+	// And a comma in a script is the contracted one.
+	let t = read("x^(a, b)");
+	assert_eq!(t.text(), "x^{(a,b)}");
+	assert_eq!(codes(&t), [DiagnosticCode::UnexpectedToken]);
+	// Rule 8.6.2: a space after a comma between items.
+	let t = read("x,(y)");
+	assert_eq!(t.text(), "x,(y)");
+	assert!(codes(&t).contains(&DiagnosticCode::MissingSpace));
+	// Rule 6.4.2: no English-letter indicator after a function name.
+	let t = read("sin ;x");
+	assert_eq!(t.text(), r"\sin x");
+	assert_eq!(codes(&t), [DiagnosticCode::MisplacedIndicator]);
+	// A comma at the very end may be the start of something else.
+	let t = read("x,");
+	assert_eq!(t.text(), "x,");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+}
+
+/// Letters that spell a function name are the same braille as the name.
+#[test]
+fn letters_that_spell_a_function_name() {
+	// The writer says so where they will be taken for the name...
+	let t = translate("x=sin", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "x .k sin");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let t = translate(r"arc\sin x", Latex, Nemeth, &ascii());
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	// ...and not where they cannot be.
+	let t = translate("sinx", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "sinx");
+	assert!(t.is_clean());
+	assert_eq!(translate("sinx", Nemeth, Latex, &ascii()).text(), "sinx");
+}
+
+/// TeX sets `1,000` as two numbers and a comma; `1{,}000` is one numeral.
+#[test]
+fn commas_in_latex_numerals() {
+	let t = translate("1,000", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#1, #000");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let t = translate("1{,}000", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#1,000");
+	assert!(t.is_clean());
+	// Not where the digits could not be grouped.
+	assert!(translate("1,2", Latex, Nemeth, &ascii()).is_clean());
+	assert!(translate("1.5,000", Latex, Nemeth, &ascii()).is_clean());
+}

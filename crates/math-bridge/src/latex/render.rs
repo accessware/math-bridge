@@ -11,7 +11,7 @@ use crate::{
 	diag::DiagnosticCode,
 	map::Part,
 	sink::Writer,
-	symbols::{self as sym, OperatorClass, operator_class, single_char},
+	symbols::{self as sym, OperatorClass, is_function_name, is_grouped_number, operator_class, single_char},
 	tree::{Node, NodeId, NodeKind, Slot},
 };
 
@@ -20,6 +20,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		w: Writer::new(),
 		after_word: false,
 		after_digit: false,
+		after_function: false,
 		close_unclosed: options.latex.unclosed == Unclosed::Close,
 		max_height: options.limits.max_tree_height(),
 	};
@@ -37,6 +38,10 @@ struct Renderer {
 	/// `c_0 10` from being written `c_010`, which TeX reads correctly and
 	/// people do not.
 	after_digit: bool,
+	/// The last thing written was a function name such as `\sin`. A numeral
+	/// or a command written next gets a space before it: TeX does not need
+	/// one, but `\sin 2x` is how people write it.
+	after_function: bool,
 	close_unclosed: bool,
 	max_height: usize,
 }
@@ -58,12 +63,16 @@ fn is_single_token(node: &Node) -> bool {
 
 impl Renderer {
 	fn put(&mut self, text: &str, node: NodeId, part: Part, label: &'static str) {
-		if self.after_word && text.starts_with(|c: char| c.is_ascii_alphabetic()) {
+		let letter = text.starts_with(|c: char| c.is_ascii_alphabetic());
+		let needs_space = self.after_word && letter;
+		let reads_better = self.after_function && (letter || is_control_word(text));
+		if needs_space || reads_better {
 			self.w.push(" ", node, Part::Extra, "space");
 		}
 		self.w.push(text, node, part, label);
 		self.after_word = is_control_word(text);
 		self.after_digit = false;
+		self.after_function = false;
 	}
 
 	fn problem(&mut self, node: &Node, message: String) {
@@ -90,19 +99,35 @@ impl Renderer {
 		match &node.kind {
 			NodeKind::Row(_) => self.items(node, height),
 			NodeKind::Number(text) => {
-				if !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit() || b == b'.' || b == b',') {
-					if self.after_digit {
+				let digits_and_points = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit() || b == b'.');
+				if digits_and_points || is_grouped_number(text) {
+					if self.after_digit || self.after_function {
 						self.w.push(" ", node.id, Part::Extra, "space");
 					}
-					self.w.push_chars(text, node.id, "digit");
+					for (i, c) in text.chars().enumerate() {
+						// A comma that groups digits is written `{,}`, so that
+						// TeX does not set it as punctuation.
+						let (written, label) = match c {
+							',' => ("{,}".to_string(), "comma"),
+							'.' => (".".to_string(), "decimal point"),
+							c => (c.to_string(), "digit"),
+						};
+						self.w.push(&written, node.id, Part::Char(i as u32), label);
+					}
 					self.after_word = false;
 					self.after_digit = true;
+					self.after_function = false;
 				} else {
 					self.problem(
 						node,
 						format!("the numeral {text:?} cannot be written in LaTeX as it stands and was left out"),
 					);
 				}
+			}
+			NodeKind::Identifier(text) if is_function_name(text) => {
+				// Each function name has a command of the same name.
+				self.put(&format!("\\{text}"), node.id, Part::Atom, "function name");
+				self.after_function = true;
 			}
 			NodeKind::Identifier(text) => match single_char(text) {
 				Some(c) if c.is_ascii_alphabetic() => self.put(text, node.id, Part::Atom, "letter"),
@@ -184,6 +209,8 @@ impl Renderer {
 				if let Some(sup) = sup {
 					self.script("^", Slot::Superscript, sup, node.id, height);
 				}
+				// `\sin^2 x`, not `\sin^2x`.
+				self.after_function = matches!(&base.kind, NodeKind::Identifier(t) if is_function_name(t));
 			}
 			NodeKind::Unknown { notation: Notation::Latex, text } => {
 				self.put(text, node.id, Part::Atom, "unrecognized")

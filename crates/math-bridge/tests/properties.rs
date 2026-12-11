@@ -157,7 +157,9 @@ enum Expr {
 type Row = Vec<(Option<&'static str>, Expr)>;
 
 const LETTERS: &[&str] = &["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "ϵ", "ϕ", "Σ", "Γ"];
-const OPERATORS: &[&str] = &["+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠"];
+const OPERATORS: &[&str] = &["+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ","];
+/// None of the letters above spells part of one of these.
+const FUNCTIONS: &[&str] = &["sin", "cos", "log", "ln", "arctan"];
 const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")")];
 
 fn number() -> impl Strategy<Value = Expr> {
@@ -165,6 +167,7 @@ fn number() -> impl Strategy<Value = Expr> {
 		4 => (0u32..1000).prop_map(|n| n.to_string()),
 		1 => (0u32..100, 0u32..100).prop_map(|(a, b)| format!("{a}.{b}")),
 		1 => (0u32..100).prop_map(|b| format!(".{b}")),
+		1 => (1u32..100, 0u32..1000).prop_map(|(a, b)| format!("{a},{b:03}")),
 	]
 	.prop_map(Expr::Number)
 }
@@ -174,7 +177,11 @@ fn row(operand: BoxedStrategy<Expr>) -> BoxedStrategy<Row> {
 }
 
 fn expr() -> BoxedStrategy<Expr> {
-	let leaf = prop_oneof![number(), select(LETTERS).prop_map(Expr::Letter)];
+	let leaf = prop_oneof![
+		3 => number(),
+		3 => select(LETTERS).prop_map(Expr::Letter),
+		1 => select(FUNCTIONS).prop_map(Expr::Letter),
+	];
 	leaf.prop_recursive(4, 32, 3, |inner| {
 		let row = row(inner.clone());
 		prop_oneof![

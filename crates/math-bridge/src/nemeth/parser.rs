@@ -32,6 +32,21 @@
 //! * Dots 5-6 before a letter at the start or after a space is the
 //!   English-letter indicator (Rule 6.3); elsewhere it is the subscript
 //!   indicator.
+//! * Dot 6 is the capitalization indicator before a letter (Rule 5), part
+//!   of a complex-fraction indicator before one (Rule 13.6), a comma
+//!   inside a numeral between two digits, and otherwise the comma between
+//!   items (Rule 8.6).
+//! * Letters that spell a function name are that name if what comes next
+//!   could follow one: a space, a script, a comma, a closing sign, or the
+//!   end (Rule 18). Before anything else they are letters. The reading is
+//!   certain only once the space after the name has been seen.
+//!
+//! # Spaces
+//!
+//! Three kinds of space are understood: those around a comparison sign
+//! (Rule 21.13), the one after a comma (Rule 8.6.2), and the one after a
+//! function name (Rule 18.4.1). Each does something different to the level
+//! in effect (Rules 14.8.7, 14.8.2, and 14.8.4).
 //!
 //! Where a choice between readings is a guess, a diagnostic of class
 //! `Ambiguous` says so.
@@ -55,7 +70,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
-	symbols::{self as sym, OperatorClass, operator_class},
+	symbols::{self as sym, FUNCTION_NAMES, OperatorClass, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
 };
@@ -71,9 +86,10 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		.collect();
 	let mut sink = Sink::new(input, Notation::Nemeth, &options.limits);
 	let root = Frame::new(FrameKind::Root, sink.fresh(), 0, 0);
-	let mut parser = Parser { text: input, cells, sink, stack: vec![root], context: Context::Start };
+	let mut parser = Parser { text: input, cells, sink, stack: vec![root], context: Context::Start, owed: Vec::new() };
 	let mut i = 0;
 	while i < parser.cells.len() {
+		parser.settle_function_name();
 		let frame = parser.top();
 		let after_letter = std::mem::take(&mut frame.after_letter);
 		let after_numeric_subscript = std::mem::take(&mut frame.after_numeric_subscript);
@@ -101,6 +117,14 @@ enum Context {
 	Open,
 	/// A minus sign at the start or after a space.
 	LeadingMinus,
+	/// A comma between items.
+	Comma,
+	/// The space after a comma.
+	CommaSpace,
+	/// A minus sign after the space after a comma.
+	CommaMinus,
+	/// The space after a function name.
+	FunctionSpace,
 	/// The numeric indicator.
 	Numeric,
 	/// Something that was not understood. Whether a numeral after it takes
@@ -110,14 +134,40 @@ enum Context {
 }
 
 impl Context {
-	/// Rule 3.3.1: where a numeral takes the numeric indicator.
+	/// Rule 3.3.1: where a numeral takes the numeric indicator. After a
+	/// comma and its space that is so unless the numeral begins an item of
+	/// an enclosed list (Rule 3.5.2), which only the closing grouping sign
+	/// can settle; see [`Parser::begins_group_item`].
 	fn wants_numeric_indicator(self) -> bool {
-		matches!(self, Context::Start | Context::Space | Context::ComparisonSpace | Context::LeadingMinus)
+		matches!(
+			self,
+			Context::Start
+				| Context::Space
+				| Context::ComparisonSpace
+				| Context::LeadingMinus
+				| Context::CommaSpace
+				| Context::CommaMinus
+				| Context::FunctionSpace
+		)
 	}
 
 	/// Where the cells of a comparison sign are read as one.
 	fn admits_comparison(self) -> bool {
-		matches!(self, Context::Start | Context::Space | Context::ComparisonSpace | Context::Joined | Context::Open)
+		matches!(
+			self,
+			Context::Start
+				| Context::Space
+				| Context::ComparisonSpace
+				| Context::Joined
+				| Context::Open
+				| Context::CommaSpace
+		)
+	}
+
+	/// True after the space that follows a comma, or a minus sign after it:
+	/// where an item begins.
+	fn begins_item(self) -> bool {
+		matches!(self, Context::CommaSpace | Context::CommaMinus)
 	}
 }
 
@@ -169,11 +219,32 @@ struct Frame {
 	/// indicator. A superscript that follows at once is simultaneous with it
 	/// (Rule 14.11.1).
 	after_numeric_subscript: bool,
+	/// How many commas are among `items`.
+	commas: usize,
+	/// A sign of comparison has been read somewhere inside this frame.
+	has_comparison: bool,
+	/// For a group: the numerals that begin an item after a comma, each
+	/// with whether it has a numeric indicator. For the numeral itself the
+	/// span is the numeral's, otherwise the indicator's. Whether the
+	/// indicator belongs there depends on whether the group turns out to be
+	/// an enclosed list (Rule 3.5).
+	item_numerals: Vec<(Span, bool)>,
 }
 
 impl Frame {
 	fn new(kind: FrameKind, id: NodeId, start: usize, content_start: usize) -> Frame {
-		Frame { kind, id, start, content_start, items: Vec::new(), after_letter: false, after_numeric_subscript: false }
+		Frame {
+			kind,
+			id,
+			start,
+			content_start,
+			items: Vec::new(),
+			after_letter: false,
+			after_numeric_subscript: false,
+			commas: 0,
+			has_comparison: false,
+			item_numerals: Vec::new(),
+		}
 	}
 
 	fn is_script(&self) -> bool {
@@ -194,6 +265,21 @@ enum Why {
 	Space,
 }
 
+/// A function name that has been read, while the space that belongs after
+/// it and after anything it carries (Rule 18.4.1) has not come yet.
+#[derive(Clone, Copy)]
+struct Owed {
+	name: &'static str,
+	node: NodeId,
+	span: Span,
+	/// The frame the name is in: how many frames the stack held when the
+	/// name was read, and the id of the innermost.
+	depth: usize,
+	frame: NodeId,
+	/// How many items that frame held, the name included.
+	items: usize,
+}
+
 struct Parser<'a> {
 	text: &'a str,
 	cells: Vec<(Option<Cell>, Span)>,
@@ -201,6 +287,9 @@ struct Parser<'a> {
 	/// Never empty: the first frame is the root.
 	stack: Vec<Frame>,
 	context: Context,
+	/// The function names still waiting for their space, outermost first.
+	/// There is more than one when a name is in a script of another.
+	owed: Vec<Owed>,
 }
 
 impl<'a> Parser<'a> {
@@ -366,6 +455,7 @@ impl<'a> Parser<'a> {
 			'.' => self.dots_46(i, after_letter),
 			',' => self.dot_6(i),
 			'"' => self.dot_5(i),
+			'[' => self.contracted_comma(i),
 			'^' | ';' => self.level_or_letter_indicator(i, after_numeric_subscript),
 			'?' => self.open_fraction(i, i + 1, 0, false),
 			'/' => self.fraction_line(i, i + 1, 0),
@@ -383,7 +473,10 @@ impl<'a> Parser<'a> {
 				self.modifier(i, end)
 			}
 			'@' => self.prefix_cell(i, "dot 4"),
-			c @ 'A'..='Z' => self.letter(i, i + 1, c.to_ascii_lowercase(), "letter"),
+			c @ 'A'..='Z' => match self.function_name_at(i) {
+				Some(name) => self.function_name(i, name),
+				None => self.letter(i, i + 1, c.to_ascii_lowercase(), "letter"),
+			},
 			_ => self.unknown(
 				i,
 				i + 1,
@@ -405,6 +498,244 @@ impl<'a> Parser<'a> {
 		j
 	}
 
+	// ----- function names (Rule 18) -----
+
+	/// The longest function name spelled by the letters at `i`, if what
+	/// follows it is something that can follow a function name.
+	///
+	/// A function name is written as its letters (Rule 18.1), which are the
+	/// same cells as those letters side by side. Rule 18.4.1 puts a space
+	/// after the name, or after what it carries, so the letters are a name
+	/// only before a space, a script, or something that takes no space
+	/// before it. Before a letter, a numeral, an opening sign, or a sign of
+	/// operation they can only be letters.
+	fn function_name_at(&self, i: usize) -> Option<&'static str> {
+		let spelled = |name: &str| {
+			name.bytes().enumerate().all(|(k, b)| self.ascii(i + k) == Some(b.to_ascii_uppercase() as char))
+		};
+		FUNCTION_NAMES
+			.iter()
+			.copied()
+			.filter(|name| spelled(name) && self.ends_function_name(i + name.len()))
+			.max_by_key(|name| name.len())
+	}
+
+	/// True if the cell at `j` could come straight after a function name.
+	fn ends_function_name(&self, j: usize) -> bool {
+		if j >= self.cells.len() || self.is_blank(j) || self.close_sign_at(j) {
+			return true;
+		}
+		match self.ascii(j) {
+			// A superscript or subscript of the name.
+			Some('^' | ';') => true,
+			// The baseline indicator, where the script the name is in ends.
+			// On the baseline dot 5 is the multipurpose indicator, which
+			// comes between a letter and a numeral (Rule 24.1.b).
+			Some('"') => !self.level().is_empty(),
+			// A numeric subscript without an indicator (Rule 14.6).
+			Some('0'..='9') => self.level().is_empty(),
+			// Signs that close what the name is inside. Example 18-21 has
+			// a closing fraction indicator straight after `cos`.
+			Some('/' | '#' | ']' | '[') => true,
+			Some('>') => self.stack.iter().any(|f| matches!(f.kind, FrameKind::RadicalIndex { .. })),
+			Some(',') => {
+				let mut k = j;
+				while self.cell(k) == Some(nem::DOT6) {
+					k += 1;
+				}
+				match self.ascii(k) {
+					// The line or the end of a complex fraction.
+					Some('/' | '#') => true,
+					// The beginning of one.
+					Some('?') => false,
+					// A capital letter. Anything else is a comma.
+					_ => !(k == j + 1 && self.cell(k).and_then(nem::cell_letter).is_some()),
+				}
+			}
+			// A numeric subscript that begins with a decimal point.
+			Some('.') if self.level().is_empty() && self.is_digit(j + 1) => true,
+			Some('.') => {
+				// The termination indicator of a nested radical.
+				let mut k = j;
+				while self.cell(k) == Some(nem::DOTS46) {
+					k += 1;
+				}
+				self.ascii(k) == Some(']')
+			}
+			_ => false,
+		}
+	}
+
+	fn function_name(&mut self, i: usize, name: &'static str) -> usize {
+		let j = i + name.len();
+		let span = self.span(i, j);
+		let node = self.sink.node(NodeKind::Identifier(name.to_string()), span);
+		let id = node.id;
+		self.sink.seg(span, id, Part::Atom, "function name");
+		self.push_item(node);
+		// Rule 14.6: digits straight after the name are its subscript.
+		self.top().after_letter = true;
+		self.context = Context::Other;
+		let depth = self.stack.len();
+		let frame = self.top();
+		let owed = Owed { name, node: id, span, depth, frame: frame.id, items: frame.items.len() };
+		self.owed.push(owed);
+		j
+	}
+
+	/// True while nothing has followed the function name but superscripts
+	/// and subscripts of its own.
+	fn function_name_is_open(&self, owed: &Owed) -> bool {
+		let Some(frame) = self.stack.get(owed.depth - 1).filter(|frame| frame.id == owed.frame) else { return false };
+		match self.stack.get(owed.depth) {
+			None => frame.items.len() == owed.items,
+			// The name, with its scripts so far, is the base of this one.
+			Some(above) => above.is_script() && frame.items.len() + 1 == owed.items,
+		}
+	}
+
+	/// True if a space here is the one after the function name: the name is
+	/// open, and nothing but its own scripts is open after it.
+	fn function_space_fits(&self, owed: &Owed) -> bool {
+		self.function_name_is_open(owed) && self.stack[owed.depth..].iter().all(Frame::is_script)
+	}
+
+	/// Called before each cell is read. If something other than a space
+	/// has come after a function name, the name was read without the one
+	/// thing that tells it from letters.
+	fn settle_function_name(&mut self) {
+		while let Some(&owed) = self.owed.last()
+			&& !self.function_name_is_open(&owed)
+		{
+			self.owed.pop();
+			self.function_name_without_space(owed);
+		}
+	}
+
+	fn function_name_without_space(&mut self, owed: Owed) {
+		self.sink.diag_full(
+			Diagnostic::new(
+				DiagnosticCode::AmbiguousSymbol,
+				owed.span,
+				format!("read as the function name {:?}", owed.name),
+			)
+			.with_node(owed.node)
+			.with_alternatives(&["letters written side by side, which are the same braille"]),
+		);
+	}
+
+	// ----- commas (Rules 8.6, 3.5, and 14.7) -----
+
+	/// True if a numeral read now begins an item directly inside grouping
+	/// signs. Whether it takes the numeric indicator is decided when the
+	/// group closes.
+	fn begins_group_item(&self) -> bool {
+		self.context.begins_item() && self.stack.last().is_some_and(|f| matches!(f.kind, FrameKind::Group { .. }))
+	}
+
+	fn comma(&mut self, i: usize) -> usize {
+		let span = self.span(i, i + 1);
+		// Rule 14.8.2: a comma ends the effect of any level indicator.
+		while self.top().is_script() {
+			self.pop_open(span.start);
+		}
+		if !self.level().is_empty() {
+			self.sink.diag(
+				DiagnosticCode::UnexpectedToken,
+				span,
+				"a comma between items in a superscript or subscript is written as the contracted comma, with no \
+				 space after it (Nemeth Rule 14.7)",
+			);
+		}
+		let node = self.sink.node(NodeKind::Operator(sym::COMMA.to_string()), span);
+		let id = node.id;
+		self.sink.seg(span, id, Part::Atom, "comma");
+		self.push_item(node);
+		self.top().commas += 1;
+		if i + 1 >= self.cells.len() {
+			// The other uses of dot 6 all have something after it.
+			self.sink.diag_full(
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as a comma")
+					.with_node(id)
+					.with_alternatives(&[
+						"the capitalization indicator of a letter still to come",
+						"the beginning of a complex-fraction indicator",
+					]),
+			);
+		} else if !self.is_blank(i + 1) && !self.closes_at(i + 1) {
+			self.sink.diag_full(
+				Diagnostic::new(
+					DiagnosticCode::MissingSpace,
+					Span::empty(span.end),
+					"a space is left after a comma between items (Nemeth Rule 8.6.2)",
+				)
+				.with_node(id),
+			);
+		}
+		self.context = Context::Comma;
+		i + 1
+	}
+
+	/// True if a closing grouping sign or a termination indicator is at `i`:
+	/// something that ends what a comma is in, so that no space is due
+	/// between them.
+	fn closes_at(&self, i: usize) -> bool {
+		let mut j = i;
+		while self.cell(j) == Some(nem::DOTS46) {
+			j += 1;
+		}
+		(j == i && self.close_sign_at(i)) || self.cell(j) == Some(nem::TERMINATION)
+	}
+
+	/// Rule 14.7: in a superscript or subscript, one cell stands for the
+	/// comma between two items and for the space after it. It leaves the
+	/// level as it is (Rule 14.8.2).
+	fn contracted_comma(&mut self, i: usize) -> usize {
+		let span = self.span(i, i + 1);
+		let node = self.sink.node(NodeKind::Operator(sym::COMMA.to_string()), span);
+		self.sink.seg(span, node.id, Part::Atom, "contracted comma");
+		if self.level().is_empty() {
+			self.sink.diag_full(
+				Diagnostic::new(
+					DiagnosticCode::UnexpectedToken,
+					span,
+					"the contracted comma is used only in a superscript or subscript (Nemeth Rule 14.7); on the \
+					 baseline a comma is dot 6 and a space",
+				)
+				.with_node(node.id),
+			);
+		}
+		self.push_item(node);
+		self.top().commas += 1;
+		self.context = Context::Other;
+		i + 1
+	}
+
+	/// Rule 3.5: when grouping signs close, it is known whether they enclose
+	/// a list, and so whether the numerals that begin its items were right
+	/// to have, or not to have, a numeric indicator.
+	fn check_item_numerals(&mut self, frame: &Frame) {
+		// Rule 3.5.1: items separated by commas, with no sign of
+		// comparison anywhere among them.
+		let list = frame.commas > 0 && !frame.has_comparison;
+		for &(span, indicator) in &frame.item_numerals {
+			if list && indicator {
+				self.sink.diag(
+					DiagnosticCode::MisplacedIndicator,
+					span,
+					"a numeral that begins an item of an enclosed list takes no numeric indicator (Nemeth Rule 3.5.2)",
+				);
+			} else if !list && !indicator {
+				self.sink.diag(
+					DiagnosticCode::MissingIndicator,
+					span,
+					"a numeral after a space takes the numeric indicator (Nemeth Rule 3.3.1); these grouping signs \
+					 do not enclose a list, because a sign of comparison is inside them (Nemeth Rule 3.5.1)",
+				);
+			}
+		}
+	}
+
 	fn number(&mut self, i: usize, after_letter: bool) -> usize {
 		let mut text = String::new();
 		let mut j = i;
@@ -412,14 +743,28 @@ impl<'a> Parser<'a> {
 			if let Some(digit) = self.cell(j).and_then(nem::cell_digit) {
 				text.push(digit);
 				j += 1;
+			} else if self.cell(j) == Some(nem::DOT6)
+				&& text.ends_with(|c: char| c.is_ascii_digit())
+				&& !text.contains('.')
+				&& self.is_digit(j + 1)
+			{
+				// Rule 8.6.2: a comma inside a numeral has no space after
+				// it, which is what tells it from a comma between items.
+				text.push(',');
+				j += 1;
 			} else if self.cell(j) == Some(nem::DOTS46) && !text.contains('.') {
 				// A decimal point belongs to the numeral if a digit follows
 				// (Rule 3.2). At the end of a numeral it is followed by a
-				// space, by nothing, or by the multipurpose indicator
-				// (Rule 24.1.g); before any other cell, dots 4-6 begins
-				// the next sign.
+				// space, by nothing, by the multipurpose indicator, or by a
+				// comma, which needs no indicator before it (Rule 24.1.g);
+				// before any other cell, dots 4-6 begins the next sign.
+				let comma = self.cell(j + 1) == Some(nem::CONTRACTED_COMMA)
+					|| (self.cell(j + 1) == Some(nem::DOT6) && (j + 2 >= self.cells.len() || self.is_blank(j + 2)));
 				let trailing = !text.is_empty()
-					&& (j + 1 >= self.cells.len() || self.is_blank(j + 1) || self.cell(j + 1) == Some(nem::DOT5));
+					&& (j + 1 >= self.cells.len()
+						|| self.is_blank(j + 1)
+						|| self.cell(j + 1) == Some(nem::DOT5)
+						|| comma);
 				if !self.is_digit(j + 1) && !trailing {
 					break;
 				}
@@ -442,7 +787,11 @@ impl<'a> Parser<'a> {
 		let span = self.span(i, j);
 		let number = self.sink.node(NodeKind::Number(text), span);
 		for k in i..j {
-			let label = if self.cell(k) == Some(nem::DOTS46) { "decimal point" } else { "digit" };
+			let label = match self.cell(k) {
+				Some(nem::DOTS46) => "decimal point",
+				Some(nem::DOT6) => "comma",
+				_ => "digit",
+			};
 			self.sink.seg(self.span(k, k + 1), number.id, Part::Char((k - i) as u32), label);
 		}
 
@@ -466,7 +815,9 @@ impl<'a> Parser<'a> {
 			return j;
 		}
 
-		if self.context.wants_numeric_indicator() {
+		if self.begins_group_item() {
+			self.top().item_numerals.push((span, false));
+		} else if self.context.wants_numeric_indicator() {
 			self.sink.diag(
 				DiagnosticCode::MissingIndicator,
 				span,
@@ -498,9 +849,14 @@ impl<'a> Parser<'a> {
 		let node = self.sink.node(NodeKind::Operator(sign.print.to_string()), span);
 		self.sink.seg(span, node.id, Part::Atom, sign.name);
 		self.push_item(node);
-		let leading = sign.print == sym::MINUS
-			&& matches!(self.context, Context::Start | Context::Space | Context::ComparisonSpace);
-		self.context = if leading { Context::LeadingMinus } else { Context::Other };
+		let minus = sign.print == sym::MINUS;
+		self.context = match self.context {
+			Context::Start | Context::Space | Context::ComparisonSpace | Context::FunctionSpace if minus => {
+				Context::LeadingMinus
+			}
+			Context::CommaSpace if minus => Context::CommaMinus,
+			_ => Context::Other,
+		};
 		j
 	}
 
@@ -521,6 +877,11 @@ impl<'a> Parser<'a> {
 			);
 		}
 		self.push_item(node);
+		// Rule 3.5.1.f: a sign of comparison anywhere inside grouping signs
+		// means they do not enclose a list.
+		for frame in &mut self.stack {
+			frame.has_comparison = true;
+		}
 		self.context = Context::Comparison;
 		j
 	}
@@ -572,10 +933,10 @@ impl<'a> Parser<'a> {
 		}
 		let span = self.span(i, j);
 		let owner = self.top().id;
-		self.sink.seg(span, owner, Part::Extra, "space");
 
 		if j >= self.cells.len() || self.context == Context::Start {
 			// Spaces around the whole expression mean nothing.
+			self.sink.seg(span, owner, Part::Extra, "space");
 			if self.context == Context::Comparison {
 				self.context = Context::ComparisonSpace;
 			}
@@ -584,9 +945,19 @@ impl<'a> Parser<'a> {
 		if matches!(self.context, Context::Comparison | Context::Joined) {
 			// Rule 14.8.7: the space after a comparison sign leaves the
 			// level as it is.
+			self.sink.seg(span, owner, Part::Extra, "space");
 			self.context = Context::ComparisonSpace;
 			return j;
 		}
+		if self.context == Context::Comma {
+			// Rule 8.6.2: the space after a comma. The comma has already
+			// ended the effect of any level indicator (Rule 14.8.2).
+			let comma = self.top().items.last().map_or(owner, |comma| comma.id);
+			self.sink.seg(span, comma, Part::Extra, "space");
+			self.context = Context::CommaSpace;
+			return j;
+		}
+		self.sink.seg(span, owner, Part::Extra, "space");
 
 		// Rule 14.8.7: a space followed by a comparison sign returns to the
 		// baseline. A sign that is itself in a script has its level
@@ -603,12 +974,47 @@ impl<'a> Parser<'a> {
 			return k;
 		}
 
+		// Rule 18.4.1: the space after a function name, or after what the
+		// name carries. Rule 14.8.4: it leaves the level of the name in
+		// effect, and brings that level back after a superscript or
+		// subscript of the name.
+		if let Some(&owed) = self.owed.last()
+			&& self.function_space_fits(&owed)
+		{
+			while self.stack.len() > owed.depth {
+				self.pop_open(span.start);
+			}
+			self.owed.pop();
+			// If the name is in a script of another function name, the
+			// space may as well be the one after that script (Rule
+			// 14.8.4), back at the other name's level.
+			let in_script_of_function = matches!(
+				&self.stack[owed.depth - 1].kind,
+				FrameKind::Script { base, .. } if is_function_base(base)
+			);
+			if in_script_of_function {
+				self.sink.diag_full(
+					Diagnostic::new(
+						DiagnosticCode::AmbiguousSymbol,
+						span,
+						format!("read as the space after {:?}, inside the superscript or subscript", owed.name),
+					)
+					.with_alternatives(&[
+						"the space after the superscript or subscript, back at the level of the function name it belongs to",
+					]),
+				);
+			}
+			self.context = Context::FunctionSpace;
+			return j;
+		}
+
 		// Rule 14.8.3: any other space also returns to the baseline. What it
 		// separates is beyond this crate.
 		self.sink.diag(
 			DiagnosticCode::SignificantSpace,
 			span,
-			"only the spaces around comparison signs are understood; this one was passed over",
+			"only the spaces around comparison signs, after commas, and after function names are understood; this \
+			 one was passed over",
 		);
 		self.set_level(&[], Span::empty(span.end), Why::Space, false);
 		self.context = Context::Space;
@@ -626,8 +1032,15 @@ impl<'a> Parser<'a> {
 	fn level_or_letter_indicator(&mut self, i: usize, after_numeric_subscript: bool) -> usize {
 		// Rule 6.3: the English-letter indicator. It comes before the
 		// capitalization indicator.
-		let letter_position =
-			matches!(self.context, Context::Start | Context::Space | Context::ComparisonSpace | Context::Open);
+		let letter_position = matches!(
+			self.context,
+			Context::Start
+				| Context::Space
+				| Context::ComparisonSpace
+				| Context::Open
+				| Context::CommaSpace
+				| Context::FunctionSpace
+		);
 		if self.cell(i) == Some(nem::SUBSCRIPT) && letter_position {
 			let letter = if self.cell(i + 1) == Some(nem::DOT6) { i + 2 } else { i + 1 };
 			// A single letter is followed by a space or by punctuation. If
@@ -638,6 +1051,14 @@ impl<'a> Parser<'a> {
 			if single && self.cell(letter).and_then(nem::cell_letter).is_some() {
 				let owner = self.top().id;
 				self.sink.seg(self.span(i, i + 1), owner, Part::Extra, "English-letter indicator");
+				if self.context == Context::FunctionSpace {
+					self.sink.diag(
+						DiagnosticCode::MisplacedIndicator,
+						self.span(i, i + 1),
+						"the English-letter indicator is not used with a letter that follows a function name \
+						 (Nemeth Rule 6.4.2)",
+					);
+				}
 				return i + 1;
 			}
 		}
@@ -667,15 +1088,16 @@ impl<'a> Parser<'a> {
 			return false;
 		}
 		match c {
-			'/' | '#' | ']' | '"' | '^' | ';' => false,
-			// Complex fraction lines and closing indicators, and the
-			// terminator of a nested radical.
+			'/' | '#' | ']' | '"' | '^' | ';' | '[' => false,
+			// Complex fraction lines and closing indicators, the
+			// terminator of a nested radical, and a comma before its space.
 			',' | '.' | '_' => {
 				let mut j = i;
 				while matches!(self.ascii(j), Some(',' | '.' | '_')) {
 					j += 1;
 				}
-				!matches!(self.ascii(j), Some('/' | '#' | ']') | None)
+				let comma = c == ',' && j == i + 1 && self.is_blank(j);
+				!comma && !matches!(self.ascii(j), Some('/' | '#' | ']') | None)
 			}
 			_ => true,
 		}
@@ -953,6 +1375,9 @@ impl<'a> Parser<'a> {
 	}
 
 	fn finish(mut self) -> Parsed {
+		for owed in std::mem::take(&mut self.owed).into_iter().rev() {
+			self.function_name_without_space(owed);
+		}
 		let end = self.text.len();
 		while self.stack.len() > 1 {
 			self.pop_open(end);
@@ -992,6 +1417,7 @@ impl<'a> Parser<'a> {
 				self.unwind_to(index, span);
 				if let Some(frame) = self.stack.pop() {
 					self.sink.seg(span, frame.id, Part::Close, sign.name);
+					self.check_item_numerals(&frame);
 					let node = self.build(frame, span.start, span.end, Some(sign), true);
 					self.push_item(node);
 				}
@@ -1159,6 +1585,8 @@ impl<'a> Parser<'a> {
 					span,
 					"a numeric indicator that is not followed by a numeral",
 				);
+			} else if self.begins_group_item() {
+				self.top().item_numerals.push((span, true));
 			}
 			self.context = Context::Numeric;
 			return i + 1;
@@ -1363,8 +1791,9 @@ impl<'a> Parser<'a> {
 		self.unknown(i, i + 1, DiagnosticCode::UnexpectedToken, message)
 	}
 
-	/// Dot 6: capitalization indicator, or part of a complex-fraction
-	/// indicator.
+	/// Dot 6: capitalization indicator, part of a complex-fraction
+	/// indicator, or a comma. (A comma between the digits of a numeral was
+	/// read with the numeral.)
 	fn dot_6(&mut self, i: usize) -> usize {
 		let mut j = i;
 		while self.cell(j) == Some(nem::DOT6) {
@@ -1383,12 +1812,28 @@ impl<'a> Parser<'a> {
 		{
 			return self.letter(i, j + 1, letter.to_ascii_uppercase(), "capital letter");
 		}
-		if j >= self.cells.len() {
+		// At the end of the input, dot 6 may be any of these with the rest
+		// still to come. It is taken for a comma only where a comma could
+		// stand: alone, and after something that can end an item.
+		let after_item = self.top().items.last().is_some_and(|last| match &last.kind {
+			NodeKind::Operator(op) => matches!(operator_class(op), OperatorClass::Close | OperatorClass::Other),
+			_ => true,
+		});
+		if j >= self.cells.len() && (j > i + 1 || !after_item) {
 			let message = "dot 6 begins a sign that is not finished yet".to_string();
 			return self.unknown(i, j, DiagnosticCode::PartialToken, message);
 		}
-		let message = "the comma is not supported".to_string();
-		self.unknown(i, i + 1, DiagnosticCode::UnsupportedConstruct, message)
+		// Rule 8.6.
+		self.comma(i)
+	}
+}
+
+/// True if `node` is a function name, or one with scripts.
+fn is_function_base(node: &Node) -> bool {
+	match &node.kind {
+		NodeKind::Identifier(name) => sym::is_function_name(name),
+		NodeKind::Scripts { base, .. } => is_function_base(base),
+		_ => false,
 	}
 }
 
