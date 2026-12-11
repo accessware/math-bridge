@@ -122,6 +122,12 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 			next,
 			Some(Role::Operand | Role::Operator(OperatorClass::Sign | OperatorClass::Open | OperatorClass::Other))
 		);
+		// Comparison signs written side by side, as in `<=`, read as one
+		// sign (Nemeth Rule 24.1.f has such a pair), so one of them is not
+		// missing an operand where it meets the other.
+		let comparison = Some(Role::Operator(OperatorClass::Comparison));
+		let has_left = has_left || (class == OperatorClass::Comparison && prev == comparison);
+		let has_right = has_right || (class == OperatorClass::Comparison && next == comparison);
 		let span = span_of(node);
 		if needs_left && !has_left {
 			let msg = format!("{op:?} has nothing before it");
@@ -164,7 +170,16 @@ mod tests {
 		let items = vec![b.number("2"), b.operator("\u{00D7}"), b.operator("\u{2212}"), b.number("3")];
 		assert_eq!(codes(&b.row(items)), [], "a sign may follow an operation");
 
-		let items = vec![b.number("2"), b.operator("="), b.operator("="), b.number("3")];
+		let items = vec![b.number("2"), b.operator("<"), b.operator("="), b.number("3")];
+		assert_eq!(codes(&b.row(items)), [], "comparison signs side by side read as one sign");
+
+		let items = vec![b.number("2"), b.operator("<"), b.operator("=")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand]);
+
+		let items = vec![b.number("2"), b.operator("="), b.operator("+")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand], "only the plus sign lacks an operand");
+
+		let items = vec![b.number("2"), b.operator("+"), b.operator("="), b.number("3")];
 		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand, DiagnosticCode::MissingOperand]);
 
 		let items = vec![b.number("2"), b.operator("\u{2062}"), b.identifier("x")];

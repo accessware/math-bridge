@@ -103,6 +103,9 @@ enum Context {
 	LeadingMinus,
 	/// The numeric indicator.
 	Numeric,
+	/// Something that was not understood. Whether a numeral after it takes
+	/// the numeric indicator cannot be known, so either way is accepted.
+	Unknown,
 	Other,
 }
 
@@ -181,8 +184,9 @@ impl Frame {
 /// Why the level is being set.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Why {
-	/// A level indicator in the braille.
-	Indicator,
+	/// A level indicator in the braille. `operand_follows` is true if what
+	/// comes straight after it can begin an operand.
+	Indicator { operand_follows: bool },
 	/// The space before a comparison sign (Rule 14.8.7), with any indicator
 	/// that restates the sign's level.
 	BeforeComparison,
@@ -321,6 +325,19 @@ impl<'a> Parser<'a> {
 		if let Some(sign) = self.comparison_at(i, self.context) {
 			return self.comparison(i, sign);
 		}
+		if let Some(next) = self.diagonal_fraction_line(i) {
+			return next;
+		}
+		if self.ascii(i) == Some('-') && self.ascii(i + 1) == Some('-') {
+			// Two minus signs in a row have a dot 5 between them (Rule
+			// 20.6), so hyphens that touch are a dash.
+			let mut j = i;
+			while self.ascii(j) == Some('-') {
+				j += 1;
+			}
+			let message = "a dash is not supported".to_string();
+			return self.unknown(i, j, DiagnosticCode::UnsupportedConstruct, message);
+		}
 		if let Some(sign) = self.sign_at(i, OPERATION_SIGNS) {
 			return self.operation(i, sign);
 		}
@@ -349,6 +366,10 @@ impl<'a> Parser<'a> {
 				Some('#') => self.close_fraction(i, i + 2, 0, true),
 				_ => self.prefix_cell(i, "dots 4-5-6"),
 			},
+			'%' if self.modifier_end(i).is_some() => {
+				let end = self.modifier_end(i).unwrap_or(i + 1);
+				self.modifier(i, end)
+			}
 			'@' => self.prefix_cell(i, "dot 4"),
 			c @ 'A'..='Z' => self.letter(i, i + 1, c.to_ascii_lowercase(), "letter"),
 			_ => self.unknown(
@@ -496,7 +517,7 @@ impl<'a> Parser<'a> {
 		self.sink.seg(span, node.id, Part::Atom, "unrecognized");
 		self.sink.diag_full(Diagnostic::new(code, span, message).with_node(node.id));
 		self.push_item(node);
-		self.context = Context::Other;
+		self.context = Context::Unknown;
 		j
 	}
 
@@ -583,7 +604,12 @@ impl<'a> Parser<'a> {
 			matches!(self.context, Context::Start | Context::Space | Context::ComparisonSpace | Context::Open);
 		if self.cell(i) == Some(nem::SUBSCRIPT) && letter_position {
 			let letter = if self.cell(i + 1) == Some(nem::DOT6) { i + 2 } else { i + 1 };
-			if self.cell(letter).and_then(nem::cell_letter).is_some() {
+			// A single letter is followed by a space or by punctuation. If
+			// the level changes straight after the letter, this cell is a
+			// subscript indicator with nothing before it: a left subscript
+			// (Rule 14.5).
+			let single = !matches!(self.cell(letter + 1), Some(nem::SUPERSCRIPT | nem::SUBSCRIPT | nem::DOT5));
+			if single && self.cell(letter).and_then(nem::cell_letter).is_some() {
 				let owner = self.top().id;
 				self.sink.seg(self.span(i, i + 1), owner, Part::Extra, "English-letter indicator");
 				return i + 1;
@@ -596,9 +622,37 @@ impl<'a> Parser<'a> {
 			target.push(step);
 			j += 1;
 		}
-		self.set_level(&target, self.span(i, j), Why::Indicator, after_numeric_subscript);
+		let why = Why::Indicator { operand_follows: self.operand_follows(j) };
+		self.set_level(&target, self.span(i, j), why, after_numeric_subscript);
 		self.context = Context::Other;
 		j
+	}
+
+	/// True if the cell at `i` can begin an operand: it is not the end, a
+	/// space, a sign of operation or comparison, or something that closes or
+	/// divides a construct.
+	fn operand_follows(&self, i: usize) -> bool {
+		let Some(c) = self.ascii(i) else { return false };
+		if self.is_blank(i)
+			|| self.sign_at(i, OPERATION_SIGNS).is_some()
+			|| self.sign_at(i, COMPARISON_SIGNS).is_some()
+			|| self.sign_at(i, GROUPING_SIGNS).is_some_and(|s| operator_class(s.print) == OperatorClass::Close)
+		{
+			return false;
+		}
+		match c {
+			'/' | '#' | ']' | '"' | '^' | ';' => false,
+			// Complex fraction lines and closing indicators, and the
+			// terminator of a nested radical.
+			',' | '.' | '_' => {
+				let mut j = i;
+				while matches!(self.ascii(j), Some(',' | '.' | '_')) {
+					j += 1;
+				}
+				!matches!(self.ascii(j), Some('/' | '#' | ']') | None)
+			}
+			_ => true,
+		}
 	}
 
 	fn dot_5(&mut self, i: usize) -> usize {
@@ -614,7 +668,8 @@ impl<'a> Parser<'a> {
 		// Otherwise it is the baseline indicator (Rule 14), or, when the
 		// baseline is already in effect, the multipurpose indicator
 		// (Rule 24), which only keeps its neighbours apart.
-		self.set_level(&[], span, Why::Indicator, false);
+		let why = Why::Indicator { operand_follows: self.operand_follows(i + 1) };
+		self.set_level(&[], span, why, false);
 		self.context = Context::Other;
 		i + 1
 	}
@@ -637,6 +692,27 @@ impl<'a> Parser<'a> {
 					"the level changes to one outside a construct that is still open; the construct was ended here",
 				);
 			}
+			// Rule 14.11.2 writes a script that is displaced to the right of
+			// the scripts before it as `a^n";m`. Rule 14.5 writes a left
+			// script of what comes next the same way, `p^b";c"x`. Only the
+			// print can say which one this is.
+			let displaced =
+				matches!(&self.top().kind, FrameKind::Script { base: Node { kind: NodeKind::Scripts { .. }, .. }, .. });
+			if displaced && why == (Why::Indicator { operand_follows: true }) {
+				let frame = self.top();
+				let (id, start) = (frame.id, frame.content_start);
+				self.sink.diag_full(
+					Diagnostic::new(
+						DiagnosticCode::AmbiguousSymbol,
+						Span::new(start.min(span.start), span.start),
+						"read as a superscript or subscript placed after the scripts before it (Nemeth Rule 14.11.2)",
+					)
+					.with_node(id)
+					.with_alternatives(&[
+						"a left superscript or subscript of what follows (Nemeth Rule 14.5), which is not supported",
+					]),
+				);
+			}
 			self.pop_open(span.start);
 			left_script = is_script;
 			left_any = true;
@@ -651,7 +727,7 @@ impl<'a> Parser<'a> {
 			};
 			let owner = self.top().id;
 			self.sink.seg(span, owner, Part::Extra, label);
-			if !left_any && !target.is_empty() && why == Why::Indicator {
+			if !left_any && !target.is_empty() && matches!(why, Why::Indicator { .. }) {
 				self.sink.diag(DiagnosticCode::MisplacedIndicator, span, "this level is already in effect");
 			}
 			return;
@@ -716,6 +792,27 @@ impl<'a> Parser<'a> {
 			}
 		}
 
+		// Rule 14.5: a script keeps its place beside the sign it belongs to.
+		// With nothing before it, or only a sign of operation or comparison,
+		// it belongs to what follows: it is a left superscript or subscript.
+		let after_sign = matches!(
+			self.top().items.last(),
+			Some(Node { kind: NodeKind::Operator(op), .. })
+				if matches!(operator_class(op), OperatorClass::Sign | OperatorClass::Operation | OperatorClass::Comparison)
+		);
+		if after_sign || self.top().items.is_empty() {
+			self.sink.diag(
+				DiagnosticCode::UnsupportedConstruct,
+				span,
+				"a superscript or subscript with nothing before it to attach to is a left superscript or subscript \
+				 (Nemeth Rule 14.5), which is not supported; it is kept as a script without a base",
+			);
+			let base = self.sink.empty_row(span.start);
+			let id = self.sink.fresh();
+			let kind = FrameKind::Script { step, base, sub: None, sup: None };
+			self.stack.push(Frame::new(kind, id, span.start, span.end));
+			return true;
+		}
 		let base = match self.top().items.pop() {
 			Some(item) if self.sink.can_wrap(&item, depth) => item,
 			Some(item) => {
@@ -943,6 +1040,43 @@ impl<'a> Parser<'a> {
 		j
 	}
 
+	/// Rule 13.2.2: fraction indicators also enclose a fraction that print
+	/// shows with a diagonal line when its parts are raised and lowered or
+	/// set small. The line is then `_/`, with one dot 6 before it for each
+	/// order of complexity (the list of fraction lines at the head of Rule
+	/// 13).
+	///
+	/// That reading applies only directly inside fraction indicators that
+	/// still lack their line. Anywhere else, `_/` is a slash between two
+	/// expressions on the same level (Rule 13.3.2), as in Example 13-25,
+	/// where the slashes inside a complex fraction are not its line.
+	///
+	/// The tree has one kind of fraction, so the line is read as a
+	/// horizontal one and the loss is reported.
+	fn diagonal_fraction_line(&mut self, i: usize) -> Option<usize> {
+		let mut j = i;
+		while self.cell(j) == Some(nem::DOT6) {
+			j += 1;
+		}
+		let order = j - i;
+		if self.cell(j) != Some(nem::DOTS456) || self.cell(j + 1) != Some(nem::FRACTION_LINE) {
+			return None;
+		}
+		let awaiting =
+			matches!(self.stack.last()?.kind, FrameKind::Fraction { order: o, numerator: None, .. } if o == order);
+		if !awaiting {
+			return None;
+		}
+		let span = self.span(i, j + 2);
+		let next = self.fraction_line(i, j + 2, order);
+		self.sink.diag(
+			DiagnosticCode::UnsupportedConstruct,
+			span,
+			"a diagonal fraction line inside fraction indicators (Nemeth Rule 13.2.2) is read as a horizontal one; the difference is not kept",
+		);
+		Some(next)
+	}
+
 	fn close_fraction(&mut self, i: usize, j: usize, order: usize, mixed: bool) -> usize {
 		let span = self.span(i, j);
 		let exact = self.stack.iter().rposition(
@@ -980,12 +1114,19 @@ impl<'a> Parser<'a> {
 	fn numeric_indicator_or_fraction_close(&mut self, i: usize) -> usize {
 		let numeral_follows = self.is_digit(i + 1) || (self.cell(i + 1) == Some(nem::DOTS46) && self.is_digit(i + 2));
 		let span = self.span(i, i + 1);
-		if self.context.wants_numeric_indicator() {
+		if self.context.wants_numeric_indicator() || (self.context == Context::Unknown && numeral_follows) {
 			// Rule 3.3.1.
 			let owner = self.top().id;
 			self.sink.seg(span, owner, Part::Extra, "numeric indicator");
 			if i + 1 >= self.cells.len() {
 				self.sink.diag(DiagnosticCode::PartialToken, span, "a numeric indicator with no numeral after it yet");
+			} else if self.cell(i + 1).and_then(nem::cell_letter).is_some() {
+				self.sink.diag(
+					DiagnosticCode::UnsupportedConstruct,
+					span,
+					"a numeric indicator before a letter begins a numeral that uses letters as digits (Nemeth Rule \
+					 3.6), which is not supported; the letters are read as letters",
+				);
 			} else if !numeral_follows {
 				self.sink.diag(
 					DiagnosticCode::MisplacedIndicator,
@@ -1069,7 +1210,35 @@ impl<'a> Parser<'a> {
 		j
 	}
 
+	/// Rule 15 writes an expression with something printed over or under
+	/// it as: multipurpose indicator, the expression, a directly-over or
+	/// directly-under indicator, the modifier, termination indicator. The
+	/// directly-over indicator is the cell that also opens the index of a
+	/// radical. The two are told apart by what comes first after it: a
+	/// radical sign, or the termination indicator.
+	///
+	/// Returns the cell after the termination indicator if the indicator at
+	/// `i` begins a modifier.
+	fn modifier_end(&self, i: usize) -> Option<usize> {
+		let mut j = i + 1;
+		loop {
+			match self.cell(j)? {
+				nem::RADICAL => return None,
+				nem::TERMINATION => return Some(j + 1),
+				_ => j += 1,
+			}
+		}
+	}
+
+	fn modifier(&mut self, i: usize, end: usize) -> usize {
+		let message = "something printed over or under an expression (Nemeth Rule 15) is not supported".to_string();
+		self.unknown(i, end, DiagnosticCode::UnsupportedConstruct, message)
+	}
+
 	fn open_index(&mut self, i: usize, j: usize, order: usize) -> usize {
+		if let Some(end) = self.modifier_end(j - 1) {
+			return self.modifier(i, end);
+		}
 		if !self.can_push() {
 			return self.too_deep(i, j);
 		}
