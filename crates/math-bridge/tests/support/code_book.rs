@@ -9,6 +9,15 @@
 //! uses, with the book's opening and closing Nemeth Code indicators left
 //! off.
 //!
+//! The examples are quoted from that book, which is © 2022 The Braille
+//! Authority of North America ("This material may be duplicated, but not
+//! altered or sold."). They are BANA's material, quoted here to check this
+//! software against the code, and are not covered by this repository's MIT
+//! licence. See `docs/research.md`.
+//!
+//! Examples 24-9 and 24-10 are not here: the errata delete Rule 24.1.e and
+//! the examples that went with it.
+//!
 //! The table is in a file of its own so that the comparison tool in
 //! `tools/mathcat-diff` can read the same rows.
 
@@ -149,7 +158,6 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("24-3", r"\Sigma 2", r#".,s"2"#),
 	("24-5", "c_0 10^2+c_1 10+c_2", r#"C0"10^2"+c1"10+c2"#),
 	("24-6", "2n_1 5^{-3/2}-n_2 5^{-1/2}", r#"#2n1"5^-3_/2"-n2"5^-1_/2"#),
-	("24-10", r"\frac{4}{-2}", "?4/-2#"),
 	("24-11, the mathematics", "D2<=5", r#",d"2 "k".k #5"#),
 	("24-15", "3.+.4=3.4", r#"#3."+.4 .k #3.4"#),
 	("24-16", "(3.)", r#"(3.")"#),

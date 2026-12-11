@@ -116,3 +116,20 @@ struct Span {
 	start: usize,
 	end: usize,
 }
+
+/// A CDATA section holds character data. It is not read, and it must not
+/// be passed over like a comment.
+#[test]
+fn a_cdata_section_is_reported() {
+	for input in ["<mi>x</mi><![CDATA[y]]>", "<mi><![CDATA[y > z]]></mi>"] {
+		check_everything(input, MathMl, &ascii());
+		let t = translate(input, MathMl, Latex, &ascii());
+		assert!(t.parsed.has(DiagnosticClass::Unsupported), "{input}");
+	}
+	// A comment, a processing instruction, and a document type declaration
+	// carry no notation and are passed over.
+	let t =
+		translate("<?xml version=\"1.0\"?><!DOCTYPE math><!-- c --><math><mi>x</mi></math>", MathMl, Latex, &ascii());
+	assert_eq!(t.text(), "x");
+	assert!(t.is_clean());
+}

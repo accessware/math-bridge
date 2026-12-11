@@ -26,6 +26,9 @@ pub(super) enum Token<'a> {
 	Text(&'a str),
 	/// A comment, processing instruction, or declaration.
 	Ignorable,
+	/// A CDATA section. Unlike a comment it holds character data, so it
+	/// cannot be passed over in silence.
+	CData,
 	/// Markup cut off by the end of the input.
 	Partial,
 	/// A `<` that does not begin a tag, or a tag broken off by another `<`.
@@ -57,6 +60,11 @@ pub(super) fn tokenize(text: &str) -> Vec<(Token<'_>, Span)> {
 		} else if rest.starts_with("<?") {
 			match rest.find("?>") {
 				Some(k) => (Token::Ignorable, k + 2),
+				None => (Token::Partial, rest.len()),
+			}
+		} else if rest.starts_with("<![CDATA[") {
+			match rest.find("]]>") {
+				Some(k) => (Token::CData, k + 3),
 				None => (Token::Partial, rest.len()),
 			}
 		} else if rest.starts_with("<!") {
@@ -174,7 +182,7 @@ pub(super) fn is_one_element(text: &str) -> bool {
 					return false;
 				}
 			}
-			Token::Partial | Token::Stray => return false,
+			Token::Partial | Token::Stray | Token::CData => return false,
 		}
 	}
 	open.is_empty() && !tokens.is_empty()
@@ -224,6 +232,9 @@ mod tests {
 			[Token::Start { name: "mi", attributes: "", self_closing: false }, Token::Text("x"), Token::Partial]
 		);
 		assert_eq!(kinds("<!-- never ends"), [Token::Partial]);
+		// A CDATA section may contain `>`, and is not a comment.
+		assert_eq!(kinds("<![CDATA[a > b]]><mi/>").first(), Some(&Token::CData));
+		assert_eq!(kinds("<![CDATA[never ends"), [Token::Partial]);
 		assert_eq!(kinds(r#"<mi a="1"#), [Token::Partial]);
 		assert_eq!(kinds("a < b"), [Token::Text("a "), Token::Stray, Token::Text(" b")]);
 		assert_eq!(kinds("<3"), [Token::Stray, Token::Text("3")]);

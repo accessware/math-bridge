@@ -52,6 +52,12 @@ pub mod tree;
 mod analysis;
 mod sink;
 
+/// Compiles and runs the Rust example in the repository's README as a
+/// documentation test, so that it cannot go stale.
+#[cfg(doctest)]
+#[doc = include_str!("../../../README.md")]
+struct ReadmeExamples;
+
 pub use diag::{Diagnostic, DiagnosticClass, DiagnosticCode};
 pub use map::{MapKind, MappedOffset, OffsetOutOfRange, Part, Segment, SourceMap};
 pub use session::{Edit, EditError, Session};

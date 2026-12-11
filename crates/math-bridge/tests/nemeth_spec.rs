@@ -7,6 +7,12 @@
 //! is given in the ASCII braille the book's own electronic edition uses,
 //! with the book's opening and closing Nemeth Code indicators left off.
 //!
+//! The examples are quoted from that book, which is © 2022 The Braille
+//! Authority of North America ("This material may be duplicated, but not
+//! altered or sold."). They are BANA's material, quoted here to check this
+//! software against the code, and are not covered by this repository's MIT
+//! licence. See `docs/research.md`.
+//!
 //! The examples that must translate exactly, in both directions, are the
 //! table in `support/code_book.rs`. The smaller tables here are examples
 //! that this crate reads but deliberately reports on: notation outside its

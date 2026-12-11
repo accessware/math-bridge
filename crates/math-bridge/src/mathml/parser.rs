@@ -148,6 +148,11 @@ impl<'a> Parser<'a> {
 					self.pos += 1;
 					self.sink.seg(span, owner, Part::Extra, "comment");
 				}
+				Token::CData => {
+					self.pos += 1;
+					let message = "a CDATA section is not supported".to_string();
+					arguments.push(self.unknown(span, DiagnosticCode::UnsupportedConstruct, message));
+				}
 				Token::Partial => {
 					self.pos += 1;
 					let message = "this markup is cut off by the end of the input".to_string();
@@ -431,6 +436,15 @@ impl<'a> Parser<'a> {
 							DiagnosticCode::UnsupportedConstruct,
 							skipped,
 							format!("markup inside <{name}> is not supported and was passed over"),
+						);
+					}
+					Token::CData => {
+						self.pos += 1;
+						self.sink.seg(span, id, Part::Extra, "markup");
+						self.sink.diag(
+							DiagnosticCode::UnsupportedConstruct,
+							span,
+							format!("a CDATA section inside <{name}> is not supported and was passed over"),
 						);
 					}
 					Token::End { .. } | Token::Stray => {
