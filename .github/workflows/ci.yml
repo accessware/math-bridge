@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Documentation
+        run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # rustfmt.toml uses options that only nightly rustfmt accepts.
+      - name: Install nightly rustfmt
+        run: rustup toolchain install nightly --profile minimal --component rustfmt
+      - name: Check the library and the command-line tool
+        run: cargo +nightly fmt --all --check
+      - name: Check the comparison tool
+        run: cargo +nightly fmt --all --check
+        working-directory: tools/mathcat-diff
+
+  # The library only. These targets are compiled, not run: nothing here
+  # shows that the tests pass on them.
+  cross-compile:
+    name: Compile (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - wasm32-unknown-unknown
+          - aarch64-linux-android
+          - armv7-linux-androideabi
+          - aarch64-apple-ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add ${{ matrix.target }}
+      - name: Build the library
+        run: cargo build -p math-bridge --lib --locked --target ${{ matrix.target }}
+
+  # The comparison with MathCAT is a separate workspace, so that MathCAT
+  # is never a dependency of the library.
+  mathcat-diff:
+    name: Compare with MathCAT
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - name: Test
+        run: cargo test --locked
+        working-directory: tools/mathcat-diff
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: tools/mathcat-diff
