@@ -150,7 +150,9 @@ enum Expr {
 	Fraction(Row, Row),
 	Sqrt(Row),
 	Root(Row, Row),
-	Scripts(Box<Expr>, Option<Row>, Option<Row>),
+	/// A base, a subscript, a superscript, and how many primes begin the
+	/// superscript (with no superscript, the primes are all of it).
+	Scripts(Box<Expr>, Option<Row>, Option<Row>, usize),
 	/// An ellipsis, standing for terms left out.
 	Ellipsis,
 	/// An operand followed by the factorial sign, in a row. As the base of
@@ -195,16 +197,24 @@ fn expr() -> BoxedStrategy<Expr> {
 			(row.clone(), row.clone()).prop_map(|(n, d)| Expr::Fraction(n, d)),
 			row.clone().prop_map(Expr::Sqrt),
 			(row.clone(), row.clone()).prop_map(|(i, r)| Expr::Root(i, r)),
-			(inner.clone(), option::of(row.clone()), row.clone()).prop_map(|(b, sub, sup)| Expr::Scripts(
+			(inner.clone(), option::of(row.clone()), row.clone(), primes())
+				.prop_map(|(b, sub, sup, primes)| { Expr::Scripts(Box::new(b), sub, Some(sup), primes) }),
+			(inner.clone(), row, primes()).prop_map(|(b, sub, primes)| Expr::Scripts(
 				Box::new(b),
-				sub,
-				Some(sup)
+				Some(sub),
+				None,
+				primes
 			)),
-			(inner.clone(), row).prop_map(|(b, sub)| Expr::Scripts(Box::new(b), Some(sub), None)),
+			(inner.clone(), 1usize..4).prop_map(|(b, primes)| Expr::Scripts(Box::new(b), None, None, primes)),
 			inner.prop_map(|e| Expr::Factorial(Box::new(e))),
 		]
 	})
 	.boxed()
+}
+
+/// Mostly none.
+fn primes() -> impl Strategy<Value = usize> {
+	prop_oneof![3 => Just(0usize), 1 => 1usize..3]
 }
 
 /// True if the expression's first printed thing is a digit or decimal point.
@@ -262,10 +272,14 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 			let (i, r) = (into_row(b, i), into_row(b, r));
 			b.root(i, r)
 		}
-		Expr::Scripts(base, sub, sup) => {
+		Expr::Scripts(base, sub, sup, primes) => {
 			let base = into_node(b, base);
 			let sub = sub.as_ref().map(|r| into_row(b, r));
-			let sup = sup.as_ref().map(|r| into_row(b, r));
+			let mut items: Vec<Node> = (0..*primes).map(|_| b.operator("\u{2032}")).collect();
+			if let Some(r) = sup {
+				items.extend(into_row(b, r));
+			}
+			let sup = (!items.is_empty()).then_some(items);
 			b.scripts(base, sub, sup)
 		}
 	}

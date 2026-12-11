@@ -28,7 +28,7 @@ Not supported in any notation:
   that take limits underneath (`lim`, `max`, `min`) are among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- Primes, absolute-value bars, and every sign of operation or
+- Absolute-value bars, and every sign of operation or
   comparison other than `+ − ± ∓ × ⋅ ÷ /` and `= ≠ < > ≤ ≥`.
 - Large operators (sums, integrals, and products) and limits written above
   and below.
@@ -137,6 +137,14 @@ spell out. Each could turn out to be wrong.
   18.4.1) are the same braille, and do different things to the level. The
   reader takes such a space for the function name's, and both sides report
   it.
+- **A numeral after a prime.** Example 14-39 reads a numeral straight
+  after a primed letter as its subscript. Where it is not one, the library
+  writes the multipurpose indicator, as Rule 24.1.b does after a letter
+  (`x'"2`). The book has no example of this.
+- **Primes on a sign, and scripts on a base that ends in primes.** Dot 3s
+  are read as primes only straight after an operand, and `x''` cannot
+  show whether the second prime marks `x′`. The writer reports both as
+  `ambiguous`.
 - **The midline ellipsis.** Rule 8.8 writes every ellipsis as three dot
   3s. `\cdots` is written that way and read back as `\ldots`.
 - **`1,000` in LaTeX.** TeX sets it as two numbers with a comma between,

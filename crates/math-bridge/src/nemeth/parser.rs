@@ -70,7 +70,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
-	symbols::{self as sym, FUNCTION_NAMES, OperatorClass, operator_class},
+	symbols::{self as sym, FUNCTION_NAMES, OperatorClass, leading_primes, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
 };
@@ -530,8 +530,8 @@ impl<'a> Parser<'a> {
 			return true;
 		}
 		match self.ascii(j) {
-			// A superscript or subscript of the name.
-			Some('^' | ';') => true,
+			// A superscript or subscript of the name, or a prime.
+			Some('^' | ';' | '\'') => true,
 			// The baseline indicator, where the script the name is in ends.
 			// On the baseline dot 5 is the multipurpose indicator, which
 			// comes between a letter and a numeral (Rule 24.1.b).
@@ -810,9 +810,15 @@ impl<'a> Parser<'a> {
 			&& let Some(base) = self.top().items.pop()
 		{
 			let whole = Span::new(self.sink.span(base.id).start, span.end);
-			let sub = self.sink.node(NodeKind::Row(vec![number]), span);
-			let kind = NodeKind::Scripts { base: Box::new(base), sub: Some(Box::new(sub)), sup: None };
-			let scripts = self.sink.node(kind, whole);
+			let sub = Some(Box::new(self.sink.node(NodeKind::Row(vec![number]), span)));
+			// After primes the subscript joins them on the same base (Rule
+			// 14.12.2, Example 14-39).
+			let scripts = match base {
+				Node { id, kind: NodeKind::Scripts { base, sub: None, sup: Some(sup) } } if is_primes(&sup) => {
+					self.sink.node_with(id, NodeKind::Scripts { base, sub, sup: Some(sup) }, whole)
+				}
+				base => self.sink.node(NodeKind::Scripts { base: Box::new(base), sub, sup: None }, whole),
+			};
 			self.push_item(scripts);
 			self.top().after_numeric_subscript = true;
 			self.context = Context::Other;
@@ -1072,15 +1078,36 @@ impl<'a> Parser<'a> {
 		i + 1
 	}
 
-	/// Dot 3: three of them are an ellipsis (Rule 8.8).
+	/// Dot 3: primes straight after what they mark (Rule 23.16), and
+	/// otherwise, three of them, an ellipsis (Rule 8.8).
 	fn dots_3(&mut self, i: usize) -> usize {
 		let mut j = i;
 		while self.cell(j) == Some(nem::DOT3) {
 			j += 1;
 		}
+		// After the operand with no space between: a level indicator may
+		// come between, as in `x;a"'` (Example 14-129).
+		let mut k = i;
+		while k > 0 && matches!(self.ascii(k - 1), Some('"' | '^' | ';')) {
+			k -= 1;
+		}
+		let follows_operand = k > 0
+			&& !self.is_blank(k - 1)
+			&& self.context == Context::Other
+			&& self.top().items.last().is_some_and(|last| !matches!(last.kind, NodeKind::Operator(_)));
+		if follows_operand {
+			return self.primes(i, j);
+		}
 		if j - i != 3 {
-			let message = format!("{} dot 3s in a row: primes are not supported, and an ellipsis is three", j - i);
-			return self.unknown(i, j, DiagnosticCode::UnsupportedConstruct, message);
+			// Primes with nothing before them to mark: kept as signs.
+			for k in i..j {
+				let span = self.span(k, k + 1);
+				let node = self.sink.node(NodeKind::Operator(sym::PRIME.to_string()), span);
+				self.sink.seg(span, node.id, Part::Atom, "prime");
+				self.push_item(node);
+			}
+			self.context = Context::Other;
+			return j;
 		}
 		let span = self.span(i, j);
 		let node = self.sink.node(NodeKind::Operator(sym::ELLIPSIS.to_string()), span);
@@ -1106,6 +1133,43 @@ impl<'a> Parser<'a> {
 		}
 		self.push_item(node);
 		self.context = Context::Ellipsis;
+		j
+	}
+
+	/// Primes on the item before them (Rule 23.16). In the tree they begin
+	/// its superscript, which a superscript indicator may then continue
+	/// (Rule 14.12.2).
+	fn primes(&mut self, i: usize, j: usize) -> usize {
+		let depth = self.stack.len() - 1;
+		let base = self.top().items.pop().filter(|base| self.sink.can_wrap(base, depth));
+		let mut primes = Vec::new();
+		for k in i..j {
+			let span = self.span(k, k + 1);
+			let node = self.sink.node(NodeKind::Operator(sym::PRIME.to_string()), span);
+			self.sink.seg(span, node.id, Part::Atom, "prime");
+			primes.push(node);
+		}
+		let Some(base) = base else {
+			self.sink.diag(DiagnosticCode::NestingTooDeep, self.span(i, j), "these primes are nested too deeply");
+			self.top().items.extend(primes);
+			self.context = Context::Other;
+			return j;
+		};
+		let row = self.sink.node(NodeKind::Row(primes), self.span(i, j));
+		let whole = Span::new(self.sink.span(base.id).start, self.span(i, j).end);
+		let letter = matches!(&base.kind, NodeKind::Identifier(_));
+		// Primes after a script, back on the baseline, mark the whole
+		// scripted expression: primes on its base come before its scripts
+		// (Rule 14.12.2, Example 14-129).
+		let kind = NodeKind::Scripts { base: Box::new(base), sub: None, sup: Some(Box::new(row)) };
+		let scripts = self.sink.node(kind, whole);
+		self.push_item(scripts);
+		let frame = self.top();
+		// Rule 14.6: a letter modified by primes still takes a numeric
+		// subscript without an indicator (Example 14-39).
+		frame.after_letter = letter;
+		frame.after_numeric_subscript = true;
+		self.context = Context::Other;
 		j
 	}
 
@@ -1303,13 +1367,16 @@ impl<'a> Parser<'a> {
 			let free = match self.top().items.last() {
 				Some(Node { kind: NodeKind::Scripts { sub, sup, .. }, .. }) => match step {
 					Step::Sub => sub.is_none(),
-					Step::Sup => sup.is_none(),
+					// A superscript goes on after the primes that begin it.
+					Step::Sup => sup.as_deref().is_none_or(is_primes),
 				},
 				_ => false,
 			};
 			if free {
 				if let Some(Node { id, kind: NodeKind::Scripts { base, sub, sup } }) = self.top().items.pop() {
-					if step == Step::Sub {
+					// Rule 14.12.2: primes come before the subscript, so a
+					// superscript of primes alone may come first.
+					if step == Step::Sub && !sup.as_deref().is_some_and(is_primes) {
 						self.sink.diag(
 							DiagnosticCode::MisplacedIndicator,
 							span,
@@ -1410,7 +1477,16 @@ impl<'a> Parser<'a> {
 			FrameKind::Script { step, base, sub, sup } => {
 				let (sub, sup) = match step {
 					Step::Sub => (Some(row), sup),
-					Step::Sup => (sub, Some(row)),
+					Step::Sup => match sup {
+						Some(Node { id, kind: NodeKind::Row(mut primes) }) => {
+							let start = self.sink.span(id).start;
+							if let NodeKind::Row(rest) = row.kind {
+								primes.extend(rest);
+							}
+							(sub, Some(self.sink.node_with(id, NodeKind::Row(primes), Span::new(start, content_end))))
+						}
+						_ => (sub, Some(row)),
+					},
 				};
 				NodeKind::Scripts { base: Box::new(base), sub: sub.map(Box::new), sup: sup.map(Box::new) }
 			}
@@ -1917,6 +1993,11 @@ impl<'a> Parser<'a> {
 		// Rule 8.6.
 		self.comma(i)
 	}
+}
+
+/// True if `node` is a row of primes and nothing else.
+fn is_primes(node: &Node) -> bool {
+	node.row_items().is_some_and(|items| !items.is_empty() && leading_primes(items) == items.len())
 }
 
 /// True if `node` is a function name, or one with scripts.

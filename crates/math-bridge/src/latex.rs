@@ -123,6 +123,7 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("geq", CommandKind::Operator("\u{2265}")),
 	("ne", CommandKind::Operator("\u{2260}")),
 	("neq", CommandKind::Operator("\u{2260}")),
+	("prime", CommandKind::Operator("\u{2032}")),
 	("ldots", CommandKind::Operator("\u{2026}")),
 	("dots", CommandKind::Operator("\u{2026}")),
 	("cdots", CommandKind::Operator("\u{22EF}")),

@@ -116,11 +116,16 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 		let prev = i.checked_sub(1).map(|j| role(visible[j]));
 		let next = visible.get(i + 1).map(|n| role(n));
 		// On the left: anything but another operator will do. A stray closing
-		// delimiter or an unclassified symbol (a factorial sign, say) ends an
-		// operand, so those are accepted too.
+		// delimiter, a factorial sign, a prime, or an unclassified symbol ends
+		// an operand, so those are accepted too.
 		let has_left = matches!(
 			prev,
-			Some(Role::Operand | Role::Operator(OperatorClass::Close | OperatorClass::Other | OperatorClass::Postfix))
+			Some(
+				Role::Operand
+					| Role::Operator(
+						OperatorClass::Close | OperatorClass::Other | OperatorClass::Postfix | OperatorClass::Prime
+					)
+			)
 		);
 		// On the right: an operand, or something that can begin one.
 		let has_right = matches!(

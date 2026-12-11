@@ -271,8 +271,7 @@ fn an_ellipsis_beside_a_function_names_scripts() {
 }
 
 /// Rule 8.8: the ellipsis is spaced, and where the script it ends is over,
-/// the level indicator follows it directly. Primes, also dot 3s, are not
-/// supported yet.
+/// the level indicator follows it directly.
 #[test]
 fn ellipsis_spacing() {
 	let t = translate(r"x^{a+\ldots}+b", Latex, Nemeth, &ascii());
@@ -288,8 +287,11 @@ fn ellipsis_spacing() {
 	let t = translate("#1+'''", Nemeth, Latex, &ascii());
 	assert_eq!(t.text(), r"1+\ldots");
 	assert_eq!(codes(&t), [DiagnosticCode::MissingSpace]);
-	let t = translate("x''", Nemeth, Latex, &ascii());
-	assert!(t.parsed.diagnostics.iter().all(|d| d.code == DiagnosticCode::UnsupportedConstruct));
+	// After a space and a level indicator, dot 3s are an ellipsis, not
+	// primes (Example 14-115).
+	let t = translate(r#"x^2 "'''"#, Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"x^2\ldots");
+	assert!(t.is_clean());
 }
 
 /// The factorial sign needs something before it.
@@ -300,4 +302,55 @@ fn factorial() {
 	let t = translate("3!+x!", Latex, Nemeth, &ascii());
 	assert_eq!(t.text(), "#3&+x&");
 	assert!(t.is_clean());
+}
+
+/// When a node would be too tall, the sink keeps its text as unparsed, and
+/// the text of the nodes it leaves out has to go with it. Found by the
+/// property tests, through the MathML reader pairing `<mo>(</mo>` into a
+/// group.
+#[test]
+fn text_left_unparsed_for_depth_keeps_its_segments() {
+	let mut options = Options::default();
+	options.limits.max_depth = 2;
+	let input = "<math><mo>(</mo><mo>(</mo><mfrac><mrow></mrow><mrow></mrow></mfrac></math>";
+	check_everything(input, MathMl, &options);
+}
+
+/// Primes come straight after what they mark, before any subscript, and
+/// without the superscript indicator (Rules 14.12.1 and 14.12.2).
+#[test]
+fn primes() {
+	for (latex, braille) in [
+		("x'", "x'"),
+		("x'_a^b", "x';a^b"),
+		("x''_1^3", "x''1^3"),
+		("{x'_a}^b", r#"x';a"^b"#),
+		("x_{2'}", "x;2'"),
+		("{x_a}'", r#"x;a"'"#),
+		("f'(x)", "f'(x)"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+	// A numeral after a primed letter would be its subscript (Example
+	// 14-39), so one that is not is put back on the baseline, as after a
+	// letter (Rule 24.1.b).
+	let t = translate("x' 2", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r#"x'"2"#);
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), "x'2");
+	// Primes on an ellipsis, or scripts on a base that ends in primes,
+	// cannot be told apart in braille.
+	for latex in [r"\ldots'", "{x'}'", "{x'}^2"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	// `\prime` in a superscript is a prime there.
+	assert_eq!(translate(r"x^{\prime}", Latex, Latex, &ascii()).text(), "x'");
+	// MathML's double prime is two primes.
+	let t = translate("<math><msup><mi>f</mi><mo>&Prime;</mo></msup></math>", MathMl, Nemeth, &ascii());
+	assert_eq!(t.text(), "f''");
 }

@@ -86,6 +86,22 @@ impl<'a> Sink<'a> {
 		let mut height = 1 + node.children().iter().map(|(_, c)| self.height(c)).max().unwrap_or(0);
 		if height > self.max_height {
 			// The parser should not have let this happen; see the module docs.
+			// The text of the nodes left out now belongs to this one.
+			let mut dropped = std::collections::HashSet::new();
+			node.walk(&mut |n| {
+				dropped.insert(n.id);
+			});
+			for segment in &mut self.segments {
+				if dropped.contains(&segment.node) {
+					segment.node = id;
+					segment.part = Part::Atom;
+				}
+			}
+			for diagnostic in &mut self.diagnostics {
+				if diagnostic.node.is_some_and(|node| dropped.contains(&node)) {
+					diagnostic.node = Some(id);
+				}
+			}
 			let text = self.source.get(span.start..span.end).unwrap_or_default().to_string();
 			node.kind = NodeKind::Unknown { notation: self.notation, text };
 			height = 1;

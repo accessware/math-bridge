@@ -28,7 +28,10 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Writer,
-	symbols::{self as sym, OperatorClass, is_function_name, is_grouped_number, operator_class, single_char},
+	symbols::{
+		self as sym, OperatorClass, is_function_name, is_grouped_number, leading_primes, operator_class, prime_count,
+		single_char,
+	},
 	tree::{Node, NodeId, NodeKind, Slot},
 };
 
@@ -115,6 +118,8 @@ enum Kind {
 	CloseIndicator,
 	/// The factorial sign (Rule 23.9).
 	Factorial,
+	/// Primes (Rule 23.16), unspaced from what they mark.
+	Prime,
 	/// The ellipsis (Rule 8.8). Spaces around it are added when it is
 	/// written. `in_function_script` is true if it is in the scripts of a
 	/// function name, where a space after it reads as the name's own.
@@ -243,6 +248,8 @@ struct Linearizer {
 	tokens: Vec<Token>,
 	levels: Levels,
 	problems: Vec<(DiagnosticCode, NodeId, String)>,
+	/// Readings the braille will not keep apart.
+	ambiguities: Vec<Diagnostic>,
 	close_unclosed: bool,
 	max_height: usize,
 	/// The next row to be flattened is the body of an enclosed list.
@@ -479,7 +486,11 @@ impl Linearizer {
 	}
 
 	fn operator(&mut self, node: &Node, op: &str, level: LevelId) {
-		if op == sym::FACTORIAL {
+		if prime_count(op) > 0 {
+			// A prime that does not begin a superscript keeps its place.
+			let cells = vec![nem::DOT3; prime_count(op)];
+			self.push(Kind::Prime, cells, level, node.id, Part::Atom, "prime");
+		} else if op == sym::FACTORIAL {
 			self.push(Kind::Factorial, vec![nem::FACTORIAL], level, node.id, Part::Atom, "factorial sign");
 		} else if op == sym::ELLIPSIS || op == sym::MIDLINE_ELLIPSIS {
 			// Rule 8.8: three dot 3s "regardless of the number of dots
@@ -536,6 +547,39 @@ impl Linearizer {
 			self.push(Kind::Restate, Vec::new(), level, node.id, Part::Extra, "");
 		}
 
+		// Rule 14.12.1: a prime never takes the superscript indicator.
+		// Rule 14.12.2: primes that begin the superscript come first, before
+		// any subscript; the rest of the superscript keeps its place.
+		let sup_items = sup.and_then(Node::row_items).unwrap_or(&[]);
+		let primes = leading_primes(sup_items);
+		// Primes are read as primes only after an operand, and after a
+		// base that ends in primes they read as more of the same.
+		let base_ends_in_primes = matches!(
+			&base.kind,
+			NodeKind::Scripts { sub: None, sup: Some(inner), .. }
+				if inner.row_items().is_some_and(|items| leading_primes(items) == items.len())
+		);
+		let first_script = if primes > 0 { sup_items.first() } else { sub.or(sup) };
+		if let Some(first) = first_script
+			&& (base_ends_in_primes || (primes > 0 && matches!(base.kind, NodeKind::Operator(_))))
+		{
+			self.ambiguities.push(
+				Diagnostic::for_node(
+					DiagnosticCode::AmbiguousSymbol,
+					first.id,
+					"these scripts will be read as belonging to the base inside, not to the whole of it",
+				)
+				.with_alternatives(&["scripts on the whole of a base that ends in primes, or on a sign"]),
+			);
+		}
+		for prime in &sup_items[..primes] {
+			let count = match &prime.kind {
+				NodeKind::Operator(op) => prime_count(op),
+				_ => 0,
+			};
+			self.push(Kind::Prime, vec![nem::DOT3; count], level, prime.id, Part::Atom, "prime");
+		}
+
 		// Rule 14.6: a numeric subscript needs no indicator when it is a
 		// right subscript of first order (so the base is on the baseline),
 		// its base is a letter or an abbreviated function name, and it
@@ -562,11 +606,21 @@ impl Linearizer {
 		}
 
 		// Rule 14.11.1: when both are present the subscript comes first.
-		for (script, step, slot) in [(sub, Step::Sub, Slot::Subscript), (sup, Step::Sup, Slot::Superscript)] {
-			if let Some(script) = script {
-				let inner = self.levels.child(level, step);
+		if let Some(sub) = sub {
+			let inner = self.levels.child(level, Step::Sub);
+			self.push(Kind::Enter(Slot::Subscript), Vec::new(), inner, node.id, Part::Before(Slot::Subscript), "");
+			self.slot(sub, inner, radicals, height + 1);
+		}
+		if let Some(sup) = sup {
+			let inner = self.levels.child(level, Step::Sup);
+			let slot = Slot::Superscript;
+			if primes == 0 {
 				self.push(Kind::Enter(slot), Vec::new(), inner, node.id, Part::Before(slot), "");
-				self.slot(script, inner, radicals, height + 1);
+				self.slot(sup, inner, radicals, height + 1);
+			} else if primes < sup_items.len() {
+				self.push(Kind::Enter(slot), Vec::new(), inner, node.id, Part::Before(slot), "");
+				self.list_row = false;
+				self.row(&sup_items[primes..], inner, radicals, height + 2);
 			}
 		}
 		self.owed_space = owed_space;
@@ -782,6 +836,7 @@ fn function_lookalikes(tokens: &[Token]) -> Vec<(NodeId, &'static str)> {
 					Kind::Enter(_)
 						| Kind::Restate
 						| Kind::NumericSubscript
+						| Kind::Prime
 						| Kind::Comparison
 						| Kind::Comma { .. }
 						| Kind::CloseGroup
@@ -1041,11 +1096,14 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					// at the beginning of an item in an enclosed list.
 					e.write(&[nem::NUMERIC], t.node, Part::Extra, "numeric indicator");
 				} else if e.level == BASELINE
-					&& matches!(e.adjacent, Some(Kind::Letter { .. } | Kind::NumericSubscript))
+					&& matches!(e.adjacent, Some(Kind::Letter { .. } | Kind::NumericSubscript | Kind::Prime))
 				{
 					// Rule 24.1.b: a numeral after a letter would otherwise
 					// read as its subscript. Rule 24.1.c: likewise after a
-					// numeric subscript.
+					// numeric subscript. After a primed letter a numeral is
+					// also its subscript (Example 14-39); the book shows no
+					// numeral after a prime that is not, and this does the
+					// same as after a letter.
 					e.write(&[nem::DOT5], t.node, Part::Extra, "multipurpose indicator");
 				}
 			}
@@ -1110,6 +1168,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		tokens: Vec::new(),
 		levels: Levels::new(),
 		problems: Vec::new(),
+		ambiguities: Vec::new(),
 		close_unclosed: options.nemeth.unclosed == Unclosed::Close,
 		max_height: options.limits.max_tree_height(),
 		list_row: false,
@@ -1127,6 +1186,9 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	let mut w = emit(&lin.tokens, &lin.levels, options.nemeth.output, lin.problems.is_empty());
 	for (code, node, message) in lin.problems {
 		w.diag(code, node, message);
+	}
+	for diagnostic in lin.ambiguities {
+		w.diag_full(diagnostic);
 	}
 	for (node, name) in function_lookalikes(&lin.tokens) {
 		w.diag_full(

@@ -20,7 +20,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
-	symbols::{OperatorClass, canonical_operator, operator_class},
+	symbols::{self as sym, OperatorClass, canonical_operator, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
 };
@@ -189,7 +189,7 @@ impl<'a> Parser<'a> {
 		let piece = self.atom(owner, stop, depth, false);
 		self.skip_space(owner);
 		let (tok, end) = self.peek();
-		if !matches!(tok, Tok::Char('^' | '_')) {
+		if !matches!(tok, Tok::Char('^' | '_' | '\'' | '\u{2032}')) {
 			match piece {
 				Piece::One(node) => out.push(node),
 				Piece::Many(items, _) => out.extend(items),
@@ -234,15 +234,60 @@ impl<'a> Parser<'a> {
 		let mut id = self.sink.fresh();
 		let mut sub: Option<Node> = None;
 		let mut sup: Option<Node> = None;
+		// TeX reads `'` as `^\prime`, and a `^` straight after primes adds
+		// to the same superscript: `x'^2` is `x^{\prime 2}`.
+		let mut primes_only = false;
 		loop {
 			self.skip_space(owner);
 			let (tok, end) = self.peek();
+			if matches!(tok, Tok::Char('\'' | '\u{2032}')) {
+				let mark = Span::new(self.pos, end);
+				if sup.is_some() && !primes_only {
+					self.sink.diag(DiagnosticCode::DoubleScript, mark, "the base already has a superscript");
+					let kind = NodeKind::Scripts {
+						base: Box::new(base),
+						sub: sub.take().map(Box::new),
+						sup: sup.take().map(Box::new),
+					};
+					out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
+					base = self.sink.empty_row(self.pos);
+					start = self.pos;
+					id = self.sink.fresh();
+				}
+				let prime = self.leaf(NodeKind::Operator(sym::PRIME.to_string()), mark, "prime");
+				sup = Some(match sup.take() {
+					Some(Node { id, kind: NodeKind::Row(mut items) }) => {
+						items.push(prime);
+						let span = Span::new(self.sink.span(id).start, mark.end);
+						self.sink.node_with(id, NodeKind::Row(items), span)
+					}
+					_ => self.sink.node(NodeKind::Row(vec![prime]), mark),
+				});
+				primes_only = true;
+				continue;
+			}
 			let slot = match tok {
 				Tok::Char('^') => Slot::Superscript,
 				Tok::Char('_') => Slot::Subscript,
 				_ => break,
 			};
 			let mark = Span::new(self.pos, end);
+			if slot == Slot::Superscript && primes_only {
+				self.sink.seg(mark, id, Part::Before(slot), "superscript mark");
+				self.pos = end;
+				let script = self.script_argument(id, slot, stop, depth);
+				if let Some(Node { id: row, kind: NodeKind::Row(mut items) }) = sup.take() {
+					let more = match script.kind {
+						NodeKind::Row(more) => more,
+						_ => vec![script],
+					};
+					items.extend(more);
+					let span = Span::new(self.sink.span(row).start, self.pos);
+					sup = Some(self.sink.node_with(row, NodeKind::Row(items), span));
+				}
+				primes_only = false;
+				continue;
+			}
 			let taken = if slot == Slot::Superscript { sup.is_some() } else { sub.is_some() };
 			if taken {
 				// TeX reports "Double superscript" (or subscript) and then

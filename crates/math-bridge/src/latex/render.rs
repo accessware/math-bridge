@@ -11,7 +11,10 @@ use crate::{
 	diag::DiagnosticCode,
 	map::Part,
 	sink::Writer,
-	symbols::{self as sym, OperatorClass, is_function_name, is_grouped_number, operator_class, single_char},
+	symbols::{
+		self as sym, OperatorClass, is_function_name, is_grouped_number, leading_primes, operator_class, prime_count,
+		single_char,
+	},
 	tree::{Node, NodeId, NodeKind, Slot},
 };
 
@@ -203,11 +206,28 @@ impl Renderer {
 				if braces {
 					self.put("}", base.id, Part::Extra, "right brace");
 				}
+				// Primes that begin the superscript are written `'`, which TeX
+				// reads as `^\prime` and joins to a `^` that follows.
+				let sup_items = sup.as_deref().and_then(Node::row_items).unwrap_or(&[]);
+				let primes = leading_primes(sup_items);
+				for prime in &sup_items[..primes] {
+					let count = match &prime.kind {
+						NodeKind::Operator(op) => prime_count(op),
+						_ => 0,
+					};
+					self.put(&"'".repeat(count), prime.id, Part::Atom, "prime");
+				}
 				if let Some(sub) = sub {
 					self.script("_", Slot::Subscript, sub, node.id, height);
 				}
-				if let Some(sup) = sup {
-					self.script("^", Slot::Superscript, sup, node.id, height);
+				match sup {
+					Some(_) if primes > 0 => {
+						if primes < sup_items.len() {
+							self.script_items("^", Slot::Superscript, &sup_items[primes..], node.id, height);
+						}
+					}
+					Some(sup) => self.script("^", Slot::Superscript, sup, node.id, height),
+					None => {}
 				}
 				// `\sin^2 x`, not `\sin^2x`.
 				self.after_function = matches!(&base.kind, NodeKind::Identifier(t) if is_function_name(t));
@@ -222,16 +242,31 @@ impl Renderer {
 	}
 
 	fn script(&mut self, mark: &str, slot: Slot, script: &Node, id: NodeId, height: usize) {
+		match script.row_items() {
+			Some(items) => self.script_items(mark, slot, items, id, height),
+			None => {
+				let label = if slot == Slot::Subscript { "subscript mark" } else { "superscript mark" };
+				self.put(mark, id, Part::Before(slot), label);
+				self.put("{", id, Part::Extra, "left brace");
+				self.node(script, height + 1);
+				self.put("}", id, Part::After(slot), "right brace");
+			}
+		}
+	}
+
+	fn script_items(&mut self, mark: &str, slot: Slot, items: &[Node], id: NodeId, height: usize) {
 		let label = if slot == Slot::Subscript { "subscript mark" } else { "superscript mark" };
 		self.put(mark, id, Part::Before(slot), label);
-		if let Some([only]) = script.row_items()
+		if let [only] = items
 			&& is_single_token(only)
 		{
 			self.node(only, height + 2);
 			return;
 		}
 		self.put("{", id, Part::Extra, "left brace");
-		self.items(script, height + 1);
+		for item in items {
+			self.node(item, height + 2);
+		}
 		self.put("}", id, Part::After(slot), "right brace");
 	}
 
@@ -244,6 +279,8 @@ impl Renderer {
 			self.put(text, node.id, Part::Atom, "delimiter");
 		} else if matches!(op, "+" | "=" | "<" | ">" | "/" | "!" | "," | ";" | ":" | "*" | "|" | ".") {
 			self.put(op, node.id, Part::Atom, "operator");
+		} else if prime_count(op) > 1 {
+			self.put(&"\\prime".repeat(prime_count(op)), node.id, Part::Atom, "operator command");
 		} else if operator_class(op) != OperatorClass::Invisible {
 			self.problem(node, format!("the sign {op:?} is not supported and was left out"));
 		}

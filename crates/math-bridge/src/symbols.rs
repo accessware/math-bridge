@@ -38,6 +38,15 @@ pub const LESS_EQUAL: &str = "\u{2264}";
 pub const GREATER_EQUAL: &str = "\u{2265}";
 /// `≠` NOT EQUAL TO, U+2260.
 pub const NOT_EQUAL: &str = "\u{2260}";
+/// `′` PRIME, U+2032. In the tree a prime is a superscript, as in TeX:
+/// `x′` is a [`Scripts`](crate::NodeKind::Scripts) node whose superscript
+/// begins with it, and `x′²` has the superscript `′2`.
+pub const PRIME: &str = "\u{2032}";
+/// `″` DOUBLE PRIME, U+2033, as MathML may give it. Parsers of other
+/// notations give two [`PRIME`]s.
+pub const DOUBLE_PRIME: &str = "\u{2033}";
+/// `‴` TRIPLE PRIME, U+2034.
+pub const TRIPLE_PRIME: &str = "\u{2034}";
 /// `!` FACTORIAL, written after what it applies to.
 pub const FACTORIAL: &str = "!";
 /// `…` HORIZONTAL ELLIPSIS, U+2026, which stands for terms left out.
@@ -93,6 +102,8 @@ pub enum OperatorClass {
 	Postfix,
 	/// `…` and `⋯`: terms left out. It takes the place of an operand.
 	Ellipsis,
+	/// `′`, `″`, and `‴`: primes, which mark what they follow.
+	Prime,
 	/// Anything else.
 	Other,
 }
@@ -110,6 +121,7 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		COMMA => OperatorClass::Separator,
 		FACTORIAL => OperatorClass::Postfix,
 		ELLIPSIS | MIDLINE_ELLIPSIS => OperatorClass::Ellipsis,
+		PRIME | DOUBLE_PRIME | TRIPLE_PRIME => OperatorClass::Prime,
 		_ => OperatorClass::Other,
 	}
 }
@@ -123,8 +135,25 @@ pub fn canonical_operator(op: &str) -> &str {
 		"\u{2215}" => SLASH,
 		"\u{2A7D}" => LESS_EQUAL,
 		"\u{2A7E}" => GREATER_EQUAL,
+		"'" => PRIME,
 		other => other,
 	}
+}
+
+/// How many primes `op` is: 1 for `′`, 2 for `″`, 3 for `‴`, and 0 for
+/// anything else.
+pub fn prime_count(op: &str) -> usize {
+	match op {
+		PRIME => 1,
+		DOUBLE_PRIME => 2,
+		TRIPLE_PRIME => 3,
+		_ => 0,
+	}
+}
+
+/// The primes a superscript begins with: how many items they take up.
+pub fn leading_primes(script: &[crate::Node]) -> usize {
+	script.iter().take_while(|n| matches!(&n.kind, crate::NodeKind::Operator(op) if prime_count(op) > 0)).count()
 }
 
 /// True for `(`, `[`, and `{`.

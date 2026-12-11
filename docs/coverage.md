@@ -24,6 +24,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
 | Scripts | A superscript, a subscript, or both, on the right of a base. |
+| Primes | `′`, `″`, and `‴`. As in TeX, primes are the first items of a superscript: `x′²` is `x` with the superscript `′2`. |
 | Nesting | Any of the above inside any other, to a depth of 64. |
 | Unfinished forms | Each of the above with a part missing or not yet closed. |
 
@@ -37,6 +38,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Letters | One identifier each. |
 | `+ - * / = < >` | Operators. `-` is read as the minus sign U+2212. `*` is kept as written and is not a supported sign in Nemeth. |
 | `\pm \mp \times \cdot \div` | Signs of operation. |
+| `'`, `\prime` | A prime. As in TeX, `'` begins the superscript, and a `^` straight after primes continues it (`x'^2`). |
 | `!`, `\ldots`, `\dots`, `\cdots` | The factorial sign; the ellipsis (`\ldots` and `\dots`) and the midline ellipsis. |
 | `\le \leq \ge \geq \ne \neq \lt \gt` | Signs of comparison. |
 | `\alpha` to `\omega`, `\varepsilon`, `\varphi`, and the capital Greek letters that have commands | Identifiers. |
@@ -63,7 +65,7 @@ only when it is a single digit, letter, or Greek-letter command. `≤`, `≥`,
 and `≠` are written `\le`, `\ge`, and `\ne`. A function name is written as
 its command, followed by a space when what comes next is a letter, a digit,
 or a command (`\sin x`, `\sin^2 x`). A comma inside a numeral is written
-`{,}`. By default, braces that the
+`{,}`. Primes that begin a superscript are written `'`. By default, braces that the
 source left open are closed (`Unclosed::Close`); parentheses never are.
 
 ## Presentation MathML
@@ -81,7 +83,7 @@ source left open are closed (`Unclosed::Close`); parentheses never are.
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
 
 Namespace prefixes are ignored. Character references (`&#x3B1;`,
-`&#945;`) and the entity names in the table in `mathml.rs` (97 names, the
+`&#945;`) and the entity names in the table in `mathml.rs` (the
 predefined XML entities and the names for the characters in this subset)
 are decoded. All attributes other than the two on `<mfrac>` above are
 ignored.
@@ -163,6 +165,7 @@ wrong, the script is wrong; the example number is the reference.
 | 20.6 | A dot 5 between a plus and a minus sign printed side by side. | 20-36, 20-37, 20-38 |
 | 21 | The signs of comparison `= ≠ < > ≤ ≥`, with a space on each side (21.13). | 21-26, 21-29, the comparison signs in 3-14, 3-24, 14-91, 14-92, and 16-16, and 21-1 (a sign on its own, tested separately) |
 | 23.9 | The factorial sign, unspaced. | 23-11, 23-12 |
+| 14.12, 23.16 | Primes: dot 3 each, unspaced, never with the superscript indicator, and before any subscript of the same base. A numeral after a primed letter is its subscript. | 14-39, 14-47, 14-129 to 14-134, 23-34 to 23-40 |
 | 24.1.b | A dot 5 between a letter and a numeral on the baseline. | 24-1, 24-2, 24-3 |
 | 24.1.c | A dot 5 between a numeric subscript and a numeral on the baseline. | 24-5, 24-6 |
 | 24.1.f | A dot 5 between two comparison signs printed side by side. | 24-11 |
@@ -218,7 +221,7 @@ has nothing to say about them. They are tested in the unit tests of
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 195 examples from the code book, in both directions, and 28 more examples, outside the subset or with more than one reading, are reported the intended way. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 210 examples from the code book, in both directions, and 28 more examples, outside the subset or with more than one reading, are reported the intended way. |
 | `tests/golden.rs` | Thirty-four expressions translate exactly in all six directions; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the book. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
@@ -237,13 +240,13 @@ any diagnostic.
 
 `tools/mathcat-diff` writes each expression as Nemeth and as MathML with
 this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles. Over the 195 code-book examples and 37 further expressions, the
-two programs write the same braille for 228 of 232. Nineteen of the
+brailles. Over the 210 code-book examples and 37 further expressions, the
+two programs write the same braille for 242 of 247. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-The four differences are all code-book examples, and in each the book
+The five differences are all code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -257,6 +260,8 @@ agrees with this library:
   leaves a space and then states the ellipsis's level (Rule 14.8.6).
   MathCAT leaves out the level indicator in the first and the space in
   the second.
+- Example 23-36, a triple prime. The book writes three dot 3s. MathCAT,
+  given three `<mo>′</mo>`, writes two dot 3s and a dot 4-6.
 
 This comparison covers only expressions inside this library's subset,
 which is a small part of what MathCAT handles, and it measures agreement,

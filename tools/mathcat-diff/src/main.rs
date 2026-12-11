@@ -200,6 +200,12 @@ mod tests {
 			 baseline indicator before the ellipsis (Rule 14.8.6), and so does math-bridge. MathCAT writes the \
 			 baseline indicator with no space.",
 		),
+		(
+			"23-36",
+			"A triple prime. The book writes three dot 3s (Rule 23.16), and so does math-bridge. MathCAT, given \
+			 three <mo>′</mo> in the superscript, which is how math-bridge writes them, writes two dot 3s and a \
+			 dot 4-6.",
+		),
 	];
 
 	#[test]
