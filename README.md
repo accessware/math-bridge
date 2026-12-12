@@ -38,13 +38,13 @@ Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and `
 negations and `∅`, the quantifiers `∀ ∃ ∃!`, the signs of logic `∧ ∨ ∼ ¬`
 (`¬` has no symbol in Nemeth), ten arrows such as `→` and `⇔`, the
 vertical bars that mean "such that", "divides", "given", and "evaluated
-at", primes, the factorial sign, the comma, the ellipsis, seventeen
-function names such as `sin` and `log`, parentheses, brackets, braces,
-absolute values, fractions, radicals with and without an index,
-superscripts and subscripts, any nesting of these, and unfinished forms of
-all of them.
+at", primes, the factorial sign, the marks of punctuation `, : ; . ?`,
+ratio and proportion `∶ ∷`, the ellipsis, seventeen function names such as
+`sin` and `log`, parentheses, brackets, braces, absolute values, fractions,
+radicals with and without an index, superscripts and subscripts, any nesting of
+these, and unfinished forms of all of them.
 
-That is all. There is no other punctuation, and there are no words,
+That is all. There are no quotation marks or dashes, and there are no words,
 limits, sums, integrals, matrices, or typefaces yet. UEB covers the same
 subset as Nemeth: only the mathematics, not the contracted text around it.
 [`docs/coverage.md`](docs/coverage.md) is the exact statement of the
@@ -175,14 +175,15 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code books.** 226 examples from *The Nemeth Braille Code
+- **Against the code books.** 264 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
-  the book writes them and read back exactly, and 34 more that fall
-  outside the subset or have a second reading must be reported the
-  intended way. The same goes for UEB and 132 examples from ICEB's
-  *Guidelines for Technical Material* and *The Rules of Unified English
-  Braille*, and from BANA's guidance, with 13 more outside the subset.
-  `docs/coverage.md` lists the examples behind each rule.
+  the book writes them and read back exactly, and so must eleven signs that
+  stand on their own. Another 49 that fall outside the subset or have a second
+  reading must be reported the intended way. The same goes for UEB and 124
+  examples from ICEB's *Guidelines for Technical Material* and *The Rules of
+  Unified English Braille*, and from BANA's guidance, with 4 more that have a
+  second reading and 22 outside the subset. `docs/coverage.md` lists the
+  examples behind each rule.
 - **Unfinished and damaged input.** Every prefix, every suffix, every
   single deletion, and every single insertion of representative
   expressions in each notation, plus generated and arbitrary text, must
@@ -191,11 +192,12 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's
   braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. In Nemeth they agree on 306 of 321. Eleven of the differences are
-  the book's own examples, and there the book agrees with this library. In UEB they agree on 363 of 401, and
-  on 100 of the 101 published examples; most of the differences are places
-  where the rules leave a choice. `docs/coverage.md` describes them all. The tool is a separate workspace so that MathCAT is
-  never a dependency of the library.
+  expressions. In Nemeth they agree on 311 of 344. Twenty-nine of the 33
+  differences are the book's own examples, and there the book agrees with this
+  library. In UEB they agree on 370 of 422, and on 105 of the 107 published
+  examples compared; most of the differences are places where the rules leave a
+  choice. `docs/coverage.md` describes them all. The tool is a separate
+  workspace so that MathCAT is never a dependency of the library.
 
 Formatting uses nightly rustfmt (`cargo +nightly fmt --all`), and
 `cargo clippy --all-targets` is expected to be clean. Continuous

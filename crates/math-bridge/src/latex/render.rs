@@ -5,10 +5,12 @@
 //! single digit or letter, which is also the only case in which TeX would
 //! read it back the same way.
 
+use std::collections::HashSet;
+
 use super::{command_for_identifier, command_for_operator};
 use crate::{
 	Notation, Options, Rendered, Unclosed,
-	bars::{Place, ends_operand, is_bar, is_bar_group, lost_in_print},
+	bars::{Place, colons_lost_in_print, colons_to_spell_out, ends_operand, is_bar, is_bar_group, lost_in_print},
 	diag::DiagnosticCode,
 	map::Part,
 	sink::Writer,
@@ -25,12 +27,16 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		after_word: false,
 		after_digit: false,
 		after_function: false,
+		after_mark: None,
+		in_braces: false,
+		spelled_out: HashSet::new(),
 		place: Place::default(),
 		close_unclosed: options.latex.unclosed == Unclosed::Close,
 		owed: Vec::new(),
 		max_height: options.limits.max_tree_height(),
 	};
 	r.node(tree, 1);
+	colons_lost_in_print(tree, sym::COLON).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	r.w.finish(Notation::Latex)
 }
@@ -49,6 +55,13 @@ struct Renderer {
 	/// or a command written next gets a space before it: TeX does not need
 	/// one, but `\sin 2x` is how people write it.
 	after_function: bool,
+	/// The last thing written was a colon, or a full stop, which a colon or
+	/// a digit written straight after it would become part of.
+	after_mark: Option<char>,
+	/// The row written next stands directly between braces.
+	in_braces: bool,
+	/// Colons to be written as `\colon`.
+	spelled_out: HashSet<NodeId>,
 	/// Where the node written next stands, as far as vertical bars care.
 	place: Place,
 	close_unclosed: bool,
@@ -95,10 +108,12 @@ impl Renderer {
 
 	fn put(&mut self, text: &str, node: NodeId, part: Part, label: &'static str) {
 		self.settle();
+		let mark = self.after_mark.take();
 		let letter = text.starts_with(|c: char| c.is_ascii_alphabetic());
 		let needs_space = self.after_word && letter;
 		let reads_better = self.after_function && (letter || is_control_word(text));
-		if needs_space || reads_better {
+		let joins = mark == Some(':') && text.starts_with(':');
+		if needs_space || reads_better || joins {
 			self.w.push(" ", node, Part::Extra, "space");
 		}
 		self.w.push(text, node, part, label);
@@ -123,6 +138,7 @@ impl Renderer {
 	/// The items of a row that begins at `self.place`.
 	fn row(&mut self, items: &[Node], height: usize) {
 		let mut place = std::mem::take(&mut self.place);
+		self.spelled_out.extend(colons_to_spell_out(items, std::mem::take(&mut self.in_braces)));
 		for item in items {
 			self.place = place;
 			self.node(item, height);
@@ -147,7 +163,8 @@ impl Renderer {
 				self.settle();
 				let digits_and_points = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit() || b == b'.');
 				if digits_and_points || is_grouped_number(text) {
-					if self.after_digit || self.after_function {
+					let joins = self.after_mark.take() == Some('.');
+					if self.after_digit || self.after_function || joins {
 						self.w.push(" ", node.id, Part::Extra, "space");
 					}
 					for (i, c) in text.chars().enumerate() {
@@ -218,6 +235,7 @@ impl Renderer {
 					None => self.problem(node, format!("the delimiter {open:?} is not supported and was left out")),
 				}
 				self.place = Place::inside(open);
+				self.in_braces = open == "{";
 				self.items(body, height + 1);
 				if let Some(close) = close {
 					match delimiter(close, "\\rvert") {
@@ -338,6 +356,11 @@ impl Renderer {
 		} else if op == sym::BAR {
 			// A plain `|` could be read as one of a pair.
 			self.put("\\mid", node.id, Part::Atom, "operator command");
+		} else if op == sym::COLON && self.spelled_out.contains(&node.id) {
+			self.put("\\colon", node.id, Part::Atom, "operator command");
+		} else if op == sym::COLON || op == sym::RATIO || op == sym::PROPORTION {
+			self.put(if op == sym::PROPORTION { "::" } else { ":" }, node.id, Part::Atom, "operator");
+			self.after_mark = Some(':');
 		} else if let Some(name) = without_negation(op)
 			.filter(|_| op != sym::NOT_EQUAL && op != sym::NOT_ELEMENT)
 			.and_then(command_for_operator)
@@ -347,7 +370,19 @@ impl Renderer {
 			self.put(&format!("\\{name}"), node.id, Part::Atom, "operator command");
 		} else if let Some(text) = delimiter(op) {
 			self.put(text, node.id, Part::Atom, "delimiter");
-		} else if matches!(op, "+" | "=" | "<" | ">" | "/" | "!" | "," | ";" | ":" | "*" | ".") {
+		} else if op == sym::PERIOD {
+			// Straight after a numeral it would be a decimal point.
+			let braces = self.after_digit;
+			if braces {
+				self.put("{", node.id, Part::Extra, "left brace");
+			}
+			self.put(op, node.id, Part::Atom, "operator");
+			if braces {
+				self.put("}", node.id, Part::Extra, "right brace");
+			} else {
+				self.after_mark = Some('.');
+			}
+		} else if matches!(op, "+" | "=" | "<" | ">" | "/" | "!" | "," | ";" | "*" | "?") {
 			self.put(op, node.id, Part::Atom, "operator");
 		} else if prime_count(op) > 1 {
 			self.put(&"\\prime".repeat(prime_count(op)), node.id, Part::Atom, "operator command");

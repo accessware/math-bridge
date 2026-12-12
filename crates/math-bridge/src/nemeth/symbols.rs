@@ -129,6 +129,10 @@ pub(crate) static COMPARISON_SIGNS: &[Sign] = &[
 	sign(sym::NOT_SUBSET_EQUAL, "/_\"k:", "negated inclusion sign with a bar under it"),
 	sign(sym::SUPERSET_EQUAL, "_.1:", "reverse inclusion sign with a bar under it"),
 	sign(sym::NOT_SUPERSET_EQUAL, "/_.1:", "negated reverse inclusion sign with a bar under it"),
+	// "Ratio (is to)" and "Proportion (as)" (Rule 21 list; Examples 21-34,
+	// 21-35).
+	sign(sym::RATIO, "\"1", "ratio sign"),
+	sign(sym::PROPORTION, ";2", "proportion sign"),
 	// "Tilde: Simple" (Rule 21 list, 21.6; Example 21-16).
 	sign(sym::TILDE, "@:", "tilde"),
 	// Arrows (Rule 21 list, Rule 22). Right-pointing, contracted (22.1;
@@ -150,6 +154,15 @@ pub(crate) static COMPARISON_SIGNS: &[Sign] = &[
 	// shaft, and a barbed right one, put together in the order of 22.3. The
 	// book has no example of this arrow.
 	sign(sym::MAPS_TO, "$\\33o", "right-pointing arrow with a bar at its left end"),
+];
+
+/// Marks of punctuation (Rule 8 list). Each is also a digit, which is why
+/// the punctuation indicator comes before one (8.1, 8.2).
+pub(crate) static PUNCTUATION: &[Sign] = &[
+	sign(sym::COLON, "3", "colon"),
+	sign(sym::SEMICOLON, "2", "semicolon"),
+	sign(sym::PERIOD, "4", "period"),
+	sign(sym::QUESTION, "8", "question mark"),
 ];
 
 /// The right-pointing arrow in its uncontracted form, which is used where

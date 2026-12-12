@@ -154,6 +154,14 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 	),
 	(r"x\mapsto x^2", r"x $\33o x^2", "<math><mi>x</mi><mo>↦</mo><msup><mi>x</mi><mn>2</mn></msup></math>"),
 	(r"p\Leftrightarrow q", "p $[77o q", "<math><mi>p</mi><mo>⇔</mo><mi>q</mi></math>"),
+	// Punctuation, and ratio and proportion.
+	("a;b?", ";a_2 ;b_8", "<math><mi>a</mi><mo>;</mo><mi>b</mi><mo>?</mo></math>"),
+	(r"f:X\to Y", ";f_3 ,x $o ,y", "<math><mi>f</mi><mo>:</mo><mi>X</mi><mo>→</mo><mi>Y</mi></math>"),
+	(
+		"a:b::c:d",
+		r#"a "1 b ;2 c "1 d"#,
+		"<math><mi>a</mi><mo>∶</mo><mi>b</mi><mo>∷</mo><mi>c</mi><mo>∶</mo><mi>d</mi></math>",
+	),
 ];
 
 /// The UEB for each row of [`COMPLETE`], in the same order.
@@ -202,6 +210,9 @@ const COMPLETE_UEB: &[&str] = &[
 	r"p@8@9q ;\77o ;r",
 	r";;;x \\ro x9#b;'",
 	r";;;p \w77ro q;'",
+	"a2 ;b8",
+	";;;f3 ,x \\o ,y;'",
+	"a;3b 33 c;3d",
 ];
 
 #[test]

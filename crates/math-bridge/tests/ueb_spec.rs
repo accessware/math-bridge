@@ -10,7 +10,7 @@ use math_bridge::{
 	braille::{BrailleEncoding, ascii_to_unicode, unicode_to_ascii},
 	parse, translate,
 };
-use ueb_book::{EXAMPLES, LONE_ARROWS, OTHER_PLACEMENTS, TRAILING_SIGNS, UNSUPPORTED, WITHIN_GRADE1};
+use ueb_book::{DOUBTFUL, EXAMPLES, LONE_ARROWS, OTHER_PLACEMENTS, TRAILING_SIGNS, UNSUPPORTED, WITHIN_GRADE1};
 
 fn ascii_options() -> Options {
 	let mut options = Options::default();
@@ -100,5 +100,19 @@ fn signs_with_nothing_after_them() {
 		let read = parse(braille, Notation::Ueb, &options);
 		assert!(read.tree.same_structure(&t.parsed.tree), "{id}: read as {}", read.tree);
 		assert!(read.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Incomplete), "{id}");
+	}
+}
+
+#[test]
+fn signs_with_two_readings() {
+	let options = ascii_options();
+	for &(id, latex, braille) in DOUBTFUL {
+		let t = translate(latex, Notation::Latex, Notation::Ueb, &options);
+		assert_eq!(t.text(), canonical(braille), "{id}");
+		let read = parse(braille, Notation::Ueb, &options);
+		assert!(read.tree.same_structure(&t.parsed.tree), "{id}: read as {}", read.tree);
+		assert!(!read.diagnostics.is_empty(), "{id}");
+		let ambiguous = |d: &math_bridge::Diagnostic| d.class() == DiagnosticClass::Ambiguous;
+		assert!(t.diagnostics().chain(&read.diagnostics).all(ambiguous), "{id}");
 	}
 }

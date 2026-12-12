@@ -93,6 +93,11 @@ const LATEX_PIECES: &[&str] = &[
 	"\\land",
 	"\\to",
 	"\\iff",
+	":",
+	"::",
+	"\\colon",
+	";",
+	"?",
 ];
 
 const NEMETH_PIECES: &[&str] = &[
@@ -100,7 +105,7 @@ const NEMETH_PIECES: &[&str] = &[
 	"@*", "./", "_/", " .k ", " \"k ", " .1 ", ":", " ", "0", "1", "23", "4.5", "x", "y", "a", "_?", "_#", ",?", ",/",
 	",#", ".k", "k", "%", "$", "=", "é", "|", "|", "|\"|", "'", "'''", "&", "sin", " | ", " | ", " @e ", " _\"k ", "/",
 	".+", ".%", "_0", "_*", "@&", "@=", "@=|", "@:", "@:", " @: ", "@+", "@%", " $o ", " $[33 ", "$[77o", "$<33o",
-	"33o", "3", "o",
+	"33o", "3", "o", "_3", "_2", "_4", "_8", " \"1 ", " ;2 ",
 ];
 
 const UEB_PIECES: &[&str] = &[
@@ -108,7 +113,8 @@ const UEB_PIECES: &[&str] = &[
 	"444", "4", "#", "#a", "#bc", "#a4e", "#c/d", "/", "\"6", "\"-", "\"7", " \"7 ", "\"7@:", "@<", "@>", "_@<", "_/",
 	"\"<", "\">", ".<", ".>", "_<", "_>", "_\\", "_\\", "\"", ".", "_", "@", "^", " ", "x", "y", "a", "b", "ab", "s9",
 	"sin", "log", ">g", ".a", ".d", ".?", ",.s", "-", "!", "é", "=", " _\\ ", " _\\ ", "^e", "^<", "@:", ".6", ".8",
-	"@j", "^a", "^5", "^56", "@?", "@9", " @9 ", "@8", "@6", "\\", "\\o", " ;\\o ", "\\[", "\\77o", "\\w", "r",
+	"@j", "^a", "^5", "^56", "@?", "@9", " @9 ", "@8", "@6", "\\", "\\o", " ;\\o ", "\\[", "\\77o", "\\w", "r", "2",
+	"3", "33", " 33 ", "8",
 ];
 
 const MATHML_PIECES: &[&str] = &[
@@ -125,6 +131,10 @@ const MATHML_PIECES: &[&str] = &[
 	"<mo>¬</mo>",
 	"<mo>∼</mo>",
 	"<mo>→</mo>",
+	"<mo>:</mo>",
+	"<mo>∶</mo>",
+	"<mo>.</mo>",
+	"<mo>?</mo>",
 	"</math>",
 	"<mrow>",
 	"</mrow>",
@@ -260,7 +270,7 @@ const LETTERS: &[&str] =
 	&["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "κ", "ϵ", "ϕ", "Σ", "Γ", "∅"];
 const OPERATORS: &[&str] = &[
 	"+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ",", "∪", "∩", "∖", "∈", "∉", "⊂", "⊇", "|",
-	"∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼",
+	"∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼", ":", ";", ".", "?", "∶", "∷",
 ];
 /// Signs that come before an operand. `¬` has no Nemeth symbol, so it only
 /// takes part in the other notations.
@@ -457,9 +467,11 @@ proptest! {
 		let written = render(&tree, Notation::Ueb, &Options::default());
 		let mut doubtful = false;
 		// The two bars of a pair are the same sign, and so are single bars.
+		// So are a colon and a ratio sign, and a full stop and a decimal
+		// point.
 		tree.walk(&mut |node| doubtful |= match &node.kind {
 			NodeKind::Group { open, .. } => open == "|",
-			NodeKind::Operator(op) => op == "|" || op == "∣",
+			NodeKind::Operator(op) => ["|", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
 			_ => false,
 		});
 		if !doubtful {

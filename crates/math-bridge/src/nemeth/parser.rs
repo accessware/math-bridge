@@ -62,7 +62,7 @@
 
 use super::{
 	Step,
-	symbols::{self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, PREFIX_SIGNS, Sign},
+	symbols::{self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, PREFIX_SIGNS, PUNCTUATION, Sign},
 };
 use crate::{
 	Notation, Options, Parsed,
@@ -96,6 +96,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		context: Context::Start,
 		owed: Vec::new(),
 		finishing: false,
+		stated: None,
 	};
 	let mut i = 0;
 	while i < parser.cells.len() {
@@ -143,6 +144,10 @@ enum Context {
 	KappaSpace,
 	/// An ellipsis.
 	Ellipsis,
+	/// A mark of punctuation other than a comma.
+	Punctuation,
+	/// The space after one.
+	PunctuationSpace,
 	/// The numeric indicator.
 	Numeric,
 	/// Something that was not understood. Whether a numeral after it takes
@@ -166,6 +171,8 @@ impl Context {
 				| Context::CommaSpace
 				| Context::CommaMinus
 				| Context::FunctionSpace
+				| Context::Punctuation
+				| Context::PunctuationSpace
 		)
 	}
 
@@ -179,6 +186,7 @@ impl Context {
 				| Context::Joined
 				| Context::Open
 				| Context::CommaSpace
+				| Context::PunctuationSpace
 		)
 	}
 
@@ -239,8 +247,9 @@ struct Frame {
 	after_numeric_subscript: bool,
 	/// How many commas are among `items`.
 	commas: usize,
-	/// A sign of comparison has been read somewhere inside this frame.
-	has_comparison: bool,
+	/// A sign of comparison, or a mark of punctuation other than a comma, has
+	/// been read somewhere inside this frame, so it is not a list.
+	rules_out_list: bool,
 	/// For a group: the numerals that begin an item after a comma, each
 	/// with whether it has a numeric indicator. For the numeral itself the
 	/// span is the numeral's, otherwise the indicator's. Whether the
@@ -265,7 +274,7 @@ impl Frame {
 			after_letter: false,
 			after_numeric_subscript: false,
 			commas: 0,
-			has_comparison: false,
+			rules_out_list: false,
 			item_numerals: Vec::new(),
 			bar_segment: 0,
 			after_operand: false,
@@ -328,6 +337,8 @@ struct Parser<'a> {
 	owed: Vec<Owed>,
 	/// The input has ended, and what is still open stays open.
 	finishing: bool,
+	/// Where the last level indicator read ended.
+	stated: Option<usize>,
 }
 
 impl<'a> Parser<'a> {
@@ -396,11 +407,20 @@ impl<'a> Parser<'a> {
 			|| (self.at(i, nem::BAR.braille) && self.stack.last().is_some_and(Frame::is_bar_group))
 	}
 
+	/// The mark of punctuation whose indicator is at `i` (Rule 8.2).
+	fn punctuation_at(&self, i: usize) -> Option<&'static Sign> {
+		(self.cell(i) == Some(nem::DOTS456)).then(|| self.sign_at(i + 1, PUNCTUATION)).flatten()
+	}
+
 	/// True if nothing that could belong to the sign ending before `i`
 	/// follows it: the input ends, or a space, a multipurpose indicator, or
 	/// a right grouping sign comes next.
 	fn sign_ends_at(&self, i: usize) -> bool {
-		i >= self.cells.len() || self.is_blank(i) || self.cell(i) == Some(nem::DOT5) || self.close_sign_at(i)
+		i >= self.cells.len()
+			|| self.is_blank(i)
+			|| self.cell(i) == Some(nem::DOT5)
+			|| self.close_sign_at(i)
+			|| self.punctuation_at(i).is_some()
 	}
 
 	/// The comparison sign spelled by the cells at `i`, if nothing but where
@@ -418,6 +438,8 @@ impl<'a> Parser<'a> {
 				self.is_blank(end) || (self.cell(end) == Some(nem::DOT5) && self.comparison_sign(end + 1).is_some())
 			}
 			print if sym::is_arrow(print) => self.arrow_ends_at(end),
+			// These are also an indicator and a digit.
+			sym::RATIO | sym::PROPORTION => self.sign_ends_at(end),
 			_ => true,
 		};
 		is_one.then_some(sign)
@@ -453,6 +475,11 @@ impl<'a> Parser<'a> {
 		};
 		let Some(sign) = self.comparison_sign(i).or_else(tilde) else { return self.such_that_at(i, context) };
 		let end = i + sign.braille.len();
+		if matches!(sign.print, sym::RATIO | sym::PROPORTION)
+			&& matches!(context, Context::Start | Context::Open | Context::CommaSpace | Context::PunctuationSpace)
+		{
+			return None;
+		}
 		if sign.print == sym::EQUALS {
 			// Dots 4-6, 1-3 is also the Greek letter kappa.
 			let kappa = match context {
@@ -463,7 +490,9 @@ impl<'a> Parser<'a> {
 				// With nothing before it, it is an equals sign only if it is
 				// spaced like one and an operand follows. An item after a comma
 				// is in the same position.
-				Context::Start | Context::Open | Context::CommaSpace => !self.stands_as_comparison(end),
+				Context::Start | Context::Open | Context::CommaSpace | Context::PunctuationSpace => {
+					!self.stands_as_comparison(end)
+				}
 				_ => false,
 			};
 			if kappa {
@@ -618,6 +647,16 @@ impl<'a> Parser<'a> {
 		if let Some(sign) = self.comparison_at(i, self.context) {
 			return self.comparison(i, sign);
 		}
+		if let Some(sign) = self.punctuation_at(i) {
+			return self.punctuation(i, i + 1, sign);
+		}
+		// Rule 8.3.4: only the first mark of several has the indicator. A
+		// numeral after one has the numeric indicator (Rule 3.3.2).
+		if self.context == Context::Punctuation
+			&& let Some(sign) = self.sign_at(i, PUNCTUATION)
+		{
+			return self.punctuation(i, i, sign);
+		}
 		if let Some(next) = self.diagonal_fraction_line(i) {
 			return next;
 		}
@@ -744,6 +783,9 @@ impl<'a> Parser<'a> {
 	/// True if the cell at `j` could come straight after a function name.
 	fn ends_function_name(&self, j: usize) -> bool {
 		if j >= self.cells.len() || self.is_blank(j) || self.close_sign_at(j) {
+			return true;
+		}
+		if self.punctuation_at(j).is_some() {
 			return true;
 		}
 		match self.ascii(j) {
@@ -901,6 +943,40 @@ impl<'a> Parser<'a> {
 		i + 1
 	}
 
+	/// Reads a mark of punctuation at `at`, after its indicator if that is at
+	/// `i`.
+	fn punctuation(&mut self, i: usize, at: usize, sign: &'static Sign) -> usize {
+		let j = at + sign.braille.len();
+		// Rule 14.8.2: the punctuation indicator ends the effect of any level
+		// indicator, except one straight before it (Example 14-67).
+		if self.stated != Some(i) && at > i {
+			let start = self.offset(i);
+			let ended = self.stack.iter().rposition(|f| !f.is_script() && !f.may_be_single_bar()).map_or(0, |i| i + 1);
+			if let Some(script) = self.stack[ended..].iter().position(Frame::is_script) {
+				while self.stack.len() > ended + script {
+					self.pop_open(start);
+				}
+			}
+			if !self.level().is_empty() {
+				let message = "in something that is itself in a superscript or subscript, the level is stated again before \
+				               the punctuation indicator, which would otherwise return to the baseline (Nemeth Rule \
+				               14.8.2)";
+				self.sink.diag(DiagnosticCode::MissingIndicator, self.span(i, at), message);
+			}
+		}
+		let node = self.sink.node(NodeKind::Operator(sign.print.to_string()), self.span(i, j));
+		if at > i {
+			self.sink.seg(self.span(i, at), node.id, Part::Extra, "punctuation indicator");
+		}
+		self.sink.seg(self.span(at, j), node.id, Part::Atom, sign.name);
+		self.push_item(node);
+		for frame in &mut self.stack {
+			frame.rules_out_list = true;
+		}
+		self.context = Context::Punctuation;
+		j
+	}
+
 	/// True if a closing grouping sign or a termination indicator is at `i`:
 	/// something that ends what a comma is in, so that no space is due
 	/// between them.
@@ -909,7 +985,7 @@ impl<'a> Parser<'a> {
 		while self.cell(j) == Some(nem::DOTS46) {
 			j += 1;
 		}
-		(j == i && self.close_sign_at(i)) || self.cell(j) == Some(nem::TERMINATION)
+		(j == i && self.close_sign_at(i)) || self.cell(j) == Some(nem::TERMINATION) || self.punctuation_at(i).is_some()
 	}
 
 	/// Rule 14.7: in a superscript or subscript, one cell stands for the
@@ -942,7 +1018,7 @@ impl<'a> Parser<'a> {
 	fn check_item_numerals(&mut self, frame: &Frame) {
 		// Rule 3.5.1: items separated by commas, with no sign of
 		// comparison anywhere among them.
-		let list = frame.commas > 0 && !frame.has_comparison;
+		let list = frame.commas > 0 && !frame.rules_out_list;
 		for &(span, indicator) in &frame.item_numerals {
 			if list && indicator {
 				self.sink.diag(
@@ -955,7 +1031,8 @@ impl<'a> Parser<'a> {
 					DiagnosticCode::MissingIndicator,
 					span,
 					"a numeral after a space takes the numeric indicator (Nemeth Rule 3.3.1); these grouping signs \
-					 do not enclose a list, because a sign of comparison is inside them (Nemeth Rule 3.5.1)",
+					 do not enclose a list, because a sign of comparison or other punctuation is inside them (Nemeth \
+					 Rule 3.5.1)",
 				);
 			}
 		}
@@ -989,6 +1066,7 @@ impl<'a> Parser<'a> {
 					&& (j + 1 >= self.cells.len()
 						|| self.is_blank(j + 1)
 						|| self.cell(j + 1) == Some(nem::DOT5)
+						|| self.punctuation_at(j + 1).is_some()
 						|| comma);
 				if !self.is_digit(j + 1) && !trailing {
 					break;
@@ -1082,7 +1160,14 @@ impl<'a> Parser<'a> {
 		self.push_item(node);
 		let minus = sign.print == sym::MINUS;
 		self.context = match self.context {
-			Context::Start | Context::Space | Context::ComparisonSpace | Context::FunctionSpace if minus => {
+			Context::Start
+			| Context::Space
+			| Context::ComparisonSpace
+			| Context::FunctionSpace
+			| Context::Punctuation
+			| Context::PunctuationSpace
+				if minus =>
+			{
 				Context::LeadingMinus
 			}
 			Context::CommaSpace if minus => Context::CommaMinus,
@@ -1201,7 +1286,7 @@ impl<'a> Parser<'a> {
 		// Rule 3.5.1.f: a sign of comparison anywhere inside grouping signs
 		// means they do not enclose a list.
 		for frame in &mut self.stack {
-			frame.has_comparison = true;
+			frame.rules_out_list = true;
 		}
 		self.context = Context::Comparison;
 		j
@@ -1278,17 +1363,32 @@ impl<'a> Parser<'a> {
 			self.context = Context::CommaSpace;
 			return j;
 		}
-		self.sink.seg(span, owner, Part::Extra, "space");
-
 		// Rule 14.8.7: a space followed by a comparison sign returns to the
 		// baseline. A sign that is itself in a script has its level
 		// restated between the space and the sign.
 		let mut k = j;
 		let mut target = Vec::new();
-		while let Some(step) = self.level_step(k) {
+		while self.comparison_sign(k).is_none()
+			&& let Some(step) = self.level_step(k)
+		{
 			target.push(step);
 			k += 1;
 		}
+		let restated = k > j && self.comparison_at(k, Context::PunctuationSpace).is_some();
+		if self.context == Context::Punctuation && !restated {
+			// Rule 8.5 has it as in print. Rule 14.8.3: it returns to the
+			// baseline, if the mark was not there already, but not if it is
+			// the space before an ellipsis (Rule 14.8.6).
+			let mark = self.top().items.last().map_or(owner, |mark| mark.id);
+			self.sink.seg(span, mark, Part::Extra, "space");
+			if !self.level().is_empty() && !self.ellipsis_at(self.after_level_indicators(j)) {
+				self.set_level(&[], Span::empty(span.end), Why::Space, false);
+			}
+			self.context = Context::PunctuationSpace;
+			return j;
+		}
+		self.sink.seg(span, owner, Part::Extra, "space");
+
 		// After a function name its argument is due, and after an ellipsis an
 		// operand may come, so dots 4-6, 1-3 there may be kappa.
 		let owed_fits = self.owed.last().is_some_and(|owed| self.function_space_fits(owed));
@@ -1388,7 +1488,7 @@ impl<'a> Parser<'a> {
 		self.sink.diag(
 			DiagnosticCode::SignificantSpace,
 			span,
-			"only the spaces around comparison signs, after commas, and after function names are understood; this \
+			"only the spaces around comparison signs, after punctuation, and after function names are understood; this \
 			 one was passed over",
 		);
 		self.set_level(&[], Span::empty(span.end), Why::Space, false);
@@ -1458,7 +1558,12 @@ impl<'a> Parser<'a> {
 		// comma, or a level indicator (Rule 8.8.2).
 		let applies = matches!(
 			self.context,
-			Context::Start | Context::Space | Context::ComparisonSpace | Context::CommaSpace | Context::Open
+			Context::Start
+				| Context::Space
+				| Context::ComparisonSpace
+				| Context::CommaSpace
+				| Context::PunctuationSpace
+				| Context::Open
 		) || matches!(self.cell(i.wrapping_sub(1)), Some(c) if c == nem::CONTRACTED_COMMA || c == nem::DOT5 || self.level_step(i - 1).is_some())
 			|| self.top().items.is_empty();
 		if !applies {
@@ -1533,6 +1638,7 @@ impl<'a> Parser<'a> {
 				| Context::ComparisonSpace
 				| Context::Open
 				| Context::CommaSpace
+				| Context::PunctuationSpace
 				| Context::FunctionSpace
 		);
 		if self.cell(i) == Some(nem::SUBSCRIPT) && letter_position {
@@ -1563,9 +1669,15 @@ impl<'a> Parser<'a> {
 			target.push(step);
 			j += 1;
 		}
-		let why = Why::Indicator { operand_follows: self.operand_follows(j) };
+		let punctuation = self.punctuation_at(j).is_some();
+		let why = if punctuation && self.level() == target {
+			Why::Space
+		} else {
+			Why::Indicator { operand_follows: self.operand_follows(j) }
+		};
 		self.set_level(&target, self.span(i, j), why, after_numeric_subscript);
 		self.context = Context::Other;
+		self.stated = Some(j);
 		j
 	}
 
@@ -1575,6 +1687,7 @@ impl<'a> Parser<'a> {
 	fn operand_follows(&self, i: usize) -> bool {
 		let Some(c) = self.ascii(i) else { return false };
 		if self.is_blank(i)
+			|| self.punctuation_at(i).is_some()
 			|| self.sign_at(i, OPERATION_SIGNS).is_some()
 			|| self.sign_at(i, COMPARISON_SIGNS).is_some()
 			|| self.close_sign_at(i)

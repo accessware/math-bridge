@@ -11,11 +11,11 @@
 use super::{NAMESPACE, escape, xml};
 use crate::{
 	Notation, Options, Rendered,
-	bars::{is_bar, lost_in_print},
+	bars::{colons_lost_in_print, is_bar, lost_in_print},
 	diag::DiagnosticCode,
 	map::Part,
 	sink::Writer,
-	symbols::{BAR, SUCH_THAT},
+	symbols::{BAR, RATIO, SUCH_THAT},
 	tree::{Node, NodeId, NodeKind},
 };
 
@@ -32,6 +32,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		None => r.node(tree, 1),
 	}
 	r.w.push("</math>", tree.id, Part::Close, "end tag");
+	colons_lost_in_print(tree, RATIO).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	r.w.finish(Notation::MathMl)
 }

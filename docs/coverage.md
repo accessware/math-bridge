@@ -17,9 +17,9 @@ own, and `docs/roadmap.md` for what might come next.
 | Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`), and with commas grouping the digits before the point (`1,000`). |
 | Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; and the function names `arccos arcsin arctan arg cos cosh cot coth csc exp ln log sec sin sinh tan tanh`. |
 | Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, and the single vertical bar `\|` that means "divides" or "given". |
-| Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
+| Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
 | Signs before an operand | `∀`, `∃`, `¬`, `∼` with no operand before it (it means "not"), and the `!` of `∃!`. |
-| Punctuation | The comma between items. |
+| Punctuation | `,`, `:`, `;`, `.`, and `?`. A `?` where an operand would be stands for something left out; UEB can write it and Nemeth cannot. |
 | Other signs | `∅`; `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
 | Groups | `( )`, `[ ]`, `{ }`, and a pair of vertical bars (an absolute value), closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
@@ -55,6 +55,10 @@ own, and `docs/roadmap.md` for what might come next.
 | `\sin`, `\log`, and the other function names above | Function names. |
 | `,` | A comma between items. Directly between one to three digits and exactly three digits, as in `1,000`, it is still read that way, as TeX sets it, and reported as `ambiguous`. |
 | `{,}` between two digits | A comma inside the numeral. |
+| `;`, `?`, `.` | Marks of punctuation. A `.` straight after a digit is a decimal point, and at the very end of the input that reading is reported as `ambiguous`; `3{.}` is a numeral and a full stop. |
+| `:` | Between two numerals, or in a row with `::`, a ratio sign, and otherwise a colon. Where it could be the other, that is reported as `ambiguous`: it is not directly in braces (`\{x: x>0\}`) or in a row with an arrow (`f: X\to Y`). |
+| `\colon` | A colon, never a ratio sign. |
+| `::` | A proportion sign. |
 | `( ) [ ]`, `\{ \}`, `\lbrace \rbrace \lbrack \rbrack \lparen \rparen` | Delimiters, paired into groups. |
 | `\|`, `\vert` | A vertical bar. Read from left to right, it closes a pair if one is open directly around it and an operand comes before it, and opens one otherwise. Pairings that could be otherwise are reported as `ambiguous`. A bar after an operand that gets no partner is a single one: see below. |
 | `\mid` | A single vertical bar. |
@@ -88,6 +92,8 @@ its command, followed by a space when what comes next is a letter, a digit,
 or a command (`\sin x`, `\sin^2 x`). A comma inside a numeral is written
 `{,}`. A single vertical bar of either kind is written `\mid`, and `|` where it
 has scripts; if print would be read as the other kind, that is reported. A
+colon is written `\colon` where `:` would be read as a ratio sign or be in doubt,
+and a full stop after a numeral `{.}`. A
 negated sign is written with `\not`, except for `\ne` and `\notin`. Primes that begin a superscript are written `'`.
 Vertical bars are written `|`, or `\lvert` and `\rvert` where `|` would be
 read as facing the other way or is still without its partner. By default, braces that the
@@ -157,14 +163,16 @@ wrong, the script is wrong; the example number is the reference.
 | Rule | What is implemented | Examples tested |
 |---|---|---|
 | 3.2 | Digits in the lower part of the cell; the decimal point. | 3-5, 3-6 |
-| 3.3 | The numeric indicator: at the start, after a space (including the spaces after commas and function names), and after a minus sign in either of those places; not after a grouping sign. | 3-11, 3-12, 3-14, 3-15, 3-17, 3-19, 3-20, 3-22, 3-24, 3-25, 3-31, 3-46, 3-85 |
+| 3.3 | The numeric indicator: at the start, after a space (including the spaces after commas and function names), and after a minus sign in either of those places; after a mark of punctuation (3.3.2); not after a grouping sign. | 3-11, 3-12, 3-14, 3-15, 3-17, 3-19, 3-20, 3-22, 3-24, 3-25, 3-31, 3-46, 3-85 |
 | 3.2, 8.6.2 | The comma inside a numeral: dot 6, with no space. | 3-48 and 8-50 (the numerals only), 14-52, 14-70 |
-| 3.5 | Enclosed lists: grouping signs around items separated by commas, with no sign of comparison anywhere inside. No numeric indicator at the start of an item. | 3-65, 3-66, 3-67, 3-68, 3-72, 3-73, 6-23, 6-24; 3-84 and 6-30 are not lists |
+| 3.5 | Enclosed lists: grouping signs around items separated by commas, with no sign of comparison and no other mark of punctuation anywhere inside. No numeric indicator at the start of an item. | 3-65, 3-66, 3-67, 3-68, 3-72, 3-73, 6-23, 6-24; 3-84 and 6-30 are not lists |
 | 3.4.1 | No numeric indicator elsewhere. | 3-49, 3-50, 3-51, 3-52, 3-53, 3-54 |
 | 4.6.5 | A fraction inside grouping signs. | 4-30 |
 | 5.1 | The capitalization indicator before a capital letter. | 5-2, 14-43, 14-44 |
 | 6.2 | The Greek-letter indicator; the Greek alphabet. | 6-1 (three letters), 6-6 |
-| 6.3.1, 6.4 | The English-letter indicator for a letter on the baseline that stands alone between commas, or between a comma and the beginning or end of the expression; capitals included. Not after a function name (6.4.2), for an item of an enclosed list (6.4.5), next to a comparison sign (6.4.7), or touching grouping signs on both sides (6.4.8); a grouping sign on one side only is looked through (6.4.9). | 6-8, 6-15, 6-23, 6-24, 6-30, 6-31, 3-85. See the note below. |
+| 6.3.1, 6.4 | The English-letter indicator for a letter on the baseline that stands alone between marks of punctuation, or between one and the beginning or end of the expression; capitals included. Not after a function name (6.4.2), for an item of an enclosed list (6.4.5), next to a comparison sign (6.4.7), or touching grouping signs on both sides (6.4.8); a grouping sign on one side only is looked through (6.4.9). | 6-8, 6-15, 6-23, 6-24, 6-30, 6-31, 3-85. See the note below. |
+| 8.2, 8.3 | The punctuation indicator before a colon, semicolon, period, or question mark, and not before the second of two marks side by side (8.3.4). | 8-4, 8-11, 8-12, 8-65; 3-102, 4-64, 6-9, 9-7, 25-72, 26-7, 26-10, 26-12 (from each, a line or two) |
+| 8.5 | No space before a colon. | 8-46, 8-47, 8-48 |
 | 8.6 | The comma between items: dot 6 and a space, with no space before a closing sign. | 8-51, 8-52, 14-62, 14-63, 14-69 |
 | 8.8 | The ellipsis: three dot 3s, with a space on each side except next to a comma, a grouping sign, or an indicator that applies to it. A numeral after the space takes the numeric indicator. | 3-21, 3-75, 3-83, 6-29, 6-45, 8-54, 8-63, 8-66, 8-67, 11-11, 14-87, 20-3, 24-12, 26-23 |
 | 13.2 | Simple fractions: opening indicator, horizontal line, closing indicator. | 13-1, 13-2, 13-3, 13-4 |
@@ -175,7 +183,7 @@ wrong, the script is wrong; the example number is the reference.
 | 14.4 | Level indicators for superscripts and subscripts, of any order. | 14-3, 14-4, 14-6 to 14-20 |
 | 14.6 | A numeric subscript on a letter or a function name, written without the subscript indicator. | 3-22, 6-8, 14-36, 14-37, 14-40, 14-41, 14-42, 14-43, 14-44, 14-46, 14-48, 14-49, 14-52, 14-53, 14-54, 14-55 |
 | 14.7 | The contracted comma between items in a superscript or subscript, with no space. | 14-58, 14-59, 14-60, 14-61, 14-62 |
-| 14.8 | The baseline indicator when the level returns to the baseline; not before a space (14.8.7). A comma ends the effect of a level indicator, and a contracted or numeric comma does not (14.8.2). The space after a function name keeps its level, and brings it back after the name's own script (14.8.4). | 14-64, 14-65, 14-66, 14-69, 14-70, 14-78 to 14-83, 14-91, 14-92 |
+| 14.8 | The baseline indicator when the level returns to the baseline; not before a space (14.8.7). A comma ends the effect of a level indicator, and a contracted or numeric comma does not; so does the punctuation indicator (14.8.2). The space after a function name keeps its level, and brings it back after the name's own script (14.8.4). | 14-64, 14-65, 14-66, 14-68 (the mathematics), 14-69, 14-70, 14-78 to 14-83, 14-91, 14-92 |
 | 14.9.1 | The level in effect inside radicals, fractions, and grouping signs, and restating it. | 14-95, 14-96, 14-97, 14-98, 14-101, 14-102 |
 | 14.10 | Numeric subscripts within grouping signs. | 14-116, 14-117 |
 | 14.8.6 | The spaces before and after an ellipsis keep the level in effect; a level indicator after the first gives the ellipsis a level of its own. | 14-86, 14-114, 14-115 |
@@ -195,6 +203,7 @@ wrong, the script is wrong; the example number is the reference.
 | 21 | The signs of comparison `= ≠ < > ≤ ≥`, with a space on each side (21.13). | 21-26, 21-29, the comparison signs in 3-14, 3-24, 14-91, 14-92, and 16-16, and 21-1 (a sign on its own, tested separately) |
 | 21 | The signs of comparison `∈ ∋ ⊂ ⊃ ⊆ ⊇` and their negations, with a space on each side. | 21-3 (a sign on its own, tested separately), 21-13, 21-30, 21-33 |
 | 21.7, 21.13 | A vertical bar that means "such that": a sign of comparison, with a space on each side. | 21-18 (the mathematics; tested separately), 21-19, 21-38 (the set only), 23-55 |
+| 21 | Ratio and proportion, as signs of comparison. | 21-34, 21-35 |
 | 21.6 | A tilde as a sign of comparison, spaced. | 21-16 |
 | 21, 22 | Arrows, as signs of comparison: `→` in its contracted form, `← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔`, and `↦`, which the book has no example of. The uncontracted `→` is read too. | 21-7, 21-8, 21-9, and on their own (tested separately) 22-4, 22-6 to 22-10, 22-19, 22-20, 22-21 |
 | 23.7 | The empty set. | 23-8 |
@@ -211,7 +220,7 @@ wrong, the script is wrong; the example number is the reference.
 Notes:
 
 - **The English-letter indicator.** Within the subset a letter stands
-  alone only next to commas, or when it is the whole expression. The first
+  alone only next to punctuation, or when it is the whole expression. The first
   case is tested by Examples 6-8 and 6-30. The second is implemented from
   the text of the rule; the book's examples of it are letters in running
   text, which the library does not read.
@@ -286,6 +295,8 @@ exactly, unless the table says otherwise.
 | RUEB 2.6, 5.7, 10.9 | A letter standing alone (other than a, i, or o), and letters that would be read as a shortform, take a grade 1 indicator. | Through the examples of GTM 1.7 and 9 |
 | RUEB 6.5.2, GTM 1.7.2 | A letter from a to j after a digit takes a grade 1 indicator. | Through the examples of GTM 1.7 and BANA 7 |
 | GTM 2.1, 2.2, RUEB 6 | Numeric mode, with the decimal point and commas. | 5 |
+| RUEB 7.1, 7.5, 2.6.3 | `:`, `;`, `.`, and `?`, with a grade 1 indicator where one would be read as a contraction or an opening quotation mark. | 5; 1 more and a time of day have a second reading (tested separately) |
+| GTM 3, 3.1.1, 3.2 | Ratio, unspaced, and proportion, spaced. | 2, and 2 with a second reading (tested separately) |
 | GTM 3.1.1, 3.1.3 | Signs of operation unspaced, and signs of comparison spaced, except in a script. A tilde after an operand is a sign of comparison, and any other means "not", unspaced. | 12 |
 | GTM 5 | Round, square, and curly brackets, and vertical bars as an absolute value. | 2, and in others |
 | GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
@@ -303,8 +314,8 @@ exactly, unless the table says otherwise.
 
 ### Read and reported, on purpose
 
-Twenty-three examples of notation outside the subset must be kept and reported,
-and not taken for something else: other arrows, infinity, ratios, congruence signs,
+Twenty-two examples of notation outside the subset must be kept and reported,
+and not taken for something else: other arrows, infinity, congruence signs,
 angle brackets, left-displaced scripts, modifiers, a radical sign on its
 own, partial derivatives, a bar over a letter, enlarged brackets, a numeral
 with spaces, and contracted words.
@@ -319,9 +330,9 @@ is not needed is correct (RUEB 5.10) and is passed over.
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 241 examples from the code book, in both directions. Eleven more, each a sign on its own, do too, and 49 that are outside the subset or have more than one reading are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 118 published examples in both directions. Twenty-six more, whose grade 1 indicators are placed in some other way, are read the same, and 23 outside the subset are reported. |
-| `tests/golden.rs` | Forty-four expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 264 examples from the code book, in both directions. Eleven more, each a sign on its own, do too, and 49 that are outside the subset or have more than one reading are reported the intended way. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 124 published examples in both directions. Four more do too, and are reported as having a second reading. Twenty-six, whose grade 1 indicators are placed in some other way, are read the same, and 22 outside the subset are reported. |
+| `tests/golden.rs` | Forty-seven expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
 | `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX and UEB stay unfinished. |
@@ -343,13 +354,13 @@ brailles.
 
 ### Nemeth
 
-Over the 241 code-book examples and 80 further expressions, the
-two programs write the same braille for 306 of 321. Nineteen of the
+Over the 264 code-book examples and 80 further expressions, the
+two programs write the same braille for 311 of 344. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-Eleven of the fifteen differences are code-book examples, and in each the book
+Twenty-nine of the 33 differences are code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -374,6 +385,10 @@ agrees with this library:
 - Examples 21-20 and 23-45, "there exists uniquely". The book writes the
   exclamation point as a vertical bar (Rule 23.17). MathCAT writes a factorial
   sign.
+- Eighteen expressions with a full stop, from the examples listed for Rule 8.2
+  above and Example 14-68. The book writes the punctuation indicator and a
+  period. MathCAT, given `<mo>.</mo>`, writes a decimal point. Other MathML for
+  the same print might be treated differently.
 
 Of the other four, two are further expressions with a "such that" bar and one is
 `∃!x`, which differ in the same ways. The last is `⟹`, which this library
@@ -381,10 +396,10 @@ writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 101 examples from the UEB documents that are written exactly, and 300
+Over the 107 examples from the UEB documents that are written exactly, and 315
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 363 of 401, and for 100 of the 101 published examples.
-The 38 differences are these:
+the same braille for 370 of 422, and for 105 of the 107 published examples.
+The 52 differences are these:
 
 - **Ellipses** (5). This library puts a space on each side. MathCAT puts none.
 - **Commas in scripts** (6). This library leaves out the space after them.
@@ -412,7 +427,12 @@ The 38 differences are these:
   writes their code points.
 - **Many capitals** (1). MathCAT writes a capitals passage. This library gives
   each letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.
-
+- **Full stops** (10). This library leaves a space after one. MathCAT has none.
+- **Colons** (2). This library leaves a space after one, as GTM 11.5.5 does, and
+  treats a letter before it as standing alone. MathCAT does neither.
+- **Ratio signs between letters** (2). This library writes a grade 1 indicator
+  before one, as RUEB 2.6.3 does in `a:b :: x:y`, the other published example
+  that differs. MathCAT writes none.
 - **Double arrows** (3). This library writes two cells for the double shaft, as
   GTM 13.2 does for `⇒`. MathCAT writes one.
 - **A long arrow** (1). MathCAT 0.7.8 has no braille for `⟹`, and writes its

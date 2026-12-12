@@ -15,12 +15,12 @@
 //! no end tag is closed where its parent ends or where the input does, and
 //! is reported.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::xml::{self, Token};
 use crate::{
 	Notation, Options, Parsed,
-	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle},
+	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle, settle_colons},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
@@ -47,6 +47,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	let mut root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
 	let mut doubtful = Vec::new();
 	settle(&mut root, false, &mut doubtful, &|id| parser.sink.span(id));
+	settle_colons(&mut root, false, &HashSet::new(), &mut doubtful, &|id| parser.sink.span(id));
 	doubtful.into_iter().for_each(|diagnostic| parser.sink.diag_full(diagnostic));
 	parser.report_unpaired(&root);
 	parser.sink.finish(root)

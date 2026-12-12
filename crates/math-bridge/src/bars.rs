@@ -19,9 +19,14 @@
 //! read, so that they can write something else, or say so, where it would
 //! not be read as it is in the tree.
 
+use std::collections::HashSet;
+
 use crate::{
 	diag::{Diagnostic, DiagnosticCode},
-	symbols::{BAR, ELEMENT, EXISTS, FACTORIAL, OperatorClass, SUCH_THAT, is_function_name, is_primes, operator_class},
+	symbols::{
+		BAR, COLON, ELEMENT, EQUALS, EXISTS, FACTORIAL, OperatorClass, PROPORTION, RATIO, SUCH_THAT, is_arrow,
+		is_function_name, is_primes, operator_class,
+	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
 };
@@ -170,6 +175,34 @@ fn follows_exists(before: &[Node]) -> bool {
 	false
 }
 
+/// Which sign each colon among `items` is by where it stands, and whether
+/// that is certain. Print draws the ratio sign as a colon. Between two
+/// numerals, or in a proportion, it is read as a ratio, and anywhere else as
+/// punctuation. It is certainly punctuation only directly in braces, where
+/// it means "such that", in a row with an arrow, as in `f: X→Y`, or with an
+/// operand missing.
+fn colons(items: &[Node], in_braces: bool) -> Vec<(usize, &'static str, bool)> {
+	let has = |test: &dyn Fn(&str) -> bool| items.iter().any(|n| matches!(&n.kind, NodeKind::Operator(op) if test(op)));
+	if !has(&|op| op == COLON || op == RATIO) {
+		return Vec::new();
+	}
+	let proportion = has(&|op| op == PROPORTION);
+	let explained = in_braces || has(&is_arrow);
+	let number = |i: Option<usize>| i.and_then(|i| items.get(i)).is_some_and(|n| matches!(n.kind, NodeKind::Number(_)));
+	let mut found = Vec::new();
+	for (i, item) in items.iter().enumerate() {
+		if !(is_operator(item, COLON) || is_operator(item, RATIO)) {
+			continue;
+		}
+		let numbers = number(i.checked_sub(1)) && number(Some(i + 1));
+		let sign = if proportion || numbers { RATIO } else { COLON };
+		// `3:15` may be a time of day, and `a:b` a ratio or not.
+		let between = ends_operand(&items[..i]) && items.get(i + 1).is_some_and(|next| !is_operator(next, EQUALS));
+		found.push((i, sign, proportion || !(numbers || (between && !explained))));
+	}
+	found
+}
+
 /// Makes every single bar in a tree that was read from print the sign that
 /// [`single_bars`] says it is. `doubtful` gets what is to be reported.
 pub(crate) fn settle(node: &mut Node, in_braces: bool, doubtful: &mut Vec<Diagnostic>, span: &dyn Fn(NodeId) -> Span) {
@@ -231,6 +264,91 @@ pub(crate) fn settle(node: &mut Node, in_braces: bool, doubtful: &mut Vec<Diagno
 		}
 		_ => {}
 	}
+}
+
+/// Makes every colon in a tree that was read from print the sign that
+/// [`colons`] says it is, except those in `known`. `doubtful` gets what is
+/// to be reported.
+pub(crate) fn settle_colons(
+	node: &mut Node,
+	in_braces: bool,
+	known: &HashSet<NodeId>,
+	doubtful: &mut Vec<Diagnostic>,
+	span: &dyn Fn(NodeId) -> Span,
+) {
+	let mut visit = |node: &mut Node, in_braces| settle_colons(node, in_braces, known, doubtful, span);
+	match &mut node.kind {
+		NodeKind::Row(items) => {
+			items.iter_mut().for_each(|item| visit(item, false));
+			for (i, sign, certain) in colons(items, in_braces) {
+				let id = items[i].id;
+				if !is_operator(&items[i], COLON) || known.contains(&id) {
+					continue;
+				}
+				items[i].kind = NodeKind::Operator(sign.to_string());
+				if !certain {
+					let (read, other) = if sign == RATIO {
+						("a colon, read as a ratio sign", "a colon that is punctuation, as in a time of day")
+					} else {
+						("read as a colon that is punctuation", "a ratio sign")
+					};
+					doubtful.push(
+						Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span(id), read)
+							.with_node(id)
+							.with_alternatives(&[other]),
+					);
+				}
+			}
+		}
+		NodeKind::Group { open, body, .. } => visit(body, open == "{"),
+		NodeKind::Fraction { numerator, denominator, .. } => {
+			visit(numerator, false);
+			denominator.iter_mut().for_each(|part| visit(part, false));
+		}
+		NodeKind::Radical { index, radicand, .. } => {
+			index.iter_mut().for_each(|part| visit(part, false));
+			visit(radicand, false);
+		}
+		NodeKind::Scripts { base, sub, sup, .. } => {
+			visit(base, false);
+			sub.iter_mut().chain(sup).for_each(|part| visit(part, false));
+		}
+		_ => {}
+	}
+}
+
+/// The colons among `items` that LaTeX has to write as `\colon`, which is
+/// always punctuation, since `:` would be read as a ratio sign or reported.
+pub(crate) fn colons_to_spell_out(items: &[Node], in_braces: bool) -> HashSet<NodeId> {
+	let doubtful =
+		|&(i, sign, certain): &(usize, &str, bool)| is_operator(&items[i], COLON) && !(certain && sign == COLON);
+	colons(items, in_braces).iter().filter(|c| doubtful(c)).map(|&(i, ..)| items[i].id).collect()
+}
+
+/// The colons in `tree` that print cannot keep apart from ratio signs, or
+/// the other way round. `has` is the one of the two that the notation has a
+/// way of its own to write.
+pub(crate) fn colons_lost_in_print(tree: &Node, has: &str) -> Vec<Diagnostic> {
+	fn visit(node: &Node, in_braces: bool, has: &str, lost: &mut Vec<Diagnostic>) {
+		for (i, sign, _) in colons(node.row_items().unwrap_or_default(), in_braces) {
+			let item = &node.row_items().unwrap_or_default()[i];
+			if !is_operator(item, sign) && !is_operator(item, has) {
+				let message = "print does not show whether this is a colon or a ratio sign, and by where it stands it \
+				               will be read as the other";
+				lost.push(
+					Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, item.id, message)
+						.with_alternatives(&["the sign that was meant"]),
+				);
+			}
+		}
+		let braces = matches!(&node.kind, NodeKind::Group { open, .. } if open == "{");
+		for (_, child) in node.children() {
+			visit(child, braces, has, lost);
+		}
+	}
+	let mut lost = Vec::new();
+	visit(tree, false, has, &mut lost);
+	lost
 }
 
 /// The single bars in `tree` that print cannot keep apart from the other

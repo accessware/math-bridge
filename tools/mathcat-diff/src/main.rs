@@ -298,6 +298,24 @@ mod tests {
 		("21-38, the set", SUCH_THAT),
 		("23-55", SUCH_THAT),
 		("23-45", EXACTLY_ONE),
+		("8-4", FULL_STOP),
+		("8-11", FULL_STOP),
+		("8-12", FULL_STOP),
+		("8-65", FULL_STOP),
+		("14-68", FULL_STOP),
+		("3-102", FULL_STOP),
+		("4-64", FULL_STOP),
+		("6-9", FULL_STOP),
+		("6-9", FULL_STOP),
+		("9-7", FULL_STOP),
+		("9-7", FULL_STOP),
+		("25-72", FULL_STOP),
+		("26-7", FULL_STOP),
+		("26-7", FULL_STOP),
+		("26-10", FULL_STOP),
+		("26-10", FULL_STOP),
+		("26-12", FULL_STOP),
+		("26-12", FULL_STOP),
 		(r"\{x\mid x>0\}", SUCH_THAT),
 		(r"\{x\in A\mid x\notin B\}", SUCH_THAT),
 		(r"\exists!x", EXACTLY_ONE),
@@ -310,6 +328,9 @@ mod tests {
 
 	const EXACTLY_ONE: &str = "\"There exists uniquely\". The book writes the exclamation point as a vertical bar \
 	                           (Rule 23.17), and so does math-bridge. MathCAT writes a factorial sign.";
+
+	const FULL_STOP: &str = "A full stop, as <mo>.</mo>. math-bridge writes the punctuation indicator and the period, \
+	                        as the book does. MathCAT writes a decimal point.";
 
 	const SUCH_THAT: &str = "A vertical bar that means \"such that\". The book puts a space on each side of it (Rules \
 		 21.7 and 21.13), and so does math-bridge. MathCAT, given <mo>∣</mo>, writes none.";
@@ -401,6 +422,31 @@ mod tests {
 			"A long arrow. math-bridge writes the arrow of ordinary length. MathCAT 0.7.8 has no braille for this \
 			 character, and writes its code point.",
 			&[r"p\Longrightarrow q"],
+		),
+		(
+			"A full stop. math-bridge leaves a space after it, as RUEB 7 does. MathCAT writes none.",
+			&[
+				r"a-b, c.\ldots",
+				"27-3=y. y=24",
+				r"x+y+\ldots.\ldots",
+				r"i. \frac54",
+				"a. 7.6",
+				"b. .076",
+				r"a. (3\times5)\times2=3\times(N\times2)",
+				r"b. 3\times(5\times2)=(3\times5)\times N",
+				"a. 5x-1=0",
+				r"b. \frac5x-1=0",
+			],
+		),
+		(
+			"A colon. math-bridge leaves a space after it, as GTM 11.5.5 does, and takes a letter before it to be \
+			 standing alone (RUEB 2.6.3). MathCAT does neither.",
+			&[r"\{x: x>0\}", r"f\colon(x, y)"],
+		),
+		(
+			"A ratio sign between letters. math-bridge writes a grade 1 indicator before it, as RUEB 2.6.3 does in \
+			 `a:b :: x:y`. MathCAT writes none.",
+			&["a:b::x:y", "a+b:b::c+d:d"],
 		),
 	];
 

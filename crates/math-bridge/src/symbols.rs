@@ -136,6 +136,19 @@ pub const MAPS_TO: &str = "\u{21A6}";
 /// `,` used as a mark of punctuation between items. A comma inside a
 /// numeral (`1,000`) is part of the numeral, not an operator.
 pub const COMMA: &str = ",";
+/// `:` COLON, a mark of punctuation, as in `f: X→Y`. Print draws the ratio
+/// sign the same way; see [`RATIO`].
+pub const COLON: &str = ":";
+/// `∶` RATIO, U+2236: "is to", a sign of comparison.
+pub const RATIO: &str = "\u{2236}";
+/// `∷` PROPORTION, U+2237: "as", between two ratios.
+pub const PROPORTION: &str = "\u{2237}";
+/// `;` SEMICOLON.
+pub const SEMICOLON: &str = ";";
+/// `.` FULL STOP, where it is not a decimal point.
+pub const PERIOD: &str = ".";
+/// `?` QUESTION MARK, as a mark of punctuation.
+pub const QUESTION: &str = "?";
 
 /// The function names the tree knows: an [`Identifier`] whose text is one
 /// of these is a function name, written upright in print, and not a
@@ -179,8 +192,8 @@ pub enum OperatorClass {
 	Close,
 	/// An invisible operator (U+2061 to U+2064). It has no printed form.
 	Invisible,
-	/// `,`: a mark of punctuation that separates items. It needs nothing
-	/// on either side, and it is not an operand.
+	/// `,`, `:`, `;`, and `.`: marks of punctuation. They need nothing on
+	/// either side, and are not operands.
 	Separator,
 	/// `!`: written after an operand, and ending one.
 	Postfix,
@@ -209,12 +222,19 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		"(" | "[" | "{" => OperatorClass::Open,
 		")" | "]" | "}" => OperatorClass::Close,
 		"\u{2061}" | "\u{2062}" | "\u{2063}" | "\u{2064}" => OperatorClass::Invisible,
-		COMMA => OperatorClass::Separator,
+		COMMA | COLON | SEMICOLON | PERIOD => OperatorClass::Separator,
+		RATIO | PROPORTION => OperatorClass::Comparison,
 		FACTORIAL => OperatorClass::Postfix,
 		ELLIPSIS | MIDLINE_ELLIPSIS => OperatorClass::Ellipsis,
 		PRIME | DOUBLE_PRIME | TRIPLE_PRIME => OperatorClass::Prime,
 		_ => OperatorClass::Other,
 	}
+}
+
+/// True for the marks of punctuation other than the comma, which has rules
+/// of its own.
+pub(crate) fn is_punctuation(op: &str) -> bool {
+	matches!(op, COLON | SEMICOLON | PERIOD | QUESTION)
 }
 
 /// Long arrows, each with the arrow of ordinary length it is a longer form
@@ -386,7 +406,9 @@ mod tests {
 		assert_eq!(operator_class("\u{2062}"), OperatorClass::Invisible);
 		assert_eq!(operator_class("!"), OperatorClass::Postfix);
 		assert_eq!(operator_class("…"), OperatorClass::Ellipsis);
-		assert_eq!(operator_class(";"), OperatorClass::Other);
+		assert_eq!(operator_class(";"), OperatorClass::Separator);
+		assert_eq!(operator_class("∶"), OperatorClass::Comparison);
+		assert_eq!(operator_class("?"), OperatorClass::Other);
 		assert_eq!(operator_class(","), OperatorClass::Separator);
 		assert_eq!(operator_class("∪"), OperatorClass::Operation);
 		assert_eq!(operator_class("∈"), OperatorClass::Comparison);

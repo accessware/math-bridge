@@ -11,7 +11,7 @@
 
 use crate::{
 	diag::{self, Diagnostic, DiagnosticCode},
-	symbols::{EXISTS, OperatorClass, TILDE, operator_class, tilde_means_not},
+	symbols::{COLON, EQUALS, EXISTS, OperatorClass, TILDE, operator_class, tilde_means_not},
 	text::Span,
 	tree::{Node, NodeKind, Slot},
 };
@@ -160,7 +160,9 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 		// sign (Nemeth Rule 24.1.f has such a pair), so one of them is not
 		// missing an operand where it meets the other.
 		let comparison = Some(Role::Operator(OperatorClass::Comparison));
-		let has_left = has_left || (class == OperatorClass::Comparison && prev == comparison);
+		// `:=` is one sign too.
+		let defines = op == EQUALS && i.checked_sub(1).is_some_and(|before| is(visible.get(before), COLON));
+		let has_left = has_left || defines || (class == OperatorClass::Comparison && prev == comparison);
 		let has_right = has_right || (class == OperatorClass::Comparison && next == comparison);
 		let span = span_of(node);
 		if needs_left && !has_left {

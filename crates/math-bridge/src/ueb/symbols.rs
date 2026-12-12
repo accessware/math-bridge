@@ -16,6 +16,18 @@ pub(crate) const NUMERIC_LINE: Cell = Cell::ascii(b'/');
 pub(crate) const POINT: Cell = Cell::ascii(b'4');
 /// Comma, inside a numeral (RUEB 6.2.1) and between items.
 pub(crate) const COMMA: Cell = Cell::ascii(b'1');
+/// Marks of punctuation (RUEB 7). Print and UEB both write the ratio sign
+/// as a colon (GTM 3, symbol list).
+pub(crate) static PUNCTUATION: &[Sign] = &[
+	sign(sym::SEMICOLON, "2", "semicolon"),
+	sign(sym::COLON, "3", "colon"),
+	sign(sym::PERIOD, "4", "full stop"),
+	sign(sym::QUESTION, "8", "question mark"),
+];
+/// The cell of the question mark and the opening quotation mark.
+pub(crate) const QUOTE: Cell = Cell::ascii(b'8');
+/// The cell of the ratio sign and the colon.
+pub(crate) const COLON: Cell = Cell::ascii(b'3');
 /// General fraction indicators (GTM 6.4).
 pub(crate) const FRACTION_OPEN: Cell = Cell::ascii(b'(');
 pub(crate) const FRACTION_CLOSE: Cell = Cell::ascii(b')');
@@ -85,6 +97,7 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::SLASH, "_/", "slash"),
 	sign(sym::NOT_EQUAL, "\"7@:", "not-equal sign"),
 	sign(sym::EQUALS, "\"7", "equals sign"),
+	sign(sym::PROPORTION, "33", "proportion sign"),
 	sign(sym::LESS, "@<", "less-than sign"),
 	sign(sym::GREATER, "@>", "greater-than sign"),
 	sign(sym::LESS_EQUAL, "_@<", "less-than-or-equal sign"),
@@ -261,7 +274,8 @@ mod tests {
 				.split_last()
 				.map(|(root, prefixes)| (*root, prefixes.to_vec()))
 				.unwrap();
-			let symbol = !is_prefix(root) && prefixes.iter().all(|&p| is_prefix(p));
+			// The proportion sign is two colons.
+			let symbol = a.print == sym::PROPORTION || (!is_prefix(root) && prefixes.iter().all(|&p| is_prefix(p)));
 			assert!(symbol || cells(a.braille).first() == Some(&ARROW), "{}", a.name);
 			for b in &all[i + 1..] {
 				assert_ne!(a.print, b.print);

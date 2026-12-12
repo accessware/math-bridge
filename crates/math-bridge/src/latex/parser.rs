@@ -14,10 +14,12 @@
 //! slot, an unknown command becomes an unknown node, and a `}` or `)` with
 //! nothing to close is kept and reported.
 
+use std::collections::HashSet;
+
 use super::{CommandKind, Side, command, is_command_prefix};
 use crate::{
 	Notation, Options, Parsed,
-	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle},
+	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle, settle_colons},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
@@ -29,11 +31,13 @@ use crate::{
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	let mut sink = Sink::new(input, Notation::Latex, &options.limits);
 	let root_id = sink.fresh();
-	let mut parser = Parser { text: input, pos: 0, sink, sized: None, single: None, after_operand: None };
+	let mut parser =
+		Parser { text: input, pos: 0, sink, sized: None, single: None, after_operand: None, colons: HashSet::new() };
 	let items = parser.row(root_id, Stop::NOTHING, 0);
 	let mut root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
 	let mut doubtful = Vec::new();
 	settle(&mut root, false, &mut doubtful, &|id| parser.sink.span(id));
+	settle_colons(&mut root, false, &parser.colons, &mut doubtful, &|id| parser.sink.span(id));
 	doubtful.into_iter().for_each(|diagnostic| parser.sink.diag_full(diagnostic));
 	parser.sink.finish(root)
 }
@@ -108,6 +112,8 @@ struct Parser<'a> {
 	single: Option<usize>,
 	/// The vertical bar at this position comes after an operand.
 	after_operand: Option<usize>,
+	/// The colons written `\colon`, which are not ratio signs.
+	colons: HashSet<NodeId>,
 }
 
 impl<'a> Parser<'a> {
@@ -478,7 +484,15 @@ impl<'a> Parser<'a> {
 					}
 					'{' => return self.brace_group(owner, depth),
 					'}' | '^' | '_' => return Piece::Nothing,
-					'+' | '-' | '=' | '<' | '>' | '/' | '!' | ',' | ';' | ':' | '*' | '.' => {
+					':' if self.text[end..].starts_with(':') => {
+						let span = Span::new(span.start, end + 1);
+						return Piece::One(self.leaf(
+							NodeKind::Operator(sym::PROPORTION.to_string()),
+							span,
+							"operator",
+						));
+					}
+					'+' | '-' | '=' | '<' | '>' | '/' | '!' | ',' | ';' | ':' | '*' | '.' | '?' => {
 						let op = canonical_operator(&self.text[span.start..span.end]).to_string();
 						let groups_digits = c == ',' && self.comma_may_group_digits(span);
 						let node = self.leaf(NodeKind::Operator(op), span, "operator");
@@ -525,6 +539,11 @@ impl<'a> Parser<'a> {
 				Tok::Command(name) => match command(name) {
 					Some(CommandKind::Identifier(c)) => {
 						return Piece::One(self.leaf(NodeKind::Identifier(c.to_string()), span, "letter command"));
+					}
+					Some(CommandKind::Operator(c)) if c == sym::COLON => {
+						let node = self.leaf(NodeKind::Operator(c.to_string()), span, "operator command");
+						self.colons.insert(node.id);
+						return Piece::One(node);
 					}
 					Some(CommandKind::Operator(c)) => {
 						return Piece::One(self.leaf(NodeKind::Operator(c.to_string()), span, "operator command"));
@@ -642,6 +661,16 @@ impl<'a> Parser<'a> {
 			self.sink.seg(span, node.id, Part::Char(i as u32), label);
 		}
 		self.pos = end;
+		if matches!(&node.kind, NodeKind::Number(text) if text.ends_with('.')) && self.text[end..].trim().is_empty() {
+			let diagnostic = Diagnostic::new(
+				DiagnosticCode::AmbiguousSymbol,
+				Span::new(end - 1, end),
+				"read as a decimal point at the end of a numeral",
+			)
+			.with_alternatives(&["a full stop, which can be written {.} to say so"])
+			.with_node(node.id);
+			self.sink.diag_full(diagnostic);
+		}
 		node
 	}
 

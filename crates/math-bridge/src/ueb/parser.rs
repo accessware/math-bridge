@@ -27,7 +27,9 @@
 //! closing sign with nothing to close is kept as a sign, or as unknown
 //! braille, and reported.
 
-use super::symbols::{self as ueb, BAR, BRACKETS, EMPTY_SET, Misreading, SIGNS, Sign, is_prefix, misreading};
+use super::symbols::{
+	self as ueb, BAR, BRACKETS, EMPTY_SET, Misreading, PUNCTUATION, SIGNS, Sign, is_prefix, misreading,
+};
 use crate::{
 	Notation, Options, Parsed,
 	bars::{could_pair_otherwise, ends_operand, is_function_base, may_open, settle, such_that_is_due},
@@ -71,6 +73,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		letter_end: None,
 		sealed: None,
 		scripts: 0,
+		ratios: Vec::new(),
 	};
 	let items = parser.row(root, 0);
 	debug_assert!(parser.pos >= parser.cells.len(), "only the end of the input ends the outermost row");
@@ -143,6 +146,9 @@ struct Parser<'a> {
 	/// How many scripts and indexes what is being read is in. There signs of
 	/// comparison have no spaces (GTM 3.1.3).
 	scripts: usize,
+	/// What to report about the ratio signs in the rows being read, which
+	/// may be colons.
+	ratios: Vec<Diagnostic>,
 }
 
 impl Parser<'_> {
@@ -346,6 +352,7 @@ impl Parser<'_> {
 		// Spaces since the last item, if they may mean something.
 		let mut space: Option<Span> = None;
 		let mut after_space = false;
+		let ratios = self.ratios.len();
 		self.sealed = None;
 		loop {
 			self.indicators(owner);
@@ -405,6 +412,11 @@ impl Parser<'_> {
 			after_space = false;
 		}
 		self.sealed = None;
+		// In a proportion they can be nothing else.
+		let doubtful = self.ratios.split_off(ratios);
+		if !items.iter().any(|item| matches!(&item.kind, NodeKind::Operator(op) if op == sym::PROPORTION)) {
+			doubtful.into_iter().for_each(|diagnostic| self.sink.diag_full(diagnostic));
+		}
 		items
 	}
 
@@ -539,6 +551,11 @@ impl Parser<'_> {
 		} else if self.matches(self.pos, "444") {
 			self.begin_symbol();
 			items.push(self.operator(3, sym::ELLIPSIS, "ellipsis"));
+		} else if let Some(sign) = self.sign_at(self.pos, PUNCTUATION)
+			&& (cell != ueb::QUOTE || !self.only_brackets || self.in_grade1())
+		{
+			let mark = self.punctuation(sign, items);
+			items.push(mark);
 		} else if cell == ueb::HYPHEN {
 			// GTM 3.2.1. A hyphen also ends the grade 1 mode that a numeral
 			// sets (RUEB 6.5.1).
@@ -552,6 +569,49 @@ impl Parser<'_> {
 		} else {
 			items.push(self.unsupported());
 		}
+	}
+
+	/// Reads a mark of punctuation or a ratio sign.
+	fn punctuation(&mut self, sign: &'static Sign, items: &[Node]) -> Node {
+		let starts = self.only_brackets;
+		let after_digit = self.numeric && self.pos > 0 && self.cell(self.pos - 1).and_then(ueb::cell_digit).is_some();
+		let between = self.between_letters();
+		let grade1 = self.begin_symbol();
+		let node = self.operator(1, sign.print, sign.name);
+		let span = self.sink.span(node.id);
+		let indicators = (self.pos..self.cells.len()).take_while(|&i| self.at(i, ueb::GRADE1)).count();
+		let spaced_after = self.ends_at(self.pos) || self.at(self.pos, Cell::BLANK);
+		let next = self.pos + indicators;
+		let contraction = match sign.print {
+			sym::SEMICOLON if starts => Some("be"),
+			sym::SEMICOLON if between => Some("bb"),
+			sym::COLON if starts && !spaced_after => Some("con"),
+			sym::COLON if between => Some("cc"),
+			sym::PERIOD if starts && !spaced_after => Some("dis"),
+			_ => None,
+		};
+		if let Some(contraction) = contraction {
+			self.needs_grade1(grade1, span, "a mark of punctuation", contraction);
+		}
+		if sign.print == sym::PERIOD && after_digit {
+			let diagnostic =
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as a full stop after a numeral")
+					.with_alternatives(&["a decimal point at the end of the numeral"])
+					.with_node(node.id);
+			self.sink.diag_full(diagnostic);
+		}
+		// The ratio sign is the same cell. Print has no space after it (GTM
+		// 3.1.1), and one after a colon (GTM 11.5.5).
+		let mark = self.at(next, ueb::COMMA) || self.sign_at(next, PUNCTUATION).is_some();
+		let between_operands = ends_operand(items) && !spaced_after && !mark && self.close_at(next).is_none();
+		if sign.print != sym::COLON || !between_operands {
+			return node;
+		}
+		let diagnostic = Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as a ratio sign")
+			.with_alternatives(&["a colon that is punctuation"])
+			.with_node(node.id);
+		self.ratios.push(diagnostic);
+		self.sink.node_with(node.id, NodeKind::Operator(sym::RATIO.to_string()), span)
 	}
 
 	/// Keeps a symbol this crate does not know: any prefixes and the cell
@@ -638,7 +698,7 @@ impl Parser<'_> {
 			let Some(cell) = self.cell(i) else { return i >= self.cells.len() };
 			i += if cell == Cell::BLANK {
 				return true;
-			} else if cell == ueb::COMMA || cell == ueb::FACTORIAL || cell == ueb::POINT {
+			} else if cell == ueb::COMMA || cell == ueb::FACTORIAL || self.sign_at(i, PUNCTUATION).is_some() {
 				1
 			} else if matches!(self.close_at(i), Some((Close::Bracket(_), _)))
 				|| ((cell == ueb::CAPITAL || cell == ueb::GRADE1) && self.at(i + 1, ueb::TERMINATOR))
@@ -870,7 +930,11 @@ impl Parser<'_> {
 			} else if self.at(self.pos, ueb::COMMA) && digit(self.pos + 1).is_some() {
 				(',', 1, "comma in a numeral")
 			} else if self.at(self.pos, ueb::POINT)
-				&& (digit(self.pos + 1).is_some() || (!text.contains('.') && !self.at(self.pos + 1, ueb::POINT)))
+				&& (digit(self.pos + 1).is_some()
+					|| (!text.contains('.')
+						&& (text.is_empty()
+							|| !(self.alone_after(self.pos + 1) || self.close_at(self.pos + 1).is_some()))
+						&& !self.at(self.pos + 1, ueb::POINT)))
 			{
 				('.', 1, "decimal point")
 			} else {
@@ -901,7 +965,7 @@ impl Parser<'_> {
 				self.span(self.pos - 1, self.pos),
 				"read as a decimal point at the end of a numeral",
 			)
-			.with_alternatives(&["a full stop, which is not supported"])
+			.with_alternatives(&["a full stop"])
 			.with_node(id);
 			self.sink.diag_full(diagnostic);
 		}
@@ -1375,15 +1439,18 @@ impl Parser<'_> {
 /// quantifier, as its print does.
 fn goes_with_space(item: &Node) -> bool {
 	match &item.kind {
-		NodeKind::Operator(op) => matches!(
-			operator_class(op),
-			OperatorClass::Sign
-				| OperatorClass::Operation
-				| OperatorClass::Comparison
-				| OperatorClass::Separator
-				| OperatorClass::Prefix
-				| OperatorClass::Ellipsis
-		),
+		NodeKind::Operator(op) => {
+			op == sym::QUESTION
+				|| matches!(
+					operator_class(op),
+					OperatorClass::Sign
+						| OperatorClass::Operation
+						| OperatorClass::Comparison
+						| OperatorClass::Separator
+						| OperatorClass::Prefix
+						| OperatorClass::Ellipsis
+				)
+		}
 		_ => is_function_base(item),
 	}
 }
