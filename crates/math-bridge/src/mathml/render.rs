@@ -14,6 +14,7 @@ use crate::{
 	bars::{colons_lost_in_print, is_bar, lost_in_print},
 	diag::DiagnosticCode,
 	map::Part,
+	modified::bars,
 	sink::Writer,
 	symbols::{BAR, RATIO, SUCH_THAT},
 	tree::{Node, NodeId, NodeKind},
@@ -205,6 +206,43 @@ impl Renderer {
 					self.argument(script, height + 1);
 				}
 				self.w.push(&format!("</{name}>"), node.id, Part::Close, "end tag");
+			}
+			NodeKind::Modified { base, under, over, .. } => {
+				// A double bar is a bar over a bar.
+				fn farther(row: &Option<Box<Node>>) -> &[Node] {
+					match row.as_deref().and_then(bars) {
+						Some(2..) => row.as_deref().and_then(Node::row_items).unwrap_or_default(),
+						_ => &[],
+					}
+				}
+				let (unders, overs) = (farther(under), farther(over));
+				for _ in overs.iter().skip(1) {
+					self.tag("<mover>", node.id);
+				}
+				for _ in unders.iter().skip(1) {
+					self.tag("<munder>", node.id);
+				}
+				let name = match (under, over) {
+					(Some(_), Some(_)) => "munderover",
+					(Some(_), None) => "munder",
+					_ => "mover",
+				};
+				self.w.push(&format!("<{name}>"), node.id, Part::Open, "start tag");
+				self.text_spaces = (text_spaces.0, false);
+				self.node(base, height + 1);
+				for (row, bars) in [(under, unders), (over, overs)] {
+					match bars.first() {
+						Some(bar) => self.node(bar, height + 1),
+						None => row.iter().for_each(|row| self.argument(row, height + 1)),
+					}
+				}
+				self.w.push(&format!("</{name}>"), node.id, Part::Close, "end tag");
+				for (bars, end) in [(unders, "</munder>"), (overs, "</mover>")] {
+					for bar in bars.iter().skip(1) {
+						self.node(bar, height + 1);
+						self.tag(end, node.id);
+					}
+				}
 			}
 			NodeKind::Unknown { notation: Notation::MathMl, text } if xml::is_one_element(text) => {
 				self.w.push(text, node.id, Part::Atom, "unrecognized");

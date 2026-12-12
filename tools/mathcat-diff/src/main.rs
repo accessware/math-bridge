@@ -215,6 +215,17 @@ fn label(row: &Row) -> String {
 }
 
 fn main() {
+	// `mathml <math>...</math> ...`: what MathCAT writes for each, to look at
+	// something this crate does not support yet.
+	let mut args = std::env::args().skip(1);
+	if args.next().as_deref() == Some("mathml") {
+		if let Err(problem) = mathcat_setup(Notation::Nemeth) {
+			eprintln!("mathcat-diff: {problem}");
+			std::process::exit(1);
+		}
+		args.for_each(|mathml| println!("{}", mathcat_braille(&mathml).unwrap_or_else(|problem| problem)));
+		return;
+	}
 	let brief = std::env::args().any(|arg| arg == "brief");
 	for code in [Notation::Nemeth, Notation::Ueb] {
 		match rows(code) {
@@ -351,6 +362,90 @@ mod tests {
 		("20-5", UNIT_SPACE),
 		("20-6", UNIT_SPACE),
 		("21-37", SUCH_THAT),
+		(
+			"8-3",
+			"A full stop after a modified expression. The book writes the punctuation indicator and dots 2-5-6, and so does math-bridge. MathCAT writes a decimal point.",
+		),
+		(
+			"8-15",
+			"A full stop after a modified expression. The book writes the punctuation indicator and dots 2-5-6, and so does math-bridge. MathCAT writes a decimal point.",
+		),
+		(
+			"15-15",
+			"A numeral as the subscript of a letter with a bar. The book writes the subscript indicator, and so does math-bridge. MathCAT leaves it out, as it would be without the bar.",
+		),
+		(
+			"15-30",
+			"A numeral as the subscript of a letter with a bar. The book writes the subscript indicator, and so does math-bridge. MathCAT leaves it out, as it would be without the bar.",
+		),
+		(
+			"15-34",
+			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does math-bridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
+		),
+		(
+			"15-35",
+			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does math-bridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
+		),
+		(
+			"15-38",
+			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does math-bridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
+		),
+		(
+			"15-39",
+			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does math-bridge. MathCAT writes each as the MathML nests them.",
+		),
+		(
+			"15-40",
+			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does math-bridge. MathCAT writes each as the MathML nests them.",
+		),
+		(
+			"15-41",
+			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does math-bridge. MathCAT writes each as the MathML nests them.",
+		),
+		(
+			"15-42",
+			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does math-bridge. MathCAT writes each as the MathML nests them.",
+		),
+		(
+			"15-53",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+		),
+		(
+			"15-54",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+		),
+		(
+			"15-67",
+			"A decimal whose first digit has a bar. The book writes the numeric indicator, and so does math-bridge. MathCAT, given the decimal point as an <mn> of its own, writes none.",
+		),
+		(
+			"15-72",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+		),
+		(
+			"15-80",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+		),
+		(
+			"15-81",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+		),
+		(
+			"18-4",
+			"The upper and the lower limit. The book writes the bar before `lim` as part of the name (Rule 18.3), and so does math-bridge. MathCAT writes it as a modifier.",
+		),
+		(
+			"18-5",
+			"The upper and the lower limit. The book writes the bar before `lim` as part of the name (Rule 18.3), and so does math-bridge. MathCAT writes it as a modifier.",
+		),
+		(
+			"23-18",
+			"A bar over or under an integral sign. The book writes it before the sign, with no multipurpose indicator, and so does math-bridge. MathCAT writes an ordinary modifier.",
+		),
+		(
+			"23-19",
+			"A bar over or under an integral sign. The book writes it before the sign, with no multipurpose indicator, and so does math-bridge. MathCAT writes an ordinary modifier.",
+		),
 		("8-21", FULL_STOP),
 		("8-35", WORD_COMMA),
 		("10-23", ONE_LETTER),

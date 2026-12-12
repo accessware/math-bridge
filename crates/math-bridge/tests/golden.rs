@@ -164,6 +164,44 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 	),
 ];
 
+/// Rows like those of [`COMPLETE`], of what this crate does not write in
+/// UEB: things directly over and under others, large operators, integrals,
+/// and infinity.
+const NOT_IN_UEB: &[(&str, &str, &str)] = &[
+	(
+		r"\overline{x+y}",
+		r#""x+y<:]"#,
+		"<math><mover><mrow><mi>x</mi><mo>+</mo><mi>y</mi></mrow><mo>¯</mo></mover></math>",
+	),
+	(
+		r"\vec{v}=\hat{x}",
+		r#""v<$o] .k "x<_<]"#,
+		"<math><mover><mi>v</mi><mo>→</mo></mover><mo>=</mo><mover><mi>x</mi><mo>^</mo></mover></math>",
+	),
+	(r"0.1\bar{6}", "#0.16:", "<math><mn>0.1</mn><mover><mn>6</mn><mo>¯</mo></mover></math>"),
+	(
+		r"f'(x)=\lim_{h\to0} \frac{f(x+h)-f(x)}{h}",
+		r#"f'(x) .k "lim%h $o #0] ?f(x+h)-f(x)/h#"#,
+		"<math><msup><mi>f</mi><mo>′</mo></msup><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow><mo>=</mo>\
+		 <munder><mi>lim</mi><mrow><mi>h</mi><mo>→</mo><mn>0</mn></mrow></munder><mfrac><mrow><mi>f</mi><mrow>\
+		 <mo>(</mo><mi>x</mi><mo>+</mo><mi>h</mi><mo>)</mo></mrow><mo>−</mo><mi>f</mi><mrow><mo>(</mo><mi>x</mi>\
+		 <mo>)</mo></mrow></mrow><mi>h</mi></mfrac></math>",
+	),
+	(
+		r"\sum_{k=1}^nk=\frac{n(n+1)}{2}",
+		r#"".,s%k .k #1<n]k .k ?n(n+1)/2#"#,
+		"<math><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>k</mi>\
+		 <mo>=</mo><mfrac><mrow><mi>n</mi><mrow><mo>(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow></mrow>\
+		 <mn>2</mn></mfrac></math>",
+	),
+	(
+		r"\int_0^\infty e^{-x}dx=1",
+		r#"!;0^,="e^-x"dx .k #1"#,
+		"<math><msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup><msup><mi>e</mi><mrow><mo>−</mo><mi>x</mi></mrow></msup>\
+		 <mi>d</mi><mi>x</mi><mo>=</mo><mn>1</mn></math>",
+	),
+];
+
 /// The UEB for each row of [`COMPLETE`], in the same order.
 const COMPLETE_UEB: &[&str] = &[
 	r#"#a"6#b "7 #c"#,
@@ -218,7 +256,7 @@ const COMPLETE_UEB: &[&str] = &[
 #[test]
 fn complete_expressions_translate_in_all_six_directions() {
 	let options = options();
-	for &(latex, nemeth, mathml) in COMPLETE {
+	for &(latex, nemeth, mathml) in COMPLETE.iter().chain(NOT_IN_UEB) {
 		let texts = [(Latex, latex), (Nemeth, nemeth), (MathMl, mathml)];
 		for (from, input) in texts {
 			for (to, expected) in texts {
@@ -234,6 +272,15 @@ fn complete_expressions_translate_in_all_six_directions() {
 				);
 			}
 		}
+	}
+}
+
+#[test]
+fn what_is_not_written_in_ueb_is_reported() {
+	for &(latex, _, _) in NOT_IN_UEB {
+		let t = translate(latex, Latex, Ueb, &options());
+		assert!(t.parsed.diagnostics.is_empty(), "{latex}");
+		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == Unsupported), "{latex}");
 	}
 }
 

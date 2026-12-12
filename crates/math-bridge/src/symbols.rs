@@ -150,22 +150,102 @@ pub const PERIOD: &str = ".";
 /// `?` QUESTION MARK, as a mark of punctuation.
 pub const QUESTION: &str = "?";
 
+/// `¯` MACRON, U+00AF: in the tree, a bar directly over or under something,
+/// of whatever length. Two in a row are a double bar.
+pub const MACRON: &str = "\u{00AF}";
+/// `^` CIRCUMFLEX ACCENT: a hat over something.
+pub const HAT: &str = "^";
+/// `ˇ` CARON, U+02C7: a hat upside down.
+pub const CARON: &str = "\u{02C7}";
+/// `˙` DOT ABOVE, U+02D9: one dot over something, or under it.
+pub const ONE_DOT: &str = "\u{02D9}";
+/// `¨` DIAERESIS, U+00A8: two dots.
+pub const TWO_DOTS: &str = "\u{00A8}";
+/// `⃛` COMBINING THREE DOTS ABOVE, U+20DB: three dots.
+pub const THREE_DOTS: &str = "\u{20DB}";
+/// `∘` RING OPERATOR, U+2218: a hollow dot.
+pub const RING: &str = "\u{2218}";
+/// `⌒` FROWN, U+2312: an arc, high in the middle.
+pub const ARC: &str = "\u{2312}";
+/// `⌣` SMILE, U+2323: an arc, low in the middle.
+pub const ARC_UP: &str = "\u{2323}";
+/// `⏞` TOP CURLY BRACKET, U+23DE: a brace lying over something.
+pub const BRACE_OVER: &str = "\u{23DE}";
+/// `⏟` BOTTOM CURLY BRACKET, U+23DF.
+pub const BRACE_UNDER: &str = "\u{23DF}";
+/// `⎴` TOP SQUARE BRACKET, U+23B4.
+pub const BRACKET_OVER: &str = "\u{23B4}";
+/// `⎵` BOTTOM SQUARE BRACKET, U+23B5.
+pub const BRACKET_UNDER: &str = "\u{23B5}";
+/// `∞` INFINITY, U+221E. Like [`EMPTY_SET`], it is an identifier in the
+/// tree.
+pub const INFINITY: &str = "\u{221E}";
+/// `∑` N-ARY SUMMATION, U+2211.
+pub const SUM: &str = "\u{2211}";
+/// `∏` N-ARY PRODUCT, U+220F.
+pub const PRODUCT: &str = "\u{220F}";
+/// `⋂` N-ARY INTERSECTION, U+22C2.
+pub const BIG_INTERSECTION: &str = "\u{22C2}";
+/// `⋃` N-ARY UNION, U+22C3.
+pub const BIG_UNION: &str = "\u{22C3}";
+/// `⋀` N-ARY LOGICAL AND, U+22C0.
+pub const BIG_AND: &str = "\u{22C0}";
+/// `⋁` N-ARY LOGICAL OR, U+22C1.
+pub const BIG_OR: &str = "\u{22C1}";
+/// `∫` INTEGRAL, U+222B.
+pub const INTEGRAL: &str = "\u{222B}";
+/// `∬` DOUBLE INTEGRAL, U+222C.
+pub const DOUBLE_INTEGRAL: &str = "\u{222C}";
+/// `∭` TRIPLE INTEGRAL, U+222D.
+pub const TRIPLE_INTEGRAL: &str = "\u{222D}";
+
+/// The large operators whose limits are printed under and over them in a
+/// displayed formula, each with the letter or sign of ordinary size that
+/// has the same shape. The Nemeth Code ignores the size (Rule 20.4).
+pub(crate) const LARGE: &[(&str, &str)] = &[
+	(SUM, "\u{03A3}"),
+	(PRODUCT, "\u{03A0}"),
+	(BIG_INTERSECTION, INTERSECTION),
+	(BIG_UNION, UNION),
+	(BIG_AND, AND),
+	(BIG_OR, OR),
+];
+
+/// True for `∫`, `∬`, and `∭`.
+pub fn is_integral(op: &str) -> bool {
+	matches!(op, INTEGRAL | DOUBLE_INTEGRAL | TRIPLE_INTEGRAL)
+}
+
+/// True for an integral sign, or for a sum, a product, or another large
+/// operator that applies to everything after it.
+pub fn is_large_operator(op: &str) -> bool {
+	is_integral(op) || LARGE.iter().any(|(large, _)| *large == op)
+}
+
 /// The function names the tree knows: an [`Identifier`] whose text is one
 /// of these is a function name, written upright in print, and not a
 /// letter.
 ///
 /// They are the abbreviated function names in the list at the head of Rule
-/// 18 of the Nemeth Code that LaTeX has a command for and typesets with
-/// ordinary subscripts and superscripts, together with `arcsin`, `arccos`,
-/// and `arctan`, which the code writes as `arc` joined to the name that
-/// follows (Rule 18.4.2). Names that take limits underneath (`lim`, `max`,
-/// and the like) are left out until modified expressions are supported.
+/// 18 of the Nemeth Code that LaTeX has a command for, together with
+/// `arcsin`, `arccos`, and `arctan`, which the code writes as `arc` joined
+/// to the name that follows (Rule 18.4.2).
 ///
 /// [`Identifier`]: crate::NodeKind::Identifier
 pub const FUNCTION_NAMES: &[&str] = &[
-	"arccos", "arcsin", "arctan", "arg", "cos", "cosh", "cot", "coth", "csc", "exp", "ln", "log", "sec", "sin", "sinh",
-	"tan", "tanh",
+	"arccos", "arcsin", "arctan", "arg", "cos", "cosh", "cot", "coth", "csc", "det", "exp", "inf", "lim", "ln", "log",
+	"max", "min", "sec", "sin", "sinh", "sup", "tan", "tanh",
 ];
+
+/// The function name that has a bar over or under it for an upper or a
+/// lower limit (Nemeth Rule 18.3).
+pub(crate) const LIMIT: &str = "lim";
+
+/// The names in [`FUNCTION_NAMES`] whose limits are printed under them in a
+/// displayed formula.
+pub fn takes_limits(name: &str) -> bool {
+	matches!(name, "det" | "inf" | LIMIT | "max" | "min" | "sup")
+}
 
 /// True if `text` is one of [`FUNCTION_NAMES`].
 pub fn is_function_name(text: &str) -> bool {
@@ -183,8 +263,8 @@ pub enum OperatorClass {
 	/// `= < > ≤ ≥ ≠ ∼`, the signs of membership and inclusion, arrows, and
 	/// the bar that means "such that": stands between two expressions.
 	Comparison,
-	/// `∀ ∃ ¬`: stands before what it applies to. So does `∼` where it
-	/// means "not", which its class does not show.
+	/// `∀ ∃ ¬ ∑ ∏ ∫ ⋂ ⋃`: stands before what it applies to. So does `∼`
+	/// where it means "not", which its class does not show.
 	Prefix,
 	/// An opening delimiter that is not paired into a group.
 	Open,
@@ -213,6 +293,7 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		TIMES | DOT | DIVIDE | SLASH | UNION | INTERSECTION | SET_MINUS | BAR => OperatorClass::Operation,
 		AND | OR => OperatorClass::Operation,
 		FOR_ALL | EXISTS | NOT => OperatorClass::Prefix,
+		_ if is_large_operator(op) => OperatorClass::Prefix,
 		TILDE => OperatorClass::Comparison,
 		EQUALS | LESS | GREATER | LESS_EQUAL | GREATER_EQUAL | NOT_EQUAL | SUCH_THAT => OperatorClass::Comparison,
 		ELEMENT | NOT_ELEMENT | CONTAINS | NOT_CONTAINS => OperatorClass::Comparison,
@@ -382,6 +463,13 @@ pub fn is_grouped_number(text: &str) -> bool {
 	commas_group_the_whole_part && is_plain_number(&text.replace(',', ""))
 }
 
+/// True if `text` is what is left of the beginning of a numeral when the
+/// digits after it have a bar or a dot over or under them: a numeral, a
+/// decimal point alone, or digits that end in a comma that groups them.
+pub(crate) fn is_numeral_start(text: &str) -> bool {
+	is_grouped_number(&format!("{text}0")) && !text.is_empty()
+}
+
 /// The one character of `text`, if it is exactly one character long.
 pub fn single_char(text: &str) -> Option<char> {
 	let mut chars = text.chars();
@@ -449,7 +537,7 @@ mod tests {
 		assert!(is_function_name("sin"));
 		assert!(is_function_name("arctan"));
 		assert!(!is_function_name("Sin"));
-		assert!(!is_function_name("lim"), "limits underneath are not supported yet");
+		assert!(is_function_name("lim"));
 		assert!(!is_function_name("s"));
 		assert!(!is_function_name(""));
 		for (i, a) in FUNCTION_NAMES.iter().enumerate() {

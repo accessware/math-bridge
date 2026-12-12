@@ -105,6 +105,9 @@ fn outline(node: &Node, out: &mut Vec<(String, NodeId)>) {
 		NodeKind::Fraction { denominator, closed, .. } => format!("fraction {} {closed}", denominator.is_some()),
 		NodeKind::Radical { index, closed, .. } => format!("radical {} {closed}", index.is_some()),
 		NodeKind::Scripts { sub, sup, open, .. } => format!("scripts {} {} {open:?}", sub.is_some(), sup.is_some()),
+		NodeKind::Modified { under, over, open, .. } => {
+			format!("modified {} {} {open:?}", under.is_some(), over.is_some())
+		}
 		NodeKind::Unknown { text, .. } => format!("unknown {text}"),
 	};
 	out.push((head, node.id));

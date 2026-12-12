@@ -32,24 +32,28 @@ Not supported in any notation:
   out. So are possessives of letters (`x's`) and the degree sign.
 - Upright letters as units, as in `\mathrm{cm}`. Only `\text`, `\textrm`, `\mbox`,
   and `<mtext>` are read as words.
-- Function names other than the seventeen in `docs/coverage.md`. Names
-  that take limits underneath (`lim`, `max`, `min`) are among them. In
+- Function names other than the twenty-three in `docs/coverage.md`, with
+  `\limsup` and `\liminf` among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- Double vertical bars (`\|`), `∴` and `∵`, `⊢` and `⊨`, `⊊` and `⊋`, `∞`, and every other sign of
+- Double vertical bars (`\|`), `∴` and `∵`, `⊢` and `⊨`, `⊊` and `⊋`, and every other sign of
   operation or comparison that is not in `docs/coverage.md`.
 - Every negated quantifier or arrow (`∄`, `↛`, `⇏`), and arrows other than the
   ten in `docs/coverage.md`: diagonal, curved, bold, and vertical double ones,
-  ones with other heads, and ones with something written above or below.
+  and ones with other heads.
 - `¬` in Nemeth. The Nemeth Code has no symbol for it, so it is left out and
   reported. The sign the code gives for "not" is the tilde (Rule 20.9). The
   library does not put one sign in place of the other.
-- Large operators (sums, integrals, and products) and limits written above
-  and below.
-- Modifiers: bars, hats, arrows, and anything else over or under an
-  expression.
-- Left superscripts and subscripts, and scripts written directly above or
-  below.
+- Large operators, integrals, `∞`, and anything over or under an expression, in
+  UEB. They are reported and left out. The other notations have them.
+- Large operators other than the six, and integral signs other than the three, in
+  `docs/coverage.md`, such as `∮` and `⨁`.
+- A bar, an arrow, or a tilde directly over or under a sign of comparison, and a
+  bar over or under `∪ ∩ ∧ ∨`, in Nemeth. They make a new sign of comparison with
+  it (Rules 20.4, 20.5, and 21.9). The writer writes a modifier and says that it
+  is not right.
+- Binomial coefficients, and signs printed one on another (Rules 15.6 and 15.9).
+- Left superscripts and subscripts.
 - Matrices, tables, aligned equations, and every spatial arrangement.
 - Typefaces: bold, italic, script, blackboard bold, and so on.
 - Omission signs, the long dash, and shapes.
@@ -226,6 +230,22 @@ spell out. Each could turn out to be wrong.
   tilde after an operand for the second, and any other for the first. UEB is
   written the same way, though the GTM has no example of a tilde that means
   "not".
+- **Sums and sigmas.** Nemeth writes `∑`, `∏`, `⋂`, `⋃`, `⋀`, and `⋁` with the
+  cells of `Σ`, `Π`, `∩`, `∪`, `∧`, and `∨`. The library reads the large one where
+  a limit is directly over or under the sign, and the ordinary one otherwise. The
+  writer reports a large one with no limits, or with limits at its side, as
+  `ambiguous`.
+- **Limits in LaTeX.** What follows `\sum` or `\lim` is printed over and under it
+  in a displayed formula, and at its side in running text. LaTeX math alone does
+  not say which it is. The library takes it to be displayed. `\nolimits` says
+  otherwise, and is written where the limits are at the side.
+- **Order of what is over and what is under.** `\overline{\underline{x}}` and
+  `\underline{\overline{x}}` print the same, and are the same tree.
+- **The multipurpose indicator.** Dot 5 announces a modified expression, returns
+  to the baseline, and keeps signs apart, and only the cells after it show which
+  it does. The reader looks ahead, by at most 1024 cells. While an expression is
+  being typed, a dot 5 that nothing else explains is reported as `incomplete`, and
+  one that could be something else is not.
 - **"Not" before kappa.** In Nemeth these are the same cells as a tilde with an
   equals sign under it, which is not supported. The writer says so where the two
   will be read that way.

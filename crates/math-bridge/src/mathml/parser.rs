@@ -23,8 +23,12 @@ use crate::{
 	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle, settle_colons},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
+	modified::{Modifiers, modify},
 	sink::Sink,
-	symbols::{EMPTY_SET, OperatorClass, canonical_operator, is_close_delimiter, is_open_delimiter, operator_class},
+	symbols::{
+		EMPTY_SET, INFINITY, OperatorClass, canonical_operator, is_close_delimiter, is_function_name,
+		is_open_delimiter, operator_class,
+	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
 	words::tidy,
@@ -83,9 +87,6 @@ const UNSUPPORTED: &[&str] = &[
 	"merror",
 	"mpadded",
 	"mphantom",
-	"munder",
-	"mover",
-	"munderover",
 	"mmultiscripts",
 	"mprescripts",
 	"none",
@@ -255,7 +256,7 @@ impl<'a> Parser<'a> {
 				Argument { items, span: Span::new(start.start, self.offset()) }
 			}
 			"mn" | "mi" | "mo" | "mtext" => self.token_element(local, name, attributes, self_closing, start, owner),
-			"mfrac" | "msqrt" | "mroot" | "msub" | "msup" | "msubsup" => {
+			"mfrac" | "msqrt" | "mroot" | "msub" | "msup" | "msubsup" | "munder" | "mover" | "munderover" => {
 				if depth >= self.sink.max_depth() {
 					return self.skip_element(
 						DiagnosticCode::NestingTooDeep,
@@ -273,13 +274,14 @@ impl<'a> Parser<'a> {
 					}
 				}
 				self.pos += 1;
+				let from = self.sink.mark();
 				let id = self.sink.fresh();
 				self.sink.seg(start, id, Part::Open, "start tag");
 				let (arguments, end) = self.children_of(name, self_closing, start, id, depth);
 				let has_flag = matches!(local, "mfrac" | "msqrt" | "mroot");
 				let closed = self.end(end, id, Part::Close, start, name, !has_flag);
 				let span = Span::new(start.start, self.offset());
-				let node = self.layout(local, id, arguments, closed, start, span, depth);
+				let node = self.layout(local, from, id, arguments, closed, start, span, depth);
 				Argument { items: vec![node], span }
 			}
 			_ if UNSUPPORTED.contains(&local) => self
@@ -295,6 +297,7 @@ impl<'a> Parser<'a> {
 	fn layout(
 		&mut self,
 		local: &str,
+		from: usize,
 		id: NodeId,
 		mut arguments: Vec<Argument>,
 		closed: bool,
@@ -318,7 +321,7 @@ impl<'a> Parser<'a> {
 			);
 		}
 
-		let wanted = if local == "msubsup" { 3 } else { 2 };
+		let wanted = if matches!(local, "msubsup" | "munderover") { 3 } else { 2 };
 		if arguments.len() > wanted {
 			self.sink.diag(
 				DiagnosticCode::WrongArity,
@@ -384,6 +387,15 @@ impl<'a> Parser<'a> {
 					None => sink.empty_row(end),
 				};
 				let (sub, sup) = match local {
+					"munder" | "mover" | "munderover" => {
+						let second = Some(script(second, &mut self.sink));
+						let (under, over) = match local {
+							"munder" => (second, None),
+							"mover" => (None, second),
+							_ => (second, Some(script(third, &mut self.sink))),
+						};
+						return modify(&mut self.sink, from, id, base, Modifiers { under, over, open: None }, span);
+					}
 					"msub" => (Some(script(second, &mut self.sink)), None),
 					"msup" => (None, Some(script(second, &mut self.sink))),
 					_ => (Some(script(second, &mut self.sink)), Some(script(third, &mut self.sink))),
@@ -542,8 +554,12 @@ impl<'a> Parser<'a> {
 				}
 			}
 			"mtext" => NodeKind::Text(tidy(content)),
-			// The empty set is an identifier, whatever element it is in.
-			_ if content == EMPTY_SET => NodeKind::Identifier(content.to_string()),
+			// The empty set and infinity are identifiers, whatever element
+			// they are in, and so is a name such as `lim`, which MathJax
+			// writes as an operator.
+			_ if content == EMPTY_SET || content == INFINITY || is_function_name(content) => {
+				NodeKind::Identifier(content.to_string())
+			}
 			_ => NodeKind::Operator(canonical_operator(content).to_string()),
 		};
 		let node = self.sink.node_with(id, kind, whole);

@@ -15,7 +15,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Construct | Notes |
 |---|---|
 | Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`), and with commas grouping the digits before the point (`1,000`). |
-| Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; and the function names `arccos arcsin arctan arg cos cosh cot coth csc exp ln log sec sin sinh tan tanh`. |
+| Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; `∞`; and the function names `arccos arcsin arctan arg cos cosh cot coth csc det exp inf lim ln log max min sec sin sinh sup tan tanh`. |
 | Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, and the single vertical bar `\|` that means "divides" or "given". |
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
 | Signs before an operand | `∀`, `∃`, `¬`, `∼` with no operand before it (it means "not"), and the `!` of `∃!`. |
@@ -26,6 +26,8 @@ own, and `docs/roadmap.md` for what might come next.
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
 | Scripts | A superscript, a subscript, or both, on the right of a base. The base may be a single vertical bar, which then means "evaluated at". |
+| Modified expressions | Anything printed directly over an expression, under it, or both, to any number of layers: one or more bars, `^ ˇ ∼ ˙ ¨ ⃛ ∘ ⌒ ⌣`, the arrows `→ ← ↔`, `?`, a brace or a bracket on its side, or an expression, such as a limit. Not in UEB. |
+| Large operators | `∑ ∏ ⋂ ⋃ ⋀ ⋁` and `∫ ∬ ∭`, with limits over and under them or at the side. Not in UEB. |
 | Primes | `′`, `″`, and `‴`. As in TeX, primes are the first items of a superscript: `x′²` is `x` with the superscript `′2`. |
 | Nesting | Any of the above inside any other, to a depth of 64. |
 | Unfinished forms | Each of the above with a part missing or not yet closed. |
@@ -69,6 +71,12 @@ own, and `docs/roadmap.md` for what might come next.
 | `\frac{}{}`, `\dfrac`, `\tfrac` | A fraction. The size variants are read as `\frac`. |
 | `\sqrt{}`, `\sqrt[]{}` | A radical. |
 | `^`, `_` | Scripts. |
+| `\bar \overline \underline`, `\hat \widehat`, `\check`, `\tilde \widetilde`, `\dot \ddot \dddot`, `\mathring`, `\vec \overrightarrow \overleftarrow \overleftrightarrow`, and the same with `under`, `\overbrace \underbrace \overbracket \underbracket` | A mark over or under the argument. `\bar` and `\overline` are the same. A `^` after `\overbrace`, or a `_` after `\underbrace`, puts a label beyond it. |
+| `\overset{}{}`, `\stackrel{}{}`, `\underset{}{}` | The first argument over or under the second. |
+| `\underaccent{\hat}{}`, and with any other accent | The accent under the second argument. |
+| `\sum \prod \bigcap \bigcup \bigwedge \bigvee`, `\lim \max \min \sup \inf \det`, `\varlimsup \varliminf` | `^` and `_` after these are limits over and under them, as in a displayed formula; `\nolimits` puts them at the side. |
+| `\int \iint \iiint` | Integral signs. `^` and `_` after these are scripts, unless `\limits` comes between. |
+| `\infty`, `\circ`, `\frown`, `\smile` | `∞`, `∘`, and the arcs `⌢` and `⌣`. |
 | `\text{}`, `\textrm{}`, `\mbox{}` | Words. Spaces at either end are passed over. With a command or mathematics inside, the whole is `unsupported`. |
 | Spaces, `\,` `\:` `\;` `\!` `\ ` `\quad` `\qquad` | Passed over. |
 | `$ ... $`, `$$ ... $$` around the whole input | Passed over. |
@@ -115,6 +123,7 @@ source left open are closed (`Unclosed::Close`); parentheses never are.
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
+| `<munder>`, `<mover>`, `<munderover>` | Something over or under an expression. The spacing and combining forms of a mark are read as one, and so are two dots and `¨`. |
 
 Namespace prefixes are ignored. Character references (`&#x3B1;`,
 `&#945;`) and the entity names in the table in `mathml.rs` (the
@@ -124,7 +133,7 @@ ignored.
 
 Reported as unsupported: `<mspace>`, `<ms>`, `<mglyph>`,
 `<mfenced>`, `<menclose>`, `<mstyle>`, `<merror>`, `<mpadded>`,
-`<mphantom>`, `<munder>`, `<mover>`, `<munderover>`, `<mmultiscripts>`,
+`<mphantom>`, `<mmultiscripts>`,
 `<mprescripts>`, `<none>`, `<mtable>`, `<mtr>`, `<mlabeledtr>`, `<mtd>`,
 `<maction>`, `<semantics>`, `<annotation>`, and `<annotation-xml>`. Any
 other element name is reported as unknown. Content MathML is not read.
@@ -198,16 +207,25 @@ wrong, the script is wrong; the example number is the reference.
 | 14.8.6 | The spaces before and after an ellipsis keep the level in effect; a level indicator after the first gives the ellipsis a level of its own. | 14-86, 14-114, 14-115 |
 | 14.11.1 | A subscript and a superscript on the same base: the subscript first. | 14-121, 14-123 |
 | 14.11.2 | Scripts that are not simultaneous, separated by the baseline indicator. | 14-124, 14-125, 14-128 |
+| 15.2.1 | An expression with something directly over or under it, in five steps: the multipurpose indicator, the expression, the directly-over or directly-under indicator, what is there, and the termination indicator. | 15-1 to 15-7, 14-106, 8-3 |
+| 15.2.2, 15.2.3 | The contracted form for a bar over or under one letter or digit, with scripts and primes after it, and inside a numeral. | 15-9 to 15-16, 15-18, 15-20 to 15-22, 15-24 to 15-31, 15-33, 3-99, 6-48, 8-15, 23-41 |
+| 15.3, 15.4 | Modifiers of the second and the third order; what is under before what is over. | 15-34 to 15-38 |
+| 15.5 | Two and three bars as one modifier. | 15-39 to 15-42 |
+| 15.7 | The level of a modified expression in a script, stated again before the multipurpose indicator, and left as it was by the termination indicator. | 15-45, 15-46, 15-47 |
+| 15.11 and after | Arcs, arrows, carets, dots, and a question mark as modifiers; an arrow that is itself modified, uncontracted. | 15-53 to 15-59, 15-66, 15-70, 15-72, 15-80, 15-81, 17-61, 21-10; 15-71 and 15-82 to 15-84 (signs on their own, tested separately) |
+| 15.13.1 | Bars and dots over the digits of a decimal that recur. | 15-67 to 15-69, 15-75 to 15-78 |
 | 16.1 | The radical sign and the termination indicator. | 16-1 to 16-7 |
 | 16.2 | The index of a radical. | 16-10, 16-11, 16-12, 16-13 |
 | 16.3 | Radicals inside radicals: the order-of-radical indicator. | 16-14, 16-15, 16-16, 16-17, 19-39 |
 | 18 | Abbreviated function names, written as their letters, with a space after the name or after its script (18.4.1), and none before a comma, a comparison sign's own space, or a closing fraction indicator. No English-letter indicator after one (18.1). | 18-2, 18-8, 18-9, 18-10, 18-12, 18-14, 18-15, 18-17, 18-18, 18-19, 6-15, and 18-20 and 18-21 (see below) |
 | 19 | Parentheses, brackets, and braces. | 19-9, 19-10, 19-36, 19-37 |
+| 19.2 | A brace or a bracket on its side, over or under an expression. | 19-18, 19-19, 19-20 |
 | 19.5.2 | Vertical bars in pairs. | 19-26 |
 | 19.5, 24.1.i | A single vertical bar with scripts ("evaluated at"), with a dot 5 between it and an absolute value before it. | 19-28, 19-29, 24-22 |
 | 20 | The signs of operation `+ − ± ∓ × ⋅ ÷ / ∪ ∩ ∖`, unspaced. | 20-1, 20-8, 20-10, 20-31, 20-33, 20-39, 20-40, 20-41, 20-42 |
 | 20 | `∧` and `∨`, unspaced. | 20-34, 20-35 |
 | 20.9, 24.1.k | A tilde that means "not", unspaced, with a dot 5 between two of them. | 20-50, 20-51, 20-52, 24-25 |
+| 20.4, 21 | Large operators, written as the letters and signs of ordinary size that they look like, with limits. | 15-37, 21-27, 21-31, 21-32, 26-20; 20-32 (in `tests/regressions.rs`) |
 | 20.6 | A dot 5 between a plus and a minus sign printed side by side. | 20-36, 20-37, 20-38 |
 | 21 | The signs of comparison `= ≠ < > ≤ ≥`, with a space on each side (21.13). | 21-26, 21-29, the comparison signs in 3-14, 3-24, 14-91, 14-92, and 16-16, and 21-1 (a sign on its own, tested separately) |
 | 21 | The signs of comparison `∈ ∋ ⊂ ⊃ ⊆ ⊇` and their negations, with a space on each side. | 21-3 (a sign on its own, tested separately), 21-13, 21-30, 21-33 |
@@ -216,6 +234,8 @@ wrong, the script is wrong; the example number is the reference.
 | 21.6 | A tilde as a sign of comparison, spaced. | 21-16 |
 | 21, 22 | Arrows, as signs of comparison: `→` in its contracted form, `← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔`, and `↦`, which the book has no example of. The uncontracted `→` is read too. | 21-7, 21-8, 21-9, and on their own (tested separately) 22-4, 22-6 to 22-10, 22-19, 22-20, 22-21 |
 | 23.7 | The empty set. | 23-8 |
+| 23.11 | Infinity, unspaced. | 8-9, 17-56, 19-12, 23-14, 23-15 |
+| 23.12 | One, two, and three integral signs, with scripts, with limits over and under them, and with a bar. | 14-57, 19-40, 21-41, 23-15 to 23-22 |
 | 23.17 | The quantifiers, unspaced from what they apply to, and the bar that means "exactly one" for the `!` of `∃!`. | 21-20, 23-44, 23-45, 23-46, 23-47 |
 | 23.20 | A vertical bar as a sign of operation, unspaced. | 23-56 (tested separately) |
 | 23.9 | The factorial sign, unspaced. | 23-11, 23-12 |
@@ -234,9 +254,12 @@ Notes:
   the text of the rule; the book's examples of it are letters in running
   text, which the library does not read.
 - **Function names.** The names are those on the book's list at the head
-  of Rule 18 that LaTeX has a command for and sets with ordinary scripts.
-  `lim`, `max`, `min`, `sup`, `inf`, and `det`, whose limits LaTeX sets
-  underneath, wait for modified expressions (Rule 15).
+  of Rule 18 that LaTeX has a command for. The upper and the lower limit (18.3)
+  are read and written, as `\varlimsup` and `\varliminf`; `\limsup` and
+  `\liminf` are not supported.
+- **Arrows and Rule 15.** Arrows with a dot for an end (Examples 15-60 to 15-65)
+  and carets that point left or right (15-73 and 15-74) are not supported, and
+  are reported.
 - **`≥`, `⊃`, `⊆`, `⊇`, and the negations of the set signs.** The cells are
   from the symbol list of Rule 21 and, for the negations, Rule 21.1. No example
   in the tests has them, so they are checked only in round trips and in
@@ -255,7 +278,9 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | A diagonal fraction line inside fraction indicators | 13.2.2 | Read as a horizontal line; `unsupported`, saying that the difference is not kept. | 13-6, 13-7, 13-9, 13-19, 13-21, 13-26 |
 | Left superscripts and subscripts | 14.5 | `unsupported` | 14-23 to 14-26, 14-122, 14-126, 14-127 |
 | A script that may be a left script of what follows, or a later script of what came before | 14.5, 14.11.2, 24.1.d | `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
-| Modified expressions, a letter used as a digit, and other braille that resembles supported braille | 15, 3.6, and others | `unsupported`, and never `malformed` | 8-37, 14-99, 15-79, 19-17, 24-4 |
+| Binomial coefficients | 15.6 | `unsupported` | 15-43, 15-44, 19-38 |
+| Arrows and lines with a dot at an end, over an expression | 15.11 | `unsupported` | 15-60, 15-61, 15-63, 15-64, 15-65 |
+| A letter used as a digit, and other braille that resembles supported braille | 3.6, and others | `unsupported`, and never `malformed` | 8-37, 24-4 |
 | Other arrows: oblique, curved, bold, short, long, with other heads, or one above another | 22 | `unsupported` | 21-22, 22-1, 22-2, 22-3, 22-11, 22-14, 22-17, 22-18, 22-22, 22-24 to 22-28, 22-31, 22-45, 22-50 |
 | Words with nothing but their spelling, or a hyphen, to show what they are | 4.6.8, 10.6 | Read as words; `ambiguous` | 6-39, 8-21, 8-32, 8-33, 8-35, 8-36, 10-11, 10-23, 10-38, 10-56, 13-5, 19-5, 19-6, 20-15, 20-47 |
 | A closing quotation mark, which is the same braille as the empty set | 8.3, 23.7 | Read as the empty set; `ambiguous` directly after anything | 6-28, 8-5, 8-17 |
@@ -267,8 +292,10 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 The reader accepts braille that breaks a rule when what was meant is
 still clear, and reports it as `malformed`: digits with no numeric
 indicator, a closing indicator at the wrong level, a fraction line that
-does not match its opening indicator, a termination indicator with no
-radical open, a numeric indicator at the start of an item of an enclosed
+does not match its opening indicator, a termination indicator with nothing
+open for it to end, a directly-over or directly-under indicator with no
+multipurpose indicator before the expression, or with the wrong number of cells
+for how far out it is, a numeric indicator at the start of an item of an enclosed
 list or a missing one where the group is not a list, the contracted comma
 on the baseline or a full comma in a script, a comma with no space after
 it, and an English-letter indicator after a function name. These
@@ -289,7 +316,8 @@ The authorities are these, cited by the abbreviations in front:
   (Braille Authority of North America, May 2026), by example number.
 
 Only the mathematics is read and written, with the same subset as Nemeth
-except for words, which are reported as `unsupported` and left out.
+except for words, what is over or under an expression, large operators, integrals,
+and `∞`, which are reported as `unsupported` and left out.
 The braille around it is taken to be contracted, which decides where grade 1
 indicators go. An option (`UebOptions::grade1`, and `--grade1` on the command
 line) takes it to be in grade 1 mode throughout.
@@ -365,13 +393,13 @@ brailles.
 
 ### Nemeth
 
-Over the 350 code-book examples and 80 further expressions, the
-two programs write the same braille for 362 of 430. Nineteen of the
+Over the 447 code-book examples and 80 further expressions, the
+two programs write the same braille for 438 of 527. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-Sixty-four of the 68 differences are code-book examples, and in each the book
+Eighty-five of the 89 differences are code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -405,6 +433,20 @@ agrees with this library:
   period of an abbreviation with no punctuation indicator, and a space between
   an abbreviation and a sign after it (Rule 10.6.1). MathCAT does not, in some
   or all of them. Four of the 35 are there for a "such that" bar or a full stop.
+- Seven expressions with modifiers of a higher order or with more than one bar
+  (Examples 15-34, 15-35, and 15-38 to 15-42). The book writes them as Rules 15.3
+  and 15.5 say. MathCAT writes the MathML as it is nested, one modified
+  expression inside another.
+- Examples 18-4, 18-5, 23-18, and 23-19, a bar over or under `lim` or an
+  integral sign. The book makes it part of the sign. MathCAT writes a modifier.
+- Examples 15-15 and 15-30, a numeric subscript after a letter with a bar. The
+  book writes the subscript indicator. MathCAT does not.
+- Examples 15-53, 15-54, 15-72, 15-80, and 15-81, an arc, an inverted caret, and
+  three or two dots. MathCAT has no braille for the characters that this library
+  writes in MathML for them, and gives their codes.
+- Examples 8-3 and 8-15, a full stop after a modified expression, and 15-67, a
+  decimal that begins with a digit with a bar, which MathCAT writes with no
+  numeric indicator.
 
 Of the other four, two are further expressions with a "such that" bar and one is
 `∃!x`, which differ in the same ways. The last is `⟹`, which this library

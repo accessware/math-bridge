@@ -247,8 +247,11 @@ impl Parser<'_> {
 		// `max` as the whole of a subscript.
 		let labels = spelled == Spells::Known
 			&& count >= 3
-			&& self.stack.last().is_some_and(|top| top.is_script() && top.items.is_empty())
+			&& self.stack.last().is_some_and(|top| {
+				(top.is_script() || matches!(top.kind, FrameKind::Modifier(_))) && top.items.is_empty()
+			})
 			&& (word.end >= self.cells.len()
+				|| matches!(self.ascii(word.end), Some(']' | '<' | '%'))
 				|| self.is_blank(word.end)
 				|| self.cell(word.end) == Some(nem::DOT5)
 				|| self.level_step(word.end).is_some());

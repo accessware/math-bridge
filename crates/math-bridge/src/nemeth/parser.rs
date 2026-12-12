@@ -64,6 +64,7 @@
 //! the input ends stays open in the tree. Cells it cannot place are kept as
 //! unknown nodes.
 
+mod modifiers;
 mod words;
 
 use super::{
@@ -86,13 +87,17 @@ use crate::{
 
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	let encoding = options.nemeth.input.unwrap_or_else(|| BrailleEncoding::detect(input));
-	let cells = input
+	let cells: Vec<(Option<Cell>, Span)> = input
 		.char_indices()
 		.map(|(start, ch)| {
 			let cell = if ch.is_ascii_whitespace() { Some(Cell::BLANK) } else { encoding.decode(ch) };
 			(cell, Span::new(start, start + ch.len_utf8()))
 		})
 		.collect();
+	let mut ends = vec![None; cells.len() + 1];
+	for (i, (cell, _)) in cells.iter().enumerate().rev() {
+		ends[i] = cell.filter(|&cell| cell == nem::RADICAL || cell == nem::TERMINATION).or(ends[i + 1]);
+	}
 	let mut sink = Sink::new(input, Notation::Nemeth, &options.limits);
 	let root = Frame::new(FrameKind::Root, sink.fresh(), 0, 0);
 	let mut parser = Parser {
@@ -108,6 +113,9 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		letters_until: 0,
 		mark_after_word: None,
 		seen_abbreviation: false,
+		ends,
+		announced: Vec::new(),
+		before_marker: Context::Start,
 	};
 	let mut i = 0;
 	while i < parser.cells.len() {
@@ -135,8 +143,11 @@ enum Context {
 	ComparisonSpace,
 	/// The multipurpose indicator that joins two comparison signs.
 	Joined,
-	/// A left grouping sign.
+	/// A left grouping sign, or a directly-over or directly-under indicator.
 	Open,
+	/// The multipurpose indicator of an expression that something is over or
+	/// under (Rule 15.2.1).
+	Modifies,
 	/// The multipurpose indicator between a right vertical bar and a left
 	/// one (Rule 24.1.i).
 	BetweenBars,
@@ -196,6 +207,7 @@ impl Context {
 				| Context::ComparisonSpace
 				| Context::Joined
 				| Context::Open
+				| Context::Modifies
 				| Context::CommaSpace
 				| Context::PunctuationSpace
 		)
@@ -239,6 +251,8 @@ enum FrameKind {
 		sub: Option<Node>,
 		sup: Option<Node>,
 	},
+	/// Collecting what is over or under an expression.
+	Modifier(Box<modifiers::Reading>),
 }
 
 struct Frame {
@@ -272,6 +286,8 @@ struct Frame {
 	/// For such a group: the bar came after an operand, so it may not have
 	/// been a left bar at all.
 	after_operand: bool,
+	/// The dots 5 among `items`.
+	markers: Vec<modifiers::Marker>,
 }
 
 impl Frame {
@@ -289,6 +305,7 @@ impl Frame {
 			item_numerals: Vec::new(),
 			bar_segment: 0,
 			after_operand: false,
+			markers: Vec::new(),
 		}
 	}
 
@@ -359,6 +376,14 @@ struct Parser<'a> {
 	mark_after_word: Option<usize>,
 	/// An abbreviation has been read.
 	seen_abbreviation: bool,
+	/// For each cell, which of a radical sign and a termination indicator is
+	/// the first there or after it.
+	ends: Vec<Option<Cell>>,
+	/// The dots 5 that can only be multipurpose indicators of expressions
+	/// with something over or under them, while that has not come.
+	announced: Vec<Span>,
+	/// What came before the last dot 5.
+	before_marker: Context,
 }
 
 impl<'a> Parser<'a> {
@@ -377,6 +402,12 @@ impl<'a> Parser<'a> {
 
 	fn is_digit(&self, i: usize) -> bool {
 		self.cell(i).and_then(nem::cell_digit).is_some()
+	}
+
+	/// True if digits begin at `i`, or a multipurpose indicator and digits
+	/// that something is over or under (Rule 15.13.1).
+	fn digits_at(&self, i: usize) -> bool {
+		self.is_digit(i) || (self.cell(i) == Some(nem::DOT5) && self.is_digit(i + 1) && self.announces(i))
 	}
 
 	fn is_blank(&self, i: usize) -> bool {
@@ -441,6 +472,7 @@ impl<'a> Parser<'a> {
 			|| self.cell(i) == Some(nem::DOT5)
 			|| self.close_sign_at(i)
 			|| self.punctuation_at(i).is_some()
+			|| self.modifier_indicator_at(i)
 	}
 
 	/// The comparison sign spelled by the cells at `i`, if nothing but where
@@ -455,7 +487,9 @@ impl<'a> Parser<'a> {
 		let is_one = match sign.print {
 			// A tilde that means "not" has no space after it.
 			sym::TILDE => {
-				self.is_blank(end) || (self.cell(end) == Some(nem::DOT5) && self.comparison_sign(end + 1).is_some())
+				self.is_blank(end)
+					|| (self.cell(end) == Some(nem::DOT5) && self.comparison_sign(end + 1).is_some())
+					|| (self.context == Context::Modifies && self.modifier_indicator_at(end))
 			}
 			print if sym::is_arrow(print) => self.arrow_ends_at(end),
 			// These are also an indicator and a digit.
@@ -495,6 +529,18 @@ impl<'a> Parser<'a> {
 		};
 		let Some(sign) = self.comparison_sign(i).or_else(tilde) else { return self.such_that_at(i, context) };
 		let end = i + sign.braille.len();
+		let modified = matches!(self.cell(end), Some(nem::OVER | nem::UNDER));
+		if self.cell(i) == Some(nem::DOT5) && !self.sign_ends_at(end) | modified && self.announces(i) {
+			// This dot 5 is the multipurpose indicator, unless the one before
+			// it is, and this is the sign that is modified.
+			let sign_modified = context == Context::Modifies && modified && self.sign_is_modified(end);
+			if !sign_modified {
+				return None;
+			}
+		}
+		if context == Context::Modifies && modified && matches!(sign.print, sym::EQUALS | sym::GREATER) {
+			return self.sign_is_modified(end).then_some(sign);
+		}
 		if matches!(sign.print, sym::RATIO | sym::PROPORTION)
 			&& matches!(context, Context::Start | Context::Open | Context::CommaSpace | Context::PunctuationSpace)
 		{
@@ -510,9 +556,11 @@ impl<'a> Parser<'a> {
 				// With nothing before it, it is an equals sign only if it is
 				// spaced like one and an operand follows. An item after a comma
 				// is in the same position.
-				Context::Start | Context::Open | Context::CommaSpace | Context::PunctuationSpace => {
-					!self.stands_as_comparison(end)
-				}
+				Context::Start
+				| Context::Open
+				| Context::Modifies
+				| Context::CommaSpace
+				| Context::PunctuationSpace => !self.stands_as_comparison(end),
 				_ => false,
 			};
 			if kappa {
@@ -529,7 +577,8 @@ impl<'a> Parser<'a> {
 			// list (Rule 3.5.2), so there the same cells are also the numeral
 			// `.1`. As with kappa, they are a comparison sign only if they
 			// are spaced like one and an operand follows.
-			let bare_numeral = context == Context::Open || (context.begins_item() && self.begins_group_item());
+			let bare_numeral = matches!(context, Context::Open | Context::Modifies)
+				|| (context.begins_item() && self.begins_group_item());
 			if sign.print == sym::GREATER && bare_numeral && !self.stands_as_comparison(end) {
 				return None;
 			}
@@ -664,6 +713,12 @@ impl<'a> Parser<'a> {
 		if cell == Cell::BLANK {
 			return self.space(i);
 		}
+		if let Some(next) = self.modifier_sign(i) {
+			return next;
+		}
+		if let Some(next) = self.contracted_bar(i, after_letter) {
+			return next;
+		}
 		if let Some(sign) = self.comparison_at(i, self.context) {
 			return self.comparison(i, sign);
 		}
@@ -734,7 +789,22 @@ impl<'a> Parser<'a> {
 			'?' => self.open_fraction(i, i + 1, 0, false),
 			'/' => self.fraction_line(i, i + 1, 0),
 			'>' => self.radical_sign(i, i + 1, 0),
-			'<' => self.open_index(i, i + 1, 0),
+			'<' | '%' => {
+				if let Some(next) = self.sign_with_bar(i) {
+					next
+				} else if cell == nem::UNDER
+					|| self.modifier_indicator_at(i)
+					|| (!self.waits_for_modifier() && self.termination_first(i + 1))
+				{
+					self.modifier(i)
+				} else {
+					self.open_index(i, i + 1, 0)
+				}
+			}
+			'!' => match self.sign_at(i, nem::INTEGRALS) {
+				Some(sign) => self.integral(i, sign),
+				None => self.prefix_cell(i, "dots 2-3-4-6"),
+			},
 			']' => self.terminate_radical(i, i + 1, 0),
 			'_' => match self.ascii(i + 1) {
 				// Rule 13.4: the mixed-number fraction indicators.
@@ -743,10 +813,6 @@ impl<'a> Parser<'a> {
 				Some('0') => self.empty_set(i),
 				_ => self.prefix_cell(i, "dots 4-5-6"),
 			},
-			'%' if self.modifier_end(i).is_some() => {
-				let end = self.modifier_end(i).unwrap_or(i + 1);
-				self.modifier(i, end)
-			}
 			'@' => self.prefix_cell(i, "dot 4"),
 			'$' => self.shape(i),
 			c @ 'A'..='Z' => match self.function_name_at(i) {
@@ -836,6 +902,7 @@ impl<'a> Parser<'a> {
 			// a closing fraction indicator straight after `cos`.
 			Some('/' | '#' | ']' | '[') => true,
 			Some('>') => self.stack.iter().any(|f| matches!(f.kind, FrameKind::RadicalIndex { .. })),
+			Some('<' | '%') => self.modifier_indicator_at(j),
 			Some(',') => {
 				let mut k = j;
 				while self.cell(k) == Some(nem::DOT6) {
@@ -888,7 +955,10 @@ impl<'a> Parser<'a> {
 		match self.stack.get(owed.depth) {
 			None => frame.items.len() == owed.items,
 			// The name, with its scripts so far, is the base of this one.
-			Some(above) => above.is_script() && frame.items.len() + 1 == owed.items,
+			Some(above) => {
+				(above.is_script() || matches!(above.kind, FrameKind::Modifier(_)))
+					&& frame.items.len() + 1 == owed.items
+			}
 		}
 	}
 
@@ -1083,7 +1153,7 @@ impl<'a> Parser<'a> {
 			} else if self.cell(j) == Some(nem::DOT6)
 				&& text.ends_with(|c: char| c.is_ascii_digit())
 				&& !text.contains('.')
-				&& self.is_digit(j + 1)
+				&& self.digits_at(j + 1)
 			{
 				// Rule 8.6.2: a comma inside a numeral has no space after
 				// it, which is what tells it from a comma between items.
@@ -1103,7 +1173,7 @@ impl<'a> Parser<'a> {
 						|| self.cell(j + 1) == Some(nem::DOT5)
 						|| self.punctuation_at(j + 1).is_some()
 						|| comma);
-				if !self.is_digit(j + 1) && !trailing {
+				if !self.digits_at(j + 1) && !trailing {
 					break;
 				}
 				text.push('.');
@@ -1409,7 +1479,8 @@ impl<'a> Parser<'a> {
 			target.push(step);
 			k += 1;
 		}
-		let restated = k > j && self.comparison_at(k, Context::PunctuationSpace).is_some();
+		let modified = self.modified_comparison_at(k);
+		let restated = k > j && (modified || self.comparison_at(k, Context::PunctuationSpace).is_some());
 		if self.context == Context::Punctuation && !restated {
 			// Rule 8.5 has it as in print. Rule 14.8.3: it returns to the
 			// baseline, if the mark was not there already, but not if it is
@@ -1445,7 +1516,10 @@ impl<'a> Parser<'a> {
 				);
 			}
 		}
-		if sign.is_some() && !kappa {
+		if modified || (sign.is_some() && !kappa) {
+			if k > j {
+				self.stated = Some(k);
+			}
 			// "Such that" shows that the bars still open were single ones.
 			let such_that = sign.is_some_and(|s| s.print == sym::SUCH_THAT);
 			while such_that && self.top().may_be_single_bar() {
@@ -1744,7 +1818,9 @@ impl<'a> Parser<'a> {
 			j += 1;
 		}
 		let punctuation = self.punctuation_at(j).is_some();
-		let why = if punctuation && self.level() == target {
+		// Rule 15.7: so it is before the multipurpose indicator.
+		let modifies = self.cell(j) == Some(nem::DOT5) && self.announces(j);
+		let why = if (punctuation || modifies) && self.level() == target {
 			Why::Space
 		} else {
 			Why::Indicator { operand_follows: self.operand_follows(j) }
@@ -1786,6 +1862,15 @@ impl<'a> Parser<'a> {
 
 	fn dot_5(&mut self, i: usize) -> usize {
 		let span = self.span(i, i + 1);
+		let from = self.sink.mark();
+		if self.stated == Some(i) && !self.level().is_empty() && self.announces(i) {
+			// Rule 15.7: straight after a level indicator it does not return
+			// to the baseline.
+			let owner = self.top().id;
+			self.sink.seg(span, owner, Part::Extra, "multipurpose indicator");
+			self.mark(i, from, false);
+			return i + 1;
+		}
 		// Rule 24.1.f: two comparison signs printed side by side are joined
 		// by the multipurpose indicator.
 		if self.context == Context::Comparison && self.comparison_at(i + 1, Context::Joined).is_some() {
@@ -1815,10 +1900,12 @@ impl<'a> Parser<'a> {
 		}
 		// Otherwise it is the baseline indicator (Rule 14), or, when the
 		// baseline is already in effect, the multipurpose indicator
-		// (Rule 24), which only keeps its neighbours apart.
+		// (Rule 24), which only keeps its neighbours apart or comes before an
+		// expression with something over or under it.
+		let baseline = !self.level().is_empty();
 		let why = Why::Indicator { operand_follows: self.operand_follows(i + 1) };
 		self.set_level(&[], span, why, false);
-		self.context = Context::Other;
+		self.mark(i, from, baseline);
 		i + 1
 	}
 
@@ -2001,6 +2088,9 @@ impl<'a> Parser<'a> {
 		let row = self.sink.node(NodeKind::Row(frame.items), Span::new(frame.content_start, content_end));
 		let kind = match frame.kind {
 			FrameKind::Root => return row,
+			FrameKind::Modifier(reading) => {
+				return self.build_modified(*reading, row, closed, Span::new(frame.start, end.max(frame.start)));
+			}
 			FrameKind::Group { open } => NodeKind::Group {
 				open: open.print.to_string(),
 				body: Box::new(row),
@@ -2074,6 +2164,8 @@ impl<'a> Parser<'a> {
 					}
 				}
 				let outer = self.top();
+				let before = outer.items.len() + 1;
+				outer.markers.extend(frame.markers.drain(..).map(|marker| marker.moved(before)));
 				outer.items.push(bar);
 				outer.items.append(&mut frame.items);
 				outer.item_numerals.append(&mut frame.item_numerals);
@@ -2121,6 +2213,11 @@ impl<'a> Parser<'a> {
 	fn finish(mut self) -> Parsed {
 		for owed in std::mem::take(&mut self.owed).into_iter().rev() {
 			self.function_name_without_space(owed);
+		}
+		for span in std::mem::take(&mut self.announced) {
+			let message = "this multipurpose indicator comes before an expression with something over or under it (Nemeth \
+			               Rule 15.2.1), and that has not come yet";
+			self.sink.diag(DiagnosticCode::PartialToken, span, message);
 		}
 		let end = self.text.len();
 		self.finishing = true;
@@ -2267,6 +2364,7 @@ impl<'a> Parser<'a> {
 		}
 		let frame = self.stack.last_mut().expect("the root frame is never popped");
 		let items = std::mem::take(&mut frame.items);
+		frame.markers.clear();
 		let row_span = Span::new(frame.content_start, span.start.max(frame.content_start));
 		let id = frame.id;
 		frame.content_start = span.end;
@@ -2351,7 +2449,7 @@ impl<'a> Parser<'a> {
 	}
 
 	fn numeric_indicator_or_fraction_close(&mut self, i: usize) -> usize {
-		let numeral_follows = self.is_digit(i + 1) || (self.cell(i + 1) == Some(nem::DOTS46) && self.is_digit(i + 2));
+		let numeral_follows = self.is_digit(i + 1) || (self.cell(i + 1) == Some(nem::DOTS46) && self.digits_at(i + 2));
 		let span = self.span(i, i + 1);
 		if self.context.wants_numeric_indicator() || (self.context == Context::Unknown && numeral_follows) {
 			// Rule 3.3.1.
@@ -2428,6 +2526,7 @@ impl<'a> Parser<'a> {
 			self.unwind_to(index, span);
 			let frame = self.stack.last_mut().expect("the root frame is never popped");
 			let items = std::mem::take(&mut frame.items);
+			frame.markers.clear();
 			let row_span = Span::new(frame.content_start, span.start.max(frame.content_start));
 			let id = frame.id;
 			frame.content_start = span.end;
@@ -2451,35 +2550,7 @@ impl<'a> Parser<'a> {
 		j
 	}
 
-	/// Rule 15 writes an expression with something printed over or under
-	/// it as: multipurpose indicator, the expression, a directly-over or
-	/// directly-under indicator, the modifier, termination indicator. The
-	/// directly-over indicator is the cell that also opens the index of a
-	/// radical. The two are told apart by what comes first after it: a
-	/// radical sign, or the termination indicator.
-	///
-	/// Returns the cell after the termination indicator if the indicator at
-	/// `i` begins a modifier.
-	fn modifier_end(&self, i: usize) -> Option<usize> {
-		let mut j = i + 1;
-		loop {
-			match self.cell(j)? {
-				nem::RADICAL => return None,
-				nem::TERMINATION => return Some(j + 1),
-				_ => j += 1,
-			}
-		}
-	}
-
-	fn modifier(&mut self, i: usize, end: usize) -> usize {
-		let message = "something printed over or under an expression (Nemeth Rule 15) is not supported".to_string();
-		self.unknown(i, end, DiagnosticCode::UnsupportedConstruct, message)
-	}
-
 	fn open_index(&mut self, i: usize, j: usize, order: usize) -> usize {
-		if let Some(end) = self.modifier_end(j - 1) {
-			return self.modifier(i, end);
-		}
 		if !self.can_push() {
 			return self.too_deep(i, j);
 		}
@@ -2493,6 +2564,18 @@ impl<'a> Parser<'a> {
 	}
 
 	fn terminate_radical(&mut self, i: usize, j: usize, order: usize) -> usize {
+		let innermost = self.stack.iter().rposition(|f| {
+			matches!(
+				f.kind,
+				FrameKind::Modifier(_) | FrameKind::Radical { order: 0, .. } | FrameKind::RadicalIndex { order: 0 }
+			)
+		});
+		if order == 0
+			&& let Some(index) = innermost
+			&& matches!(self.stack[index].kind, FrameKind::Modifier(_))
+		{
+			return self.end_modified(i, index);
+		}
 		let span = self.span(i, j);
 		let is_radical = |f: &Frame, exact: bool| match f.kind {
 			FrameKind::Radical { order: o, .. } | FrameKind::RadicalIndex { order: o } => !exact || o == order,
@@ -2500,7 +2583,7 @@ impl<'a> Parser<'a> {
 		};
 		let exact = self.stack.iter().rposition(|f| is_radical(f, true));
 		let Some(index) = exact.or_else(|| self.stack.iter().rposition(|f| is_radical(f, false))) else {
-			let message = "a termination indicator with no radical open".to_string();
+			let message = "a termination indicator with nothing open for it to end".to_string();
 			return self.unknown(i, j, DiagnosticCode::UnmatchedClose, message);
 		};
 		self.unwind_to(index, span);
@@ -2534,7 +2617,7 @@ impl<'a> Parser<'a> {
 	/// indicator. (Its uses in `÷`, the braces, and the comparison signs
 	/// were tried before this is called.)
 	fn dots_46(&mut self, i: usize, after_letter: bool) -> usize {
-		if self.is_digit(i + 1) {
+		if self.digits_at(i + 1) {
 			return self.number(i, after_letter);
 		}
 		// Rule 16.3.
@@ -2582,6 +2665,15 @@ impl<'a> Parser<'a> {
 	/// indicator, or a comma. (A comma between the digits of a numeral was
 	/// read with the numeral.)
 	fn dot_6(&mut self, i: usize) -> usize {
+		if self.at(i, nem::INFINITY.braille) {
+			let j = i + nem::INFINITY.braille.len();
+			let span = self.span(i, j);
+			let node = self.sink.node(NodeKind::Identifier(sym::INFINITY.to_string()), span);
+			self.sink.seg(span, node.id, Part::Atom, nem::INFINITY.name);
+			self.push_item(node);
+			self.context = Context::Other;
+			return j;
+		}
 		let mut j = i;
 		while self.cell(j) == Some(nem::DOT6) {
 			j += 1;

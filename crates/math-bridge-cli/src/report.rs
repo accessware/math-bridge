@@ -101,6 +101,7 @@ fn kinds(tree: &Node) -> HashMap<NodeId, &'static str> {
 			NodeKind::Fraction { .. } => "fraction",
 			NodeKind::Radical { .. } => "radical",
 			NodeKind::Scripts { .. } => "scripts",
+			NodeKind::Modified { .. } => "modified",
 			NodeKind::Unknown { .. } => "unknown",
 		};
 		kinds.insert(node.id, name);

@@ -9,8 +9,11 @@
 //! It deliberately does not interpret the mathematics. "Operand" here means
 //! only "something that is not an operator".
 
+use std::collections::HashSet;
+
 use crate::{
 	diag::{self, Diagnostic, DiagnosticCode},
+	modified::{bars, core_sign, large_operator, only_sign},
 	symbols::{COLON, EQUALS, EXISTS, OperatorClass, TILDE, operator_class, tilde_means_not},
 	text::Span,
 	tree::{Node, NodeKind, Slot},
@@ -18,7 +21,10 @@ use crate::{
 
 pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
 	let span_of = |n: &Node| spans.get(n.id.0 as usize).copied().unwrap_or_default();
+	// A sign that stands alone over or under something needs no operand.
+	let mut marks = HashSet::new();
 	root.walk(&mut |node| match &node.kind {
+		NodeKind::Row(_) if marks.remove(&node.id) => {}
 		NodeKind::Row(items) => check_row(items, &span_of, out),
 		NodeKind::Group { open, close: None, .. } => {
 			let msg = format!("the group opened by {open:?} is not closed");
@@ -84,6 +90,31 @@ pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
 				}
 			}
 		}
+		NodeKind::Modified { base, under, over, open } => {
+			if base.is_empty_row() {
+				let msg = "there is nothing here for this to be over or under";
+				push(out, DiagnosticCode::MissingBase, span_of(base), node, msg.into());
+			}
+			if *open == Some(Slot::Base) {
+				let msg = "the expression that has something over or under it is not closed";
+				push(out, DiagnosticCode::UnclosedModified, span_of(node), node, msg.into());
+			}
+			for (modifier, slot) in [(under, Slot::Under), (over, Slot::Over)] {
+				let Some(row) = modifier else { continue };
+				if only_sign(row).is_some() || bars(row).is_some() {
+					marks.insert(row.id);
+				}
+				let what = slot.name();
+				if row.is_empty_row() {
+					let msg = format!("there is nothing {what} the expression yet");
+					push(out, DiagnosticCode::MissingModifier, span_of(row), node, msg);
+				}
+				if *open == Some(slot) {
+					let msg = format!("what is {what} the expression is not closed");
+					push(out, DiagnosticCode::UnclosedModified, span_of(node), node, msg);
+				}
+			}
+		}
 		_ => {}
 	});
 }
@@ -100,11 +131,10 @@ enum Role {
 }
 
 fn role(node: &Node) -> Role {
-	match &node.kind {
+	match core_sign(node).or_else(|| large_operator(node)).map(operator_class) {
 		// An ellipsis stands where terms were left out.
-		NodeKind::Operator(op) if operator_class(op) == OperatorClass::Ellipsis => Role::Operand,
-		NodeKind::Operator(op) => Role::Operator(operator_class(op)),
-		_ => Role::Operand,
+		None | Some(OperatorClass::Ellipsis) => Role::Operand,
+		Some(class) => Role::Operator(class),
 	}
 }
 
@@ -125,7 +155,8 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 		}
 	}
 	for (i, node) in visible.iter().enumerate() {
-		let (NodeKind::Operator(op), Role::Operator(class)) = (&node.kind, row_roles[i]) else { continue };
+		let Role::Operator(class) = row_roles[i] else { continue };
+		let Some(op) = core_sign(node).or_else(|| large_operator(node)) else { continue };
 		let (needs_left, needs_right) = match class {
 			OperatorClass::Sign | OperatorClass::Prefix => (false, true),
 			OperatorClass::Operation | OperatorClass::Comparison => (true, true),
