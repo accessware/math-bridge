@@ -98,6 +98,41 @@ pub const NOT_SUPERSET_EQUAL: &str = "\u{2289}";
 /// `∅` EMPTY SET, U+2205. It stands for a thing and not for a relation or
 /// an operation, so in the tree it is an identifier.
 pub const EMPTY_SET: &str = "\u{2205}";
+/// `∀` FOR ALL, U+2200.
+pub const FOR_ALL: &str = "\u{2200}";
+/// `∃` THERE EXISTS, U+2203. Followed by `!` ([`FACTORIAL`]) it is "there
+/// exists exactly one"; the tree keeps the two signs, as print does.
+pub const EXISTS: &str = "\u{2203}";
+/// `¬` NOT SIGN, U+00AC. The Nemeth Code has no symbol for it.
+pub const NOT: &str = "\u{00AC}";
+/// `∼` TILDE OPERATOR, U+223C. After an operand it is a sign of comparison,
+/// "is related to". With nothing before it to relate, it means "not". See
+/// [`tilde_means_not`].
+pub const TILDE: &str = "\u{223C}";
+/// `∧` LOGICAL AND, U+2227.
+pub const AND: &str = "\u{2227}";
+/// `∨` LOGICAL OR, U+2228.
+pub const OR: &str = "\u{2228}";
+/// `→` RIGHTWARDS ARROW, U+2192.
+pub const RIGHT_ARROW: &str = "\u{2192}";
+/// `←` LEFTWARDS ARROW, U+2190.
+pub const LEFT_ARROW: &str = "\u{2190}";
+/// `↔` LEFT RIGHT ARROW, U+2194.
+pub const TWO_WAY_ARROW: &str = "\u{2194}";
+/// `↑` UPWARDS ARROW, U+2191.
+pub const UP_ARROW: &str = "\u{2191}";
+/// `↓` DOWNWARDS ARROW, U+2193.
+pub const DOWN_ARROW: &str = "\u{2193}";
+/// `↕` UP DOWN ARROW, U+2195.
+pub const VERTICAL_ARROW: &str = "\u{2195}";
+/// `⇒` RIGHTWARDS DOUBLE ARROW, U+21D2.
+pub const RIGHT_DOUBLE_ARROW: &str = "\u{21D2}";
+/// `⇐` LEFTWARDS DOUBLE ARROW, U+21D0.
+pub const LEFT_DOUBLE_ARROW: &str = "\u{21D0}";
+/// `⇔` LEFT RIGHT DOUBLE ARROW, U+21D4.
+pub const TWO_WAY_DOUBLE_ARROW: &str = "\u{21D4}";
+/// `↦` RIGHTWARDS ARROW FROM BAR, U+21A6.
+pub const MAPS_TO: &str = "\u{21A6}";
 /// `,` used as a mark of punctuation between items. A comma inside a
 /// numeral (`1,000`) is part of the numeral, not an operator.
 pub const COMMA: &str = ",";
@@ -129,11 +164,15 @@ pub fn is_function_name(text: &str) -> bool {
 pub enum OperatorClass {
 	/// `+ − ± ∓`: stands between two operands, or before one as a sign.
 	Sign,
-	/// `× ⋅ ÷ / ∪ ∩ ∖` and the single bar `|`: stands between two operands.
+	/// `× ⋅ ÷ / ∪ ∩ ∖ ∧ ∨` and the single bar `|`: stands between two
+	/// operands.
 	Operation,
-	/// `= < > ≤ ≥ ≠`, the signs of membership and inclusion, and the bar
-	/// that means "such that": stands between two expressions.
+	/// `= < > ≤ ≥ ≠ ∼`, the signs of membership and inclusion, arrows, and
+	/// the bar that means "such that": stands between two expressions.
 	Comparison,
+	/// `∀ ∃ ¬`: stands before what it applies to. So does `∼` where it
+	/// means "not", which its class does not show.
+	Prefix,
 	/// An opening delimiter that is not paired into a group.
 	Open,
 	/// A closing delimiter that is not paired into a group.
@@ -159,10 +198,14 @@ pub fn operator_class(op: &str) -> OperatorClass {
 	match op {
 		PLUS | MINUS | PLUS_MINUS | MINUS_PLUS => OperatorClass::Sign,
 		TIMES | DOT | DIVIDE | SLASH | UNION | INTERSECTION | SET_MINUS | BAR => OperatorClass::Operation,
+		AND | OR => OperatorClass::Operation,
+		FOR_ALL | EXISTS | NOT => OperatorClass::Prefix,
+		TILDE => OperatorClass::Comparison,
 		EQUALS | LESS | GREATER | LESS_EQUAL | GREATER_EQUAL | NOT_EQUAL | SUCH_THAT => OperatorClass::Comparison,
 		ELEMENT | NOT_ELEMENT | CONTAINS | NOT_CONTAINS => OperatorClass::Comparison,
 		SUBSET | SUPERSET | SUBSET_EQUAL | SUPERSET_EQUAL => OperatorClass::Comparison,
 		NOT_SUBSET | NOT_SUPERSET | NOT_SUBSET_EQUAL | NOT_SUPERSET_EQUAL => OperatorClass::Comparison,
+		_ if is_arrow(op) => OperatorClass::Comparison,
 		"(" | "[" | "{" => OperatorClass::Open,
 		")" | "]" | "}" => OperatorClass::Close,
 		"\u{2061}" | "\u{2062}" | "\u{2063}" | "\u{2064}" => OperatorClass::Invisible,
@@ -172,6 +215,51 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		PRIME | DOUBLE_PRIME | TRIPLE_PRIME => OperatorClass::Prime,
 		_ => OperatorClass::Other,
 	}
+}
+
+/// Long arrows, each with the arrow of ordinary length it is a longer form
+/// of.
+const LONG_ARROWS: &[(&str, &str)] = &[
+	("\u{27F6}", RIGHT_ARROW),
+	("\u{27F5}", LEFT_ARROW),
+	("\u{27F7}", TWO_WAY_ARROW),
+	("\u{27F9}", RIGHT_DOUBLE_ARROW),
+	("\u{27F8}", LEFT_DOUBLE_ARROW),
+	("\u{27FA}", TWO_WAY_DOUBLE_ARROW),
+	("\u{27FC}", MAPS_TO),
+];
+
+/// True if `op` is an arrow this crate knows.
+pub fn is_arrow(op: &str) -> bool {
+	let ordinary = [
+		RIGHT_ARROW,
+		LEFT_ARROW,
+		TWO_WAY_ARROW,
+		UP_ARROW,
+		DOWN_ARROW,
+		VERTICAL_ARROW,
+		RIGHT_DOUBLE_ARROW,
+		LEFT_DOUBLE_ARROW,
+		TWO_WAY_DOUBLE_ARROW,
+		MAPS_TO,
+	];
+	ordinary.contains(&ordinary_length(op))
+}
+
+/// The arrow of ordinary length that a long arrow is a form of, and
+/// anything else unchanged. Braille shows the length of an arrow only where
+/// it means something (Nemeth Rule 22.5.3; *Guidelines for Technical
+/// Material* 13.2 for UEB), which print alone does not say, so `⟹` and `⇒`
+/// are written the same.
+pub fn ordinary_length(op: &str) -> &str {
+	LONG_ARROWS.iter().find(|(long, _)| *long == op).map_or(op, |&(_, ordinary)| ordinary)
+}
+
+/// True if a tilde that comes after `before` in a row means "not": there is
+/// nothing there for it to relate to what follows (Nemeth Rules 20.9 and
+/// 21.6).
+pub fn tilde_means_not(before: &[crate::Node]) -> bool {
+	!crate::bars::ends_operand(before)
 }
 
 /// Maps the alternative spellings of an operator to the canonical character
@@ -187,6 +275,7 @@ pub fn canonical_operator(op: &str) -> &str {
 		"\\" | "\u{29F5}" => SET_MINUS,
 		"\u{220A}" => ELEMENT,
 		"\u{220D}" => CONTAINS,
+		"~" => TILDE,
 		// A sign and U+0338, the long solidus over it.
 		other => other.strip_suffix('\u{338}').and_then(negated).unwrap_or(other),
 	}
@@ -303,6 +392,23 @@ mod tests {
 		assert_eq!(operator_class("∈"), OperatorClass::Comparison);
 		assert_eq!(operator_class(BAR), OperatorClass::Operation);
 		assert_eq!(operator_class(SUCH_THAT), OperatorClass::Comparison);
+		assert_eq!(operator_class("∧"), OperatorClass::Operation);
+		assert_eq!(operator_class("∀"), OperatorClass::Prefix);
+		assert_eq!(operator_class("¬"), OperatorClass::Prefix);
+		assert_eq!(operator_class("→"), OperatorClass::Comparison);
+		assert_eq!(operator_class("⟺"), OperatorClass::Comparison);
+		assert_eq!(operator_class("⇝"), OperatorClass::Other);
+	}
+
+	#[test]
+	fn arrows() {
+		for (long, ordinary) in LONG_ARROWS {
+			assert!(is_arrow(long) && is_arrow(ordinary));
+			assert_eq!(ordinary_length(long), *ordinary);
+			assert_eq!(ordinary_length(ordinary), *ordinary);
+		}
+		assert!(!is_arrow("="));
+		assert_eq!(ordinary_length("="), "=");
 	}
 
 	#[test]

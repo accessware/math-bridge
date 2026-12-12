@@ -359,6 +359,14 @@ bar first, and then `bars.rs` settles which each one is from where it stands,
 and reports the ones in doubt. The print writers use the same function to
 report a bar that will come back as the other kind.
 
+**Quantifiers, logic, and arrows, later.** These fitted the tree as it was, as
+operators. What they needed was one more class of operator: a sign such as `∀`
+stands before what it applies to, so it needs an operand on its right and none
+on its left. The tilde is in that class, or is a comparison, by whether an
+operand comes before it, and every reader and writer asks that same question. `∃!` is two
+operators, since that is what print has, and the Nemeth renderer and parser turn
+the second into the bar that the code asks for.
+
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:
 

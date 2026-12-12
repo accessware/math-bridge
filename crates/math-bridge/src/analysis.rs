@@ -11,7 +11,7 @@
 
 use crate::{
 	diag::{self, Diagnostic, DiagnosticCode},
-	symbols::{OperatorClass, operator_class},
+	symbols::{EXISTS, OperatorClass, TILDE, operator_class, tilde_means_not},
 	text::Span,
 	tree::{Node, NodeKind, Slot},
 };
@@ -112,16 +112,28 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 	// Invisible operators are not on the page, so they neither need operands
 	// nor count as one.
 	let visible: Vec<&Node> = items.iter().filter(|n| role(n) != Role::Operator(OperatorClass::Invisible)).collect();
+	let is = |node: Option<&&Node>, op: &str| matches!(node, Some(Node { kind: NodeKind::Operator(o), .. }) if o == op);
+	let mut row_roles: Vec<Role> = visible.iter().map(|node| role(node)).collect();
+	let placed = items.iter().enumerate().filter(|(_, n)| role(n) != Role::Operator(OperatorClass::Invisible));
+	for (at, (i, node)) in placed.enumerate() {
+		// A tilde may mean "not", and the `!` of `∃!` is not a factorial.
+		let means_not = is(Some(&node), TILDE) && tilde_means_not(&items[..i]);
+		let one = row_roles[at] == Role::Operator(OperatorClass::Postfix)
+			&& at.checked_sub(1).is_some_and(|before| is(visible.get(before), EXISTS));
+		if means_not || one {
+			row_roles[at] = Role::Operator(OperatorClass::Prefix);
+		}
+	}
 	for (i, node) in visible.iter().enumerate() {
-		let (NodeKind::Operator(op), Role::Operator(class)) = (&node.kind, role(node)) else { continue };
+		let (NodeKind::Operator(op), Role::Operator(class)) = (&node.kind, row_roles[i]) else { continue };
 		let (needs_left, needs_right) = match class {
-			OperatorClass::Sign => (false, true),
+			OperatorClass::Sign | OperatorClass::Prefix => (false, true),
 			OperatorClass::Operation | OperatorClass::Comparison => (true, true),
 			OperatorClass::Postfix => (true, false),
 			_ => continue,
 		};
-		let prev = i.checked_sub(1).map(|j| role(visible[j]));
-		let next = visible.get(i + 1).map(|n| role(n));
+		let prev = i.checked_sub(1).map(|j| row_roles[j]);
+		let next = row_roles.get(i + 1).copied();
 		// On the left: anything but another operator will do. A stray closing
 		// delimiter, a factorial sign, a prime, or an unclassified symbol ends
 		// an operand, so those are accepted too.
@@ -137,7 +149,12 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 		// On the right: an operand, or something that can begin one.
 		let has_right = matches!(
 			next,
-			Some(Role::Operand | Role::Operator(OperatorClass::Sign | OperatorClass::Open | OperatorClass::Other))
+			Some(
+				Role::Operand
+					| Role::Operator(
+						OperatorClass::Sign | OperatorClass::Prefix | OperatorClass::Open | OperatorClass::Other
+					)
+			)
 		);
 		// Comparison signs written side by side, as in `<=`, read as one
 		// sign (Nemeth Rule 24.1.f has such a pair), so one of them is not
@@ -201,6 +218,27 @@ mod tests {
 
 		let items = vec![b.number("2"), b.operator("\u{2062}"), b.identifier("x")];
 		assert_eq!(codes(&b.row(items)), [], "invisible times needs nothing");
+	}
+
+	#[test]
+	fn prefix_signs() {
+		let mut b = TreeBuilder::new();
+		let items = vec![b.operator("∀"), b.identifier("x")];
+		assert_eq!(codes(&b.row(items)), []);
+		let items = vec![b.identifier("p"), b.operator("∧"), b.operator("¬"), b.identifier("q")];
+		assert_eq!(codes(&b.row(items)), []);
+		let items = vec![b.operator("∃"), b.operator("!"), b.identifier("x")];
+		assert_eq!(codes(&b.row(items)), [], "the ! of ∃! needs nothing before it");
+		let items = vec![b.operator("∃"), b.operator("!")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand]);
+		let items = vec![b.identifier("x"), b.operator("="), b.operator("∀")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand]);
+		let items = vec![b.operator("∼"), b.identifier("p")];
+		assert_eq!(codes(&b.row(items)), [], "nothing before it, so it means \"not\"");
+		let items = vec![b.identifier("x"), b.operator("∼")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand]);
+		let items = vec![b.operator("→"), b.identifier("x")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand]);
 	}
 
 	#[test]

@@ -140,6 +140,9 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 		r##";;;x "7 (#f%#cf"-#d"<#i">"6#c"<#ab">+./#ah) "7 (#f%#cf"-#cf"6#cf+./#ah) "7 (#f"<#f">./#ah) "7 #cf/ah "7 #a/b "7 #j4e;'"##,
 	),
 	("BANA 7-3", r"54+7-111\times 2+8{,}000+1{,}000-42", r##"#ed"6#g"-#aaa"8#b"6#h1jjj"6#a1jjj"-#db"##),
+	("GTM 1.7.9", r"B\to C", r";;;,b \o ,c;'"),
+	("GTM 1.7.9", r"CH_4+4Cl_2\to CCl_4+4HCl", r##";;;,c,h5#d"6#d,cl5#b \o ,c,cl5#d"6#d,h,cl;'"##),
+	("GTM 3.1.1", r"x\sim y", ";x @9 ;y"),
 ];
 
 /// Examples whose grade 1 indicators are placed in some other way that the
@@ -168,12 +171,17 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("GTM 9.8", r"\arg(z_1z_2)=\arg z_1+\arg z_2", r#";;;arg"<z5#az5#b"> "7 arg z5#a"6arg z5#b;'"#),
 	("GTM 10", r"A'\cup B'=(A\cap B)'", r#";;;,a7.6,b7 "7 "<,a.8,b">7;'"#),
 	("GTM 11.5.6", r"\{(x,y)\mid x+y=6\}", r##";;;_<"<x1 y"> _\ x"6y "7 #f_>;'"##),
+	("GTM 13.1", r"n\to 0", r";;;n \o #j;'"),
+	// Print has a space before the second quantifier, and the braille follows
+	// it. The tree has no place for one.
+	("GTM 11.5.5, the condition", r"\forall y\in Y\exists x\in X", ";;;^ay ^e ,y ^5x ^e ,x;'"),
 ];
 
 /// Examples that the document prints inside a grade 1 passage whose
 /// indicators are on lines of their own. They must translate exactly in
 /// both directions when grade 1 mode is taken to be in effect already.
 pub const WITHIN_GRADE1: &[(&str, &str, &str)] = &[
+	("GTM 10, the hypothesis", r"[(p\lor q)\land\neg p]", r#".<"<p@6q">@8@?p.>"#),
 	("GTM 1.7.4", "x^2-x-2=0", r#"x9#b"-x"-#b "7 #j"#),
 	("GTM 1.7.4", "x^2-4x-3=0", r#"x9#b"-#dx"-#c "7 #j"#),
 	("GTM 1.7.4", "x^2-1=0", r#"x9#b"-#a "7 #j"#),
@@ -189,14 +197,23 @@ pub const WITHIN_GRADE1: &[(&str, &str, &str)] = &[
 /// translate exactly, though the sign seems to lack what should follow it.
 pub const TRAILING_SIGNS: &[(&str, &str, &str)] = &[("GTM 1.7.9", "O^{2-}", r#";;,o9<#b"->"#)];
 
+/// Examples that are an arrow on its own. It must be written and read as the
+/// document has it, with nothing reported but that nothing is on either side
+/// of it.
+pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
+	("GTM 13.2", r"\Rightarrow", r";\77o"),
+	("GTM 13.2", r"\downarrow", r";\%"),
+	("GTM 13.3", r"\leftrightarrow", r";\wro"),
+	("GTM 13.3", r"\mapsto", r";\\ro"),
+];
+
 /// Examples of constructs outside the subset. They must be reported as
 /// unsupported, or, where what is there could be part of something in the
 /// subset, as ambiguous or incomplete.
 pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
-	("GTM 1.7.3 (a)", ";x ;|o #=", "an arrow and infinity"),
+	("GTM 1.7.3 (a)", ";x ;|o #=", "infinity"),
 	("GTM 1.7.5 (a)", "spe$ \"7 ;(di/.e./\"t;)", "contracted words"),
 	("GTM 3.1.1", "#b3#d \"7 #f3#ab", "ratios"),
-	("GTM 3.1.1", ";x @9 ;y", "a tilde"),
 	("GTM 3.1.1", "#a _= #e", "a congruence sign"),
 	("GTM 5", "@<,t;5n@>", "angle brackets"),
 	("GTM 7.7", ";;5#ib9#bch,u", "left-displaced scripts"),
@@ -204,6 +221,17 @@ pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
 	("GTM 8.3", "\"% sign", "a radical sign on its own"),
 	("GTM 11.5.1", ";;(@dy./@dx)", "partial derivatives"),
 	("GTM 12.1", "x;:", "a bar over a letter"),
+	("GTM 13.1", r"^\o", "a boldface arrow"),
+	("GTM 13.2", r";\44+", "an arrow with a sharp turn"),
+	("GTM 13.2", r";\55o", "a curved arrow"),
+	("GTM 13.2", r";\111[", "a broken arrow"),
+	("GTM 13.2", r";\3%", "a short arrow"),
+	("GTM 13.2", r";\333%", "a long arrow"),
+	("GTM 13.3", r";\yo", "an arrow with a curved head"),
+	("GTM 13.3", r";\wrs", "a slanting arrow"),
+	("GTM 13.3", r";\rro", "an arrow with a tail"),
+	("GTM 13.3", r";\33rro", "an arrow with two heads"),
+	("GTM 13.3", r";\33rr[", "an arrow with two heads"),
 	("GTM 15.2", ",\"< a \"-b,\">", "enlarged brackets"),
 	("GTM 2.1", "#e\"jjj\"jjj", "a numeral with spaces"),
 ];

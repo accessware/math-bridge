@@ -85,13 +85,22 @@ const LATEX_PIECES: &[&str] = &[
 	"\\cup",
 	"\\emptyset",
 	"∣",
+	"\\forall",
+	"\\exists",
+	"\\exists!",
+	"\\neg",
+	"\\sim",
+	"\\land",
+	"\\to",
+	"\\iff",
 ];
 
 const NEMETH_PIECES: &[&str] = &[
 	"?", "/", "#", ">", "<", "]", "(", ")", "@(", "@)", ".(", ".)", "^", ";", "\"", ",", ".", "_", "@", "+", "-", "*",
 	"@*", "./", "_/", " .k ", " \"k ", " .1 ", ":", " ", "0", "1", "23", "4.5", "x", "y", "a", "_?", "_#", ",?", ",/",
 	",#", ".k", "k", "%", "$", "=", "é", "|", "|", "|\"|", "'", "'''", "&", "sin", " | ", " | ", " @e ", " _\"k ", "/",
-	".+", ".%", "_0", "_*",
+	".+", ".%", "_0", "_*", "@&", "@=", "@=|", "@:", "@:", " @: ", "@+", "@%", " $o ", " $[33 ", "$[77o", "$<33o",
+	"33o", "3", "o",
 ];
 
 const UEB_PIECES: &[&str] = &[
@@ -99,7 +108,7 @@ const UEB_PIECES: &[&str] = &[
 	"444", "4", "#", "#a", "#bc", "#a4e", "#c/d", "/", "\"6", "\"-", "\"7", " \"7 ", "\"7@:", "@<", "@>", "_@<", "_/",
 	"\"<", "\">", ".<", ".>", "_<", "_>", "_\\", "_\\", "\"", ".", "_", "@", "^", " ", "x", "y", "a", "b", "ab", "s9",
 	"sin", "log", ">g", ".a", ".d", ".?", ",.s", "-", "!", "é", "=", " _\\ ", " _\\ ", "^e", "^<", "@:", ".6", ".8",
-	"@j",
+	"@j", "^a", "^5", "^56", "@?", "@9", " @9 ", "@8", "@6", "\\", "\\o", " ;\\o ", "\\[", "\\77o", "\\w", "r",
 ];
 
 const MATHML_PIECES: &[&str] = &[
@@ -110,6 +119,12 @@ const MATHML_PIECES: &[&str] = &[
 	"<mo>∣</mo>",
 	"<mo>∈</mo>",
 	"<mi>∅</mi>",
+	"<mi>∀</mi>",
+	"<mo>∃</mo>",
+	"<mo>!</mo>",
+	"<mo>¬</mo>",
+	"<mo>∼</mo>",
+	"<mo>→</mo>",
 	"</math>",
 	"<mrow>",
 	"</mrow>",
@@ -233,6 +248,9 @@ enum Expr {
 	/// An operand followed by the factorial sign, in a row. As the base of
 	/// scripts, the sign is left off.
 	Factorial(Box<Expr>),
+	/// Signs that stand before an operand, in a row. As the base of scripts,
+	/// they are left off.
+	Prefixed(&'static [&'static str], Box<Expr>),
 }
 
 /// Operands, each with the operator written before it, if any.
@@ -242,8 +260,11 @@ const LETTERS: &[&str] =
 	&["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "κ", "ϵ", "ϕ", "Σ", "Γ", "∅"];
 const OPERATORS: &[&str] = &[
 	"+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ",", "∪", "∩", "∖", "∈", "∉", "⊂", "⊇", "|",
-	"∣",
+	"∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼",
 ];
+/// Signs that come before an operand. `¬` has no Nemeth symbol, so it only
+/// takes part in the other notations.
+const PREFIXES: &[&[&str]] = &[&["∀"], &["∃"], &["∃", "!"], &["∼"], &["∼", "∼"], &["¬"]];
 /// None of the letters above spells part of one of these.
 const FUNCTIONS: &[&str] = &["sin", "cos", "log", "ln", "arctan"];
 const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")"), ("|", "|")];
@@ -285,7 +306,8 @@ fn expr() -> BoxedStrategy<Expr> {
 				primes
 			)),
 			(inner.clone(), 1usize..4).prop_map(|(b, primes)| Expr::Scripts(Box::new(b), None, None, primes)),
-			inner.prop_map(|e| Expr::Factorial(Box::new(e))),
+			inner.clone().prop_map(|e| Expr::Factorial(Box::new(e))),
+			(select(PREFIXES), inner).prop_map(|(signs, e)| Expr::Prefixed(signs, Box::new(e))),
 		]
 	})
 	.boxed()
@@ -296,12 +318,28 @@ fn primes() -> impl Strategy<Value = usize> {
 	prop_oneof![3 => Just(0usize), 1 => 1usize..3]
 }
 
+/// The expression without the signs that `into_node` leaves off.
+fn bare(mut e: &Expr) -> &Expr {
+	while let Expr::Prefixed(_, inner) | Expr::Factorial(inner) = e {
+		e = inner;
+	}
+	e
+}
+
 /// True if the expression's first printed thing is a digit or decimal point.
 fn starts_with_digit(e: &Expr) -> bool {
 	match e {
 		Expr::Number(_) => true,
-		Expr::Scripts(base, ..) | Expr::Factorial(base) => starts_with_digit(base),
+		Expr::Scripts(base, ..) | Expr::Factorial(base) => starts_with_digit(bare(base)),
 		_ => false,
+	}
+}
+
+/// True if the expression's last printed thing is a numeral on the line.
+fn ends_with_number(e: &Expr) -> bool {
+	match e {
+		Expr::Prefixed(_, inner) => matches!(bare(inner), Expr::Number(_)),
+		_ => matches!(e, Expr::Number(_)),
 	}
 }
 
@@ -313,7 +351,7 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 			Some(op) if i > 0 || matches!(*op, "+" | "−") => items.push(b.operator(op)),
 			// Two numerals side by side print as one numeral, so no
 			// notation can keep them apart. Put a sign between them.
-			_ if i > 0 && starts_with_digit(operand) && matches!(row[i - 1].1, Expr::Number(_)) => {
+			_ if i > 0 && starts_with_digit(operand) && ends_with_number(&row[i - 1].1) => {
 				items.push(b.operator("+"));
 			}
 			_ => {}
@@ -322,6 +360,10 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 			Expr::Factorial(inner) => {
 				items.push(into_node(b, inner));
 				items.push(b.operator("!"));
+			}
+			Expr::Prefixed(signs, inner) => {
+				items.extend(signs.iter().map(|sign| b.operator(sign)));
+				items.push(into_node(b, inner));
 			}
 			_ => items.push(into_node(b, operand)),
 		}
@@ -334,7 +376,7 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 		Expr::Number(text) => b.number(text),
 		Expr::Letter(text) => b.identifier(text),
 		Expr::Ellipsis => b.operator("\u{2026}"),
-		Expr::Factorial(inner) => into_node(b, inner),
+		Expr::Factorial(inner) | Expr::Prefixed(_, inner) => into_node(b, inner),
 		Expr::Group(open, body, close) => {
 			let body = into_row(b, body);
 			b.group(open, body, close)

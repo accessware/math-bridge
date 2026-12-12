@@ -20,7 +20,9 @@ use std::collections::HashMap;
 
 use super::{
 	Step,
-	symbols::{self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, Sign, delimiter_for, sign_for},
+	symbols::{
+		self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, PREFIX_SIGNS, Sign, delimiter_for, sign_for,
+	},
 };
 use crate::{
 	Notation, Options, Rendered, Unclosed,
@@ -132,8 +134,12 @@ enum Kind {
 	},
 	/// `+ − ± ∓`
 	Sign,
-	/// `× ⋅ ÷ / ∪ ∩ ∖ |`
+	/// `× ⋅ ÷ / ∪ ∩ ∖ ∧ ∨ |`
 	Operation,
+	/// `∀ ∃`, and the `!` of `∃!` (Rule 23.17).
+	Quantifier,
+	/// A tilde that means "not" (Rule 20.9).
+	Not,
 	Comparison,
 	OpenGroup,
 	CloseGroup,
@@ -363,7 +369,13 @@ impl Linearizer {
 		// What a group, fraction, or radical holds is no longer directly in
 		// the scripts of a function name.
 		let in_function_script = self.in_function_script;
-		if matches!(node.kind, NodeKind::Group { .. } | NodeKind::Fraction { .. } | NodeKind::Radical { .. }) {
+		// But a bar after an operand could be a single one, which holds
+		// nothing.
+		let encloses = match &node.kind {
+			NodeKind::Group { open, .. } => open != sym::BAR || !self.place.after_operand,
+			kind => matches!(kind, NodeKind::Fraction { .. } | NodeKind::Radical { .. }),
+		};
+		if encloses {
 			self.in_function_script = false;
 		}
 		self.flatten(node, previous, level, radicals, height);
@@ -454,7 +466,7 @@ impl Linearizer {
 					None => {}
 				}
 			}
-			NodeKind::Operator(op) => self.operator(node, op, level),
+			NodeKind::Operator(op) => self.operator(node, op, level, place),
 			NodeKind::Group { open, body, close } => {
 				let bars = [Some(open), close.as_ref()].into_iter().flatten().any(|d| d == sym::BAR);
 				match delimiter_for(open) {
@@ -600,7 +612,8 @@ impl Linearizer {
 		// A bar after an operand is a single one if no partner comes.
 		let single = !closed && place.after_operand && !place.after_function;
 		let closes = !closed || (is_bar_group(node) && body.row_items().is_some_and(ends_operand));
-		if single || !(opens && closes) {
+		// After `∃` the bar would be the one that means "exactly one".
+		if single || !(opens && closes) || place.after_exists {
 			self.bars_misread(node.id);
 		}
 	}
@@ -628,11 +641,13 @@ impl Linearizer {
 		);
 	}
 
-	fn operator(&mut self, node: &Node, op: &str, level: LevelId) {
+	fn operator(&mut self, node: &Node, op: &str, level: LevelId, place: Place) {
 		if prime_count(op) > 0 {
 			// A prime that does not begin a superscript keeps its place.
 			let cells = vec![nem::DOT3; prime_count(op)];
 			self.push(Kind::Prime, cells, level, node.id, Part::Atom, "prime");
+		} else if op == sym::FACTORIAL && place.after_exists {
+			self.sign(Kind::Quantifier, &nem::EXACTLY_ONE, level, node.id, Part::Atom);
 		} else if op == sym::FACTORIAL {
 			self.push(Kind::Factorial, vec![nem::FACTORIAL], level, node.id, Part::Atom, "factorial sign");
 		} else if op == sym::ELLIPSIS || op == sym::MIDLINE_ELLIPSIS {
@@ -652,13 +667,22 @@ impl Linearizer {
 		} else if let Some(sign) = sign_for(OPERATION_SIGNS, op) {
 			let kind = if operator_class(op) == OperatorClass::Sign { Kind::Sign } else { Kind::Operation };
 			self.sign(kind, sign, level, node.id, Part::Atom);
-		} else if let Some(sign) = sign_for(COMPARISON_SIGNS, op) {
+		} else if let Some(sign) = sign_for(PREFIX_SIGNS, op).filter(|_| op != sym::TILDE || !place.after_operand) {
+			// A tilde relates what is before it to what is after it (Rule
+			// 21.6), and with nothing before it, it means "not" (20.9).
+			let kind = if op == sym::TILDE { Kind::Not } else { Kind::Quantifier };
+			self.sign(kind, sign, level, node.id, Part::Atom);
+		} else if let Some(sign) = sign_for(COMPARISON_SIGNS, sym::ordinary_length(op)) {
 			self.sign(Kind::Comparison, sign, level, node.id, Part::Atom);
 		} else if let Some(sign) = sign_for(GROUPING_SIGNS, op) {
 			// A delimiter that is not paired into a group (Rule 19.1.2 keeps
 			// unbalanced grouping signs as they are).
 			let kind = if operator_class(op) == OperatorClass::Open { Kind::OpenGroup } else { Kind::CloseGroup };
 			self.sign(kind, sign, level, node.id, Part::Atom);
+		} else if op == sym::NOT {
+			let message = "the Nemeth Code has no symbol for \"¬\", and it was left out; the sign the code has for \
+			               \"not\" is the tilde, \"∼\" (Rule 20.9)";
+			self.unsupported(node, message.to_string());
 		} else if operator_class(op) != OperatorClass::Invisible {
 			self.unsupported(node, format!("the sign {op:?} is not supported and was left out"));
 		}
@@ -923,6 +947,58 @@ fn kappa_like_equals(before: &[Token], in_function_script: bool) -> Option<NodeI
 	(after_bar || matches!(first.kind, Kind::FunctionSpace | Kind::Ellipsis { .. })).then_some(last.node)
 }
 
+/// The tokens that write something, and the places for the space after a
+/// function name.
+fn signs_and_spaces(tokens: &[Token]) -> Vec<&Token> {
+	tokens.iter().filter(|t| !t.cells.is_empty() || t.kind == Kind::FunctionSpace).collect()
+}
+
+/// The numerals `.1` that come between a single bar, which could be a left
+/// one, and the space after the scripts of a function name. With a space
+/// after them the same cells are a greater-than sign.
+fn numerals_like_greater(tokens: &[Token]) -> Vec<NodeId> {
+	let greater = cells(sign_for(COMPARISON_SIGNS, sym::GREATER).map_or("", |sign| sign.braille));
+	let bar = cells(nem::BAR.braille);
+	let written = signs_and_spaces(tokens);
+	let misread = |four: &&[&Token]| {
+		four[0].cells == bar
+			&& four[1].kind == Kind::Number
+			&& four[1].cells == greater
+			&& four[2].kind == Kind::FunctionSpace
+	};
+	written.windows(4).filter(misread).map(|four| four[1].node).collect()
+}
+
+/// The tildes that mean "not", stand before a kappa, and have nothing but a
+/// space, if anything, on either side of the two.
+fn tildes_like_compounds(tokens: &[Token]) -> Vec<NodeId> {
+	let equals = cells(sign_for(COMPARISON_SIGNS, sym::EQUALS).map_or("", |sign| sign.braille));
+	let written = signs_and_spaces(tokens);
+	let begins = |before: Option<&&Token>| {
+		before.is_none_or(|t| {
+			// A single bar may be a left one.
+			matches!(t.kind, Kind::Comparison | Kind::Comma { .. } | Kind::OpenGroup)
+				|| t.cells == cells(nem::BAR.braille)
+		})
+	};
+	let ends = |after: Option<&&Token>| {
+		after.is_none_or(|t| {
+			matches!(t.kind, Kind::Comparison | Kind::CloseGroup | Kind::Ellipsis { .. } | Kind::FunctionSpace)
+		})
+	};
+	written
+		.windows(2)
+		.enumerate()
+		.filter(|(i, pair)| {
+			pair[0].kind == Kind::Not
+				&& pair[1].cells == equals
+				&& begins(i.checked_sub(1).and_then(|i| written.get(i)))
+				&& ends(written.get(i + 2))
+		})
+		.map(|(_, pair)| pair[0].node)
+		.collect()
+}
+
 fn is_baseline_comma(token: &Token) -> bool {
 	matches!(token.kind, Kind::Comma { .. }) && token.level == BASELINE
 }
@@ -1133,6 +1209,17 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					e.space(t.node);
 					spaced_before = true;
 				}
+				// Rule 20.1.1.c has that space after a sign of operation too.
+				if spaced_before && let Some(not) = tokens[..i].last().filter(|before| before.kind == Kind::Not) {
+					e.w.diag_full(
+						Diagnostic::for_node(
+							DiagnosticCode::AmbiguousSymbol,
+							not.node,
+							"with the space that an ellipsis needs after it, this tilde looks like one that relates two things",
+						)
+						.with_alternatives(&["a tilde that means \"not\""]),
+					);
+				}
 				if spaced_before && let Some(kappa) = kappa_like_equals(&tokens[..i], false) {
 					e.kappa_misread(kappa);
 				}
@@ -1296,6 +1383,13 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					e.separate(t.node, "a plus or minus sign directly after another");
 				}
 			}
+			Kind::Not => {
+				e.guard_point(t.node);
+				if e.adjacent == Some(Kind::Not) {
+					// Rule 24.1.k. Without it this would be a double tilde.
+					e.separate(t.node, "a tilde directly after another");
+				}
+			}
 			// Rule 24.1.g: the contracted comma is a comma.
 			Kind::Comma { .. } => e.after_point = false,
 			Kind::Letter { .. } => {
@@ -1424,6 +1518,23 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	}
 	for diagnostic in lin.ambiguities {
 		w.diag_full(diagnostic);
+	}
+	for node in numerals_like_greater(&lin.tokens) {
+		let message = "the numeral .1 between a vertical bar and a space is the same braille as a greater-than sign, which \
+		               is how it will be read";
+		let diagnostic = Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, message);
+		w.diag_full(diagnostic.with_alternatives(&["the numeral .1"]));
+	}
+	for node in tildes_like_compounds(&lin.tokens) {
+		w.diag_full(
+			Diagnostic::for_node(
+				DiagnosticCode::AmbiguousSymbol,
+				node,
+				"a tilde and kappa here are the same braille as a tilde with an equals sign under it, which is how they \
+				 will be read",
+			)
+			.with_alternatives(&["a tilde that means \"not\", and the Greek letter kappa"]),
+		);
 	}
 	for (node, name) in function_lookalikes(&lin.tokens) {
 		w.diag_full(

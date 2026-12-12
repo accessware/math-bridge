@@ -838,3 +838,77 @@ fn such_that_after_divides() {
 		assert!(print.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous));
 	}
 }
+
+/// Dots 4-6, 1-3 after a tilde is an equals sign under it if it ends there,
+/// and kappa if it does not.
+#[test]
+fn a_tilde_before_kappa() {
+	for (latex, braille) in [(r"\sim\kappa", "@:.k"), (r"(0\mid\sim\kappa)", r"(0\@:.k)")] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	let t = translate(r"\sim\kappa x", Latex, Nemeth, &ascii());
+	assert!(t.is_clean(), "{:?}", codes(&t));
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sim\kappa x");
+}
+
+/// The space before an ellipsis makes a tilde look like a sign of comparison.
+#[test]
+fn a_tilde_before_an_ellipsis() {
+	let t = translate(r"x=\sim\ldots", Latex, Nemeth, &ascii());
+	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
+}
+
+/// A tilde is spaced after an operand and unspaced anywhere else.
+#[test]
+fn the_two_tildes() {
+	for (latex, nemeth, ueb) in [
+		(r"x\sim y", "x @: y", ";x @9 ;y"),
+		(r"\sim p", "@:p", "@9p"),
+		(r"p\to\sim q", "p $o @:q", r";p ;\o @9q"),
+		(r"p\lor\sim q", "p@+@:q", "p@6@9q"),
+	] {
+		for (notation, braille) in [(Nemeth, nemeth), (Ueb, ueb)] {
+			let t = translate(latex, Latex, notation, &ascii());
+			assert_eq!(t.text(), braille, "{latex}");
+			assert_eq!(translate(braille, notation, Latex, &ascii()).text(), latex, "{braille}");
+		}
+	}
+	let t = translate("p@:q", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"p\sim q");
+	assert!(codes(&t).contains(&DiagnosticCode::MissingSpace), "{:?}", codes(&t));
+}
+
+/// The Nemeth Code has no symbol for this sign. It is reported, and the tilde
+/// is not put in its place.
+#[test]
+fn the_not_sign_in_nemeth() {
+	let t = translate(r"\neg p", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "p");
+	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Unsupported));
+}
+
+/// Straight after `∃`, a bar is an exclamation point in Nemeth.
+#[test]
+fn a_bar_after_exists() {
+	let t = translate(r"\exists|x|", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r"@=\x\");
+	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
+}
+
+/// Long arrows keep their length in print and lose it in braille.
+#[test]
+fn long_arrows() {
+	for (latex, nemeth, ueb, short) in [
+		(r"p\implies q", "p $77o q", r";;;p \77o q;'", r"p\Rightarrow q"),
+		(r"p\iff q", "p $[77o q", r";;;p \w77ro q;'", r"p\Leftrightarrow q"),
+	] {
+		let mathml = translate(latex, Latex, MathMl, &ascii());
+		assert!(mathml.text().contains(['⟹', '⟺']), "{}", mathml.text());
+		for (notation, braille) in [(Nemeth, nemeth), (Ueb, ueb)] {
+			assert_eq!(translate(latex, Latex, notation, &ascii()).text(), braille, "{latex}");
+			assert_eq!(translate(braille, notation, Latex, &ascii()).text(), short, "{braille}");
+		}
+	}
+}

@@ -144,6 +144,16 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 		"<math><mi>f</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow><msub><mo>|</mo>\
 		 <mrow><mi>x</mi><mo>=</mo><mn>4</mn></mrow></msub></math>",
 	),
+	// Quantifiers, the signs of logic, and arrows.
+	(r"\forall x\in A", "@&x @e ,a", "<math><mo>∀</mo><mi>x</mi><mo>∈</mo><mi>A</mi></math>"),
+	(r"\exists!x", r"@=\x", "<math><mo>∃</mo><mo>!</mo><mi>x</mi></math>"),
+	(
+		r"p\land\sim q\Rightarrow r",
+		"p@%@:q $77o r",
+		"<math><mi>p</mi><mo>∧</mo><mo>∼</mo><mi>q</mi><mo>⇒</mo><mi>r</mi></math>",
+	),
+	(r"x\mapsto x^2", r"x $\33o x^2", "<math><mi>x</mi><mo>↦</mo><msup><mi>x</mi><mn>2</mn></msup></math>"),
+	(r"p\Leftrightarrow q", "p $[77o q", "<math><mi>p</mi><mo>⇔</mo><mi>q</mi></math>"),
 ];
 
 /// The UEB for each row of [`COMPLETE`], in the same order.
@@ -187,6 +197,11 @@ const COMPLETE_UEB: &[&str] = &[
 	r"_<;x _\ _\x_\ @< #aj_>",
 	r#",p"<,a_\,b">"#,
 	r##";;f"<x">_\5<x"7#d>"##,
+	"^ax ^e ,a",
+	"^56x",
+	r"p@8@9q ;\77o ;r",
+	r";;;x \\ro x9#b;'",
+	r";;;p \w77ro q;'",
 ];
 
 #[test]

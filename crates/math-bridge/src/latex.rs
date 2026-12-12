@@ -87,8 +87,9 @@ pub(crate) enum CommandKind {
 /// aliases being MathJax and KaTeX extensions. `\epsilon` is the lunate
 /// form U+03F5 and `\varepsilon` is U+03B5; `\phi` is U+03D5 and `\varphi`
 /// is U+03C6, following the `unicode-math` symbol table. `\varnothing`,
-/// `\smallsetminus`, `\nsubseteq`, and `\nsupseteq` are from `amssymb`. They
-/// are read, and what is written needs no package.
+/// `\smallsetminus`, `\nsubseteq`, and `\nsupseteq` are from `amssymb`, and
+/// `\implies` and `\impliedby` from `amsmath`. They are read, and what is
+/// written needs no package.
 pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("alpha", CommandKind::Identifier("α")),
 	("beta", CommandKind::Identifier("β")),
@@ -160,6 +161,37 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("nsubseteq", CommandKind::Operator("\u{2288}")),
 	("nsupseteq", CommandKind::Operator("\u{2289}")),
 	("mid", CommandKind::Operator("\u{2223}")),
+	("forall", CommandKind::Operator("\u{2200}")),
+	("exists", CommandKind::Operator("\u{2203}")),
+	("neg", CommandKind::Operator("\u{00AC}")),
+	("lnot", CommandKind::Operator("\u{00AC}")),
+	("land", CommandKind::Operator("\u{2227}")),
+	("wedge", CommandKind::Operator("\u{2227}")),
+	("lor", CommandKind::Operator("\u{2228}")),
+	("vee", CommandKind::Operator("\u{2228}")),
+	("sim", CommandKind::Operator("\u{223C}")),
+	("to", CommandKind::Operator("\u{2192}")),
+	("rightarrow", CommandKind::Operator("\u{2192}")),
+	("leftarrow", CommandKind::Operator("\u{2190}")),
+	("gets", CommandKind::Operator("\u{2190}")),
+	("leftrightarrow", CommandKind::Operator("\u{2194}")),
+	("uparrow", CommandKind::Operator("\u{2191}")),
+	("downarrow", CommandKind::Operator("\u{2193}")),
+	("updownarrow", CommandKind::Operator("\u{2195}")),
+	("Rightarrow", CommandKind::Operator("\u{21D2}")),
+	("Leftarrow", CommandKind::Operator("\u{21D0}")),
+	("Leftrightarrow", CommandKind::Operator("\u{21D4}")),
+	("mapsto", CommandKind::Operator("\u{21A6}")),
+	("longrightarrow", CommandKind::Operator("\u{27F6}")),
+	("longleftarrow", CommandKind::Operator("\u{27F5}")),
+	("longleftrightarrow", CommandKind::Operator("\u{27F7}")),
+	("Longrightarrow", CommandKind::Operator("\u{27F9}")),
+	("implies", CommandKind::Operator("\u{27F9}")),
+	("Longleftarrow", CommandKind::Operator("\u{27F8}")),
+	("impliedby", CommandKind::Operator("\u{27F8}")),
+	("iff", CommandKind::Operator("\u{27FA}")),
+	("Longleftrightarrow", CommandKind::Operator("\u{27FA}")),
+	("longmapsto", CommandKind::Operator("\u{27FC}")),
 	("not", CommandKind::Not),
 	("emptyset", CommandKind::Identifier("\u{2205}")),
 	("varnothing", CommandKind::Identifier("\u{2205}")),
