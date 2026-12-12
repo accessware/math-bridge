@@ -50,6 +50,7 @@ pub mod text;
 pub mod tree;
 
 mod analysis;
+mod bars;
 mod sink;
 
 /// Compiles and runs the Rust example in the repository's README as a

@@ -28,8 +28,9 @@ Not supported in any notation:
   that take limits underneath (`lim`, `max`, `min`) are among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- Absolute-value bars, and every sign of operation or
-  comparison other than `+ − ± ∓ × ⋅ ÷ /` and `= ≠ < > ≤ ≥`.
+- Vertical bars other than in pairs ("divides", "such that", "given",
+  "evaluated at"), double bars as a sign of their own (`\|`), and every
+  sign of operation or comparison other than `+ − ± ∓ × ⋅ ÷ /` and `= ≠ < > ≤ ≥`.
 - Large operators (sums, integrals, and products) and limits written above
   and below.
 - Modifiers: bars, hats, arrows, and anything else over or under an
@@ -145,6 +146,32 @@ spell out. Each could turn out to be wrong.
   are read as primes only straight after an operand, and `x''` cannot
   show whether the second prime marks `x′`. The writer reports both as
   `ambiguous`.
+- **Which way a vertical bar faces.** The two bars of an absolute value
+  are the same sign, in print and in braille. The readers go from left to
+  right: a bar closes if a pair is open directly around it and an operand
+  comes before it, and opens otherwise. `|a|b|c|` is read as `|a|`, `b`,
+  and `|c|`, and reported, since it may be the absolute value of `a|b|c`;
+  `2|x|+3|y|` is not reported, because the other pairing there makes no
+  ordinary sense. LaTeX and MathML output keep the pairing in every case.
+  Nemeth cannot, and the writer reports bars that will be read another
+  way.
+- **A vertical bar with no partner yet.** `a|b` may be the beginning of `a`
+  times an absolute value, or "a divides b". It is read as the first, and
+  reported as both `incomplete` and `ambiguous`. If something around the
+  bar closes first, as in `(a|b)`, it was not one of a pair.
+- **Vertical bars of different lengths.** Rule 24.1.i also puts a dot 5
+  between a longer and a shorter bar (Example 24-21). The reader reports
+  this as `unsupported`, and pairs the bars as if they were alike, which
+  leaves some of them without a partner.
+- **Two pairs of vertical bars side by side in a script.** Rule 24.1.i puts
+  a dot 5 between them, but in a superscript or subscript dot 5 is the
+  baseline indicator. The library leaves it out there and reports it. The
+  book has no example of this.
+- **Kappa or an equals sign.** Where either could come (at the start, after
+  a left grouping sign or a comma, after a function name or an ellipsis),
+  dots 4-6, 1-3 is read as an equals sign only if a space and an operand
+  follow it. Where nothing settles it, the reader says so, and the writer
+  reports a kappa that will be read as an equals sign.
 - **The midline ellipsis.** Rule 8.8 writes every ellipsis as three dot
   3s. `\cdots` is written that way and read back as `\ldots`.
 - **`1,000` in LaTeX.** TeX sets it as two numbers with a comma between,
@@ -162,7 +189,8 @@ spell out. Each could turn out to be wrong.
   those around comparison signs, after commas, and after function names,
   are passed over. In Nemeth the latter are reported, because a space
   there can carry meaning.
-- **`\left` and `\right`, `\dfrac` and `\tfrac`.** Sizing is not kept.
+- **`\left` and `\right`, `\dfrac` and `\tfrac`.** Sizing is not kept,
+  though `\left|` and `\right|` do say which way a bar faces.
 - **MathML attributes.** All are ignored except the two on `<mfrac>` that
   make it something other than a fraction with a horizontal line.
   `mathvariant` is reported; the rest are not.

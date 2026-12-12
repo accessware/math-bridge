@@ -8,6 +8,7 @@
 use super::{command_for_identifier, command_for_operator};
 use crate::{
 	Notation, Options, Rendered, Unclosed,
+	bars::{Place, ends_operand, is_bar_group},
 	diag::DiagnosticCode,
 	map::Part,
 	sink::Writer,
@@ -24,6 +25,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		after_word: false,
 		after_digit: false,
 		after_function: false,
+		place: Place::default(),
 		close_unclosed: options.latex.unclosed == Unclosed::Close,
 		max_height: options.limits.max_tree_height(),
 	};
@@ -45,6 +47,8 @@ struct Renderer {
 	/// or a command written next gets a space before it: TeX does not need
 	/// one, but `\sin 2x` is how people write it.
 	after_function: bool,
+	/// Where the node written next stands, as far as vertical bars care.
+	place: Place,
 	close_unclosed: bool,
 	max_height: usize,
 }
@@ -84,13 +88,20 @@ impl Renderer {
 
 	fn items(&mut self, row: &Node, height: usize) {
 		match row.row_items() {
-			Some(items) => {
-				for item in items {
-					self.node(item, height + 1);
-				}
-			}
+			Some(items) => self.row(items, height + 1),
 			None => self.node(row, height),
 		}
+	}
+
+	/// The items of a row that begins at `self.place`.
+	fn row(&mut self, items: &[Node], height: usize) {
+		let mut place = std::mem::take(&mut self.place);
+		for item in items {
+			self.place = place;
+			self.node(item, height);
+			place.pass(item);
+		}
+		self.place = Place::default();
 	}
 
 	fn node(&mut self, node: &Node, height: usize) {
@@ -99,8 +110,12 @@ impl Renderer {
 			self.w.diag(DiagnosticCode::NestingTooDeep, node.id, message);
 			return;
 		}
+		let place = std::mem::take(&mut self.place);
 		match &node.kind {
-			NodeKind::Row(_) => self.items(node, height),
+			NodeKind::Row(_) => {
+				self.place = place;
+				self.items(node, height);
+			}
 			NodeKind::Number(text) => {
 				let digits_and_points = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit() || b == b'.');
 				if digits_and_points || is_grouped_number(text) {
@@ -153,13 +168,31 @@ impl Renderer {
 			},
 			NodeKind::Operator(op) => self.operator(node, op),
 			NodeKind::Group { open, body, close } => {
-				match delimiter(open) {
+				// `|` serves if it will be read as it is meant: see `bars`.
+				// Otherwise `\lvert` and `\rvert` say which way it faces.
+				let plain_bars = is_bar_group(node)
+					&& body.row_items().is_some_and(ends_operand)
+					&& !place.doubtful()
+					&& !(place.in_bars && place.after_operand);
+				let delimiter = |print: &str, sided: &'static str| match print {
+					sym::BAR if plain_bars => Some("|"),
+					sym::BAR => Some(sided),
+					_ => delimiter(print),
+				};
+				if close.as_ref().is_some_and(|close| (close == sym::BAR) != (open == sym::BAR)) {
+					self.problem(
+						node,
+						"a vertical bar paired with another delimiter will not be read as a pair".into(),
+					);
+				}
+				match delimiter(open, "\\lvert") {
 					Some(text) => self.put(text, node.id, Part::Open, "left delimiter"),
 					None => self.problem(node, format!("the delimiter {open:?} is not supported and was left out")),
 				}
+				self.place = Place::inside(open);
 				self.items(body, height + 1);
 				if let Some(close) = close {
-					match delimiter(close) {
+					match delimiter(close, "\\rvert") {
 						Some(text) => self.put(text, node.id, Part::Close, "right delimiter"),
 						None => {
 							self.problem(node, format!("the delimiter {close:?} is not supported and was left out"))
@@ -201,6 +234,8 @@ impl Renderer {
 				let braces = matches!(base.kind, NodeKind::Row(_) | NodeKind::Scripts { .. });
 				if braces {
 					self.put("{", base.id, Part::Extra, "left brace");
+				} else {
+					self.place = place;
 				}
 				self.node(base, height + 1);
 				if braces {
@@ -264,9 +299,7 @@ impl Renderer {
 			return;
 		}
 		self.put("{", id, Part::Extra, "left brace");
-		for item in items {
-			self.node(item, height + 2);
-		}
+		self.row(items, height + 2);
 		self.put("}", id, Part::After(slot), "right brace");
 	}
 

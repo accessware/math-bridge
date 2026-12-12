@@ -20,10 +20,11 @@ use std::collections::HashMap;
 
 use super::{
 	Step,
-	symbols::{self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, Sign, sign_for},
+	symbols::{self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, Sign, delimiter_for, sign_for},
 };
 use crate::{
 	Notation, Options, Rendered, Unclosed,
+	bars::{Place, ends_operand, is_bar_group},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
@@ -250,6 +251,9 @@ struct Linearizer {
 	problems: Vec<(DiagnosticCode, NodeId, String)>,
 	/// Readings the braille will not keep apart.
 	ambiguities: Vec<Diagnostic>,
+	/// The vertical bars with no partner yet, and how many tokens there were
+	/// after what they hold.
+	unclosed_bars: Vec<(NodeId, usize)>,
 	close_unclosed: bool,
 	max_height: usize,
 	/// The next row to be flattened is the body of an enclosed list.
@@ -262,6 +266,8 @@ struct Linearizer {
 	/// What is being flattened is in the scripts of a function name, with
 	/// only other scripts in between.
 	in_function_script: bool,
+	/// Where the node flattened next stands, as far as vertical bars care.
+	place: Place,
 }
 
 impl Linearizer {
@@ -292,7 +298,10 @@ impl Linearizer {
 
 	fn row(&mut self, items: &[Node], level: LevelId, radicals: usize, height: usize) {
 		let list = std::mem::take(&mut self.list_row);
+		let mut place = std::mem::take(&mut self.place);
 		for (i, item) in items.iter().enumerate() {
+			self.place = place;
+			place.pass(item);
 			let previous = i.checked_sub(1).map(|j| &items[j]);
 			self.in_list = list;
 			self.node(item, previous, level, radicals, height);
@@ -332,8 +341,12 @@ impl Linearizer {
 			));
 			return;
 		}
+		let place = std::mem::take(&mut self.place);
 		match &node.kind {
-			NodeKind::Row(items) => self.row(items, level, radicals, height + 1),
+			NodeKind::Row(items) => {
+				self.place = place;
+				self.row(items, level, radicals, height + 1);
+			}
 			NodeKind::Number(text) => {
 				if is_grouped_number(text) {
 					self.push(Kind::Number, numeral_cells(text), level, node.id, Part::Char(0), "digit");
@@ -370,20 +383,25 @@ impl Linearizer {
 			},
 			NodeKind::Operator(op) => self.operator(node, op, level),
 			NodeKind::Group { open, body, close } => {
-				match sign_for(GROUPING_SIGNS, open) {
+				let bars = [Some(open), close.as_ref()].into_iter().flatten().any(|d| d == sym::BAR);
+				match delimiter_for(open) {
 					Some(sign) => self.sign(Kind::OpenGroup, sign, level, node.id, Part::Open),
 					None => self.unsupported(node, format!("the delimiter {open:?} is not supported and was left out")),
 				}
 				self.list_row = is_enclosed_list(body, self.max_height);
+				self.place = Place::inside(open);
 				self.slot(body, level, radicals, height + 1);
 				self.list_row = false;
 				if let Some(close) = close {
-					match sign_for(GROUPING_SIGNS, close) {
+					match delimiter_for(close) {
 						Some(sign) => self.sign(Kind::CloseGroup, sign, level, node.id, Part::Close),
 						None => {
 							self.unsupported(node, format!("the delimiter {close:?} is not supported and was left out"))
 						}
 					}
+				}
+				if bars {
+					self.check_bars(node, body, close.is_some(), place, level);
 				}
 			}
 			NodeKind::Fraction { numerator, denominator, closed } => {
@@ -461,7 +479,7 @@ impl Linearizer {
 				}
 			}
 			NodeKind::Scripts { base, sub, sup } => {
-				self.scripts(node, base, sub.as_deref(), sup.as_deref(), level, radicals, height)
+				self.scripts(node, base, sub.as_deref(), sup.as_deref(), level, radicals, height, place)
 			}
 			NodeKind::Unknown { notation: Notation::Nemeth, text } => {
 				let encoding = BrailleEncoding::detect(text);
@@ -483,6 +501,34 @@ impl Linearizer {
 				);
 			}
 		}
+	}
+
+	/// Reports a pair of bars that will not be read as one. The left and
+	/// the right bar are the same cell, and `bars` says how they are read.
+	fn check_bars(&mut self, node: &Node, body: &Node, closed: bool, place: Place, level: LevelId) {
+		// A space follows a function name, and between two pairs of bars is
+		// the multipurpose indicator (Rule 24.1.i): either shows that a left
+		// bar comes next.
+		let marked = place.after_function || (place.after_bars() && level == BASELINE);
+		let opens = !(place.in_bars && place.after_operand) || marked;
+		if !closed {
+			self.unclosed_bars.push((node.id, self.tokens.len()));
+		}
+		let closes = !closed || (is_bar_group(node) && body.row_items().is_some_and(ends_operand));
+		if !(opens && closes) {
+			self.bars_misread(node.id);
+		}
+	}
+
+	fn bars_misread(&mut self, node: NodeId) {
+		self.ambiguities.push(
+			Diagnostic::for_node(
+				DiagnosticCode::AmbiguousSymbol,
+				node,
+				"left and right vertical bars are the same braille, and these will be read as paired differently",
+			)
+			.with_alternatives(&["the pair of bars that was meant"]),
+		);
 	}
 
 	fn operator(&mut self, node: &Node, op: &str, level: LevelId) {
@@ -531,7 +577,9 @@ impl Linearizer {
 		level: LevelId,
 		radicals: usize,
 		height: usize,
+		place: Place,
 	) {
+		self.place = place;
 		match &base.kind {
 			NodeKind::Row(items) => self.row(items, level, radicals, height + 2),
 			_ => self.node(base, None, level, radicals, height + 1),
@@ -725,6 +773,17 @@ impl Emitter<'_> {
 		self.level_indicator(level, node, Part::Before(slot), label);
 	}
 
+	fn kappa_misread(&mut self, kappa: NodeId) {
+		self.w.diag_full(
+			Diagnostic::for_node(
+				DiagnosticCode::AmbiguousSymbol,
+				kappa,
+				"kappa here has a space on each side, and will be read as an equals sign, which is the same braille",
+			)
+			.with_alternatives(&["the Greek letter kappa"]),
+		);
+	}
+
 	fn space(&mut self, node: NodeId) {
 		self.after_point = false;
 		self.write(&[Cell::BLANK], node, Part::Extra, "space");
@@ -745,6 +804,24 @@ fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
 /// signs themselves.
 fn next_sign(tokens: &[Token], i: usize) -> Option<&Token> {
 	tokens[i + 1..].iter().find(|n| !matches!(n.kind, Kind::Enter(_) | Kind::Restate | Kind::FunctionSpace))
+}
+
+/// For the tokens before a space that a kappa does not expect, before an
+/// ellipsis or after the scripts of a function name: the last of them, if it is a
+/// kappa that will be read as an equals sign. After a function name or an
+/// ellipsis either could come, and in a run of the two, the reader takes
+/// the last to be the sign. With `in_function_script` the kappa ends a
+/// script of a function name, where either could come after any space.
+fn kappa_like_equals(before: &[Token], in_function_script: bool) -> Option<NodeId> {
+	let same_cells = cells(sign_for(COMPARISON_SIGNS, sym::EQUALS)?.braille);
+	let mut signs = before.iter().rev().filter(|t| !matches!(t.kind, Kind::Enter(_) | Kind::Restate));
+	let last = signs.next().filter(|t| matches!(t.kind, Kind::Letter { .. }) && t.cells == same_cells)?;
+	let mut signs = signs.peekable();
+	if in_function_script && signs.peek().is_some_and(|t| t.kind == Kind::Comparison) {
+		return Some(last.node);
+	}
+	let first = signs.find(|t| t.cells != same_cells)?;
+	matches!(first.kind, Kind::FunctionSpace | Kind::Ellipsis { .. }).then_some(last.node)
 }
 
 fn is_baseline_comma(token: &Token) -> bool {
@@ -932,6 +1009,9 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					);
 				}
 				if wanted {
+					if let Some(kappa) = kappa_like_equals(&tokens[..i], true) {
+						e.kappa_misread(kappa);
+					}
 					e.space(t.node);
 					// Rule 14.8.4: this space keeps the level of the
 					// function name in effect, and brings it back if the
@@ -953,6 +1033,9 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				if !matches!(e.last, Last::Start | Last::Space | Last::ListSpace) && !applies && e.pending.is_none() {
 					e.space(t.node);
 					spaced_before = true;
+				}
+				if spaced_before && let Some(kappa) = kappa_like_equals(&tokens[..i], false) {
+					e.kappa_misread(kappa);
 				}
 				// The space after a function name's scripts, straight before
 				// the ellipsis.
@@ -1128,6 +1211,15 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 			}
 			_ => e.guard_point(t.node),
 		}
+		let bar = cells(nem::BAR.braille);
+		if t.kind == Kind::OpenGroup
+			&& t.cells == bar
+			&& e.adjacent == Some(Kind::CloseGroup)
+			&& tokens[..i].last().is_some_and(|before| before.cells == bar)
+		{
+			// Rule 24.1.i.
+			e.separate(t.node, "a left vertical bar directly after a right one");
+		}
 
 		if matches!(t.kind, Kind::Number | Kind::NumericSubscript) {
 			for (k, cell) in t.cells.iter().enumerate() {
@@ -1169,18 +1261,27 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		levels: Levels::new(),
 		problems: Vec::new(),
 		ambiguities: Vec::new(),
+		unclosed_bars: Vec::new(),
 		close_unclosed: options.nemeth.unclosed == Unclosed::Close,
 		max_height: options.limits.max_tree_height(),
 		list_row: false,
 		in_list: false,
 		owed_space: None,
 		in_function_script: false,
+		place: Place::default(),
 	};
 	match tree.row_items() {
 		Some(items) => lin.row(items, BASELINE, 0, 1),
 		None => {
 			lin.node(tree, None, BASELINE, 0, 1);
 			lin.settle_function_space();
+		}
+	}
+	// A bar with no partner is read as still open only if nothing but the end
+	// comes after what it holds.
+	for (node, end) in std::mem::take(&mut lin.unclosed_bars) {
+		if lin.tokens[end..].iter().any(|t| !t.cells.is_empty()) {
+			lin.bars_misread(node);
 		}
 	}
 	let mut w = emit(&lin.tokens, &lin.levels, options.nemeth.output, lin.problems.is_empty());

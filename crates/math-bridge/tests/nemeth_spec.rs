@@ -85,6 +85,9 @@ const LOOKALIKES: &[(&str, &str, &str)] = &[
 	("19-17", r#""x+y<.(]"#, "a brace over an expression"),
 	("8-37", "#6.5--#7.5", "a dash; two minus signs would have a dot 5 between them"),
 	("24-4", "#t1e4", "a numeral with letters for digits"),
+	("19-28", r"f(x)\;b^a", "an \"evaluated at\" bar with a subscript and a superscript"),
+	("19-29", "f(x)|;x ;.k #4", "an \"evaluated at\" bar with a subscript"),
+	("24-22", r#"\x\"\;x ;.k #0"#, "an absolute value beside an \"evaluated at\" bar"),
 ];
 
 /// Examples whose braille has a function name with no space after it, so

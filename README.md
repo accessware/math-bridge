@@ -33,10 +33,11 @@ those two things in from the start:
 ## What it handles
 
 Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and
-`= ≠ < > ≤ ≥`, primes, the factorial sign, the comma, the ellipsis, seventeen
-function names such as `sin` and `log`, parentheses, brackets, and
-braces, fractions, radicals with and without an index, superscripts and
-subscripts, any nesting of these, and unfinished forms of all of them.
+`= ≠ < > ≤ ≥`, primes, the factorial sign, the comma, the ellipsis,
+seventeen function names such as `sin` and `log`, parentheses, brackets,
+braces, absolute values, fractions, radicals with and without an index,
+superscripts and subscripts, any nesting of these, and unfinished forms of
+all of them.
 
 That is all. There is no other punctuation, and there are no words,
 limits, sums, integrals, matrices, or typefaces yet, and Nemeth is
@@ -168,7 +169,7 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code book.** 210 examples from *The Nemeth Braille Code
+- **Against the code book.** 213 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
   the book writes them and read back exactly, and 28 more that fall
   outside the subset or have a second reading must be reported the
@@ -182,7 +183,7 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's Nemeth
   with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. They agree on 242 of 247; in each difference the book
+  expressions. They agree on 256 of 261; in each difference the book
   agrees with this library, and the differences are described in
   `docs/coverage.md`. The tool is a separate workspace so that MathCAT is
   never a dependency of the library.

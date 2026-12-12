@@ -237,6 +237,10 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("23-38", "x'_i", "x';i"),
 	("23-39", "x'_1", "x'1"),
 	("23-40", "(u+v)'=u'+v'", "(u+v)' .k u'+v'"),
+	// Rules 19.5.2 and 24.1.i: vertical bars.
+	("19-26", "|x|", r"\x\"),
+	("19-27", "|x||y|", r#"|x|"|y|"#),
+	("24-19", "|x||y|", r#"\x\"\y\"#),
 	// Rule 21: signs of comparison.
 	("21-26", "x=y", "x .k y"),
 	("21-29", "x>y", "x .1 y"),

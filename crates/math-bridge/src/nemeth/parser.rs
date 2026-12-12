@@ -66,6 +66,7 @@ use super::{
 };
 use crate::{
 	Notation, Options, Parsed,
+	bars::{OTHER_MEANINGS, SINGLE_BAR, could_pair_otherwise, ends_operand, is_bar_group, is_function_base},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
@@ -86,7 +87,15 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		.collect();
 	let mut sink = Sink::new(input, Notation::Nemeth, &options.limits);
 	let root = Frame::new(FrameKind::Root, sink.fresh(), 0, 0);
-	let mut parser = Parser { text: input, cells, sink, stack: vec![root], context: Context::Start, owed: Vec::new() };
+	let mut parser = Parser {
+		text: input,
+		cells,
+		sink,
+		stack: vec![root],
+		context: Context::Start,
+		owed: Vec::new(),
+		finishing: false,
+	};
 	let mut i = 0;
 	while i < parser.cells.len() {
 		parser.settle_function_name();
@@ -115,6 +124,9 @@ enum Context {
 	Joined,
 	/// A left grouping sign.
 	Open,
+	/// The multipurpose indicator between a right vertical bar and a left
+	/// one (Rule 24.1.i).
+	BetweenBars,
 	/// A minus sign at the start or after a space.
 	LeadingMinus,
 	/// A comma between items.
@@ -125,6 +137,9 @@ enum Context {
 	CommaMinus,
 	/// The space after a function name.
 	FunctionSpace,
+	/// The space after an ellipsis, where what follows was found to be kappa
+	/// and not an equals sign.
+	KappaSpace,
 	/// An ellipsis.
 	Ellipsis,
 	/// The numeric indicator.
@@ -231,6 +246,11 @@ struct Frame {
 	/// indicator belongs there depends on whether the group turns out to be
 	/// an enclosed list (Rule 3.5).
 	item_numerals: Vec<(Span, bool)>,
+	/// For a group opened by a vertical bar: the segment of the bar.
+	bar_segment: usize,
+	/// For such a group: the bar came after an operand, so it may not have
+	/// been a left bar at all.
+	after_operand: bool,
 }
 
 impl Frame {
@@ -246,7 +266,13 @@ impl Frame {
 			commas: 0,
 			has_comparison: false,
 			item_numerals: Vec::new(),
+			bar_segment: 0,
+			after_operand: false,
 		}
+	}
+
+	fn is_bar_group(&self) -> bool {
+		matches!(self.kind, FrameKind::Group { open } if open.print == sym::BAR)
 	}
 
 	fn is_script(&self) -> bool {
@@ -292,6 +318,8 @@ struct Parser<'a> {
 	/// The function names still waiting for their space, outermost first.
 	/// There is more than one when a name is in a script of another.
 	owed: Vec<Owed>,
+	/// The input has ended, and what is still open stays open.
+	finishing: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -357,6 +385,7 @@ impl<'a> Parser<'a> {
 
 	fn close_sign_at(&self, i: usize) -> bool {
 		self.sign_at(i, GROUPING_SIGNS).is_some_and(|s| operator_class(s.print) == OperatorClass::Close)
+			|| (self.at(i, nem::BAR.braille) && self.stack.last().is_some_and(Frame::is_bar_group))
 	}
 
 	/// True if nothing that could belong to the sign ending before `i`
@@ -381,8 +410,9 @@ impl<'a> Parser<'a> {
 				// instead (Rule 24.1.f).
 				Context::ComparisonSpace => true,
 				// With nothing before it, it is an equals sign only if it is
-				// spaced like one and an operand follows.
-				Context::Start | Context::Open => !self.stands_as_comparison(end),
+				// spaced like one and an operand follows. An item after a comma
+				// is in the same position.
+				Context::Start | Context::Open | Context::CommaSpace => !self.stands_as_comparison(end),
 				_ => false,
 			};
 			if kappa {
@@ -395,10 +425,12 @@ impl<'a> Parser<'a> {
 				return None;
 			}
 			// A numeral after a left grouping sign has no numeric indicator
-			// (Rule 3.3), so there the same cells are also the numeral
+			// (Rule 3.3), nor does one that begins an item of an enclosed
+			// list (Rule 3.5.2), so there the same cells are also the numeral
 			// `.1`. As with kappa, they are a comparison sign only if they
 			// are spaced like one and an operand follows.
-			if sign.print == sym::GREATER && context == Context::Open && !self.stands_as_comparison(end) {
+			let bare_numeral = context == Context::Open || (context.begins_item() && self.begins_group_item());
+			if sign.print == sym::GREATER && bare_numeral && !self.stands_as_comparison(end) {
 				return None;
 			}
 		}
@@ -413,10 +445,80 @@ impl<'a> Parser<'a> {
 		while self.is_blank(after) {
 			after += 1;
 		}
-		let operand_follows =
-			after > end && after < self.cells.len() && self.sign_at(after, COMPARISON_SIGNS).is_none();
-		let joined = self.cell(end) == Some(nem::DOT5) && self.sign_at(end + 1, COMPARISON_SIGNS).is_some();
-		operand_follows || joined
+		// An ellipsis has a space before it whatever comes before that (Rule
+		// 8.8.1), so it shows nothing.
+		let operand_follows = after > end
+			&& after < self.cells.len()
+			&& self.restated_comparison(after).is_none()
+			&& !self.ellipsis_at(self.after_level_indicators(after));
+		operand_follows || self.joins_comparison(end)
+	}
+
+	/// True if a dot 5 at `i` joins the comparison sign before it to another
+	/// (Rule 24.1.f). The last sign so joined has its space and an operand
+	/// after it, or it would be a letter or a numeral on the baseline, and
+	/// the dot 5 the baseline indicator.
+	fn joins_comparison(&self, mut i: usize) -> bool {
+		let mut joined = false;
+		while self.cell(i) == Some(nem::DOT5)
+			&& let Some(sign) = self.sign_at(i + 1, COMPARISON_SIGNS)
+		{
+			joined = true;
+			i += 1 + sign.braille.len();
+		}
+		let mut after = i;
+		while self.is_blank(after) {
+			after += 1;
+		}
+		joined && after > i && after < self.cells.len() && !self.ellipsis_at(self.after_level_indicators(after))
+	}
+
+	/// The comparison sign at `i`, or after the level indicators there: the
+	/// level of a comparison sign in a script is restated between the space
+	/// and the sign (Rule 14.8.7). Some of the signs begin with dot 5
+	/// themselves.
+	fn restated_comparison(&self, mut i: usize) -> Option<(usize, &'static Sign)> {
+		loop {
+			if let Some(sign) = self.sign_at(i, COMPARISON_SIGNS) {
+				return Some((i, sign));
+			}
+			if self.level_step(i).is_none() && self.cell(i) != Some(nem::DOT5) {
+				return None;
+			}
+			i += 1;
+		}
+	}
+
+	/// Whether dots 4-6, 1-3 ending before `end`, where either could come,
+	/// is an equals sign rather than kappa, and whether that is certain. An
+	/// equals sign has a space and an operand after it. If the same cells
+	/// come after the space, one of the two is the sign, and what comes
+	/// after them decides.
+	fn equals_or_kappa(&self, mut end: usize) -> (bool, bool) {
+		let mut equals = true;
+		loop {
+			if self.joins_comparison(end) {
+				return (equals, true);
+			}
+			let mut after = end;
+			while self.is_blank(after) {
+				after += 1;
+			}
+			if after == end || after >= self.cells.len() {
+				// With something joined to it, it is a letter.
+				return (!equals, !self.sign_ends_at(end));
+			}
+			match self.restated_comparison(after) {
+				// The space before an ellipsis is its own: see
+				// `stands_as_comparison`.
+				None => return (equals, !self.ellipsis_at(self.after_level_indicators(after))),
+				Some((at, next)) if next.print == sym::EQUALS => {
+					equals = !equals;
+					end = at + next.braille.len();
+				}
+				Some(_) => return (!equals, true),
+			}
+		}
 	}
 
 	/// Reads whatever begins at cell `i` and returns the index after it.
@@ -450,6 +552,9 @@ impl<'a> Parser<'a> {
 			} else {
 				self.close_group(i, sign)
 			};
+		}
+		if self.at(i, nem::BAR.braille) {
+			return self.bar(i);
 		}
 		match cell.to_ascii() {
 			'#' => self.numeric_indicator_or_fraction_close(i),
@@ -836,7 +941,7 @@ impl<'a> Parser<'a> {
 		}
 		// Dots 4-6, 2 right after a left grouping sign, with nothing joined
 		// to it, is the numeral `.1` and also the sign "greater than".
-		let lone_point_one = self.context == Context::Open
+		let lone_point_one = (self.context == Context::Open || self.begins_group_item())
 			&& j == i + 2
 			&& self.cell(i) == Some(nem::DOTS46)
 			&& self.sign_at(i, COMPARISON_SIGNS).is_some_and(|sign| sign.print == sym::GREATER)
@@ -978,7 +1083,28 @@ impl<'a> Parser<'a> {
 			target.push(step);
 			k += 1;
 		}
-		if self.comparison_at(k, Context::Space).is_some() {
+		// After a function name its argument is due, and after an ellipsis an
+		// operand may come, so dots 4-6, 1-3 there may be kappa.
+		let owed_fits = self.owed.last().is_some_and(|owed| self.function_space_fits(owed));
+		let sign = self.comparison_at(k, Context::Space);
+		let mut kappa = false;
+		if let Some(sign) = sign
+			&& sign.print == sym::EQUALS
+			&& (owed_fits || self.context == Context::Ellipsis)
+		{
+			let end = k + sign.braille.len();
+			let (equals, certain) = self.equals_or_kappa(end);
+			kappa = !equals;
+			if !certain {
+				let (read, other) = ("the Greek letter kappa", "an equals sign");
+				let (read, other) = if equals { (other, read) } else { (read, other) };
+				self.sink.diag_full(
+					Diagnostic::new(DiagnosticCode::AmbiguousSymbol, self.span(k, end), format!("read as {read}"))
+						.with_alternatives(&[other]),
+				);
+			}
+		}
+		if sign.is_some() && !kappa {
 			self.set_level(&target, self.span(j, k), Why::BeforeComparison, false);
 			self.context = Context::Space;
 			return k;
@@ -991,7 +1117,6 @@ impl<'a> Parser<'a> {
 		// may be the ellipsis's, which keeps the level, or the function
 		// name's (Rule 18.4.1), which ends the scripts. The name needs its
 		// space, so it is read that way, and reported.
-		let owed_fits = self.owed.last().is_some_and(|owed| self.function_space_fits(owed));
 		let by_ellipsis = self.context == Context::Ellipsis || self.ellipsis_at(self.after_level_indicators(j));
 		if by_ellipsis && owed_fits {
 			self.sink.diag_full(
@@ -1005,7 +1130,7 @@ impl<'a> Parser<'a> {
 				]),
 			);
 		} else if by_ellipsis {
-			self.context = Context::Space;
+			self.context = if kappa { Context::KappaSpace } else { Context::Space };
 			return j;
 		}
 
@@ -1141,7 +1266,9 @@ impl<'a> Parser<'a> {
 	/// (Rule 14.12.2).
 	fn primes(&mut self, i: usize, j: usize) -> usize {
 		let depth = self.stack.len() - 1;
-		let base = self.top().items.pop().filter(|base| self.sink.can_wrap(base, depth));
+		let fits =
+			self.stack.last().and_then(|frame| frame.items.last()).is_some_and(|base| self.sink.can_wrap(base, depth));
+		let base = if fits { self.top().items.pop() } else { None };
 		let mut primes = Vec::new();
 		for k in i..j {
 			let span = self.span(k, k + 1);
@@ -1235,7 +1362,7 @@ impl<'a> Parser<'a> {
 		if self.is_blank(i)
 			|| self.sign_at(i, OPERATION_SIGNS).is_some()
 			|| self.sign_at(i, COMPARISON_SIGNS).is_some()
-			|| self.sign_at(i, GROUPING_SIGNS).is_some_and(|s| operator_class(s.print) == OperatorClass::Close)
+			|| self.close_sign_at(i)
 		{
 			return false;
 		}
@@ -1263,6 +1390,25 @@ impl<'a> Parser<'a> {
 			let owner = self.top().id;
 			self.sink.seg(span, owner, Part::Extra, "multipurpose indicator");
 			self.context = Context::Joined;
+			return i + 1;
+		}
+		// Rule 24.1.i: a right and a left vertical bar are kept apart by the
+		// multipurpose indicator. In a script dot 5 is the baseline
+		// indicator.
+		let between_bars = i > 0 && self.at(i - 1, nem::BAR.braille) && self.at(i + 1, nem::BAR.braille);
+		if between_bars && self.level().is_empty() {
+			let frame = self.top();
+			let owner = frame.id;
+			let after_pair = frame.items.last().is_some_and(is_bar_group);
+			self.sink.seg(span, owner, Part::Extra, "multipurpose indicator");
+			if !after_pair {
+				self.sink.diag(
+					DiagnosticCode::UnsupportedConstruct,
+					span,
+					"vertical bars of different lengths or weights side by side (Nemeth Rule 24.1.i) are not supported",
+				);
+			}
+			self.context = Context::BetweenBars;
 			return i + 1;
 		}
 		// Otherwise it is the baseline indicator (Rule 14), or, when the
@@ -1500,7 +1646,36 @@ impl<'a> Parser<'a> {
 		if self.stack.len() <= 1 {
 			return;
 		}
-		let Some(frame) = self.stack.pop() else { return };
+		let Some(mut frame) = self.stack.pop() else { return };
+		if frame.is_bar_group() {
+			let sign = Span::new(frame.start, frame.content_start);
+			if !self.finishing {
+				// Something around the bar ends first, so it was not one of
+				// a pair: it and what follows it are items of the row it is
+				// in.
+				self.sink.set_part(frame.bar_segment, Part::Atom, nem::BAR.name);
+				let bar = self.sink.node_with(frame.id, NodeKind::Operator(sym::BAR.to_string()), sign);
+				let diagnostic = Diagnostic::new(DiagnosticCode::UnsupportedConstruct, sign, SINGLE_BAR);
+				self.sink.diag_full(diagnostic.with_node(bar.id));
+				let outer = self.top();
+				outer.items.push(bar);
+				outer.items.append(&mut frame.items);
+				outer.item_numerals.append(&mut frame.item_numerals);
+				outer.commas += frame.commas;
+				return;
+			}
+			if frame.after_operand {
+				self.sink.diag_full(
+					Diagnostic::new(
+						DiagnosticCode::AmbiguousSymbol,
+						sign,
+						"read as a left vertical bar whose partner is still to come",
+					)
+					.with_node(frame.id)
+					.with_alternatives(&[OTHER_MEANINGS]),
+				);
+			}
+		}
 		if let FrameKind::Radical { sign, .. } = frame.kind {
 			// Rule 16.1.2: a radical sign without a vinculum takes no
 			// termination indicator, so this braille has a second reading.
@@ -1543,6 +1718,7 @@ impl<'a> Parser<'a> {
 			self.function_name_without_space(owed);
 		}
 		let end = self.text.len();
+		self.finishing = true;
 		while self.stack.len() > 1 {
 			self.pop_open(end);
 		}
@@ -1576,7 +1752,10 @@ impl<'a> Parser<'a> {
 		let span = self.span(i, j);
 		// Any right grouping sign closes the nearest open group; `[0, 1)` is
 		// legitimate notation.
-		match self.stack.iter().rposition(|f| matches!(f.kind, FrameKind::Group { .. })) {
+		// A vertical bar pairs only with another.
+		let bar = sign.print == sym::BAR;
+		let partner = |f: &Frame| matches!(f.kind, FrameKind::Group { .. }) && f.is_bar_group() == bar;
+		match self.stack.iter().rposition(partner) {
 			Some(index) => {
 				self.unwind_to(index, span);
 				if let Some(frame) = self.stack.pop() {
@@ -1596,6 +1775,47 @@ impl<'a> Parser<'a> {
 			}
 		}
 		self.context = Context::Other;
+		j
+	}
+
+	/// A vertical bar, whose one cell is both the left sign and the right
+	/// one. See [`crate::bars`].
+	fn bar(&mut self, i: usize) -> usize {
+		// A function name and its space, and the multipurpose indicator of
+		// Rule 24.1.i, are followed by a left bar.
+		let left = matches!(self.context, Context::FunctionSpace | Context::BetweenBars);
+		let after_operand = self.context != Context::FunctionSpace && ends_operand(&self.top().items);
+		let frame = self.top();
+		if after_operand && !left && frame.is_bar_group() {
+			return self.close_group(i, &nem::BAR);
+		}
+		if after_operand && self.level_step(i + 1).is_some() {
+			// What is between two bars does not begin with a script, so this
+			// bar carries it (Examples 19-28, 19-29, and 24-22).
+			let span = self.span(i, i + 1);
+			let node = self.sink.node(NodeKind::Operator(sym::BAR.to_string()), span);
+			self.sink.seg(span, node.id, Part::Atom, nem::BAR.name);
+			let diagnostic = Diagnostic::new(DiagnosticCode::UnsupportedConstruct, span, SINGLE_BAR);
+			self.sink.diag_full(diagnostic.with_node(node.id));
+			self.push_item(node);
+			self.context = Context::Other;
+			return i + 1;
+		}
+		let frame = self.top();
+		if after_operand && could_pair_otherwise(&frame.items) {
+			self.sink.diag_full(
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, self.span(i, i + 1), "read as a left vertical bar")
+					.with_alternatives(&["a right vertical bar, with the bars before it paired differently"]),
+			);
+		}
+		let segment = self.sink.mark();
+		let height = self.stack.len();
+		let j = self.open_group(i, &nem::BAR);
+		if self.stack.len() > height {
+			let frame = self.top();
+			frame.bar_segment = segment;
+			frame.after_operand = after_operand;
+		}
 		j
 	}
 
@@ -1998,15 +2218,6 @@ impl<'a> Parser<'a> {
 /// True if `node` is a row of primes and nothing else.
 fn is_primes(node: &Node) -> bool {
 	node.row_items().is_some_and(|items| !items.is_empty() && leading_primes(items) == items.len())
-}
-
-/// True if `node` is a function name, or one with scripts.
-fn is_function_base(node: &Node) -> bool {
-	match &node.kind {
-		NodeKind::Identifier(name) => sym::is_function_name(name),
-		NodeKind::Scripts { base, .. } => is_function_base(base),
-		_ => false,
-	}
 }
 
 fn describe(cell: Cell) -> String {

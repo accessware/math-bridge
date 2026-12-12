@@ -20,10 +20,11 @@ use std::collections::HashMap;
 use super::xml::{self, Token};
 use crate::{
 	Notation, Options, Parsed,
+	bars::{OTHER_MEANINGS, SINGLE_BAR, could_pair_otherwise, ends_operand, is_bar},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
-	symbols::{canonical_operator, is_close_delimiter, is_open_delimiter},
+	symbols::{OperatorClass, canonical_operator, is_close_delimiter, is_open_delimiter, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
 };
@@ -41,7 +42,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	};
 	let (arguments, _) = parser.children(root_id, 0);
 	let items = arguments.into_iter().flat_map(|a| a.items).collect();
-	let items = parser.pair_delimiters(items, 0);
+	let items = parser.pair_delimiters(items, 0, false);
 	let root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
 	parser.report_unpaired(&root);
 	parser.sink.finish(root)
@@ -243,7 +244,7 @@ impl<'a> Parser<'a> {
 				let (arguments, end) = self.children_of(name, self_closing, start, owner, depth);
 				self.end(end, owner, close, start, name, true);
 				let items = arguments.into_iter().flat_map(|a| a.items).collect();
-				let items = self.pair_delimiters(items, depth);
+				let items = self.pair_delimiters(items, depth, local == "mrow");
 				Argument { items, span: Span::new(start.start, self.offset()) }
 			}
 			"mn" | "mi" | "mo" => self.token_element(local, name, attributes, self_closing, start, owner),
@@ -300,7 +301,7 @@ impl<'a> Parser<'a> {
 		if local == "msqrt" {
 			// The children of `<msqrt>` form one row.
 			let items = arguments.into_iter().flat_map(|a| a.items).collect();
-			let items = self.pair_delimiters(items, depth);
+			let items = self.pair_delimiters(items, depth, false);
 			let content = Span::new(inside, self.content_end(&items, inside));
 			let radicand = self.sink.node(NodeKind::Row(items), content);
 			return self.sink.node_with(
@@ -567,28 +568,56 @@ impl<'a> Parser<'a> {
 	/// alone, as in `<msup><mo>)</mo><mn>2</mn></msup>`. That closes the
 	/// group too, and the script moves to the group, which is what it is
 	/// printed against.
-	fn pair_delimiters(&mut self, items: Vec<Node>, depth: usize) -> Vec<Node> {
+	///
+	/// Vertical bars are paired as `bars` describes, except that a bar at
+	/// the end of a row closes whatever it can. One that is left over in an
+	/// `<mrow>` (`in_mrow`) may belong with one in the row around it, so it
+	/// stays an operator unless it begins the `<mrow>`.
+	fn pair_delimiters(&mut self, items: Vec<Node>, depth: usize, in_mrow: bool) -> Vec<Node> {
 		let is_open = |n: &Node| matches!(&n.kind, NodeKind::Operator(op) if is_open_delimiter(op));
 		let is_close = |n: &Node| matches!(&n.kind, NodeKind::Operator(op) if is_close_delimiter(op));
-		if !items.iter().any(is_open) {
+		if !items.iter().any(|n| is_open(n) || is_bar(n)) {
 			return items;
 		}
 
-		let mut out: Vec<Node> = Vec::with_capacity(items.len());
+		let count = items.len();
+		let mut out: Vec<Node> = Vec::with_capacity(count);
 		// Positions in `out` of left delimiters not yet closed.
 		let mut opens: Vec<usize> = Vec::new();
-		for item in items {
-			let scripted_close = matches!(&item.kind, NodeKind::Scripts { base, .. } if is_close(base));
-			if is_open(&item) {
-				if depth + opens.len() < self.sink.max_depth() {
-					opens.push(out.len());
+		for (i, item) in items.into_iter().enumerate() {
+			let sign = match &item.kind {
+				NodeKind::Scripts { base, .. } => base.as_ref(),
+				_ => &item,
+			};
+			let after_operand = |from: usize| {
+				let invisible = matches!(out[from..].last(), Some(Node { kind: NodeKind::Operator(op), .. })
+					if operator_class(op) == OperatorClass::Invisible);
+				!invisible && ends_operand(&out[from..])
+			};
+			let closes = if is_bar(sign) {
+				// Only a bar opened directly around this one can be its
+				// partner.
+				opens.last().is_some_and(|&at| is_bar(&out[at]) && (i + 1 == count || after_operand(at + 1)))
+			} else {
+				is_close(sign)
+			};
+			if closes {
+				if !is_bar(sign) {
+					// Bars that were opened inside and not closed are not
+					// pairs. They are already items of this row.
+					while opens.last().is_some_and(|&at| is_bar(&out[at])) {
+						opens.pop();
+					}
 				}
-				out.push(item);
-			} else if is_close(&item) || scripted_close {
+				let scripted = matches!(item.kind, NodeKind::Scripts { .. });
 				let Some(open_at) = opens.pop() else {
 					out.push(item);
 					continue;
 				};
+				if !self.group_fits(&out[open_at + 1..], depth + opens.len(), scripted) {
+					out.push(item);
+					continue;
+				}
 				let body: Vec<Node> = out.drain(open_at + 1..).collect();
 				let Some(open) = out.pop() else { continue };
 				match item {
@@ -604,13 +633,44 @@ impl<'a> Parser<'a> {
 						out.push(group);
 					}
 				}
+			} else if is_open(&item) || is_bar(&item) {
+				if is_bar(&item) && could_pair_otherwise(&out[opens.last().map_or(0, |at| at + 1)..]) {
+					self.sink.diag_full(
+						Diagnostic::new(
+							DiagnosticCode::AmbiguousSymbol,
+							self.sink.span(item.id),
+							"read as a left vertical bar",
+						)
+						.with_alternatives(&["a right vertical bar, with the bars before it paired differently"]),
+					);
+				}
+				if depth + opens.len() < self.sink.max_depth() {
+					opens.push(out.len());
+				}
+				out.push(item);
 			} else {
 				out.push(item);
 			}
 		}
 		while let Some(open_at) = opens.pop() {
+			let bar = is_bar(&out[open_at]);
+			if bar && in_mrow && (open_at > 0 || out.len() == 1) {
+				continue;
+			}
+			if !self.group_fits(&out[open_at + 1..], depth + opens.len(), false) {
+				continue;
+			}
+			let after_operand = ends_operand(&out[opens.last().map_or(0, |at| at + 1)..open_at]);
 			let body: Vec<Node> = out.drain(open_at + 1..).collect();
 			if let Some(open) = out.pop() {
+				if bar && after_operand {
+					let diagnostic = Diagnostic::new(
+						DiagnosticCode::AmbiguousSymbol,
+						self.sink.span(open.id),
+						"read as a left vertical bar whose partner is still to come",
+					);
+					self.sink.diag_full(diagnostic.with_node(open.id).with_alternatives(&[OTHER_MEANINGS]));
+				}
 				let group = self.group(open, body, None);
 				out.push(group);
 			}
@@ -618,12 +678,24 @@ impl<'a> Parser<'a> {
 		out
 	}
 
+	/// Whether `body` can go into a group `depth` constructs deep without the
+	/// tree growing too tall. The items are already built, so this makes an
+	/// existing subtree deeper. If not, the delimiters stay in the row, and
+	/// [`Parser::report_unpaired`] says so.
+	fn group_fits(&self, body: &[Node], depth: usize, scripted: bool) -> bool {
+		body.iter().all(|item| self.sink.can_enclose(item, depth, scripted))
+	}
+
 	/// Reports the delimiters that are still on their own once the whole
 	/// tree is built. A delimiter left over in an `<mrow>` may yet find its
 	/// partner in the row around it, so this cannot be said any earlier.
 	fn report_unpaired(&mut self, root: &Node) {
 		let mut unpaired: Vec<(NodeId, bool)> = Vec::new();
+		let mut bars: Vec<NodeId> = Vec::new();
 		root.walk(&mut |node| {
+			if is_bar(node) {
+				bars.push(node.id);
+			}
 			let NodeKind::Row(items) = &node.kind else { return };
 			for item in items {
 				if let NodeKind::Operator(op) = &item.kind {
@@ -635,6 +707,10 @@ impl<'a> Parser<'a> {
 				}
 			}
 		});
+		for id in bars {
+			let diagnostic = Diagnostic::new(DiagnosticCode::UnsupportedConstruct, self.sink.span(id), SINGLE_BAR);
+			self.sink.diag_full(diagnostic.with_node(id));
+		}
 		for (id, open) in unpaired {
 			let span = self.sink.span(id);
 			let diagnostic = if open {

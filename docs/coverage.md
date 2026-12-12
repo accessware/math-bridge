@@ -20,7 +20,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`. |
 | Punctuation | The comma between items. |
 | Other signs | `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
-| Groups | `( )`, `[ ]`, and `{ }`, closed or still open. |
+| Groups | `( )`, `[ ]`, `{ }`, and a pair of vertical bars (an absolute value), closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
 | Scripts | A superscript, a subscript, or both, on the right of a base. |
@@ -46,7 +46,9 @@ own, and `docs/roadmap.md` for what might come next.
 | `,` | A comma between items. Directly between one to three digits and exactly three digits, as in `1,000`, it is still read that way, as TeX sets it, and reported as `ambiguous`. |
 | `{,}` between two digits | A comma inside the numeral. |
 | `( ) [ ]`, `\{ \}`, `\lbrace \rbrace \lbrack \rbrack \lparen \rparen` | Delimiters, paired into groups. |
-| `\left`, `\right` | Passed over; the delimiter after them is read as usual. `\left.` and `\right.` are null delimiters. |
+| `\|`, `\vert` | A vertical bar. Read from left to right, it closes a pair if one is open directly around it and an operand comes before it, and opens one otherwise. Pairings that could be otherwise are reported as `ambiguous`, and a bar that is not one of a pair is kept as a sign and reported as `unsupported`. |
+| `\lvert`, `\rvert` | A left and a right vertical bar. |
+| `\left`, `\right` | Passed over, except that they say which way a vertical bar faces; the delimiter after them is read as usual. `\left.` and `\right.` are null delimiters. |
 | `{ ... }` | Invisible grouping. It is kept only where it changes what a script attaches to. |
 | `\frac{}{}`, `\dfrac`, `\tfrac` | A fraction. The size variants are read as `\frac`. |
 | `\sqrt{}`, `\sqrt[]{}` | A radical. |
@@ -65,7 +67,9 @@ only when it is a single digit, letter, or Greek-letter command. `≤`, `≥`,
 and `≠` are written `\le`, `\ge`, and `\ne`. A function name is written as
 its command, followed by a space when what comes next is a letter, a digit,
 or a command (`\sin x`, `\sin^2 x`). A comma inside a numeral is written
-`{,}`. Primes that begin a superscript are written `'`. By default, braces that the
+`{,}`. Primes that begin a superscript are written `'`.
+Vertical bars are written `|`, or `\lvert` and `\rvert` where `|` would be
+read as facing the other way or is still without its partner. By default, braces that the
 source left open are closed (`Unclosed::Close`); parentheses never are.
 
 ## Presentation MathML
@@ -77,7 +81,7 @@ source left open are closed (`Unclosed::Close`); parentheses never are.
 | `<math>`, `<mrow>` | A row. `<mrow>` has no printed form and its children join the row around it. |
 | `<mn>` | A number. Commas inside it are kept. |
 | `<mi>` | An identifier. A function name such as `<mi>sin</mi>` is one identifier; other names of more than one letter are kept and reported by the renderers. |
-| `<mo>` | An operator or a delimiter. Delimiters are paired into groups within a row. |
+| `<mo>` | An operator or a delimiter. Delimiters are paired into groups within a row. Vertical bars are paired as in LaTeX, except that one at the end of a row closes the pair that is open. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
@@ -161,6 +165,7 @@ wrong, the script is wrong; the example number is the reference.
 | 16.3 | Radicals inside radicals: the order-of-radical indicator. | 16-14, 16-15, 16-16, 16-17, 19-39 |
 | 18 | Abbreviated function names, written as their letters, with a space after the name or after its script (18.4.1), and none before a comma, a comparison sign's own space, or a closing fraction indicator. No English-letter indicator after one (18.1). | 18-2, 18-8, 18-9, 18-10, 18-12, 18-14, 18-15, 18-17, 18-18, 18-19, 6-15, and 18-20 and 18-21 (see below) |
 | 19 | Parentheses, brackets, and braces. | 19-9, 19-10, 19-36, 19-37 |
+| 19.5.2 | Vertical bars in pairs. | 19-26 |
 | 20 | The signs of operation `+ − ± ∓ × ⋅ ÷ /`, unspaced. | 20-1, 20-10, 20-39, 20-40, 20-41, 20-42 |
 | 20.6 | A dot 5 between a plus and a minus sign printed side by side. | 20-36, 20-37, 20-38 |
 | 21 | The signs of comparison `= ≠ < > ≤ ≥`, with a space on each side (21.13). | 21-26, 21-29, the comparison signs in 3-14, 3-24, 14-91, 14-92, and 16-16, and 21-1 (a sign on its own, tested separately) |
@@ -168,6 +173,7 @@ wrong, the script is wrong; the example number is the reference.
 | 14.12, 23.16 | Primes: dot 3 each, unspaced, never with the superscript indicator, and before any subscript of the same base. A numeral after a primed letter is its subscript. | 14-39, 14-47, 14-129 to 14-134, 23-34 to 23-40 |
 | 24.1.b | A dot 5 between a letter and a numeral on the baseline. | 24-1, 24-2, 24-3 |
 | 24.1.c | A dot 5 between a numeric subscript and a numeral on the baseline. | 24-5, 24-6 |
+| 24.1.i | A dot 5 between a right and a left vertical bar. | 19-27, 24-19 |
 | 24.1.f | A dot 5 between two comparison signs printed side by side. | 24-11 |
 | 24.1.g | A dot 5 after a decimal point that is followed by something other than a digit. | 24-15, 24-16, 24-17 |
 
@@ -201,6 +207,7 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | Left superscripts and subscripts | 14.5 | `unsupported` | 14-23 to 14-26, 14-122, 14-126, 14-127 |
 | A script that may be a left script of what follows, or a later script of what came before | 14.5, 14.11.2, 24.1.d | `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
 | Modified expressions, a letter used as a digit, and other braille that resembles supported braille | 15, 3.6, and others | `unsupported`, and never `malformed` | 8-37, 14-99, 15-79, 19-17, 24-4 |
+| A vertical bar that is not one of a pair: "evaluated at" | 19.5, 24.1.i | `unsupported` | 19-28, 19-29, 24-22 |
 | A function name with no space after it, which is the same braille as its letters side by side | 18.1, 18.4.3 | Read as the function name; `ambiguous` | 18-20, 18-21 |
 
 ### Input that breaks the rules
@@ -221,7 +228,7 @@ has nothing to say about them. They are tested in the unit tests of
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 210 examples from the code book, in both directions, and 28 more examples, outside the subset or with more than one reading, are reported the intended way. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 213 examples from the code book, in both directions, and 31 more examples, outside the subset or with more than one reading, are reported the intended way. |
 | `tests/golden.rs` | Thirty-four expressions translate exactly in all six directions; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the book. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
@@ -240,8 +247,8 @@ any diagnostic.
 
 `tools/mathcat-diff` writes each expression as Nemeth and as MathML with
 this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles. Over the 210 code-book examples and 37 further expressions, the
-two programs write the same braille for 242 of 247. Nineteen of the
+brailles. Over the 213 code-book examples and 48 further expressions, the
+two programs write the same braille for 256 of 261. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.

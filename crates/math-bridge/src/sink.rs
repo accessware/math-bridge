@@ -12,9 +12,9 @@
 //! [`Limits::max_tree_height`]. Parsers keep to it by construction:
 //!
 //! * they never nest constructs more than [`Limits::max_depth`] deep, and
-//! * before wrapping an already finished node as the base of a script (the
-//!   one operation that makes an existing subtree deeper) they ask
-//!   [`Sink::can_wrap`].
+//! * before making an already finished subtree deeper they ask
+//!   [`Sink::can_wrap`] (for the base of a script) or [`Sink::can_enclose`]
+//!   (for what the MathML parser's delimiters enclose).
 //!
 //! [`Sink::node`] checks the result anyway and, if a node would still be too
 //! tall, keeps its source text as an unknown node instead.
@@ -126,6 +126,13 @@ impl<'a> Sink<'a> {
 	/// become the base of a script without the tree growing too tall.
 	pub(crate) fn can_wrap(&self, base: &Node, depth: usize) -> bool {
 		self.height(base) + 2 * depth + 2 <= self.max_height
+	}
+
+	/// Whether `item`, an item of a row nested `depth` constructs deep, can
+	/// go into a group in that row without the tree growing too tall. With
+	/// `scripted`, the group is itself the base of a script.
+	pub(crate) fn can_enclose(&self, item: &Node, depth: usize, scripted: bool) -> bool {
+		self.height(item) + 2 * depth + 3 + usize::from(scripted) <= self.max_height
 	}
 
 	/// Attributes a piece of source text to a node. Empty spans are ignored.

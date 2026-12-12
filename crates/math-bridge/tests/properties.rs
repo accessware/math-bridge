@@ -33,17 +33,20 @@ fn config(cases: u32) -> Config {
 const LATEX_PIECES: &[&str] = &[
 	"{", "}", "^", "_", "(", ")", "[", "]", "\\{", "\\}", "\\frac", "\\sqrt", "\\left", "\\right", "\\alpha", "\\pm",
 	"\\le", "\\foo", "\\", "+", "-", "=", "<", "/", ".", ",", " ", "0", "1", "23", "4.5", "x", "y", "A", "$", "&", "#",
-	"é", "α", "−",
+	"é", "α", "−", "|", "|", "\\lvert", "\\rvert", "\\vert",
 ];
 
 const NEMETH_PIECES: &[&str] = &[
 	"?", "/", "#", ">", "<", "]", "(", ")", "@(", "@)", ".(", ".)", "^", ";", "\"", ",", ".", "_", "@", "+", "-", "*",
 	"@*", "./", "_/", " .k ", " \"k ", " .1 ", ":", " ", "0", "1", "23", "4.5", "x", "y", "a", "_?", "_#", ",?", ",/",
-	",#", ".k", "k", "%", "$", "=", "é",
+	",#", ".k", "k", "%", "$", "=", "é", "|", "|", "|\"|", "'", "'''", "&", "sin",
 ];
 
 const MATHML_PIECES: &[&str] = &[
 	"<math>",
+	"<mo>|</mo>",
+	"<mo>|</mo>",
+	"<msup><mo>|</mo><mn>2</mn></msup>",
 	"</math>",
 	"<mrow>",
 	"</mrow>",
@@ -163,11 +166,11 @@ enum Expr {
 /// Operands, each with the operator written before it, if any.
 type Row = Vec<(Option<&'static str>, Expr)>;
 
-const LETTERS: &[&str] = &["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "ϵ", "ϕ", "Σ", "Γ"];
+const LETTERS: &[&str] = &["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "κ", "ϵ", "ϕ", "Σ", "Γ"];
 const OPERATORS: &[&str] = &["+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ","];
 /// None of the letters above spells part of one of these.
 const FUNCTIONS: &[&str] = &["sin", "cos", "log", "ln", "arctan"];
-const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")")];
+const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")"), ("|", "|")];
 
 fn number() -> impl Strategy<Value = Expr> {
 	prop_oneof![

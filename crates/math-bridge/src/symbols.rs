@@ -54,6 +54,10 @@ pub const ELLIPSIS: &str = "\u{2026}";
 /// `⋯` MIDLINE HORIZONTAL ELLIPSIS, U+22EF. Nemeth writes it as it writes
 /// [`ELLIPSIS`] (Rule 8.8), so it does not survive a trip through braille.
 pub const MIDLINE_ELLIPSIS: &str = "\u{22EF}";
+/// `|` VERTICAL LINE. A pair of them is a [`Group`](crate::NodeKind::Group)
+/// that opens and closes with it, as in an absolute value. One on its own is
+/// an operator, and is not supported in braille.
+pub const BAR: &str = "|";
 /// `,` used as a mark of punctuation between items. A comma inside a
 /// numeral (`1,000`) is part of the numeral, not an operator.
 pub const COMMA: &str = ",";

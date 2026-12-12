@@ -59,7 +59,8 @@ Parsed` and `render(&Node, &Options) -> Rendered`. The notation modules do
 not refer to each other. The only things they share are the tree
 (`tree.rs`), the segment and source-map types (`map.rs`), the diagnostic
 types (`diag.rs`), a table that classifies operator characters
-(`symbols.rs`), and two small helpers that collect segments and diagnostics
+(`symbols.rs`), the rule for telling a left vertical bar from a right one
+(`bars.rs`), and two small helpers that collect segments and diagnostics
 while parsing and rendering (`sink.rs`).
 
 Translation is `parse`, then `render`, then pairing the two segment lists.

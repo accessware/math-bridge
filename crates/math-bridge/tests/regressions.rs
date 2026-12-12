@@ -354,3 +354,210 @@ fn primes() {
 	let t = translate("<math><msup><mi>f</mi><mo>&Prime;</mo></msup></math>", MathMl, Nemeth, &ascii());
 	assert_eq!(t.text(), "f''");
 }
+
+/// Two ways primes lost what was around them, found by the property tests.
+#[test]
+fn primes_lose_nothing() {
+	// A base too deep to take primes stays in the row.
+	let mut options = Options::default();
+	options.limits.max_depth = 1;
+	check_everything("x0'", Nemeth, &options);
+	// After a second subscript the primes are behind, and a superscript is
+	// a new one.
+	check_everything("a'_0_{}^0", Latex, &Options::default());
+	assert_eq!(translate("a'_0_{}^0", Latex, Latex, &ascii()).text(), "a'_0{}_{}^0");
+}
+
+/// A comparison sign in a script has its level restated after the space, so
+/// what comes after the space here is not an operand, and dots 4-6, 2 is
+/// the numeral `.1`.
+#[test]
+fn point_one_before_a_comparison_in_a_script() {
+	let t = translate("0_{(.1=0)}", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#0;(.1 ;.k #0)");
+	let back = translate(t.text(), Nemeth, Latex, &ascii());
+	assert_eq!(back.text(), "0_{(.1=0)}");
+	assert!(back.is_clean());
+}
+
+/// Vertical bars that can be read one way only (Rules 19.5.2 and 24.1.i).
+#[test]
+fn absolute_values() {
+	for (latex, braille) in [
+		("|x|", r"\x\"),
+		("|x||y|", r#"\x\"\y\"#),
+		("||x|-|y||", r"\\x\-\y\\"),
+		("|x^2|", r#"\x^2"\"#),
+		("|x|^2", r"\x\^2"),
+		("2|x|+3|y|", r"#2\x\+3\y\"),
+		("|-3|", r"\-3\"),
+		(r"\sin|x|", r"sin \x\"),
+		("x^{|y|}", r"x^\y\"),
+		("|x^{|y|}|", r#"\x^\y\"\"#),
+		("|a=b|", r"\a .k b\"),
+		(r"\frac{|a|}{b}", r"?\a\/b#"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+		let mathml = translate(latex, Latex, MathMl, &ascii());
+		let back = translate(mathml.text(), MathMl, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{}", mathml.text());
+		assert!(back.is_clean());
+	}
+	for latex in [r"\left|x\right|", r"\lvert x\rvert", r"\vert x\vert"] {
+		assert_eq!(translate(latex, Latex, Nemeth, &ascii()).text(), r"\x\", "{latex}");
+	}
+}
+
+/// Bars that can be paired in two ways are reported, and where the source
+/// says which way they face, LaTeX and MathML keep it.
+#[test]
+fn bars_with_two_readings() {
+	let t = translate("|a|b|c|", Latex, Nemeth, &ascii());
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let nested = r"\left|a\left|b\right|c\right|";
+	let t = translate(nested, Latex, Latex, &ascii());
+	assert_eq!(t.text(), r"|a\lvert b\rvert c|");
+	assert!(t.is_clean());
+	let mathml = translate(nested, Latex, MathMl, &ascii());
+	assert_eq!(translate(mathml.text(), MathMl, Latex, &ascii()).text(), r"|a\lvert b\rvert c|");
+	// Braille cannot keep it.
+	let t = translate(nested, Latex, Nemeth, &ascii());
+	assert!(t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::AmbiguousSymbol));
+}
+
+/// A single bar means something else ("divides", "such that", and so on).
+/// It is kept and never passes for half of an absolute value unreported.
+#[test]
+fn single_bars() {
+	for latex in ["(a|b)", r"\{x|x<3\}", r"\{x||x|<3\}", r"\frac{a|b}{c}"] {
+		let t = translate(latex, Latex, Latex, &ascii());
+		assert_eq!(t.text(), latex);
+		assert!(t.parsed.has(DiagnosticClass::Unsupported), "{latex}");
+	}
+	// With nothing to show that the partner will not come, it may be
+	// either.
+	for (input, notation) in [("a|b", Latex), (r"a\b", Nemeth), ("<mi>a</mi><mo>|</mo><mi>b</mi>", MathMl)] {
+		let t = translate(input, notation, Latex, &ascii());
+		assert_eq!(t.text(), r"a\lvert b", "{input}");
+		assert!(t.parsed.has(DiagnosticClass::Ambiguous), "{input}");
+		assert!(t.parsed.has(DiagnosticClass::Incomplete), "{input}");
+	}
+}
+
+/// A bar after an operand that has scripts is "evaluated at". It keeps
+/// them, and nothing about it is unfinished.
+#[test]
+fn evaluated_at() {
+	for (input, notation, latex) in [
+		("f(x)|_a^b", Latex, "f(x)|_a^b"),
+		(r"\left. f\right|_a^b", Latex, "f|_a^b"),
+		(r"f(x)\;b^a", Nemeth, "f(x)|_b^a"),
+		("f(x)|;x ;.k #4", Nemeth, "f(x)|_{x=4}"),
+		("<mi>f</mi><msub><mo>|</mo><mi>a</mi></msub>", MathMl, "f|_a"),
+	] {
+		let t = translate(input, notation, Latex, &ascii());
+		assert_eq!(t.text(), latex, "{input}");
+		assert_eq!(codes(&t), [DiagnosticCode::UnsupportedConstruct], "{input}");
+	}
+	// Example 24-21: bars of different lengths.
+	let t = translate(r#"\\"\x\"\\"#, Nemeth, Latex, &ascii());
+	assert!(t.parsed.has(DiagnosticClass::Unsupported));
+}
+
+/// MathJax puts each bar that TeX's `|` makes in an `<mrow>` of its own.
+#[test]
+fn mathml_bars_in_their_own_rows() {
+	let bar = "<mrow><mo>|</mo></mrow>";
+	let t = translate(&format!("<math>{bar}<mi>x</mi>{bar}</math>"), MathMl, Nemeth, &ascii());
+	assert_eq!(t.text(), r"\x\");
+	assert!(t.is_clean());
+	let t = translate("<mo>|</mo><mi>x</mi><msup><mo>|</mo><mn>2</mn></msup>", MathMl, Nemeth, &ascii());
+	assert_eq!(t.text(), r"\x\^2");
+	assert!(t.is_clean());
+}
+
+/// The MathML reader pairs delimiters after it has read what is between
+/// them, so a group can make a finished subtree too tall, up to the root.
+/// Found by the property tests.
+#[test]
+fn mathml_groups_keep_to_the_depth_limit() {
+	for input in [
+		"<math><mrow><mo>|</mo><mo>}</mo><mo>|</mo></mrow><msqrt><mo>|</mo></msqrt><mo>=</mo></math>",
+		"<math><mrow><mo>|</mo><mi>a</mi><mrow><mo>|</mo><merror><mtext>b</mtext></merror></mrow></mrow></math>",
+	] {
+		for depth in 1..5 {
+			let mut options = Options::default();
+			options.limits.max_depth = depth;
+			check_everything(input, MathMl, &options);
+		}
+	}
+	// A group one deep is still read with a limit of one.
+	let mut options = ascii();
+	options.limits.max_depth = 1;
+	let t = translate("<mo>(</mo><mi>x</mi><mo>)</mo>", MathMl, Latex, &options);
+	assert_eq!(t.text(), "(x)");
+	assert!(t.is_clean());
+}
+
+/// What begins an item after a comma is an operand: `.1` and not "greater
+/// than", kappa and not an equals sign.
+#[test]
+fn point_one_and_kappa_after_a_comma() {
+	let t = translate("(0, .1)", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), "(0,.1)");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	for latex in [r"(0,\kappa)", r"a,\kappa", r"(\kappa,.1)"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), latex, "{}", t.text());
+	}
+	// Outside a list a numeral has its indicator, and this is a sign.
+	assert_eq!(translate("a, .1", Nemeth, Latex, &ascii()).text(), "a,>");
+}
+
+/// The same after an ellipsis, and where the two meet.
+#[test]
+fn kappa_beside_an_equals_sign() {
+	for latex in [
+		r"(\ldots\kappa)",
+		r"\ldots=\kappa",
+		r"\sin \kappa=x",
+		r"(\sin=\kappa)",
+		r"\ldots=x",
+		r"(\kappa<0)",
+		r"(\kappa\ldots)",
+		r"\sin \kappa<0",
+		r"(0_{\sin \kappa}\kappa)",
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), latex, "{}", t.text());
+	}
+}
+
+/// The space before an ellipsis leaves nothing to tell the two apart.
+#[test]
+fn kappa_before_an_ellipsis() {
+	let t = translate(r"\sin\kappa\ldots", Latex, Nemeth, &ascii());
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let back = translate(t.text(), Nemeth, Latex, &ascii());
+	assert!(back.parsed.has(DiagnosticClass::Ambiguous));
+}
+
+/// After a function name its argument is due, so kappa there is not an
+/// equals sign unless an operand follows it.
+#[test]
+fn kappa_after_a_function_name() {
+	let t = translate("sin .k", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"\sin \kappa");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let t = translate("sin .k x", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"\sin=x");
+	// The one thing in doubt is that `sin` is a name at all.
+	assert!(t.diagnostics().all(|d| d.message.contains("function name")), "{:?}", codes(&t));
+	let t = translate(r"\sin^2 \kappa x", Latex, Nemeth, &ascii());
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sin^2 \kappa x");
+}

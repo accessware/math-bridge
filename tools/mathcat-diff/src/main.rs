@@ -67,6 +67,18 @@ const EXTRA: &[&str] = &[
 	"(a, (b=c))",
 	"((a, b), c)",
 	"e^{x, y}, z",
+	// Vertical bars beyond the few the code book shows.
+	"|3|",
+	"|-3|",
+	"|x|+|y|",
+	"||x|-|y||",
+	"|x^2|",
+	"|x|^2",
+	"x^{|y|}",
+	"|x^{|y|}|",
+	"|a=b|",
+	r"\sin|x|",
+	r"\frac{|a|}{b}",
 ];
 
 /// One expression, written three ways.

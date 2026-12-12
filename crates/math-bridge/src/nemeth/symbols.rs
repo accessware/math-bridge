@@ -106,6 +106,16 @@ pub(crate) static GROUPING_SIGNS: &[Sign] = &[
 	sign("}", ".)", "right brace"),
 ];
 
+/// The vertical bar (Rule 19 symbol list, Examples 19-26 and 24-19). It is
+/// kept out of [`GROUPING_SIGNS`] because the same cell is the left sign and
+/// the right one.
+pub(crate) static BAR: Sign = sign(sym::BAR, "\\", "vertical bar");
+
+/// The grouping sign, or vertical bar, for a printed delimiter.
+pub(crate) fn delimiter_for(print: &str) -> Option<&'static Sign> {
+	if print == sym::BAR { Some(&BAR) } else { sign_for(GROUPING_SIGNS, print) }
+}
+
 /// The Greek alphabet: lower case, capital, and the letter cell that follows
 /// the Greek-letter indicator. Rule 6.1.4.
 pub(crate) static GREEK: &[(char, char, u8)] = &[

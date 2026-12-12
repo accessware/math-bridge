@@ -41,6 +41,14 @@ pub(crate) fn render(tree: &Node, options: &Options) -> Rendered {
 	render::render(tree, options)
 }
 
+/// Which way a vertical bar faces, as far as LaTeX says.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Side {
+	Either,
+	Left,
+	Right,
+}
+
 /// What a command is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum CommandKind {
@@ -56,10 +64,13 @@ pub(crate) enum CommandKind {
 	Close(&'static str),
 	/// `\frac` and its size variants.
 	Fraction,
+	/// `\vert`, `\lvert`, and `\rvert`.
+	Bar(Side),
 	/// `\sqrt`.
 	Root,
-	/// `\left` and `\right`, which only size the delimiter after them.
-	Sizing,
+	/// `\left` and `\right`, which size the delimiter after them, and say
+	/// which way it faces if it is a bar.
+	Sizing(Side),
 	/// Explicit spacing, which is not notation.
 	Spacing,
 }
@@ -160,8 +171,11 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("dfrac", CommandKind::Fraction),
 	("tfrac", CommandKind::Fraction),
 	("sqrt", CommandKind::Root),
-	("left", CommandKind::Sizing),
-	("right", CommandKind::Sizing),
+	("left", CommandKind::Sizing(Side::Left)),
+	("right", CommandKind::Sizing(Side::Right)),
+	("vert", CommandKind::Bar(Side::Either)),
+	("lvert", CommandKind::Bar(Side::Left)),
+	("rvert", CommandKind::Bar(Side::Right)),
 	(",", CommandKind::Spacing),
 	(":", CommandKind::Spacing),
 	(";", CommandKind::Spacing),

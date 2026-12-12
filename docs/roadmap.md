@@ -16,8 +16,8 @@ everything below.
 
 In rough order of how often the notation occurs:
 
-1. **More signs**: primes, factorial, absolute value, the remaining
-   comparison signs, set notation, arrows.
+1. **More signs**: the remaining comparison signs, the single vertical bar
+   ("such that", "divides"), set notation, arrows.
 2. **Other punctuation, and words and abbreviations**, which need the
    punctuation indicator and the rules for words in Nemeth.
 3. **Left scripts, and scripts above and below** (Rule 14.5 and the
