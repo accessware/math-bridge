@@ -23,6 +23,7 @@ use std::collections::HashSet;
 
 use crate::{
 	diag::{Diagnostic, DiagnosticCode},
+	left::is_left_script,
 	modified::large_operator,
 	symbols::{
 		BAR, COLON, ELEMENT, EQUALS, EXISTS, FACTORIAL, OperatorClass, PROPORTION, RATIO, SUCH_THAT, is_arrow,
@@ -92,6 +93,7 @@ pub(crate) fn such_that_is_due(items: &[Node]) -> bool {
 fn ending(node: &Node) -> Option<bool> {
 	match &node.kind {
 		NodeKind::Row(items) => items.iter().rev().find_map(ending),
+		NodeKind::Scripts { .. } if is_left_script(node) => Some(false),
 		// The limits of a sum end nothing.
 		NodeKind::Scripts { .. } | NodeKind::Modified { .. } if large_operator(node).is_some() => Some(false),
 		NodeKind::Modified { base, .. } => ending(base).or(Some(true)),

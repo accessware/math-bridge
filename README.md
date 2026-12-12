@@ -42,12 +42,12 @@ at", primes, the factorial sign, the marks of punctuation `, : ; . ?`,
 ratio and proportion `∶ ∷`, the ellipsis, twenty-three function names such as
 `sin` and `lim`, words and abbreviations such as units, parentheses, brackets,
 braces, absolute values, fractions, radicals with and without an index,
-superscripts and subscripts, bars, hats, dots, arrows, braces, and anything else
+superscripts and subscripts on either side, bars, hats, dots, arrows, braces, and anything else
 directly over or under an expression, limits, sums, products, integrals, `∞`,
 any nesting of these, and unfinished forms of all of them.
 
-That is all. There are no quotation marks or dashes, and there are no left
-superscripts or subscripts, binomial coefficients, matrices, or typefaces yet.
+That is all. There are no quotation marks or dashes, and there are no binomial
+coefficients, matrices, or typefaces yet.
 UEB covers less than Nemeth: it reports and leaves out words, whatever is over
 or under something else, sums and other large operators, integrals, and `∞`.
 [`docs/coverage.md`](docs/coverage.md) is the exact statement of the
@@ -179,14 +179,14 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code books.** 432 examples from *The Nemeth Braille Code
+- **Against the code books.** 448 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
   the book writes them and read back exactly, and so must sixteen signs that
-  stand on their own. Another 69 that fall outside the subset or have a second
+  stand on their own. Another 62 that fall outside the subset or have a second
   reading must be reported the intended way. The same goes for UEB and 124
   examples from ICEB's *Guidelines for Technical Material* and *The Rules of
   Unified English Braille*, and from BANA's guidance, with 4 more that have a
-  second reading and 22 outside the subset. `docs/coverage.md` lists the
+  second reading and 21 outside the subset. `docs/coverage.md` lists the
   examples behind each rule.
 - **Unfinished and damaged input.** Every prefix, every suffix, every
   single deletion, and every single insertion of representative
@@ -196,9 +196,9 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's
   braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. In Nemeth they agree on 438 of 527. Eighty-five of the 89
+  expressions. In Nemeth they agree on 460 of 550. Eighty-six of the 90
   differences are the book's own examples, and there the book agrees with this
-  library. In UEB they agree on 370 of 422, and on 105 of the 107 published
+  library. In UEB they agree on 382 of 436, and on 105 of the 107 published
   examples compared; most of the differences are places where the rules leave a
   choice. `docs/coverage.md` describes them all. The tool is a separate
   workspace so that MathCAT is never a dependency of the library.

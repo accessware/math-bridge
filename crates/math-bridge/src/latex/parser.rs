@@ -752,7 +752,8 @@ impl<'a> Parser<'a> {
 		let text = &text[..text.len().min(FAR)];
 		let mut at = 0;
 		let mut found = false;
-		let mut braced = false;
+		// The braces that what comes next is in.
+		let mut depth = 0;
 		while text.get(at) == Some(&b'\\') {
 			let start = at + 1;
 			at = start + text[start..].iter().take_while(|b| b.is_ascii_alphabetic()).count();
@@ -776,17 +777,23 @@ impl<'a> Parser<'a> {
 				_ => return false,
 			}
 			found = true;
-			braced = text.get(at) == Some(&b'{');
+			let braced = text.get(at) == Some(&b'{');
 			at += usize::from(braced);
+			depth += usize::from(braced);
 		}
 		let digits = text[at.min(text.len())..].iter();
-		let digits = digits.take_while(|b| b.is_ascii_digit() || (braced && matches!(b, b'.' | b'{' | b',' | b'}')));
+		let digits = digits.take_while(|b| b.is_ascii_digit() || (depth > 0 && matches!(b, b'.' | b'{' | b',' | b'}')));
 		let digits: Vec<u8> = digits.copied().collect();
-		// All that the last command applies to is a numeral.
+		// All that each of the commands applies to is a numeral.
 		let end = digits.iter().enumerate().position(|(i, &b)| b == b'}' && !digits[..i].ends_with(b"{,"));
 		found
 			&& digits.iter().any(u8::is_ascii_digit)
-			&& (!braced || end.is_some_and(|end| end > 0 && matches!(digits[end - 1], b'0'..=b'9' | b'.')))
+			&& (depth == 0
+				|| end.is_some_and(|end| {
+					end > 0
+						&& matches!(digits[end - 1], b'0'..=b'9' | b'.')
+						&& digits[end..].iter().take_while(|&&b| b == b'}').count() >= depth
+				}))
 	}
 
 	/// `\underaccent{\check}{x}`: where the first argument, which is the

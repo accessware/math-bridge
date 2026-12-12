@@ -378,6 +378,8 @@ struct Linearizer {
 	/// The numeral flattened next has digits after it that have something
 	/// over or under them, so that it may be no more than a decimal point.
 	digits_follow: bool,
+	/// The item before the one flattened next has scripts.
+	after_scripts: bool,
 	/// The sign flattened next has something over or under it that is not a
 	/// mark, such as a bar.
 	limited: bool,
@@ -420,6 +422,7 @@ impl Linearizer {
 			let previous = i.checked_sub(1).map(|j| &items[j]);
 			self.in_list = list;
 			self.digits_follow = items.get(i + 1).is_some_and(is_modified_numeral);
+			self.after_scripts = previous.is_some_and(|before| matches!(before.kind, NodeKind::Scripts { .. }));
 			self.node(item, previous, level, radicals, height);
 			self.settle_function_space();
 		}
@@ -556,6 +559,7 @@ impl Linearizer {
 		}
 		let place = std::mem::take(&mut self.place);
 		let digits_follow = std::mem::take(&mut self.digits_follow);
+		let after_scripts = std::mem::take(&mut self.after_scripts);
 		match &node.kind {
 			NodeKind::Row(items) => {
 				self.place = place;
@@ -743,6 +747,7 @@ impl Linearizer {
 				}
 			}
 			NodeKind::Scripts { base, sub, sup, .. } => {
+				self.after_scripts = after_scripts;
 				self.scripts(node, base, sub.as_deref(), sup.as_deref(), level, radicals, height, place)
 			}
 			NodeKind::Modified { open, .. } => self.modified(node, *open, level, radicals, height, place),
@@ -1046,9 +1051,15 @@ impl Linearizer {
 		let owed_word = self.owed_word.take();
 		let in_function_script = self.in_function_script;
 		self.in_function_script |= owed_space.is_some();
-		if matches!(base.kind, NodeKind::Scripts { .. }) {
+		let left = base.is_empty_row();
+		let after_scripts = std::mem::take(&mut self.after_scripts);
+		// What has scripts on both sides of it can be read in more ways than
+		// one.
+		self.doubtful |= left || matches!(base.kind, NodeKind::Scripts { .. });
+		if matches!(base.kind, NodeKind::Scripts { .. }) || (left && after_scripts) {
 			// Rule 14.11.2: scripts that are not simultaneous keep their
-			// printed order, with the level of the base stated in between.
+			// printed order, with the level of the base stated in between. Rule
+			// 14.5.2: so do a right script and a left script after it.
 			self.push(Kind::Restate, Vec::new(), level, node.id, Part::Extra, "");
 		}
 
@@ -1166,6 +1177,9 @@ struct Emitter<'a> {
 	after_point: bool,
 	/// A script has begun whose indicator is not written yet.
 	pending: Option<(LevelId, NodeId, Slot)>,
+	/// What is pending is a script in a script whose indicator was just
+	/// written, and goes on from it.
+	continues: bool,
 }
 
 fn level_label(level: LevelId) -> &'static str {
@@ -1207,14 +1221,18 @@ impl Emitter<'_> {
 	}
 
 	fn level_indicator(&mut self, level: LevelId, node: NodeId, part: Part, label: &'static str) {
+		let cells = self.levels.indicator(level);
+		self.level_cells(&cells, level, node, part, label);
+	}
+
+	fn level_cells(&mut self, cells: &[Cell], level: LevelId, node: NodeId, part: Part, label: &'static str) {
 		if level == BASELINE {
 			// The baseline indicator is itself a dot 5.
 			self.after_point = false;
 		} else {
 			self.guard_point(node);
 		}
-		let cells = self.levels.indicator(level);
-		self.write(&cells, node, part, label);
+		self.write(cells, node, part, label);
 		self.level = level;
 		self.last = Last::Other;
 		self.adjacent = None;
@@ -1223,6 +1241,7 @@ impl Emitter<'_> {
 	/// Writes the indicator of a script that has begun.
 	fn flush_pending(&mut self) {
 		let Some((level, node, slot)) = self.pending.take() else { return };
+		let continues = std::mem::take(&mut self.continues);
 		if self.level == level {
 			// Two scripts in a row at the same level, the second with
 			// nothing on the line before it. Without a break they would
@@ -1231,7 +1250,13 @@ impl Emitter<'_> {
 			self.level_indicator(parent, node, Part::Extra, level_label(parent));
 		}
 		let label = if slot == Slot::Subscript { "subscript indicator" } else { "superscript indicator" };
-		self.level_indicator(level, node, Part::Before(slot), label);
+		let mut cells = self.levels.indicator(level);
+		if continues {
+			// A left script that begins a script (Examples 14-29, 14-31, and
+			// 14-33): one indicator states both levels.
+			cells.drain(..cells.len() - 1);
+		}
+		self.level_cells(&cells, level, node, Part::Before(slot), label);
 	}
 
 	fn kappa_misread(&mut self, kappa: NodeId) {
@@ -1263,6 +1288,11 @@ impl Emitter<'_> {
 
 /// True if the space after a function name, at token `i`, is written.
 fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
+	// What the name carries comes before its space, so this begins a left
+	// script of what comes next.
+	if tokens.get(i + 1).is_some_and(|next| matches!(next.kind, Kind::Enter(_))) {
+		return true;
+	}
 	next_sign(tokens, i).is_some_and(|next| {
 		next.level == tokens[i].level
 			&& !next.kind.compares()
@@ -1555,12 +1585,15 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 		adjacent: None,
 		after_point: false,
 		pending: None,
+		continues: false,
 	};
 
 	for (i, t) in tokens.iter().enumerate() {
 		match t.kind {
 			Kind::Enter(slot) => {
+				let outer = e.pending.map(|(level, ..)| level);
 				e.flush_pending();
+				e.continues = outer.is_some_and(|outer| outer == e.levels.parent(t.level));
 				e.pending = Some((t.level, t.node, slot));
 				continue;
 			}
@@ -2043,6 +2076,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		in_function_script: false,
 		place: Place::default(),
 		digits_follow: false,
+		after_scripts: false,
 		limited: false,
 		doubtful: false,
 	};

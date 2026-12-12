@@ -461,7 +461,6 @@ impl Linearizer {
 			NodeKind::Scripts { sup: Some(sup), .. } => sup.is_empty_row() || is_primes(sup),
 			_ => false,
 		};
-		self.incomplete |= base.is_empty_row();
 		if merges {
 			self.grouped(base, node.id, Slot::Base, height);
 		} else {

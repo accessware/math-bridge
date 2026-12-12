@@ -25,7 +25,7 @@
 #[path = "support/code_book.rs"]
 mod code_book;
 
-use code_book::{DOUBTFUL_WORDS, EXAMPLES};
+use code_book::{DOUBTFUL_LEFT_SCRIPTS, DOUBTFUL_WORDS, EXAMPLES};
 use math_bridge::{
 	DiagnosticClass, Notation, Options,
 	braille::{BrailleEncoding, ascii_to_unicode},
@@ -64,33 +64,6 @@ const DIAGONAL_FRACTIONS: &[(&str, &str, &str)] = &[
 	("13-19", r"4\frac{3}{8}", "#4_?3_/8_#"),
 	("13-21", r"x\frac{3}{8}", "x?3_/8#"),
 	("13-26", r"\frac{\frac{2}{3}}{\frac{3}{2}}", ",??2_/3#,/?3_/2#,#"),
-];
-
-/// Examples with a left superscript or subscript (Rule 14.5), which this
-/// crate does not support. They must be reported as such, not read as
-/// something else.
-const LEFT_SCRIPTS: &[(&str, &str)] = &[
-	("14-23", r#"~x"n"#),
-	("14-24", r#"~-"x"#),
-	("14-25", r#";x"n"#),
-	("14-26", r#";x"n;y"#),
-	("14-122", r#";a~n"x"#),
-	("14-126", r#"~a";b"x"#),
-	("14-127", r#";b"~a"x"#),
-];
-
-/// Examples in which a left script follows a right script. The same cells
-/// also spell a right script displaced to the right of the one before it
-/// (Rule 14.11.2, Examples 14-124, 14-125, and 14-128), which is how they
-/// are read. That there is another reading must be reported.
-const LEFT_OR_DISPLACED_SCRIPTS: &[(&str, &str)] = &[
-	("14-34", r#"p;b"~c"x"#),
-	("14-35", r#"p~b";c"x"#),
-	("14-103", r#"p~b"~c"q"#),
-	("14-104", r#",p;b";c",q"#),
-	("14-105", r#",p1";2",q"#),
-	("24-7", r#"p~b"~c"x"#),
-	("24-8", r#"p~b";c"x"#),
 ];
 
 /// Examples of constructs outside the subset whose cells could be taken
@@ -209,9 +182,9 @@ fn braille_read_and_written_again_is_unchanged() {
 }
 
 #[test]
-fn words_that_could_be_letters_are_read_and_reported() {
+fn what_has_another_reading_is_read_and_reported() {
 	let options = ascii_options();
-	for &(id, latex, braille) in DOUBTFUL_WORDS {
+	for &(id, latex, braille) in DOUBTFUL_WORDS.iter().chain(DOUBTFUL_LEFT_SCRIPTS) {
 		let t = translate(latex, Notation::Latex, Notation::Nemeth, &options);
 		assert_eq!(t.text(), canonical(braille), "Example {id}");
 		assert!(!t.rendered.diagnostics.is_empty(), "Example {id}");
@@ -244,24 +217,6 @@ fn diagonal_fraction_lines_are_read_and_reported() {
 		assert!(read.tree.same_structure(&expected.tree), "Example {id}: read as {}", read.tree);
 		assert!(!read.diagnostics.is_empty(), "Example {id}: the diagonal line must be reported");
 		assert!(read.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Unsupported), "Example {id}");
-	}
-}
-
-#[test]
-fn left_scripts_are_reported_as_unsupported() {
-	let options = Options::default();
-	for &(id, braille) in LEFT_SCRIPTS {
-		let read = parse(braille, Notation::Nemeth, &options);
-		assert!(read.has(DiagnosticClass::Unsupported), "Example {id}: read as {} without a word", read.tree);
-	}
-}
-
-#[test]
-fn a_script_that_may_be_a_left_script_is_reported_as_ambiguous() {
-	let options = Options::default();
-	for &(id, braille) in LEFT_OR_DISPLACED_SCRIPTS {
-		let read = parse(braille, Notation::Nemeth, &options);
-		assert!(read.has(DiagnosticClass::Ambiguous), "Example {id}: read as {} without a word", read.tree);
 	}
 }
 

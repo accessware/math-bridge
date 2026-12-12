@@ -162,6 +162,17 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 		r#"a "1 b ;2 c "1 d"#,
 		"<math><mi>a</mi><mo>∶</mo><mi>b</mi><mo>∷</mo><mi>c</mi><mo>∶</mo><mi>d</mi></math>",
 	),
+	// Scripts on the left.
+	(
+		r"{}_{92}^{238}U",
+		r#";92^238",u"#,
+		"<math><mmultiscripts><mi>U</mi><mprescripts/><mn>92</mn><mn>238</mn></mmultiscripts></math>",
+	),
+	(
+		"x+{}_ny_1",
+		r#"x+;n"y1"#,
+		"<math><mi>x</mi><mo>+</mo><mmultiscripts><msub><mi>y</mi><mn>1</mn></msub><mprescripts/><mi>n</mi><none/></mmultiscripts></math>",
+	),
 ];
 
 /// Rows like those of [`COMPLETE`], of what this crate does not write in
@@ -251,6 +262,8 @@ const COMPLETE_UEB: &[&str] = &[
 	"a2 ;b8",
 	";;;f3 ,x \\o ,y;'",
 	"a;3b 33 c;3d",
+	";5#ib9#bch,u",
+	r#";;x"65ny5#a"#,
 ];
 
 #[test]

@@ -153,6 +153,9 @@ pub enum NodeKind {
 	/// A base carrying a subscript, a superscript, or both at once (one
 	/// directly above the other). Scripts that are *not* simultaneous, as in
 	/// `{x^2}_1`, are two nested `Scripts` nodes.
+	///
+	/// Scripts on the left of what they belong to have an empty base, and come
+	/// before it in the row: `{}^{14}C` is `Scripts` and then `C`.
 	Scripts {
 		/// What the scripts attach to.
 		base: Box<Node>,

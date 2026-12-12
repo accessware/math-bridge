@@ -1313,8 +1313,16 @@ impl Parser<'_> {
 				self.sealed = None;
 				return;
 			}
+			let left = inner.is_empty_row();
 			let base = Node { id, kind: NodeKind::Scripts { base: inner, sub, sup, open } };
-			self.wrap(items, Some(base), slot, start, depth);
+			// After a left script comes another one.
+			let base = if left {
+				items.push(base);
+				None
+			} else {
+				Some(base)
+			};
+			self.wrap(items, base, slot, start, depth);
 			return;
 		}
 		self.wrap(items, base, slot, start, depth);

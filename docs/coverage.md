@@ -70,7 +70,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `{ ... }` | Invisible grouping. It is kept only where it changes what a script attaches to. |
 | `\frac{}{}`, `\dfrac`, `\tfrac` | A fraction. The size variants are read as `\frac`. |
 | `\sqrt{}`, `\sqrt[]{}` | A radical. |
-| `^`, `_` | Scripts. |
+| `^`, `_` | Scripts. With nothing before them, as in `{}^{14}C`, they are left scripts of what comes next. |
 | `\bar \overline \underline`, `\hat \widehat`, `\check`, `\tilde \widetilde`, `\dot \ddot \dddot`, `\mathring`, `\vec \overrightarrow \overleftarrow \overleftrightarrow`, and the same with `under`, `\overbrace \underbrace \overbracket \underbracket` | A mark over or under the argument. `\bar` and `\overline` are the same. A `^` after `\overbrace`, or a `_` after `\underbrace`, puts a label beyond it. |
 | `\overset{}{}`, `\stackrel{}{}`, `\underset{}{}` | The first argument over or under the second. |
 | `\underaccent{\hat}{}`, and with any other accent | The accent under the second argument. |
@@ -123,6 +123,7 @@ source left open are closed (`Unclosed::Close`); parentheses never are.
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
+| `<mmultiscripts>`, with `<mprescripts/>` and `<none/>` | Scripts on either side. Several pairs on one side are scripts that are not simultaneous. A script that is an empty row is not there. |
 | `<munder>`, `<mover>`, `<munderover>` | Something over or under an expression. The spacing and combining forms of a mark are read as one, and so are two dots and `¨`. |
 
 Namespace prefixes are ignored. Character references (`&#x3B1;`,
@@ -133,8 +134,7 @@ ignored.
 
 Reported as unsupported: `<mspace>`, `<ms>`, `<mglyph>`,
 `<mfenced>`, `<menclose>`, `<mstyle>`, `<merror>`, `<mpadded>`,
-`<mphantom>`, `<mmultiscripts>`,
-`<mprescripts>`, `<none>`, `<mtable>`, `<mtr>`, `<mlabeledtr>`, `<mtd>`,
+`<mphantom>`, `<mtable>`, `<mtr>`, `<mlabeledtr>`, `<mtd>`,
 `<maction>`, `<semantics>`, `<annotation>`, and `<annotation-xml>`. Any
 other element name is reported as unknown. Content MathML is not read.
 
@@ -198,6 +198,7 @@ wrong, the script is wrong; the example number is the reference.
 | 13.6 | Complex fractions, with one dot 6 before each indicator. | 13-23, 13-24, 13-25, 13-27 |
 | 13.7 | Fractions at a script level. | 13-31 |
 | 14.4 | Level indicators for superscripts and subscripts, of any order. | 14-3, 14-4, 14-6 to 14-20 |
+| 14.5 | Left superscripts and subscripts, with a dot 5 between a right script and a left one, or between two left ones that are not simultaneous. | 14-23 to 14-33, 14-50, 14-122, 14-126, 14-127, 15-8 |
 | 14.6 | A numeric subscript on a letter or a function name, written without the subscript indicator. | 3-22, 6-8, 14-36, 14-37, 14-40, 14-41, 14-42, 14-43, 14-44, 14-46, 14-48, 14-49, 14-52, 14-53, 14-54, 14-55 |
 | 14.7 | The contracted comma between items in a superscript or subscript, with no space. | 14-58, 14-59, 14-60, 14-61, 14-62 |
 | 14.8 | The baseline indicator when the level returns to the baseline; not before a space (14.8.7). A comma ends the effect of a level indicator, and a contracted or numeric comma does not; so does the punctuation indicator (14.8.2). The space after a function name keeps its level, and brings it back after the name's own script (14.8.4). | 14-64, 14-65, 14-66, 14-68 (the mathematics), 14-69, 14-70, 14-78 to 14-83, 14-91, 14-92 |
@@ -276,8 +277,7 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | What | Rule | Reported as | Examples tested |
 |---|---|---|---|
 | A diagonal fraction line inside fraction indicators | 13.2.2 | Read as a horizontal line; `unsupported`, saying that the difference is not kept. | 13-6, 13-7, 13-9, 13-19, 13-21, 13-26 |
-| Left superscripts and subscripts | 14.5 | `unsupported` | 14-23 to 14-26, 14-122, 14-126, 14-127 |
-| A script that may be a left script of what follows, or a later script of what came before | 14.5, 14.11.2, 24.1.d | `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
+| A script that may be a left script of what follows, or a later script of what came before | 14.5.2, 14.11.2, 24.1.d | Read as a left script; `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
 | Binomial coefficients | 15.6 | `unsupported` | 15-43, 15-44, 19-38 |
 | Arrows and lines with a dot at an end, over an expression | 15.11 | `unsupported` | 15-60, 15-61, 15-63, 15-64, 15-65 |
 | A letter used as a digit, and other braille that resembles supported braille | 3.6, and others | `unsupported`, and never `malformed` | 8-37, 24-4 |
@@ -339,7 +339,7 @@ exactly, unless the table says otherwise.
 | GTM 3.1.1, 3.1.3 | Signs of operation unspaced, and signs of comparison spaced, except in a script. A tilde after an operand is a sign of comparison, and any other means "not", unspaced. | 12 |
 | GTM 5 | Round, square, and curly brackets, and vertical bars as an absolute value. | 2, and in others |
 | GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
-| GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, and a subscript before a superscript. | 15, and 4 read only |
+| GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, a subscript before a superscript, and left scripts. | 15, and 5 read only |
 | GTM 8.1, 8.2 | Square roots, and roots with an index. | 5, and 3 read only |
 | GTM 9.3 to 9.5 | Function names: contracted outside grade 1 mode and spelled out in it, and the spaces beside them. | 9, and 6 read only |
 | GTM 10 | The signs of set notation, the empty set, and `∧ ∨ ¬`. | 5, and 1 read only |
@@ -353,9 +353,9 @@ exactly, unless the table says otherwise.
 
 ### Read and reported, on purpose
 
-Twenty-two examples of notation outside the subset must be kept and reported,
+Twenty-one examples of notation outside the subset must be kept and reported,
 and not taken for something else: other arrows, infinity, congruence signs,
-angle brackets, left-displaced scripts, modifiers, a radical sign on its
+angle brackets, modifiers, a radical sign on its
 own, partial derivatives, a bar over a letter, enlarged brackets, a numeral
 with spaces, and contracted words.
 
@@ -369,9 +369,9 @@ is not needed is correct (RUEB 5.10) and is passed over.
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 264 examples from the code book, in both directions. Eleven more, each a sign on its own, do too, and 49 that are outside the subset or have more than one reading are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 124 published examples in both directions. Four more do too, and are reported as having a second reading. Twenty-six, whose grade 1 indicators are placed in some other way, are read the same, and 22 outside the subset are reported. |
-| `tests/golden.rs` | Forty-seven expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 448 examples from the code book, in both directions. Sixteen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 124 published examples in both directions. Four more do too, and are reported as having a second reading. Twenty-seven, whose grade 1 indicators are placed in some other way, are read the same, and 21 outside the subset are reported. |
+| `tests/golden.rs` | Forty-nine expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
 | `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX and UEB stay unfinished. |
@@ -393,13 +393,13 @@ brailles.
 
 ### Nemeth
 
-Over the 447 code-book examples and 80 further expressions, the
-two programs write the same braille for 438 of 527. Nineteen of the
+Over the 470 code-book examples and 80 further expressions, the
+two programs write the same braille for 460 of 550. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-Eighty-five of the 89 differences are code-book examples, and in each the book
+Eighty-six of the 90 differences are code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -439,6 +439,8 @@ agrees with this library:
   expression inside another.
 - Examples 18-4, 18-5, 23-18, and 23-19, a bar over or under `lim` or an
   integral sign. The book makes it part of the sign. MathCAT writes a modifier.
+- Example 14-27, a left superscript that begins a superscript. The book states its
+  level once. MathCAT states the level of the superscript it is in first.
 - Examples 15-15 and 15-30, a numeric subscript after a letter with a bar. The
   book writes the subscript indicator. MathCAT does not.
 - Examples 15-53, 15-54, 15-72, 15-80, and 15-81, an arc, an inverted caret, and
@@ -454,10 +456,10 @@ writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 107 examples from the UEB documents that are written exactly, and 315
+Over the 107 examples from the UEB documents that are written exactly, and 329
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 370 of 422, and for 105 of the 107 published examples.
-The 52 differences are these:
+the same braille for 382 of 436, and for 105 of the 107 published examples.
+The 54 differences are these:
 
 - **Ellipses** (5). This library puts a space on each side. MathCAT puts none.
 - **Commas in scripts** (6). This library leaves out the space after them.
@@ -467,6 +469,8 @@ The 52 differences are these:
   superscript, writes a superscript indicator first.
 - **Scripts that are not simultaneous** (2), as in `{x_1}^2`. This library puts
   grouping indicators around the base. MathCAT writes them as simultaneous.
+- **A left subscript with a script of its own** (2). This library puts grouping
+  indicators around it, as around one on the right. MathCAT puts none.
 - **A triple prime** (1). This library uses a grade 1 word indicator, and
   MathCAT a symbol indicator.
 - **An absolute value with a superscript** (1). MathCAT puts grouping

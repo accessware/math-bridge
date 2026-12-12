@@ -13,6 +13,7 @@ use crate::{
 	Notation, Options, Rendered,
 	bars::{colons_lost_in_print, is_bar, lost_in_print},
 	diag::DiagnosticCode,
+	left::carriers,
 	map::Part,
 	modified::bars,
 	sink::Writer,
@@ -84,10 +85,32 @@ impl Renderer {
 	}
 
 	fn items(&mut self, items: &[Node], height: usize, in_bars: bool) {
-		for (i, item) in items.iter().enumerate() {
+		let carriers = carriers(items);
+		let mut i = 0;
+		while i < items.len() {
+			// Left scripts are written with what they belong to, the farthest
+			// on the outside.
+			let at = carriers.get(i).copied().flatten().filter(|at| height + at - i < self.max_height).unwrap_or(i);
+			let lefts = &items[i..at];
+			for left in lefts {
+				self.w.push("<mmultiscripts>", left.id, Part::Open, "start tag");
+			}
 			self.in_bars = in_bars;
-			self.text_spaces = printed_spaces(items, i);
-			self.node(item, height);
+			self.text_spaces = printed_spaces(items, at);
+			self.node(&items[at], height + lefts.len());
+			for left in lefts.iter().rev() {
+				self.tag("<mprescripts/>", left.id);
+				if let NodeKind::Scripts { sub, sup, .. } = &left.kind {
+					for script in [sub, sup] {
+						match script {
+							Some(script) => self.argument(script, height + 1),
+							None => self.tag("<none/>", left.id),
+						}
+					}
+				}
+				self.w.push("</mmultiscripts>", left.id, Part::Close, "end tag");
+			}
+			i = at + 1;
 		}
 		self.in_bars = false;
 	}
