@@ -468,6 +468,26 @@ spell out. Each could turn out to be wrong.
   a Latin letter (capital alpha, for instance) is written as the character
   itself and reported.
 
+## AsciiMath
+
+- The reader was compared once with the output of the reference implementation
+  (see `docs/coverage.md`), and not with what a browser shows. The comparison is not
+  repeated by the tests.
+- `P(x)/2` puts only the `x` over the line, as the reference does. Only `f`,
+  `g`, and names such as `sin` take their brackets with them. `f'(x)/2`
+  puts only the `x` over the line too, and that is reported.
+- `a/b/c` is a fraction and then a solidus, as in the reference, and is reported.
+- Vertical bars are paired by the rule that the LaTeX reader uses, which is not
+  the one in the reference. For bars within bars, such as `|x+|y||`, the groups
+  can differ. The characters printed are the same, but what is over a fraction line
+  next to such a bar can differ too.
+- Matrices are read as brackets and commas, and reported.
+- `bb(ab)`, and anything else applied with a symbol that is not supported, keeps
+  its argument without the brackets, so it is written back as `bb ab`.
+- The long arrows have no names of their own and are written as ordinary ones.
+- Line breaks, backquotes around mathematics in a page, and options that a page can
+  set, such as a comma for the decimal point, are not known to the reader.
+
 ## Robustness and resources
 
 - Parsers bound nesting depth (64 by default), tree height, input length

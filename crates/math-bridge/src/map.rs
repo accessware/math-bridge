@@ -279,12 +279,19 @@ fn map_offset(
 	// that has one.
 	let backward = (0..i).rev().find(|&k| pairs[k].is_some());
 	let forward = (i + 1..from.len()).find(|&k| pairs[k].is_some());
-	// Text with no counterpart still belongs to a node: the tags around a
-	// MathML token, the braces of a LaTeX argument. If the mapped text on
-	// one side belongs to that node and the text on the other side does
-	// not, the position stays with its own node, whatever the affinity.
-	let own = |k: Option<usize>| k.is_some_and(|k| from[k].node == from[i].node);
-	let backward_first = match (own(backward), own(forward)) {
+	// Text with no counterpart is still in a node, and in all that the node
+	// is in: the tags around a MathML token, the braces of a LaTeX argument,
+	// an indicator before a closing sign. If one of those nodes goes on to
+	// the mapped text on one side, and stops short of the mapped text on the
+	// other, the position stays in it, whatever the affinity. What is in a
+	// node is all that is between the first and the last of its own text.
+	let stays_back = encloses(&from[i..forward.unwrap_or(from.len())], backward.map_or(&[], |k| &from[..=k]), {
+		forward.map_or(&[], |k| &from[k..])
+	});
+	let stays_ahead = encloses(&from[backward.map_or(0, |k| k + 1)..=i], forward.map_or(&[], |k| &from[k..]), {
+		backward.map_or(&[], |k| &from[..=k])
+	});
+	let backward_first = match (stays_back, stays_ahead) {
 		(true, false) => true,
 		(false, true) => false,
 		_ => backward_first,
@@ -307,6 +314,21 @@ fn map_offset(
 		Some(offset) => MappedOffset { offset, kind: MapKind::Snapped },
 		None => MappedOffset { offset: default_position(to), kind: MapKind::Unmapped },
 	}
+}
+
+/// True if some node has text in `here` and in `inside`, and none in
+/// `outside`.
+fn encloses(here: &[Segment], inside: &[Segment], outside: &[Segment]) -> bool {
+	let has = |segments: &[Segment], node| segments.iter().any(|s| s.node == node);
+	// There are seldom more than one or two. If there is a long stretch of
+	// text with no counterpart, its ends are enough to go by.
+	let (near, far) = here.split_at(here.len().min(8));
+	let far = &far[far.len().saturating_sub(8)..];
+	let mut seen = None;
+	near.iter().chain(far).any(|s| {
+		let again = seen.replace(s.node) == Some(s.node);
+		!again && has(inside, s.node) && !has(outside, s.node)
+	})
 }
 
 /// Where to put a cursor when nothing corresponds: just inside the wrapper if

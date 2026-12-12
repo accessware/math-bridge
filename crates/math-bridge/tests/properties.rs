@@ -145,6 +145,101 @@ const UEB_PIECES: &[&str] = &[
 	"8",
 ];
 
+const ASCIIMATH_PIECES: &[&str] = &[
+	"(",
+	")",
+	"[",
+	"]",
+	"{",
+	"}",
+	"{:",
+	":}",
+	"|",
+	"|",
+	"|:",
+	":|",
+	":|:",
+	"(:",
+	":)",
+	"^",
+	"^",
+	"_",
+	"_",
+	"/",
+	"/",
+	"//",
+	"+",
+	"-",
+	"=",
+	"<=",
+	"->",
+	":",
+	"::",
+	",",
+	";",
+	".",
+	"...",
+	"!",
+	"'",
+	"'",
+	"\"abc\"",
+	"\"sup\"",
+	"\"1,000\"",
+	"\"",
+	"text(",
+	"text(if x)",
+	"sqrt",
+	"root",
+	"frac",
+	"abs",
+	"hat",
+	"bar",
+	"ubrace",
+	"overset",
+	"underset",
+	"sin",
+	"f",
+	"lim",
+	"sum",
+	"int",
+	"dx",
+	"dy",
+	"d",
+	"x",
+	"y",
+	"i",
+	"n",
+	"o",
+	"0",
+	"1",
+	"23",
+	"4.5",
+	"alpha",
+	"oo",
+	"in",
+	"xx",
+	"and",
+	"if",
+	"bb",
+	"cancel",
+	"color(red)",
+	"gcd",
+	"o+",
+	"quad",
+	"\\\\",
+	"\\ ",
+	" ",
+	" ",
+	"é",
+	"α",
+	"−",
+	"∣",
+	"#",
+	"`",
+	"sq",
+	"[1,2],[3,4]",
+];
+
 const MATHML_PIECES: &[&str] = &[
 	"<math>",
 	"<mmultiscripts>",
@@ -265,6 +360,11 @@ proptest! {
 	}
 
 	#[test]
+	fn asciimath_made_of_asciimath_pieces(input in pieces(ASCIIMATH_PIECES)) {
+		check_everything(&input, Notation::AsciiMath, &Options::default());
+	}
+
+	#[test]
 	fn mathml_made_of_mathml_pieces(input in pieces(MATHML_PIECES)) {
 		check_everything(&input, Notation::MathMl, &Options::default());
 	}
@@ -277,12 +377,13 @@ proptest! {
 	}
 
 	#[test]
-	fn a_small_depth_limit_is_respected(input in pieces(LATEX_PIECES), nemeth in pieces(NEMETH_PIECES), ueb in pieces(UEB_PIECES), depth in 1usize..4) {
+	fn a_small_depth_limit_is_respected(input in pieces(LATEX_PIECES), nemeth in pieces(NEMETH_PIECES), ueb in pieces(UEB_PIECES), asciimath in pieces(ASCIIMATH_PIECES), depth in 1usize..4) {
 		let mut options = Options::default();
 		options.limits.max_depth = depth;
 		check_everything(&input, Notation::Latex, &options);
 		check_everything(&nemeth, Notation::Nemeth, &options);
 		check_everything(&ueb, Notation::Ueb, &options);
+		check_everything(&asciimath, Notation::AsciiMath, &options);
 	}
 }
 
@@ -648,6 +749,11 @@ proptest! {
 			);
 			let again = read.render(notation, &options);
 			prop_assert_eq!(&again.text, &written.text, "{}: not stable", notation);
+			// Mere brackets and commas are not written as a matrix.
+			prop_assert!(
+				notation != Notation::AsciiMath || !read.has(DiagnosticClass::Unsupported),
+				"{:?} from {tree}: {:?}", written.text, read.diagnostics
+			);
 		}
 	}
 
@@ -719,6 +825,20 @@ proptest! {
 				if !there.rendered.diagnostics.is_empty() {
 					continue;
 				}
+				// Braille does not show whether a full stop after a word is
+				// in the tree as part of the text or on its own.
+				let mut stop_after_word = false;
+				there.parsed.tree.walk(&mut |node| {
+					stop_after_word |= node.row_items().is_some_and(|items| {
+						items.windows(2).any(|pair| {
+							matches!((&pair[0].kind, &pair[1].kind),
+								(NodeKind::Text(_), NodeKind::Operator(op)) if op == ".")
+						})
+					})
+				});
+				if stop_after_word && matches!(b, Notation::Nemeth | Notation::Ueb) {
+					continue;
+				}
 				let back = translate(there.text(), b, a, &options);
 				prop_assert_eq!(back.text(), &first.text, "{} through {}, which was {:?}", a, b, there.text());
 			}
@@ -739,7 +859,8 @@ proptest! {
 	fn unfinished_input_stays_unfinished(tree in tree()) {
 		let mut options = Options::default();
 		options.latex.unclosed = Unclosed::AsTyped;
-		for notation in [Notation::Latex, Notation::Ueb] {
+		options.asciimath.unclosed = Unclosed::AsTyped;
+		for notation in [Notation::Latex, Notation::Ueb, Notation::AsciiMath] {
 			let whole = render(&tree, notation, &options);
 			if !whole.diagnostics.is_empty() {
 				continue;

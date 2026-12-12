@@ -30,10 +30,10 @@ Usage:
       Edit interactively, starting from TEXT if it is given.
   mathbridge help
 
-NOTATION is latex, mathml, nemeth, or ueb. Braille is read as Unicode
-braille or ASCII braille, whichever the text is. If TEXT is left out (or is
--), it is read from standard input. Put -- before a TEXT that begins with a
-hyphen.
+NOTATION is latex, mathml, asciimath, nemeth, or ueb. Braille is read as
+Unicode braille or ASCII braille, whichever the text is. If TEXT is left out
+(or is -), it is read from standard input. Put -- before a TEXT that begins
+with a hyphen.
 
 Options:
   -f, --from NOTATION   the notation of TEXT
@@ -41,10 +41,10 @@ Options:
   --ascii               write braille as ASCII braille, not Unicode braille
   --grade1              take UEB to be in grade 1 mode throughout, so that it
                         needs no grade 1 indicators
-  --unclosed MODE       how LaTeX and braille write a fraction, radical,
-                        or group that was not closed: as-typed leaves it
-                        open, close writes the closing. LaTeX closes by
-                        default, braille does not.
+  --unclosed MODE       how LaTeX, AsciiMath, and braille write a fraction
+                        or radical that was not closed: as-typed leaves it
+                        open, close writes the closing. Braille leaves it
+                        open by default, and the others close it.
   --no-xmlns            write <math> without the namespace declaration
   --max-depth N         the deepest nesting that is read (default 64)
 
@@ -61,7 +61,8 @@ struct Args {
 
 fn notation(value: Option<String>, flag: &str) -> Result<Notation, String> {
 	let value = value.ok_or_else(|| format!("{flag} needs a notation"))?;
-	Notation::from_name(&value).ok_or_else(|| format!("{value:?} is not a notation; use latex, mathml, nemeth, or ueb"))
+	Notation::from_name(&value)
+		.ok_or_else(|| format!("{value:?} is not a notation; use latex, mathml, asciimath, nemeth, or ueb"))
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -91,6 +92,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
 					_ => return Err("--unclosed needs as-typed or close".to_string()),
 				};
 				parsed.options.latex.unclosed = mode;
+				parsed.options.asciimath.unclosed = mode;
 				parsed.options.nemeth.unclosed = mode;
 				parsed.options.ueb.unclosed = mode;
 			}

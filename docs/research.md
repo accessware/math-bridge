@@ -181,10 +181,14 @@ data either stays in a separately licensed file with attribution, or the
 mappings are derived from the W3C `unicode.xml` instead. The TeXbook is
 cited and never copied.
 
-The related ASCIIMath notation is described at <https://asciimath.org/>,
+The related AsciiMath notation is described at <https://asciimath.org/>,
 with an informal grammar. The reference implementation is `ASCIIMathML.js`
 (<https://github.com/asciimath/asciimathml>), under the MIT licence,
 "Copyright (c) 2014 Peter Jipsen and other ASCIIMathML.js contributors".
+Version 2.5.2 was read on 2026-12-12, and run to compare its output with this
+library's (see `docs/coverage.md`). The names of the symbols in
+`asciimath.rs` are those of the language, taken from the site and from
+that source. The code and the arrangement of the table are this project's own.
 
 ### Braille encodings
 
@@ -867,7 +871,7 @@ record yet, and the survey advises looking at them again in six months.
 | LaTeX2e sources, amsmath, unicode-math, and the Comprehensive LaTeX Symbol List | LPPL 1.3c | They can be read in order to write a parser. Data derived from them is an LPPL-derived work and would need a separately licensed file with attribution. |
 | LaTeX2e unofficial reference manual | Its own permission notice (verbatim copies, and modified versions under an identical notice) | It can be read and cited. |
 | The TeXbook | All rights reserved | It can be cited only. |
-| ASCIIMath (`ASCIIMathML.js`) | MIT | It can be read and cited. Reuse would need the copyright notice. |
+| AsciiMath (`ASCIIMathML.js`) | MIT | It can be read, cited, and run for comparison, which is all that was done. Reuse would need the copyright notice. |
 | Unicode code charts | Unicode terms of use, which forbid redistribution and incorporation | They can be cited only. |
 | Unicode Character Database files | Unicode License V3 | The data can be used, with the copyright and permission notice. |
 | National codes (CEBF, CIB, and BSKDL documents) and World Braille Usage | Not examined, apart from the UNESCO copyright line of World Braille Usage | They can be cited and linked only. |

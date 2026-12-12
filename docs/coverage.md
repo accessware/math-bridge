@@ -26,8 +26,8 @@ own, and `docs/roadmap.md` for what might come next.
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
 | Scripts | A superscript, a subscript, or both, on the right of a base. The base may be a single vertical bar, which then means "evaluated at". |
-| Modified expressions | Anything printed directly over an expression, under it, or both, to any number of layers: one or more bars, `^ ˇ ∼ ˙ ¨ ⃛ ∘ ⌒ ⌣`, the arrows `→ ← ↔`, `?`, a brace or a bracket on its side, or an expression, such as a limit. Not in UEB. |
-| Large operators | `∑ ∏ ⋂ ⋃ ⋀ ⋁` and `∫ ∬ ∭`, with limits over and under them or at the side. Not in UEB. |
+| Modified expressions | Anything printed directly over an expression, under it, or both, to any number of layers: one or more bars, `^ ˇ ∼ ˙ ¨ ⃛ ∘ ⌒ ⌣`, the arrows `→ ← ↔`, `?`, a brace or a bracket on its side, or an expression, such as a limit. UEB has no sign for a few of the marks. |
+| Large operators | `∑ ∏ ⋂ ⋃ ⋀ ⋁` and `∫ ∬ ∭`, with limits over and under them or at the side. |
 | Primes | `′`, `″`, and `‴`. As in TeX, primes are the first items of a superscript: `x′²` is `x` with the superscript `′2`. |
 | Nesting | Any of the above inside any other, to a depth of 64. |
 | Unfinished forms | Each of the above with a part missing or not yet closed. |
@@ -108,6 +108,63 @@ negated sign is written with `\not`, except for `\ne` and `\notin`. Primes that 
 Vertical bars are written `|`, or `\lvert` and `\rvert` where `|` would be
 read as facing the other way or is still without its partner. By default, braces that the
 source left open are closed (`Unclosed::Close`); parentheses never are.
+
+## AsciiMath
+
+The language is the one described at <https://asciimath.org>. Where that leaves
+something open, the reader does what the reference implementation,
+`ASCIIMathML.js` 2.5.2, does. See [below](#comparison-with-asciimathmljs) for how far
+the two agree.
+
+### Read
+
+| Input | Read as |
+|---|---|
+| Names and signs | The longest name that fits, as in the reference: `sinx` is `sin` and `x`. A backslash before a name is passed over, and the TeX names that the site lists are read too. |
+| Digits and `.` | A number, all of it one symbol, so that `x^12` is x to the twelfth. |
+| `"1,000"` | A number with commas. Without the quotation marks the comma is a comma, and that is reported as `ambiguous`. |
+| `+ - * ** // \\ xx -: @ +- -+ nn uu ^^ vv` | Signs of operation. |
+| `= != < > <= >= in !in sub sup sube supe`, and `!` before the last four | Signs of comparison. |
+| `-> rarr larr harr uarr darr => <=> rArr lArr hArr \|->` | Arrows. |
+| `AA EE not ~ O/ oo ... cdots` | Quantifiers, "not", the tilde, the empty set, infinity, and the ellipses. |
+| `alpha` to `omega`, and the capital Greek letters that have names | Identifiers. `epsilon` and `varepsilon` are both `ε`; the reference prints `ɛ` for the second. |
+| `sin`, `log`, and the other function names of the site that the tree has | Function names. One goes with what comes after it, so `sin x/2` is a fraction with `sin x` over the line. `f` and `g` do so only before a bracket. |
+| `( ) [ ] { }` | Delimiters. Around an argument, a script, or a part of a fraction, they only group, and are not in the tree. |
+| `{: :}` | Invisible brackets. They group, and `:}` can stand for a right bracket that is not printed. |
+| `\|`, `\|:`, `:\|`, `:\|:`, `abs(x)` | Vertical bars: one to be paired, a left one, a right one, and a single one; and an absolute value. |
+| `a/b`, `frac(a)(b)` | A fraction. |
+| `sqrt x`, `root(3)(x)` | Radicals. |
+| `^`, `_`, `'` | Scripts and primes. A minus sign straight after `^`, `_`, or `/` goes with what follows it (`x^-1`). |
+| `sum prod nnn uuu ^^^ vvv lim min max` | `_` and `^` after these are limits under and over them. |
+| `int` | `_` and `^` after it are scripts. |
+| `hat bar ul vec tilde dot ddot overarc ubrace obrace` | A mark over or under the argument. |
+| `overset(a)(b)`, `stackrel(a)(b)`, `underset(a)(b)` | The first argument over or under the second. |
+| `dx`, `dy`, `dz`, `dt` | Two letters that stay together, as in `dy/dx`. |
+| `"..."`, `text(...)` | Words. In quotation marks, a function name is still a function name. |
+| `and`, `or`, `if` | Words. |
+| The characters themselves, such as `≤` or `α` | The same signs and letters. |
+
+These are kept and reported as `unsupported`: matrices and determinants (the
+brackets and commas are read as such), typefaces, `color`, `cancel`, `floor`,
+`ceil`, `norm`, the angle brackets `(: :)`, and every symbol of the site that is not in
+the tree, such as `ox`, `CC`, and `gcd`.
+
+A few things are not read as the reference implementation prints them, because what it
+prints cannot have been meant. `x^2_1` is read as `x_1^2`, `y'/2` as a
+fraction with the whole of `y'` over the line, and `^2` with nothing before it as
+a script with no base. Each is reported.
+
+### Written
+
+As few spaces and brackets as will be read back the same: `x^2`, `a_(n+1)`,
+`(a+b)/c`, `2 pi r`. Names in letters (`xx`, `in`, `nn`) and arrows
+have a space on both sides. Roots and marks always have brackets (`sqrt(x)`).
+A single vertical bar is `|` if it is the only one within the brackets around it, and
+`:|:` otherwise. `{: :}` goes around what would be taken by a function name before it or
+could not carry a script (`sin{:x/2:}`, `{:1/2:}^2`), and an empty
+pair goes before brackets within brackets that would be printed as a matrix
+(`({::}(a,b))`). A sign with no name is written as the character itself. What the source left open is
+closed by default; `Unclosed::AsTyped` leaves it open.
 
 ## Presentation MathML
 
@@ -380,10 +437,11 @@ the first, as in `x9y:`, and as `malformed` if not.
 |---|---|
 | `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 448 examples from the code book, in both directions. Sixteen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
 | `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 160 published examples in both directions. Four more do too, and are reported as having a second reading. Thirty-four, whose grade 1 indicators are placed in some other way, are read the same, and 19 outside the subset are reported. |
-| `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
+| `tests/asciimath_spec.rs` | The tables, examples, special cases, and grammar of the AsciiMath site are read as they say, and so are the rules found by reading the reference implementation. The comparison with that program's output, described below, is not among the tests. |
+| `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the five notations; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
-| `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX and UEB stay unfinished. |
+| `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX, UEB, and AsciiMath stay unfinished. |
 | `tests/regressions.rs` | Each fault those tests found, as a fixed case. |
 | Unit tests in `src/` | The pieces: offsets, the tree, the source map, the XML tokenizer, and each parser and renderer. |
 | `tools/mathcat-diff` | Agreement with MathCAT; see below. |
@@ -393,6 +451,40 @@ defined in `docs/architecture.md`. In short: the code-book and golden
 tests check exact text; the property tests check that the tree is the same
 after writing and reading, for trees the target notation can write without
 any diagnostic.
+
+## Comparison with ASCIIMathML.js
+
+On 2026-12-12 the reference implementation, version 2.5.2, was run on 607 short
+inputs (the site's examples, this project's tests, and other scraps) and on 20,000
+generated expressions. Its MathML was read with this library's MathML reader, and
+what would be printed was compared with what the AsciiMath reader found: the
+characters in order, and what is in each fraction, root, script, and mark. Primes were left out
+of that, as were differences in how MathML spells one sign. Matrices and other
+things reported as `unsupported` were not compared.
+
+| | Short inputs | Generated |
+|---|---|---|
+| Compared | 574 | 19,957 |
+| The same | 560 | 15,918 |
+| Different, and reported as `ambiguous` or otherwise in doubt | 8 | 3,980 |
+| Different, and not reported so | 6 | 59 |
+
+The generated expressions are far stranger than anything anyone would write. Each
+difference in them is of one of these kinds:
+
+- Where the reference gives up and prints a `^` or a `_` (`x^2^3`, `x^2_1`), this
+  library reads a script, and reports it.
+- `y'/2` has only the prime over the line in the reference. This library
+  puts `y'` there, and reports it.
+- Vertical bars are paired differently when several stand together. That can also change what
+  is over a fraction line next to one. Fifty of the 59 that are not reported are of this kind.
+- `1...n` is a numeral with a point and then two points in the reference, and a
+  numeral and an ellipsis here. They look the same. This is the other nine.
+
+The six among the short inputs are two names for the asterisk, for which the reference uses
+`∗` and this library `*`; `1...n`; a full stop that the comparison took for a dot (twice); and
+a lone backslash. The comparison was made by hand with a script that is not in this repository, since the
+repository holds no copy of the reference implementation.
 
 ## Comparison with MathCAT
 

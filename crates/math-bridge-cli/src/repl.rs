@@ -19,7 +19,7 @@ Commands. Positions count characters from 0; for braille they count cells.
   b [N]              delete the last N characters (one if N is left out)
   r START END TEXT   replace the characters from START up to END with TEXT
   = TEXT             replace everything with TEXT (nothing after = clears it)
-  to NOTATION        translate to latex, mathml, or nemeth from now on
+  to NOTATION        translate to NOTATION from now on
   c POS              say where a cursor at POS is in the translation
   show               show the text, the translation, and the diagnostics again
   tree               show how the text was read
@@ -108,7 +108,9 @@ fn command(session: &mut Session, to: &mut Notation, line: &str, out: &mut impl 
 					*to = notation;
 					show(session, *to, None, out)?;
 				}
-				None => writeln!(out, "{:?} is not a notation; use latex, mathml, or nemeth", rest.trim())?,
+				None => {
+					writeln!(out, "{:?} is not a notation; use latex, mathml, asciimath, nemeth, or ueb", rest.trim())?
+				}
 			}
 			return Ok(Outcome::Continue);
 		}

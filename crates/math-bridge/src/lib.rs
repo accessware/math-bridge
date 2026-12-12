@@ -1,6 +1,6 @@
 //! MathBridge translates mathematical notation between Nemeth braille, Unified
-//! English Braille (UEB), LaTeX, and Presentation MathML, and keeps doing so
-//! while the expression is still being typed.
+//! English Braille (UEB), LaTeX, AsciiMath, and Presentation MathML, and keeps
+//! doing so while the expression is still being typed.
 //!
 //! **Experimental.** The supported subset is small and documented in
 //! `docs/coverage.md`. The API will change.
@@ -38,6 +38,7 @@
 //! for conversion to UTF-16 units and braille cells, and [`map`] for how a
 //! position in one notation relates to a position in another.
 
+pub mod asciimath;
 pub mod braille;
 pub mod diag;
 pub mod latex;
@@ -84,19 +85,23 @@ pub enum Notation {
 	/// Unified English Braille, with the mathematics of its *Guidelines for
 	/// Technical Material*, in Unicode braille patterns or ASCII braille.
 	Ueb,
+	/// AsciiMath, the notation of <https://asciimath.org>.
+	AsciiMath,
 }
 
 impl Notation {
 	/// Every notation, in a fixed order.
-	pub const ALL: [Notation; 4] = [Notation::Latex, Notation::MathMl, Notation::Nemeth, Notation::Ueb];
+	pub const ALL: [Notation; 5] =
+		[Notation::Latex, Notation::MathMl, Notation::Nemeth, Notation::Ueb, Notation::AsciiMath];
 
-	/// A lower-case name: `latex`, `mathml`, `nemeth`, or `ueb`.
+	/// A lower-case name: `latex`, `mathml`, `nemeth`, `ueb`, or `asciimath`.
 	pub fn name(self) -> &'static str {
 		match self {
 			Notation::Latex => "latex",
 			Notation::MathMl => "mathml",
 			Notation::Nemeth => "nemeth",
 			Notation::Ueb => "ueb",
+			Notation::AsciiMath => "asciimath",
 		}
 	}
 
@@ -164,6 +169,8 @@ pub struct Options {
 	pub nemeth: nemeth::NemethOptions,
 	/// UEB settings.
 	pub ueb: ueb::UebOptions,
+	/// AsciiMath settings.
+	pub asciimath: asciimath::AsciiMathOptions,
 }
 
 /// The result of parsing: the tree, plus everything needed to relate it back
@@ -288,6 +295,7 @@ pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 		Notation::MathMl => mathml::parse(input, options),
 		Notation::Nemeth => nemeth::parse(input, options),
 		Notation::Ueb => ueb::parse(input, options),
+		Notation::AsciiMath => asciimath::parse(input, options),
 	}
 }
 
@@ -302,6 +310,7 @@ pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
 		Notation::MathMl => mathml::render(tree, options),
 		Notation::Nemeth => nemeth::render(tree, options),
 		Notation::Ueb => ueb::render(tree, options),
+		Notation::AsciiMath => asciimath::render(tree, options),
 	}
 }
 
@@ -323,6 +332,6 @@ mod tests {
 			assert_eq!(Notation::from_name(n.name()), Some(n));
 			assert_eq!(Notation::from_name(&n.name().to_uppercase()), Some(n));
 		}
-		assert_eq!(Notation::from_name("asciimath"), None);
+		assert_eq!(Notation::from_name("troff"), None);
 	}
 }
