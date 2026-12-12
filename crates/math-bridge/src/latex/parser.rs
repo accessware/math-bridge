@@ -784,9 +784,12 @@ impl<'a> Parser<'a> {
 		let digits = text[at.min(text.len())..].iter();
 		let digits = digits.take_while(|b| b.is_ascii_digit() || (depth > 0 && matches!(b, b'.' | b'{' | b',' | b'}')));
 		let digits: Vec<u8> = digits.copied().collect();
+		// `{,}` groups digits, and `{.}` is a full stop.
+		let grouped = digits.iter().enumerate().all(|(i, &b)| b != b'{' || digits[i..].starts_with(b"{,}"));
 		// All that each of the commands applies to is a numeral.
 		let end = digits.iter().enumerate().position(|(i, &b)| b == b'}' && !digits[..i].ends_with(b"{,"));
 		found
+			&& grouped
 			&& digits.iter().any(u8::is_ascii_digit)
 			&& (depth == 0
 				|| end.is_some_and(|end| {

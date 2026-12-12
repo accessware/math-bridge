@@ -217,11 +217,16 @@ fn label(row: &Row) -> String {
 }
 
 fn main() {
-	// `mathml <math>...</math> ...`: what MathCAT writes for each, to look at
-	// something this crate does not support yet.
+	// `mathml <math>...</math> ...`: what MathCAT writes for each in Nemeth, to
+	// look at something this crate does not support yet. `ueb-mathml` for UEB.
 	let mut args = std::env::args().skip(1);
-	if args.next().as_deref() == Some("mathml") {
-		if let Err(problem) = mathcat_setup(Notation::Nemeth) {
+	let code = match args.next().as_deref() {
+		Some("mathml") => Some(Notation::Nemeth),
+		Some("ueb-mathml") => Some(Notation::Ueb),
+		_ => None,
+	};
+	if let Some(code) = code {
+		if let Err(problem) = mathcat_setup(code) {
 			eprintln!("mathcat-diff: {problem}");
 			std::process::exit(1);
 		}
@@ -585,6 +590,7 @@ mod tests {
 				r"a-b, c.\ldots",
 				"27-3=y. y=24",
 				r"x+y+\ldots.\ldots",
+				r"\bar{x}.\ldots",
 				r"i. \frac54",
 				"a. 7.6",
 				"b. .076",
@@ -603,6 +609,41 @@ mod tests {
 			"A ratio sign between letters. math-bridge writes a grade 1 indicator before it, as RUEB 2.6.3 does in \
 			 `a:b :: x:y`. MathCAT writes none.",
 			&["a:b::x:y", "a+b:b::c+d:d"],
+		),
+		(
+			"A bar under a letter. math-bridge writes no grade 1 indicator before it, as in GTM 15.6. MathCAT does.",
+			&[
+				r"\underline{p}",
+				r"\underline{x}",
+				r"\underline{x}+\underline{y}",
+				r"\underline{x}y",
+				r"x\underline{y}z",
+			],
+		),
+		(
+			"A prime after a bar. math-bridge takes the prime for a sign, which needs no grouping indicators before \
+			 it. MathCAT, given it as a superscript, writes them.",
+			&[r"\bar{x}'", r"\underline{x}'"],
+		),
+		(
+			"Bars under and over one item. math-bridge puts grouping indicators around the item and the first (GTM \
+			 12.2). MathCAT writes the indicators for directly below and directly above, each with a bar after it.",
+			&[
+				r"\overline{\underline{x+y}}",
+				r"\overset{b=2}{\underset{a=3}{\overline{\underline{x+y}}}}",
+				r"\overline{\overline{\underline{\underline{x}}}}",
+				r"\overline{\underline{\underline{x}}}",
+			],
+		),
+		(
+			"The upper and the lower limit. math-bridge puts grouping indicators around the name for its bar, since a \
+			 bar is over one symbol (GTM 12.1). MathCAT does not.",
+			&[r"\varlimsup_{n\to\infty} f_n(x)", r"\varliminf_{n\to\infty} f_n(x)"],
+		),
+		(
+			"Characters that MathCAT 0.7.8 has no braille for: three dots, a large union sign, and the double and the \
+			 triple integral sign. It writes their code points.",
+			&[r"\dddot{x}", r"\bigcup_{A\subset F}A", r"\iint\limits_Rf(x,y)dA", r"\iiint\limits_Rf(x,y,z)dV"],
 		),
 	];
 

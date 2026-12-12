@@ -58,6 +58,14 @@ pub(crate) const DOTS46: Cell = Cell::ascii(b'.');
 /// Dot 5: in numeric mode before a digit, a space in a numeral (RUEB 6.6).
 pub(crate) const DOT5: Cell = Cell::ascii(b'"');
 
+/// Indicators for what is printed directly below and directly above the item
+/// before them (GTM 7.9).
+pub(crate) const DIRECTLY_BELOW: &str = ".5";
+pub(crate) const DIRECTLY_ABOVE: &str = ".9";
+/// Integral sign (GTM 11, symbol list). A double and a triple one are written
+/// with as many: see `docs/limitations.md`.
+pub(crate) const INTEGRAL: Cell = Cell::ascii(b'!');
+
 /// Arrow indicator (GTM 13.1). It needs grade 1 mode, and what follows it
 /// up to the sign for the arrow's direction belongs to the arrow.
 pub(crate) const ARROW: Cell = Cell::ascii(b'\\');
@@ -128,6 +136,8 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::NOT, "@?", "logical not sign"),
 	// GTM 3 (2018), symbol list.
 	sign(sym::TILDE, "@9", "tilde"),
+	// GTM 11, symbol list.
+	sign(sym::RING, "\"0", "hollow dot"),
 	// GTM 13.1, symbol list.
 	sign(sym::RIGHT_ARROW, "\\o", "right-pointing arrow"),
 	sign(sym::LEFT_ARROW, "\\[", "left-pointing arrow"),
@@ -165,6 +175,48 @@ pub(crate) static SUCH_THAT: Sign = sign(sym::SUCH_THAT, "_\\", "vertical bar me
 
 /// The null set: GTM 10, symbol list.
 pub(crate) static EMPTY_SET: Sign = sign(sym::EMPTY_SET, "@j", "empty set");
+
+/// Infinity: GTM 11, symbol list.
+pub(crate) static INFINITY: Sign = sign(sym::INFINITY, "#=", "infinity");
+
+/// What goes over the item before it: GTM 12, symbol list.
+pub(crate) static MARKS_OVER: &[Sign] = &[
+	sign(sym::MACRON, ":", "bar over the item before it"),
+	sign(sym::RIGHT_ARROW, "^:", "arrow over the item before it"),
+	sign(sym::ONE_DOT, "^4", "dot over the item before it"),
+	sign(sym::TILDE, "_:", "tilde over the item before it"),
+	sign(sym::HAT, "\":", "hat over the item before it"),
+	sign(sym::ARC, "._:", "arc over the item before it"),
+];
+/// What goes under it: the same list, which has no arc there.
+pub(crate) static MARKS_UNDER: &[Sign] = &[
+	sign(sym::MACRON, ",:", "bar under the item before it"),
+	sign(sym::RIGHT_ARROW, ",^:", "arrow under the item before it"),
+	sign(sym::ONE_DOT, ",^4", "dot under the item before it"),
+	sign(sym::TILDE, ",_:", "tilde under the item before it"),
+	sign(sym::HAT, ",\":", "hat under the item before it"),
+];
+/// Dots that GTM 12.1 writes after the indicators of 7.9, in grouping
+/// indicators. It shows two, and three follow from that.
+pub(crate) static DOTS: &[Sign] = &[sign(sym::TWO_DOTS, "44", "two dots"), sign(sym::THREE_DOTS, "444", "three dots")];
+
+/// The contraction that the cells of a mark over an item are too: a strong
+/// groupsign (RUEB 10.4.1) or an initial-letter contraction (10.7). The marks
+/// under an item begin with dot 6 and have none (GTM 15.6, `p,:`).
+pub(crate) fn mark_contraction(mark: &Sign) -> Option<&'static str> {
+	match mark.braille {
+		":" => Some("wh"),
+		"^:" => Some("whose"),
+		"\":" => Some("where"),
+		_ => None,
+	}
+}
+
+/// True if `braille`, the cells of a mark, is also a contraction.
+pub(crate) fn is_contraction(braille: &[Cell]) -> bool {
+	let marks = MARKS_OVER.iter().chain(MARKS_UNDER);
+	marks.filter(|mark| mark_contraction(mark).is_some()).any(|mark| cells(mark.braille) == braille)
+}
 
 /// Function names as contracted braille spells them, for those it spells
 /// differently. GTM 9.3 writes `s9` for `sin`; the rest follow from the
@@ -281,6 +333,9 @@ mod tests {
 				assert_ne!(a.print, b.print);
 				assert!(!b.braille.starts_with(a.braille), "{} hides {}", a.name, b.name);
 			}
+		}
+		for mark in MARKS_OVER.iter().chain(MARKS_UNDER) {
+			assert!(all.iter().all(|sign| !sign.braille.starts_with(mark.braille)), "{}", mark.name);
 		}
 		for (name, _) in CONTRACTED_NAMES {
 			assert!(is_function_name(name), "{name}");
