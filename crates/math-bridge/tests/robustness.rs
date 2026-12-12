@@ -285,7 +285,7 @@ fn nothing_is_dropped_without_a_diagnostic() {
 		(Notation::Latex, "x}", "}"),
 		(Notation::Nemeth, "x=y", "="),
 		(Notation::Nemeth, "⠭€", "€"),
-		(Notation::MathMl, "<math><mtext>hi</mtext></math>", "<mtext>hi</mtext>"),
+		(Notation::MathMl, "<math><ms>hi</ms></math>", "<ms>hi</ms>"),
 		(Notation::MathMl, "<math>loose</math>", "loose"),
 		(Notation::MathMl, "<math><mi>x</mi><bogus/></math>", "<bogus/>"),
 	];

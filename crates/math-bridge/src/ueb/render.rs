@@ -17,12 +17,13 @@
 
 use super::symbols::{self as ueb, BRACKETS, Misreading, PUNCTUATION, SIGNS, Sign, cells, misreading, sign_for};
 use crate::{
-	Limits, Notation, Options, Rendered, Unclosed,
-	bars::{MAY_OPEN, ends_operand, such_that_is_due},
+	Notation, Options, Rendered, Unclosed,
+	bars::{ends_operand, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
-	diag::{Diagnostic, DiagnosticClass, DiagnosticCode},
+	diag::DiagnosticCode,
 	letters,
 	map::Part,
+	read_back::read_back,
 	sink::Writer,
 	symbols::{
 		self as sym, OperatorClass, is_function_name, is_grouped_number, is_primes, leading_primes, operator_class,
@@ -52,7 +53,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	}
 	let mut rendered = writer.finish(Notation::Ueb);
 	if lossless {
-		read_back(tree, &mut rendered, options);
+		read_back(tree, &mut rendered, options, super::parser::parse);
 	}
 	rendered
 }
@@ -241,6 +242,12 @@ impl Linearizer {
 			NodeKind::Row(items) => self.items(items, height + 1),
 			NodeKind::Number(text) => self.number(node, text, true),
 			NodeKind::Identifier(text) => self.identifier(node, text),
+			NodeKind::Text(text) => {
+				// Words in UEB are contracted, and this crate does not know
+				// the contractions.
+				let message = format!("words are not supported in UEB, and {text:?} was left out");
+				self.problems.push((DiagnosticCode::NotRepresentable, node.id, message));
+			}
 			NodeKind::Operator(op) => self.operator(node, op),
 			NodeKind::Group { open, body, close } => self.group(node, open, body, close.as_deref(), height),
 			NodeKind::Fraction { numerator, denominator, closed } => {
@@ -529,6 +536,7 @@ fn is_item(node: &Node) -> bool {
 		NodeKind::Number(text) => is_grouped_number(text),
 		// Several letters are several symbols.
 		NodeKind::Identifier(text) => !is_function_name(text),
+		NodeKind::Text(_) => false,
 		NodeKind::Operator(op) => matches!(
 			operator_class(op),
 			OperatorClass::Sign
@@ -819,68 +827,4 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 		}
 	}
 	needs
-}
-
-/// Reads what was written, and reports it if that does not give `tree`
-/// again for certain.
-fn read_back(tree: &Node, rendered: &mut Rendered, options: &Options) {
-	// What was written nests a little deeper than the tree: a base in
-	// grouping indicators is one more thing to read.
-	let depth = options.limits.max_depth.saturating_mul(2).saturating_add(2);
-	let mut options = options.clone();
-	options.limits = Limits { max_depth: depth, max_input_bytes: usize::MAX };
-	options.ueb.input = Some(options.ueb.output);
-	let read = super::parser::parse(&rendered.text, &options);
-	let (mut wanted, mut got) = (Vec::new(), Vec::new());
-	outline(tree, &mut wanted);
-	outline(&read.tree, &mut got);
-	if let Some(at) =
-		(0..wanted.len().max(got.len())).find(|&i| wanted.get(i).map(|w| &w.0) != got.get(i).map(|g| &g.0))
-	{
-		let node = wanted.get(at).map_or(tree.id, |w| w.1);
-		let diagnostic =
-			Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, "this braille will be read as something else")
-				.with_alternatives(&["what was meant"]);
-		rendered.diagnostics.push(diagnostic);
-		return;
-	}
-	// That a bar's partner may still come concerns only what is being typed.
-	let matters = |d: &&Diagnostic| d.class() != DiagnosticClass::Incomplete && d.message != MAY_OPEN;
-	for found in read.diagnostics.iter().filter(matters) {
-		let at = found.span.map_or(0, |span| span.start);
-		let node = rendered.segments.iter().find(|s| s.span.end > at).map_or(tree.id, |s| s.node);
-		let mut diagnostic = Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, found.message.clone());
-		diagnostic.alternatives = found.alternatives.clone();
-		rendered.diagnostics.push(diagnostic);
-	}
-}
-
-/// A tree as a list of what is in it, leaving out the differences that UEB
-/// does not write and other diagnostics or the documentation cover.
-fn outline(node: &Node, out: &mut Vec<(String, NodeId)>) {
-	let head = match &node.kind {
-		NodeKind::Row(_) => "row".to_string(),
-		NodeKind::Number(text) => text.clone(),
-		NodeKind::Identifier(text) => match single_char(text) {
-			Some(letter) => letters::greek_spelling_variant(letter).to_string(),
-			None => text.clone(),
-		},
-		NodeKind::Operator(op) => match operator_class(op) {
-			OperatorClass::Invisible => return,
-			OperatorClass::Ellipsis => sym::ELLIPSIS.to_string(),
-			OperatorClass::Prime => {
-				out.extend((0..prime_count(op)).map(|_| (sym::PRIME.to_string(), node.id)));
-				return;
-			}
-			_ => sym::ordinary_length(op).to_string(),
-		},
-		NodeKind::Group { open, close, .. } => format!("group {open}{}", close.as_deref().unwrap_or("?")),
-		NodeKind::Fraction { denominator, closed, .. } => format!("fraction {} {closed}", denominator.is_some()),
-		NodeKind::Radical { index, closed, .. } => format!("radical {} {closed}", index.is_some()),
-		NodeKind::Scripts { sub, sup, open, .. } => format!("scripts {} {} {open:?}", sub.is_some(), sup.is_some()),
-		NodeKind::Unknown { text, .. } => format!("unknown {text}"),
-	};
-	out.push((head, node.id));
-	node.children().iter().for_each(|(_, child)| outline(child, out));
-	out.push(("end".to_string(), node.id));
 }

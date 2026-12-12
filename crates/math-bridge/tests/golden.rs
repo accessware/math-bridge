@@ -383,7 +383,8 @@ const PARTIAL: &[Partial] = &[
 	// is also something still to be filled in.
 	mathml("<mfrac><mn>1</mn></mfrac>", r"\frac{1}{}", "?1", &[Malformed, Incomplete]),
 	mathml("<mn>1</mn><mo>)</mo>", "1)", "#1)", &[Malformed]),
-	mathml("<mtext>if</mtext>", "", "", &[Unsupported]),
+	mathml("<ms>if</ms>", "", "", &[Unsupported]),
+	mathml("<mtext>marbles", r"\text{marbles}", "marbles", &[Incomplete]),
 ];
 
 #[test]

@@ -1,0 +1,442 @@
+//! Words and abbreviations.
+//!
+//! In print a typeface shows that `ft` is feet and not f times t. Braille
+//! has the same cells for both, so a reader goes by what is around them and
+//! by whether they spell something. The two lists here serve the second.
+//! They were drawn up for this crate from the words in the code book's
+//! examples, units of measurement, and words that are common in mathematics.
+//! They are not part of any braille code, and a reading that rests on them
+//! alone is reported as ambiguous.
+
+use crate::{
+	symbols::{OperatorClass, operator_class},
+	tree::{Node, NodeKind},
+};
+
+/// Abbreviations, as they are capitalized.
+const ABBREVIATIONS: &[&str] = &[
+	"amp", "atm", "avg", "bu", "cal", "cc", "cd", "cg", "cl", "cm", "cu", "cwt", "dB", "deg", "dg", "dl", "dm", "doz",
+	"eV", "fl", "fps", "ft", "gal", "GHz", "gm", "gr", "ha", "hp", "hr", "hrs", "Hz", "in", "kcal", "kg", "kHz", "kJ",
+	"km", "kmol", "kPa", "kph", "kV", "kW", "kWh", "lat", "lb", "lbs", "lg", "mA", "max", "mg", "MHz", "mi", "min",
+	"mL", "ml", "mm", "mo", "mol", "mpg", "mph", "ms", "mV", "MW", "nm", "ns", "oz", "Pa", "pkg", "ppm", "psi", "pt",
+	"qt", "rad", "reg", "rpm", "sec", "sq", "tbsp", "tsp", "wk", "yd", "yds", "yr", "yrs",
+];
+
+const WORDS: &[&str] = &[
+	"about",
+	"above",
+	"absolute",
+	"acute",
+	"add",
+	"after",
+	"all",
+	"an",
+	"and",
+	"angle",
+	"any",
+	"are",
+	"area",
+	"as",
+	"at",
+	"average",
+	"bag",
+	"bags",
+	"base",
+	"because",
+	"before",
+	"below",
+	"between",
+	"black",
+	"blue",
+	"both",
+	"but",
+	"by",
+	"can",
+	"case",
+	"cent",
+	"center",
+	"cents",
+	"change",
+	"circle",
+	"constant",
+	"cosine",
+	"cost",
+	"cube",
+	"cubed",
+	"day",
+	"days",
+	"decrease",
+	"degree",
+	"degrees",
+	"denominator",
+	"depth",
+	"diameter",
+	"difference",
+	"dime",
+	"dimes",
+	"distance",
+	"divided",
+	"dividend",
+	"divisor",
+	"does",
+	"dollar",
+	"dollars",
+	"each",
+	"eight",
+	"either",
+	"else",
+	"equal",
+	"equals",
+	"equilateral",
+	"even",
+	"event",
+	"every",
+	"exists",
+	"factor",
+	"false",
+	"feet",
+	"final",
+	"first",
+	"five",
+	"foot",
+	"for",
+	"four",
+	"from",
+	"given",
+	"gram",
+	"grams",
+	"greater",
+	"green",
+	"half",
+	"has",
+	"have",
+	"height",
+	"hence",
+	"hour",
+	"hours",
+	"hundred",
+	"hypotenuse",
+	"if",
+	"iff",
+	"implies",
+	"inch",
+	"inches",
+	"increase",
+	"initial",
+	"integer",
+	"integers",
+	"interest",
+	"interval",
+	"into",
+	"is",
+	"it",
+	"joule",
+	"joules",
+	"kilogram",
+	"kilometers",
+	"left",
+	"length",
+	"less",
+	"let",
+	"line",
+	"liter",
+	"liters",
+	"lower",
+	"many",
+	"marbles",
+	"mass",
+	"maximum",
+	"mean",
+	"measure",
+	"median",
+	"meter",
+	"meters",
+	"mile",
+	"miles",
+	"minimum",
+	"minus",
+	"minute",
+	"minutes",
+	"mode",
+	"money",
+	"month",
+	"months",
+	"more",
+	"multiple",
+	"natural",
+	"negative",
+	"nickel",
+	"nickels",
+	"nine",
+	"no",
+	"none",
+	"not",
+	"number",
+	"numbers",
+	"numerator",
+	"odd",
+	"of",
+	"on",
+	"one",
+	"opposite",
+	"or",
+	"original",
+	"otherwise",
+	"ounce",
+	"ounces",
+	"over",
+	"part",
+	"path",
+	"pennies",
+	"penny",
+	"people",
+	"per",
+	"percent",
+	"perimeter",
+	"plane",
+	"plus",
+	"point",
+	"points",
+	"polygon",
+	"positive",
+	"pound",
+	"pounds",
+	"pressure",
+	"price",
+	"prime",
+	"principal",
+	"probability",
+	"product",
+	"profit",
+	"property",
+	"purple",
+	"quarter",
+	"quarters",
+	"quotient",
+	"radius",
+	"rate",
+	"ratio",
+	"rational",
+	"real",
+	"red",
+	"regular",
+	"remainder",
+	"right",
+	"rise",
+	"root",
+	"run",
+	"same",
+	"sample",
+	"score",
+	"second",
+	"seconds",
+	"set",
+	"seven",
+	"side",
+	"sides",
+	"sine",
+	"six",
+	"slope",
+	"solution",
+	"some",
+	"speed",
+	"square",
+	"squared",
+	"student",
+	"students",
+	"such",
+	"sum",
+	"surface",
+	"tangent",
+	"tax",
+	"temperature",
+	"ten",
+	"term",
+	"terms",
+	"than",
+	"that",
+	"the",
+	"then",
+	"there",
+	"therefore",
+	"thousand",
+	"three",
+	"time",
+	"times",
+	"to",
+	"total",
+	"triangle",
+	"true",
+	"two",
+	"unit",
+	"units",
+	"unless",
+	"upper",
+	"value",
+	"values",
+	"variable",
+	"velocity",
+	"volt",
+	"volts",
+	"volume",
+	"watt",
+	"watts",
+	"week",
+	"weeks",
+	"weight",
+	"when",
+	"where",
+	"which",
+	"while",
+	"white",
+	"whole",
+	"width",
+	"with",
+	"work",
+	"yard",
+	"yards",
+	"year",
+	"years",
+	"yellow",
+	"yes",
+	"zero",
+];
+
+/// Function names that are not abbreviated (Nemeth Rule 18.1). A letter
+/// after one is its argument.
+const FUNCTION_WORDS: &[&str] =
+	&["cosecant", "cosine", "cotangent", "logarithm", "secant", "sine", "tangent", "limit", "maximum", "minimum"];
+
+/// How much letters written side by side look like a word.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub(crate) enum Spells {
+	/// Letters that could only be an abbreviation not in the lists.
+	Nothing,
+	/// Something that could be a word.
+	Perhaps,
+	/// A word or an abbreviation in the lists.
+	Known,
+}
+
+fn is_roman_numeral(letters: &str) -> bool {
+	letters.bytes().all(|b| matches!(b, b'I' | b'V' | b'X' | b'L' | b'C' | b'D' | b'M'))
+}
+
+/// What `letters` look like, with their capitals as written.
+pub(crate) fn spells(letters: &str) -> Spells {
+	let mut chars = letters.chars();
+	let rest_is_lower = chars.next().is_some() && chars.all(|c| c.is_ascii_lowercase());
+	let lower = letters.to_ascii_lowercase();
+	let listed = |list: &[&str], word: &str| list.contains(&word);
+	if listed(ABBREVIATIONS, letters) || (rest_is_lower && (listed(WORDS, &lower) || listed(ABBREVIATIONS, &lower))) {
+		return Spells::Known;
+	}
+	let bytes = lower.as_bytes();
+	let vowel = |b: u8| matches!(b, b'a' | b'e' | b'i' | b'o' | b'u');
+	let consonants = bytes.split(|&b| vowel(b) || b == b'y').map(<[u8]>::len).max().unwrap_or(0);
+	// `abcd`, which is how letters are chosen and not how words are spelled.
+	let alphabetical = bytes.windows(2).all(|pair| pair[1] == pair[0] + 1);
+	let word_like = rest_is_lower
+		&& bytes.len() >= 3
+		&& bytes.iter().any(|&b| vowel(b))
+		&& bytes.iter().any(|&b| !vowel(b))
+		&& consonants <= 4
+		&& !alphabetical;
+	if word_like { Spells::Perhaps } else { Spells::Nothing }
+}
+
+/// True if `letters` spell a word of a length that nobody would take for a
+/// product.
+pub(crate) fn is_plainly_a_word(letters: &str) -> bool {
+	letters.len() >= 5 && spells(letters) == Spells::Known
+}
+
+/// True if letters with nothing else to show what they are would be taken
+/// for a word: one in the lists, or a longer one that looks like a word.
+pub(crate) fn reads_as_word(letters: &str) -> bool {
+	match spells(letters) {
+		Spells::Known => letters.len() >= 4,
+		Spells::Perhaps => letters.len() >= 5,
+		Spells::Nothing => false,
+	}
+}
+
+/// True if `word`, one word as printed, is an abbreviation, which takes
+/// spaces where a whole word does not (Nemeth Rules 10.6 and 20.1).
+pub(crate) fn is_abbreviation(word: &str) -> bool {
+	let letters: String = word.chars().filter(char::is_ascii_alphabetic).collect();
+	// `time.` is a word and the end of a sentence.
+	(word.ends_with('.') && !WORDS.contains(&letters.to_ascii_lowercase().as_str()))
+		|| letters.len() == 1
+		|| ABBREVIATIONS.contains(&letters.as_str())
+		|| (letters.bytes().all(|b| b.is_ascii_uppercase()) && !is_roman_numeral(&letters))
+}
+
+pub(crate) fn is_function_word(word: &str) -> bool {
+	FUNCTION_WORDS.contains(&word.to_ascii_lowercase().as_str())
+}
+
+/// Text with one space between words and none around them. The spaces
+/// around text say only how print sets it.
+pub(crate) fn tidy(text: &str) -> String {
+	text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub(crate) fn is_text(node: &Node) -> bool {
+	matches!(node.kind, NodeKind::Text(_))
+}
+
+/// True for text, or text with superscripts or subscripts.
+pub(crate) fn ends_in_text(node: &Node) -> bool {
+	match &node.kind {
+		NodeKind::Scripts { base, .. } => is_text(base),
+		_ => is_text(node),
+	}
+}
+
+/// Whether print needs a space before and after `items[i]`, if it is text.
+/// Signs make their own space, and an operand does not.
+pub(crate) fn printed_spaces(items: &[Node], i: usize) -> (bool, bool) {
+	let text = match &items[i].kind {
+		NodeKind::Text(text) => Some(text),
+		NodeKind::Scripts { base, .. } => match &base.kind {
+			NodeKind::Text(text) => Some(text),
+			_ => None,
+		},
+		_ => None,
+	};
+	let Some(text) = text else { return (false, false) };
+	let operand = |node: &Node| match &node.kind {
+		NodeKind::Operator(op) => matches!(operator_class(op), OperatorClass::Prefix | OperatorClass::Ellipsis),
+		_ => true,
+	};
+	let before = i.checked_sub(1).map(|j| &items[j]);
+	(before.is_some_and(|n| operand(n) && !is_text(n)) && !text.starts_with('-'), items.get(i + 1).is_some_and(operand))
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn letters_chosen_as_variables_are_not_words() {
+		for letters in ["abcd", "xyz", "xy", "wxyz", "bcdfg", "ABC", "AB"] {
+			assert_eq!(spells(letters), Spells::Nothing, "{letters}");
+		}
+		for word in ["ft", "rate", "Rate", "kWh", "polygon"] {
+			assert_eq!(spells(word), Spells::Known, "{word}");
+		}
+		assert_eq!(spells("Minnesota"), Spells::Perhaps);
+		assert!(!reads_as_word("ft") && !reads_as_word("the") && reads_as_word("rate"));
+	}
+
+	#[test]
+	fn abbreviations_are_told_from_words() {
+		for word in ["ft", "ft.", "p.e.", "g", "SD", "foo."] {
+			assert!(is_abbreviation(word), "{word}");
+		}
+		for word in ["rate", "time.", "seven", "hour", "XII"] {
+			assert!(!is_abbreviation(word), "{word}");
+		}
+	}
+}

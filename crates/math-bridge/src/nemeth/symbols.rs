@@ -33,6 +33,10 @@ pub(crate) const FACTORIAL: Cell = Cell::ascii(b'&');
 /// Dot 3: the prime (Rule 23.16). Three of them are also the ellipsis
 /// (Rule 8.8), which is spaced where primes are not.
 pub(crate) const DOT3: Cell = Cell::ascii(b'\'');
+/// The period and the comma after a word or an abbreviation, where
+/// punctuation is literary (Rules 8.3.2 and 10.4).
+pub(crate) const LITERARY_PERIOD: Cell = Cell::ascii(b'4');
+pub(crate) const LITERARY_COMMA: Cell = Cell::ascii(b'1');
 /// The contracted comma: a comma, and the space after it if there is one,
 /// between items in a superscript or subscript (Rule 14.7).
 pub(crate) const CONTRACTED_COMMA: Cell = Cell::ascii(b'[');

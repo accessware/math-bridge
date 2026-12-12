@@ -98,6 +98,10 @@ const LATEX_PIECES: &[&str] = &[
 	"\\colon",
 	";",
 	"?",
+	"\\text",
+	"\\text{ft.}",
+	"\\text{ if }",
+	"\\text{rate",
 ];
 
 const NEMETH_PIECES: &[&str] = &[
@@ -105,7 +109,8 @@ const NEMETH_PIECES: &[&str] = &[
 	"@*", "./", "_/", " .k ", " \"k ", " .1 ", ":", " ", "0", "1", "23", "4.5", "x", "y", "a", "_?", "_#", ",?", ",/",
 	",#", ".k", "k", "%", "$", "=", "é", "|", "|", "|\"|", "'", "'''", "&", "sin", " | ", " | ", " @e ", " _\"k ", "/",
 	".+", ".%", "_0", "_*", "@&", "@=", "@=|", "@:", "@:", " @: ", "@+", "@%", " $o ", " $[33 ", "$[77o", "$<33o",
-	"33o", "3", "o", "_3", "_2", "_4", "_8", " \"1 ", " ;2 ",
+	"33o", "3", "o", "_3", "_2", "_4", "_8", " \"1 ", " ;2 ", "ft", "ft4", " ft4 ", "rate", "if", " of ", ";m", ";,w ",
+	",,sd", ",mary1 ", "-plane", "4", " ;c4", "max", "_/sec4", "'s",
 ];
 
 const UEB_PIECES: &[&str] = &[
@@ -158,6 +163,8 @@ const MATHML_PIECES: &[&str] = &[
 	"</mo>",
 	"<mtext>",
 	"</mtext>",
+	"<mtext>rate</mtext>",
+	"<mtext>&#xA0;sq.  ft.</mtext>",
 	"<mspace/>",
 	"<mrow/>",
 	"<bogus>",
@@ -246,6 +253,7 @@ proptest! {
 enum Expr {
 	Number(String),
 	Letter(&'static str),
+	Text(&'static str),
 	Group(&'static str, Row, &'static str),
 	Fraction(Row, Row),
 	Sqrt(Row),
@@ -275,6 +283,36 @@ const OPERATORS: &[&str] = &[
 /// Signs that come before an operand. `¬` has no Nemeth symbol, so it only
 /// takes part in the other notations.
 const PREFIXES: &[&[&str]] = &[&["∀"], &["∃"], &["∃", "!"], &["∼"], &["∼", "∼"], &["¬"]];
+/// Words, whole and abbreviated, some that look like letters side by side.
+const TEXTS: &[&str] = &[
+	"ft",
+	"ft.",
+	"in",
+	"g",
+	"m.",
+	"W",
+	"sec",
+	"min",
+	"kWh",
+	"SD",
+	"XII",
+	"if",
+	"and",
+	"a",
+	"rate",
+	"seven",
+	"marbles",
+	"sine",
+	"sq. ft.",
+	"p.e.",
+	"bags of red marbles",
+	"has a b",
+	"half-dollars",
+	"-plane",
+	"Minnesota",
+	"cat",
+	"xyz",
+];
 /// None of the letters above spells part of one of these.
 const FUNCTIONS: &[&str] = &["sin", "cos", "log", "ln", "arctan"];
 const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")"), ("|", "|")];
@@ -299,6 +337,7 @@ fn expr() -> BoxedStrategy<Expr> {
 		3 => select(LETTERS).prop_map(Expr::Letter),
 		1 => select(FUNCTIONS).prop_map(Expr::Letter),
 		1 => Just(Expr::Ellipsis),
+		2 => select(TEXTS).prop_map(Expr::Text),
 	];
 	leaf.prop_recursive(4, 32, 3, |inner| {
 		let row = row(inner.clone());
@@ -357,6 +396,8 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 	let mut items: Vec<Node> = Vec::new();
 	for (i, (operator, operand)) in row.iter().enumerate() {
 		match operator {
+			// A full stop after a word is part of the text.
+			Some(".") if i > 0 && matches!(bare(&row[i - 1].1), Expr::Text(_)) => items.push(b.operator("+")),
 			// Only a sign can begin a row.
 			Some(op) if i > 0 || matches!(*op, "+" | "−") => items.push(b.operator(op)),
 			// Two numerals side by side print as one numeral, so no
@@ -385,6 +426,7 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 	match e {
 		Expr::Number(text) => b.number(text),
 		Expr::Letter(text) => b.identifier(text),
+		Expr::Text(text) => b.text(text),
 		Expr::Ellipsis => b.operator("\u{2026}"),
 		Expr::Factorial(inner) | Expr::Prefixed(_, inner) => into_node(b, inner),
 		Expr::Group(open, body, close) => {
@@ -471,6 +513,8 @@ proptest! {
 		// point.
 		tree.walk(&mut |node| doubtful |= match &node.kind {
 			NodeKind::Group { open, .. } => open == "|",
+			// Words are not supported in UEB.
+			NodeKind::Text(_) => true,
 			NodeKind::Operator(op) => ["|", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
 			_ => false,
 		});

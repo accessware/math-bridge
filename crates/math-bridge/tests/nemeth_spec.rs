@@ -25,7 +25,7 @@
 #[path = "support/code_book.rs"]
 mod code_book;
 
-use code_book::EXAMPLES;
+use code_book::{DOUBTFUL_WORDS, EXAMPLES};
 use math_bridge::{
 	DiagnosticClass, Notation, Options,
 	braille::{BrailleEncoding, ascii_to_unicode},
@@ -196,6 +196,21 @@ fn braille_read_and_written_again_is_unchanged() {
 		}
 	}
 	report(failures);
+}
+
+#[test]
+fn words_that_could_be_letters_are_read_and_reported() {
+	let options = ascii_options();
+	for &(id, latex, braille) in DOUBTFUL_WORDS {
+		let t = translate(latex, Notation::Latex, Notation::Nemeth, &options);
+		assert_eq!(t.text(), canonical(braille), "Example {id}");
+		assert!(!t.rendered.diagnostics.is_empty(), "Example {id}");
+		assert!(t.diagnostics().all(|d| d.class() == DiagnosticClass::Ambiguous), "Example {id}");
+		let read = parse(braille, Notation::Nemeth, &options);
+		assert!(read.tree.same_structure(&t.parsed.tree), "Example {id}: read as {}", read.tree);
+		assert!(read.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Ambiguous), "Example {id}");
+		assert!(read.has(DiagnosticClass::Ambiguous), "Example {id}");
+	}
 }
 
 #[test]

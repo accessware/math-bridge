@@ -19,6 +19,7 @@ use crate::{
 		single_char, without_negation,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
+	words::printed_spaces,
 };
 
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
@@ -29,6 +30,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		after_function: false,
 		after_mark: None,
 		in_braces: false,
+		text_spaces: (false, false),
 		spelled_out: HashSet::new(),
 		place: Place::default(),
 		close_unclosed: options.latex.unclosed == Unclosed::Close,
@@ -60,6 +62,9 @@ struct Renderer {
 	after_mark: Option<char>,
 	/// The row written next stands directly between braces.
 	in_braces: bool,
+	/// Whether the item written next is text that needs a space inside its
+	/// braces, before it and after it.
+	text_spaces: (bool, bool),
 	/// Colons to be written as `\colon`.
 	spelled_out: HashSet<NodeId>,
 	/// Where the node written next stands, as far as vertical bars care.
@@ -139,8 +144,9 @@ impl Renderer {
 	fn row(&mut self, items: &[Node], height: usize) {
 		let mut place = std::mem::take(&mut self.place);
 		self.spelled_out.extend(colons_to_spell_out(items, std::mem::take(&mut self.in_braces)));
-		for item in items {
+		for (i, item) in items.iter().enumerate() {
 			self.place = place;
+			self.text_spaces = printed_spaces(items, i);
 			self.node(item, height);
 			place.pass(item);
 		}
@@ -154,6 +160,7 @@ impl Renderer {
 			return;
 		}
 		let place = std::mem::take(&mut self.place);
+		let text_spaces = std::mem::take(&mut self.text_spaces);
 		match &node.kind {
 			NodeKind::Row(_) => {
 				self.place = place;
@@ -211,6 +218,7 @@ impl Renderer {
 				},
 				None => self.problem(node, format!("the multi-letter name {text:?} is not supported and was left out")),
 			},
+			NodeKind::Text(text) => self.text(node, text, text_spaces),
 			NodeKind::Operator(op) => self.operator(node, op),
 			NodeKind::Group { open, body, close } => {
 				// `|` serves if it will be read as it is meant: see `bars`.
@@ -289,6 +297,7 @@ impl Renderer {
 					// "Evaluated at". `\mid` would be spaced as a relation.
 					self.put("|", base.id, Part::Atom, "operator");
 				} else {
+					self.text_spaces = (text_spaces.0, false);
 					self.node(base, height + 1);
 				}
 				if braces {
@@ -348,6 +357,27 @@ impl Renderer {
 		self.row(items, height + 2);
 		let now = closed && !items.last().is_some_and(Node::ends_open);
 		self.put_if(now, "}", id, Part::After(slot), "right brace");
+	}
+
+	/// Text goes in `\text`, with the spaces that print needs around it.
+	fn text(&mut self, node: &Node, text: &str, (before, after): (bool, bool)) {
+		if text.contains(['\\', '^', '~']) {
+			self.problem(node, format!("the text {text:?} cannot be written in \\text and was left out"));
+			return;
+		}
+		self.put("\\text", node.id, Part::Extra, "text command");
+		self.put("{", node.id, Part::Extra, "left brace");
+		if before {
+			self.w.push(" ", node.id, Part::Extra, "space");
+		}
+		for (i, c) in text.chars().enumerate() {
+			let escape = if matches!(c, '{' | '}' | '$' | '%' | '#' | '&' | '_') { "\\" } else { "" };
+			self.w.push_text_char(i, c, &format!("{escape}{c}"), node.id);
+		}
+		if after {
+			self.w.push(" ", node.id, Part::Extra, "space");
+		}
+		self.put("}", node.id, Part::Extra, "right brace");
 	}
 
 	fn operator(&mut self, node: &Node, op: &str) {

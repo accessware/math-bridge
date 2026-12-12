@@ -40,13 +40,13 @@ negations and `∅`, the quantifiers `∀ ∃ ∃!`, the signs of logic `∧ ∨
 vertical bars that mean "such that", "divides", "given", and "evaluated
 at", primes, the factorial sign, the marks of punctuation `, : ; . ?`,
 ratio and proportion `∶ ∷`, the ellipsis, seventeen function names such as
-`sin` and `log`, parentheses, brackets, braces, absolute values, fractions,
+`sin` and `log`, words and abbreviations such as units (not in UEB), parentheses, brackets, braces, absolute values, fractions,
 radicals with and without an index, superscripts and subscripts, any nesting of
 these, and unfinished forms of all of them.
 
-That is all. There are no quotation marks or dashes, and there are no words,
-limits, sums, integrals, matrices, or typefaces yet. UEB covers the same
-subset as Nemeth: only the mathematics, not the contracted text around it.
+That is all. There are no quotation marks or dashes, and there are no limits,
+sums, integrals, matrices, or typefaces yet. UEB covers the same subset as
+Nemeth, except for words, which it reports and leaves out.
 [`docs/coverage.md`](docs/coverage.md) is the exact statement of the
 subset, and [`docs/limitations.md`](docs/limitations.md) lists what is
 missing or uncertain.
@@ -175,10 +175,10 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code books.** 264 examples from *The Nemeth Braille Code
+- **Against the code books.** 335 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
   the book writes them and read back exactly, and so must eleven signs that
-  stand on their own. Another 49 that fall outside the subset or have a second
+  stand on their own. Another 64 that fall outside the subset or have a second
   reading must be reported the intended way. The same goes for UEB and 124
   examples from ICEB's *Guidelines for Technical Material* and *The Rules of
   Unified English Braille*, and from BANA's guidance, with 4 more that have a

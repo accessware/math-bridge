@@ -969,7 +969,7 @@ what was not typed unless an option asks for closed output.
 
 The requirement that every implemented braille rule be tested against the
 authoritative specification cannot be met without the specification's
-examples. The tests therefore hold 324 examples from the 2022 Nemeth Code:
+examples. The tests therefore hold 410 examples from the 2022 Nemeth Code:
 for each, its example number, the print transcribed by hand into LaTeX, and
 the braille cells exactly as the book gives them, without the opening and
 closing Nemeth Code indicators that surround every example.
@@ -985,8 +985,8 @@ The project also treats them as BANA's material and not its own:
 - No rule text or prose from the book is in the repository. Rules are cited
   by number, and the symbol tables in the code state which cells stand for
   which signs in the code's own form.
-- The examples are 324 of the roughly 1,200 in the book. Some of them
-  (3-48, 3-102, 4-64, 6-9, 8-50, 8-63, 9-7, 14-68, 21-18, 21-38, 24-11, 25-72,
+- The examples are 410 of the roughly 1,200 in the book. Some of them
+  (3-48, 3-102, 4-64, 6-9, 8-50, 8-63, 9-7, 10-57, 14-68, 21-18, 21-38, 24-11, 25-72,
   26-7, 26-10, 26-12, and 26-23) are quoted in part: the mathematics without the
   words or punctuation around it, or a line or two of a list of exercises. They
   are marked so in the table.
