@@ -92,7 +92,12 @@ pub(crate) fn is_accent(row: &Node) -> bool {
 /// have begun before them.
 pub(crate) fn is_modified_numeral(node: &Node) -> bool {
 	match &node.kind {
-		NodeKind::Modified { base, .. } => is_modified_numeral(base) || matches!(base.kind, NodeKind::Number(_)),
+		// One that is itself modified, but not one with scripts, which are not
+		// part of a numeral.
+		NodeKind::Modified { base, .. } => {
+			matches!(base.kind, NodeKind::Number(_))
+				|| (matches!(base.kind, NodeKind::Modified { .. }) && is_modified_numeral(base))
+		}
 		NodeKind::Scripts { base, .. } => is_modified_numeral(base),
 		_ => false,
 	}

@@ -88,7 +88,7 @@ node:
 | `Group` | An opening delimiter, a body, and a closing delimiter if there is one. |
 | `Fraction` | A numerator, a denominator if there is one yet, and whether it was closed. |
 | `Radical` | An optional index, a radicand, and whether it was closed. |
-| `Scripts` | A base with a subscript, a superscript, or both, and which of them is still open, if one is. |
+| `Scripts` | A base with a subscript, a superscript, or both, and which of them is still open, if one is. An empty base means scripts on the left of the next item in the row. |
 | `Modified` | A base with something directly under it, over it, or both, and which part of it is still open, if one is. |
 | `Unknown` | Input that was not understood, kept as its original text with the notation it came from. |
 
@@ -205,7 +205,7 @@ editor needs:
 |---|---|---|
 | `Incomplete` | Correct so far; something is still to come. | `\frac{1}{`, `x^`, a lone numeric indicator. |
 | `Ambiguous` | The input has more than one reading and one was chosen. | A Nemeth radical sign with no termination indicator yet. |
-| `Unsupported` | Valid notation outside the supported subset. | `<mtable>`, a Nemeth left subscript, `\oint`. |
+| `Unsupported` | Valid notation outside the supported subset. | `<mtable>`, a Nemeth binomial coefficient, `\oint`. |
 | `Malformed` | The notation's own rules are broken. | A closing parenthesis with nothing to close, a closing indicator at the wrong level. |
 
 Diagnostics come from three places: the parser (things only it can see,
@@ -404,10 +404,18 @@ back what it wrote when there are words in it, as the UEB writer always does,
 and reports what would come back as something else. `read_back.rs` is the code
 they share.
 
+**Left scripts, later.** These needed no node. A script on the left is printed
+before what it belongs to, with nothing on its own left, and that is what the
+tree has: `Scripts` with an empty base, and then the next item. TeX writes it so
+(`{}^{14}C`), and so do both braille codes. Only MathML puts the two in one
+element, `<mmultiscripts>`, and its reader and writer convert. `left.rs` says what
+can have scripts on its left, and the analysis reports a script with nothing
+after it to belong to, as it did before. Where a script could belong to either
+neighbour, braille does not say which, and the Nemeth reader reports it.
+
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:
 
-- Scripts to the left of a base (GTM 7.8, Nemeth Rule 14.5).
 - A radical's index, and a base in grouping indicators, that are cut off
   before they are closed. These are reported, but the tree does not record
   them.

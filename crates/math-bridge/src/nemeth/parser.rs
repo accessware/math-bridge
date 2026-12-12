@@ -76,6 +76,7 @@ use crate::{
 	bars::{could_pair_otherwise, ends_operand, is_bar_group, is_function_base, may_open, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
+	left::is_left_script,
 	letters,
 	map::Part,
 	sink::Sink,
@@ -1931,24 +1932,28 @@ impl<'a> Parser<'a> {
 			// the scripts before it as `a^n";m`. Rule 14.5 writes a left
 			// script of what comes next the same way, `p^b";c"x`. Only the
 			// print can say which one this is.
-			let displaced =
-				matches!(&self.top().kind, FrameKind::Script { base: Node { kind: NodeKind::Scripts { .. }, .. }, .. });
-			if displaced && why == (Why::Indicator { operand_follows: true }) {
+			let displaced = matches!(&self.top().kind, FrameKind::Script { base: base @ Node { kind: NodeKind::Scripts { .. }, .. }, .. }
+				if !is_left_script(base));
+			let left_of_next = displaced && why == (Why::Indicator { operand_follows: true });
+			if left_of_next {
 				let frame = self.top();
 				let (id, start) = (frame.id, frame.content_start);
 				self.sink.diag_full(
 					Diagnostic::new(
 						DiagnosticCode::AmbiguousSymbol,
 						Span::new(start.min(span.start), span.start),
-						"read as a superscript or subscript placed after the scripts before it (Nemeth Rule 14.11.2)",
+						"read as a left superscript or subscript of what follows (Nemeth Rule 14.5.2)",
 					)
 					.with_node(id)
 					.with_alternatives(&[
-						"a left superscript or subscript of what follows (Nemeth Rule 14.5), which is not supported",
+						"a superscript or subscript placed after the scripts before it (Nemeth Rule 14.11.2)",
 					]),
 				);
 			}
 			self.pop_open(span.start);
+			if left_of_next {
+				self.detach_script(span.start);
+			}
 			left_script = is_script;
 			left_any = true;
 		}
@@ -1968,11 +1973,12 @@ impl<'a> Parser<'a> {
 			return;
 		}
 
+		let spans = self.step_spans(span, target.len(), reached);
 		for (k, &step) in target[reached..].iter().enumerate() {
 			let simultaneous = k == 0 && (left_script || continues_scripts);
 			if !self.push_script(step, simultaneous, span) {
 				let owner = self.top().id;
-				self.sink.seg(span, owner, Part::Extra, "level indicator");
+				self.sink.seg(Span::new(spans[k].start, span.end), owner, Part::Extra, "level indicator");
 				self.sink.diag(
 					DiagnosticCode::NestingTooDeep,
 					span,
@@ -1980,11 +1986,50 @@ impl<'a> Parser<'a> {
 				);
 				return;
 			}
+			let (slot, label) = match step {
+				Step::Sub => (Slot::Subscript, "subscript indicator"),
+				Step::Sup => (Slot::Superscript, "superscript indicator"),
+			};
+			let owner = self.top().id;
+			if !spans[k].is_empty() {
+				self.sink.seg(spans[k], owner, Part::Before(slot), label);
+			}
 		}
-		let slot = if target.last() == Some(&Step::Sub) { Slot::Subscript } else { Slot::Superscript };
-		let label = if slot == Slot::Subscript { "subscript indicator" } else { "superscript indicator" };
-		let owner = self.top().id;
-		self.sink.seg(span, owner, Part::Before(slot), label);
+	}
+
+	/// The part of the level indicator at `span` that each new level is
+	/// begun by: for `levels` levels, the first `reached` of which were in
+	/// effect, a cell each, and those that state what was in effect with the
+	/// first.
+	fn step_spans(&self, span: Span, levels: usize, reached: usize) -> Vec<Span> {
+		let begins = self.cells.partition_point(|(_, cell)| cell.start < span.start);
+		let ends = self.cells.partition_point(|(_, cell)| cell.end <= span.end);
+		let new = levels - reached;
+		if ends < begins + levels {
+			// It is not a level indicator that spells all of them.
+			return (0..new).map(|k| if k + 1 == new { span } else { Span::empty(span.start) }).collect();
+		}
+		let last = ends - new;
+		(0..new)
+			.map(|k| {
+				let start = if k == 0 { span.start } else { self.cells[last + k].1.start };
+				Span::new(start, if k + 1 == new { span.end } else { self.cells[last + k].1.end })
+			})
+			.collect()
+	}
+
+	/// Takes the script that was just finished off the scripts it was put on.
+	/// It is then a left script of what comes next.
+	fn detach_script(&mut self, end: usize) {
+		let Some(Node { id, kind: NodeKind::Scripts { base, sub, sup, open } }) = self.top().items.pop() else {
+			return;
+		};
+		let start = self.sink.span(base.id).end;
+		self.push_item(*base);
+		let base = Box::new(self.sink.empty_row(start));
+		let node =
+			self.sink.node_with(id, NodeKind::Scripts { base, sub, sup, open }, Span::new(start, end.max(start)));
+		self.push_item(node);
 	}
 
 	/// Begins a script on the last item of the innermost frame. Returns
@@ -2038,15 +2083,17 @@ impl<'a> Parser<'a> {
 			Some(Node { kind: NodeKind::Operator(op), .. })
 				// A bar with scripts is "evaluated at".
 				if op != sym::BAR
-					&& matches!(operator_class(op), OperatorClass::Sign | OperatorClass::Operation | OperatorClass::Comparison)
+					&& matches!(
+						operator_class(op),
+						OperatorClass::Sign
+							| OperatorClass::Operation
+							| OperatorClass::Comparison
+							| OperatorClass::Separator
+					)
 		);
-		if after_sign || self.top().items.is_empty() {
-			self.sink.diag(
-				DiagnosticCode::UnsupportedConstruct,
-				span,
-				"a superscript or subscript with nothing before it to attach to is a left superscript or subscript \
-				 (Nemeth Rule 14.5), which is not supported; it is kept as a script without a base",
-			);
+		let after_left = self.top().items.last().is_some_and(is_left_script);
+		let begins = matches!(self.context, Context::Modifies | Context::FunctionSpace) && !simultaneous;
+		if after_sign || after_left || begins || self.top().items.is_empty() {
 			let base = self.sink.empty_row(span.start);
 			let id = self.sink.fresh();
 			let kind = FrameKind::Script { step, base, sub: None, sup: None };

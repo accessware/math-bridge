@@ -52,6 +52,7 @@ pub mod ueb;
 
 mod analysis;
 mod bars;
+mod left;
 mod letters;
 mod modified;
 mod read_back;

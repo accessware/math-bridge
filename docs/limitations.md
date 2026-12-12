@@ -53,7 +53,8 @@ Not supported in any notation:
   it (Rules 20.4, 20.5, and 21.9). The writer writes a modifier and says that it
   is not right.
 - Binomial coefficients, and signs printed one on another (Rules 15.6 and 15.9).
-- Left superscripts and subscripts.
+- `\prescript` and `\sideset` in LaTeX. Left scripts are read and written as
+  `{}_a^b x`.
 - Matrices, tables, aligned equations, and every spatial arrangement.
 - Typefaces: bold, italic, script, blackboard bold, and so on.
 - Omission signs, the long dash, and shapes.
@@ -103,8 +104,15 @@ spell out. Each could turn out to be wrong.
   is taken.
 - **A script after scripts.** `x^a` followed directly by a subscript on
   the baseline could be a later subscript of `x` (Rule 14.11.2) or a left
-  subscript of what follows (Rule 14.5). The library reads the first and
-  reports the second as an alternative.
+  subscript of what follows (Rule 14.5.2). With an operand after it the library
+  reads the second, and reports the first as an alternative. With nothing after
+  it, or a sign, only the first is possible.
+- **A left script after an operand.** Rule 14.5.2 puts a dot 5 between a right
+  script and a left one. It has no example of a left script after an operand with
+  no scripts of its own (`2{}^3y`), where the braille is that of a right script.
+  The library writes it and reports that it will be read as one. A left script
+  after the scripts of a base that is itself in a script has no form either, and
+  is reported like the scripts above.
 - **A letter followed by digits at a script level.** Rule 14.6 lets a
   numeric subscript on a letter go without an indicator on the baseline.
   At other levels the library reads a letter and then a numeral.
@@ -294,6 +302,9 @@ spell out. Each could turn out to be wrong.
   indicators, as GTM 12.1 does for what a bar covers. The GTM has no example
   of it for a level indicator. An absolute value gets none, though GTM 7.1
   does not list vertical bars among the brackets that make an item.
+- **Left scripts after an operand or a radical sign.** The indicators are those of
+  a right script, or of the index of the root (GTM 8.2). The library writes them
+  and reports that they will be read as that.
 - **The space around an ellipsis.** RUEB 7.3.1 says to follow print, and to
   space it where print does not settle it. The tree does not keep the
   spacing, so the library always spaces it, except beside a sign of operation

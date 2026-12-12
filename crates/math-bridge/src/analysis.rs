@@ -13,6 +13,7 @@ use std::collections::HashSet;
 
 use crate::{
 	diag::{self, Diagnostic, DiagnosticCode},
+	left::{carriers, is_left_script},
 	modified::{bars, core_sign, large_operator, only_sign},
 	symbols::{COLON, EQUALS, EXISTS, OperatorClass, TILDE, operator_class, tilde_means_not},
 	text::Span,
@@ -23,9 +24,15 @@ pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
 	let span_of = |n: &Node| spans.get(n.id.0 as usize).copied().unwrap_or_default();
 	// A sign that stands alone over or under something needs no operand.
 	let mut marks = HashSet::new();
+	// The left scripts that have something to belong to.
+	let mut carried = HashSet::new();
 	root.walk(&mut |node| match &node.kind {
 		NodeKind::Row(_) if marks.remove(&node.id) => {}
-		NodeKind::Row(items) => check_row(items, &span_of, out),
+		NodeKind::Row(items) => {
+			let found = carriers(items);
+			carried.extend(items.iter().zip(found).filter(|(_, at)| at.is_some()).map(|(item, _)| item.id));
+			check_row(items, &span_of, out);
+		}
 		NodeKind::Group { open, close: None, .. } => {
 			let msg = format!("the group opened by {open:?} is not closed");
 			push(out, DiagnosticCode::UnclosedGroup, span_of(node), node, msg);
@@ -70,12 +77,17 @@ pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
 			}
 		}
 		NodeKind::Scripts { base, sub, sup, open } => {
-			if base.is_empty_row() {
+			let carried = carried.remove(&node.id);
+			if base.is_empty_row() && !carried {
 				let msg = "the script has nothing to attach to";
 				push(out, DiagnosticCode::MissingBase, span_of(base), node, msg.into());
 			}
 			for (script, slot) in [(sub, Slot::Subscript), (sup, Slot::Superscript)] {
 				let Some(s) = script else { continue };
+				if carried && *open != Some(slot) && only_sign(s).is_some() {
+					// The minus sign of Example 14-24 of the Nemeth Code.
+					marks.insert(s.id);
+				}
 				if s.is_empty_row() {
 					push(out, DiagnosticCode::MissingScript, span_of(s), node, format!("the {} is empty", slot.name()));
 				}
@@ -131,6 +143,9 @@ enum Role {
 }
 
 fn role(node: &Node) -> Role {
+	if is_left_script(node) {
+		return Role::Operator(OperatorClass::Prefix);
+	}
 	match core_sign(node).or_else(|| large_operator(node)).map(operator_class) {
 		// An ellipsis stands where terms were left out.
 		None | Some(OperatorClass::Ellipsis) => Role::Operand,

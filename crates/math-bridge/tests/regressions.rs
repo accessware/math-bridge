@@ -1145,7 +1145,7 @@ fn limits_and_accents_in_latex() {
 #[test]
 fn barred_digits_in_a_numeral() {
 	let options = ascii();
-	for latex in [r".\bar{3}", r"12{,}\underline{7}52", r".\underset{a}{3}", r"a.\ldots"] {
+	for latex in [r".\bar{3}", r"12{,}\underline{7}52", r".\underset{a}{3}", r"a.\ldots", r".\overline{\overline{3}}"] {
 		let t = translate(latex, Latex, Latex, &options);
 		assert_eq!(t.text(), latex);
 	}
@@ -1174,4 +1174,74 @@ fn modifiers_of_high_order_are_bounded() {
 		check_everything(&(r"\bar".repeat(200) + "x"), Latex, &options);
 		check_everything(&(r#"""#.repeat(200) + "x" + &"<a]".repeat(200)), Nemeth, &options);
 	}
+}
+
+/// Found by the property tests: what is over all of an expression that
+/// begins with a barred digit is not over a numeral, so a full stop before
+/// it is not a decimal point.
+#[test]
+fn a_full_stop_before_an_expression_that_begins_with_a_barred_digit() {
+	for latex in [r"a.\overline{\bar{0}+z}", r"a.\overline{\bar{0}^2}"] {
+		let t = translate(latex, Latex, Latex, &ascii());
+		assert_eq!(t.text(), latex);
+		assert!(matches!(&t.parsed.tree.row_items().unwrap()[1].kind, NodeKind::Operator(op) if op == "."));
+	}
+}
+
+/// What `<mmultiscripts>` can hold, and what it is in LaTeX and in Nemeth.
+#[test]
+fn scripts_on_both_sides_in_mathml() {
+	for (children, latex, braille) in [
+		("<mi>x</mi><mprescripts/><mi>n</mi><none/>", "{}_nx", r#";n"x"#),
+		("<mi>x</mi><mi>a</mi><mi>b</mi>", "x_a^b", "x;a^b"),
+		("<mi>x</mi><none/><mi>b</mi><mprescripts/><mi>a</mi><none/>", "{}_ax^b", r#";a"x^b"#),
+		("<mi>x</mi><mi>a</mi><none/><none/><mi>b</mi>", "{x_a}^b", r#"x;a"^b"#),
+		("<mi>x</mi><mprescripts/><mi>a</mi><none/><none/><mi>b</mi>", "{}_a{}^bx", r#";a"^b"x"#),
+		// A script that is not there can be an empty row, too.
+		("<mi>x</mi><mprescripts/><mrow></mrow><mi>b</mi>", "{}^bx", r#"^b"x"#),
+	] {
+		let mathml = format!("<math><mmultiscripts>{children}</mmultiscripts></math>");
+		let t = translate(&mathml, MathMl, Latex, &ascii());
+		assert_eq!(t.text(), latex);
+		assert!(t.is_clean(), "{mathml}: {:?}", codes(&t));
+		let t = translate(&mathml, MathMl, Nemeth, &ascii());
+		assert_eq!(t.text(), braille);
+		check_everything(&mathml, MathMl, &ascii());
+	}
+	// Half a pair, and no base. What is there is kept, and it is said.
+	for (children, latex) in [("<mi>x</mi><mi>a</mi>", "x_a"), ("<mprescripts/><mi>a</mi><none/>", "{}_a")] {
+		let mathml = format!("<math><mmultiscripts>{children}</mmultiscripts></math>");
+		let t = translate(&mathml, MathMl, Latex, &ascii());
+		assert_eq!(t.text(), latex);
+		assert!(codes(&t).contains(&DiagnosticCode::WrongArity), "{mathml}: {:?}", codes(&t));
+	}
+}
+
+/// A left script needs something to belong to.
+#[test]
+fn a_left_script_with_nothing_after_it() {
+	for latex in ["{}_a", "x+{}_a", "{}_a+b", "({}_a)"] {
+		let t = translate(latex, Latex, MathMl, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::MissingBase), "{latex}: {:?}", codes(&t));
+	}
+	for latex in ["x+{}_ay", "x={}_ay", "{}_a(b)", "{}_a{}^bx", r"{}_a\sqrt{x}", "{}_a|x|"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), latex);
+	}
+}
+
+/// A left script after an operand has the braille of a right script on it.
+/// The writer says so.
+#[test]
+fn a_left_script_after_an_operand_is_reported() {
+	for (latex, notation) in [("2{}^3y", Nemeth), ("2{}^3y", Ueb), ("p_b{}^cx", Ueb), (r"\sqrt{{}^3x}", Ueb)] {
+		let t = translate(latex, Latex, notation, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	// The space after a function name keeps the two apart.
+	let t = translate(r"\sin{}^ax", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r#"sin ^a"x"#);
+	assert!(t.is_clean());
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sin{}^ax");
 }

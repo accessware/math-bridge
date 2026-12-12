@@ -173,8 +173,10 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 	options.nemeth.output = BrailleEncoding::Ascii;
 	options.ueb.output = BrailleEncoding::Ascii;
 
-	let nemeth_book =
-		code_book::EXAMPLES.iter().chain(code_book::DOUBTFUL_WORDS).map(|&(id, latex, braille)| (id, latex, braille));
+	let nemeth_book = [code_book::EXAMPLES, code_book::DOUBTFUL_WORDS, code_book::DOUBTFUL_LEFT_SCRIPTS]
+		.into_iter()
+		.flatten()
+		.map(|&(id, latex, braille)| (id, latex, braille));
 	// For UEB the expressions of the Nemeth code book are there too, as
 	// expressions: more of them than the UEB documents have.
 	let book: Vec<(&str, &str, Option<&str>)> = if code == Notation::Ueb {
@@ -446,6 +448,11 @@ mod tests {
 			"23-19",
 			"A bar over or under an integral sign. The book writes it before the sign, with no multipurpose indicator, and so does math-bridge. MathCAT writes an ordinary modifier.",
 		),
+		(
+			"14-27",
+			"A left superscript that begins a superscript. The book states its level once, and so does math-bridge. \
+			 MathCAT states the level of the superscript it is in first.",
+		),
 		("8-21", FULL_STOP),
 		("8-35", WORD_COMMA),
 		("10-23", ONE_LETTER),
@@ -513,6 +520,11 @@ mod tests {
 			"Scripts that are not simultaneous. math-bridge keeps the base together with grouping indicators. \
 			 MathCAT writes them as if simultaneous.",
 			&["{a_m}^n", "{x_1}^2"],
+		),
+		(
+			"A left subscript that has a script of its own. math-bridge puts grouping indicators around it, as around \
+			 one on the right. MathCAT puts none.",
+			&["{}_{n^a}x", "{}_{x_y}n"],
 		),
 		(
 			"An absolute value with a superscript. MathCAT puts grouping indicators around the base. math-bridge \

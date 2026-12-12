@@ -513,6 +513,23 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 		r#",v .k "lim%.,dx $o #0] ".,s%i .k #1<n].p`(f(x;i")`)~2".,dx"#,
 	),
 	("26-46, the first part", r"\lim_{x\to0} \frac{\cos x}{\sin x-3}", r#""lim%x $o #0] ?cos x/sin x-3#"#),
+	// Rule 14.5: left superscripts and subscripts.
+	("14-23", "{}^xn", r#"~x"n"#),
+	("14-24", "{}^-x", r#"~-"x"#),
+	("14-25", "{}_xn", r#";x"n"#),
+	("14-26", "{}_xn_y", r#";x"n;y"#),
+	("14-27", "10^{{}^-4}", "#10~~-~4"),
+	("14-28", "{}^{n_a}x", r#"~n~;a"x"#),
+	("14-29", "{}^{{}_an}x", r#"~;a~n"x"#),
+	("14-30", "{}_{n^a}x", r#";n;~a"x"#),
+	("14-31", "{}_{{}^an}x", r#";~a;n"x"#),
+	("14-32", "{}_{x_y}n", r#";x;;y"n"#),
+	("14-33", "{}_{{}_yx}n", r#";;y;x"n"#),
+	("14-50", "{}_3x_1", r#";3"x1"#),
+	("14-122", "{}_a^nx", r#";a~n"x"#),
+	("14-126", "{}^a{}_bx", r#"~a";b"x"#),
+	("14-127", "{}_b{}^ax", r#";b"~a"x"#),
+	("15-8", r"{}_{\tilde{x}}A_1", r#";"x<`:]",a1"#),
 ];
 
 /// Examples with words or abbreviations that the cells alone do not show to
@@ -535,4 +552,19 @@ pub const DOUBTFUL_WORDS: &[(&str, &str, &str)] = &[
 	("19-6", r"(\text{rate})\times(\text{time})=(\text{distance})", "(rate)@*(time) .k (distance)"),
 	("20-15", r"\text{rate}\times\text{time}", "rate`*time"),
 	("20-47", r"\text{volt}/\text{amp}", "volt_/amp"),
+];
+
+/// Examples in which a left script follows a right script (Rule 14.5.2). The
+/// same cells also spell a right script displaced to the right of the one
+/// before it (Rule 14.11.2, Examples 14-124, 14-125, and 14-128). They must be
+/// written and read as left scripts, and nothing may be reported about them but
+/// that there is another reading, which must be.
+pub const DOUBTFUL_LEFT_SCRIPTS: &[(&str, &str, &str)] = &[
+	("14-34", "p_b{}^cx", r#"p;b"~c"x"#),
+	("14-35", "p^b{}_cx", r#"p~b";c"x"#),
+	("14-103", "p^b{}^cq", r#"p~b"~c"q"#),
+	("14-104", "P_b{}_cQ", r#",p;b";c",q"#),
+	("14-105", "P_1{}_2Q", r#",p1";2",q"#),
+	("24-7", "p^b{}^cx", r#"p~b"~c"x"#),
+	("24-8", "p^b{}_cx", r#"p~b";c"x"#),
 ];

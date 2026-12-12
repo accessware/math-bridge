@@ -63,6 +63,8 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 struct Argument {
 	items: Vec<Node>,
 	span: Span,
+	/// It is the `<mprescripts/>` of an `<mmultiscripts>`.
+	divides: bool,
 }
 
 /// How the children of an element ended.
@@ -87,7 +89,6 @@ const UNSUPPORTED: &[&str] = &[
 	"merror",
 	"mpadded",
 	"mphantom",
-	"mmultiscripts",
 	"mprescripts",
 	"none",
 	"mtable",
@@ -133,7 +134,7 @@ impl<'a> Parser<'a> {
 		let node = self.sink.node(NodeKind::Unknown { notation: Notation::MathMl, text }, span);
 		self.sink.seg(span, node.id, Part::Atom, "unrecognized");
 		self.sink.diag_full(Diagnostic::new(code, span, message).with_node(node.id));
-		Argument { items: vec![node], span }
+		Argument { items: vec![node], span, divides: false }
 	}
 
 	/// Reads child elements until the end tag of the innermost open element,
@@ -233,7 +234,7 @@ impl<'a> Parser<'a> {
 	fn element(&mut self, owner: NodeId, depth: usize) -> Argument {
 		let Some(&(Token::Start { name, attributes, self_closing }, start)) = self.tokens.get(self.pos) else {
 			// Only called at a start tag.
-			return Argument { items: Vec::new(), span: Span::empty(self.offset()) };
+			return Argument { items: Vec::new(), span: Span::empty(self.offset()), divides: false };
 		};
 		let local = xml::local_name(name);
 		match local {
@@ -253,7 +254,7 @@ impl<'a> Parser<'a> {
 				self.end(end, owner, close, start, name, true);
 				let items = arguments.into_iter().flat_map(|a| a.items).collect();
 				let items = self.pair_delimiters(items, depth, local == "mrow");
-				Argument { items, span: Span::new(start.start, self.offset()) }
+				Argument { items, span: Span::new(start.start, self.offset()), divides: false }
 			}
 			"mn" | "mi" | "mo" | "mtext" => self.token_element(local, name, attributes, self_closing, start, owner),
 			"mfrac" | "msqrt" | "mroot" | "msub" | "msup" | "msubsup" | "munder" | "mover" | "munderover" => {
@@ -282,7 +283,32 @@ impl<'a> Parser<'a> {
 				let closed = self.end(end, id, Part::Close, start, name, !has_flag);
 				let span = Span::new(start.start, self.offset());
 				let node = self.layout(local, from, id, arguments, closed, start, span, depth);
-				Argument { items: vec![node], span }
+				Argument { items: vec![node], span, divides: false }
+			}
+			"none" | "mprescripts" if self.open.last().is_some_and(|open| xml::local_name(open) == "mmultiscripts") => {
+				self.pos += 1;
+				self.sink.seg(start, owner, Part::Extra, "start tag");
+				let (arguments, end) = self.children_of(name, self_closing, start, owner, depth);
+				self.end(end, owner, Part::Extra, start, name, true);
+				let items = arguments.into_iter().flat_map(|a| a.items).collect();
+				Argument { items, span: Span::new(start.start, self.offset()), divides: local == "mprescripts" }
+			}
+			"mmultiscripts" => {
+				if depth >= self.sink.max_depth() {
+					return self.skip_element(
+						DiagnosticCode::NestingTooDeep,
+						"this is nested too deeply to be read".to_string(),
+					);
+				}
+				self.pos += 1;
+				let from = self.sink.mark();
+				let id = self.sink.fresh();
+				self.sink.seg(start, id, Part::Open, "start tag");
+				let (arguments, end) = self.children_of(name, self_closing, start, id, depth);
+				self.end(end, id, Part::Close, start, name, true);
+				let span = Span::new(start.start, self.offset());
+				let items = self.multiscripts(from, id, owner, arguments, start, span, depth);
+				Argument { items, span, divides: false }
 			}
 			_ if UNSUPPORTED.contains(&local) => self
 				.skip_element(DiagnosticCode::UnsupportedConstruct, format!("the element <{name}> is not supported")),
@@ -290,6 +316,85 @@ impl<'a> Parser<'a> {
 				self.skip_element(DiagnosticCode::UnknownName, format!("<{name}> is not a Presentation MathML element"))
 			}
 		}
+	}
+
+	/// Builds the items of an `<mmultiscripts>` from its children: the base
+	/// with the scripts on its right, and before it those on its left.
+	#[allow(clippy::too_many_arguments)]
+	fn multiscripts(
+		&mut self,
+		from: usize,
+		id: NodeId,
+		owner: NodeId,
+		arguments: Vec<Argument>,
+		start: Span,
+		span: Span,
+		depth: usize,
+	) -> Vec<Node> {
+		let end = span.end;
+		let mut arguments = arguments.into_iter().peekable();
+		let base = arguments.next_if(|argument| !argument.divides);
+		let mut sides: [Vec<Argument>; 2] = [Vec::new(), Vec::new()];
+		let mut side = 0;
+		for argument in arguments {
+			if argument.divides && side == 0 {
+				side = 1;
+			} else {
+				sides[side].push(argument);
+			}
+		}
+		let has_base = base.is_some();
+		if !has_base || sides.iter().any(|side| side.len() % 2 != 0) {
+			let message = "<mmultiscripts> takes a base, and then pairs of a subscript and a superscript";
+			self.sink.diag(DiagnosticCode::WrongArity, start, message.to_string());
+		}
+		let [right, left] = sides;
+		// The tags belong to the first node there is.
+		let mut free = Some(id);
+		let mut base = base.map_or(Vec::new(), |base| base.items);
+		for (sub, sup) in self.script_pairs(right) {
+			let inner = match base.len() {
+				1 => base.remove(0),
+				_ => {
+					let at = base.first().map_or(Span::empty(start.end.min(end)), |first| self.sink.span(first.id));
+					let end = self.content_end(&base, at.end);
+					self.sink.node(NodeKind::Row(base), Span::new(at.start, end.max(at.start)))
+				}
+			};
+			let id = free.take().unwrap_or_else(|| self.sink.fresh());
+			let kind = NodeKind::Scripts { base: Box::new(inner), sub, sup, open: None };
+			let node = self.sink.node_with(id, kind, span);
+			base = vec![self.sink.item(node, depth)];
+		}
+		let mut items = Vec::new();
+		for (sub, sup) in self.script_pairs(left) {
+			let empty = Box::new(self.sink.empty_row(start.end.min(end)));
+			let id = free.take().unwrap_or_else(|| self.sink.fresh());
+			let kind = NodeKind::Scripts { base: empty, sub, sup, open: None };
+			items.push(self.sink.node_with(id, kind, span));
+		}
+		if free.is_some() {
+			self.sink.reassign(from, id, owner);
+		}
+		items.append(&mut base);
+		items
+	}
+
+	/// Pairs of a subscript and a superscript. One that is empty is not there.
+	#[allow(clippy::type_complexity)]
+	fn script_pairs(&mut self, scripts: Vec<Argument>) -> Vec<(Option<Box<Node>>, Option<Box<Node>>)> {
+		let mut rows = scripts.into_iter().map(|argument| {
+			let Argument { items, span, .. } = argument;
+			(!items.is_empty()).then(|| Box::new(self.sink.node(NodeKind::Row(items), span)))
+		});
+		let mut pairs = Vec::new();
+		while let Some(sub) = rows.next() {
+			let sup = rows.next().flatten();
+			if sub.is_some() || sup.is_some() {
+				pairs.push((sub, sup));
+			}
+		}
+		pairs
 	}
 
 	/// Builds the node of a layout element from its children.
@@ -530,7 +635,7 @@ impl<'a> Parser<'a> {
 			// An empty token element is a placeholder: nothing is there yet.
 			// It makes no node, so its markup belongs to what it is in.
 			self.sink.give(all, owner, true);
-			return Argument { items: Vec::new(), span: whole };
+			return Argument { items: Vec::new(), span: whole, divides: false };
 		}
 		if let ("mo", Some(text)) = (local, text_segment) {
 			self.delimiters.insert(id, TokenSegments { all, text });
@@ -563,7 +668,7 @@ impl<'a> Parser<'a> {
 			_ => NodeKind::Operator(canonical_operator(content).to_string()),
 		};
 		let node = self.sink.node_with(id, kind, whole);
-		Argument { items: vec![node], span: whole }
+		Argument { items: vec![node], span: whole, divides: false }
 	}
 
 	/// Passes over the element whose start tag is the current token and

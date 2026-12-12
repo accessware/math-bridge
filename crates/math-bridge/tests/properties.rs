@@ -146,6 +146,11 @@ const UEB_PIECES: &[&str] = &[
 
 const MATHML_PIECES: &[&str] = &[
 	"<math>",
+	"<mmultiscripts>",
+	"</mmultiscripts>",
+	"<mmultiscripts><mi>x</mi><mprescripts/>",
+	"<mprescripts/>",
+	"<none/>",
 	"<mo>|</mo>",
 	"<mo>|</mo>",
 	"<msup><mo>|</mo><mn>2</mn></msup>",
@@ -315,6 +320,9 @@ enum Expr {
 	/// A sign of comparison with something over it, and what follows it. As
 	/// the base of scripts, the sign is left off.
 	Compared(&'static str, Modifier, Box<Expr>),
+	/// Scripts to the left of an operand. As the base of scripts, they are
+	/// left off.
+	Left(Option<Row>, Row, Box<Expr>),
 }
 
 /// What is printed over or under something.
@@ -426,7 +434,7 @@ fn expr() -> BoxedStrategy<Expr> {
 				.prop_map(|(sign, modifier, operand)| Expr::Compared(sign, modifier, Box::new(operand))),
 			(inner.clone(), option::of(row.clone()), row.clone(), primes())
 				.prop_map(|(b, sub, sup, primes)| { Expr::Scripts(Box::new(b), sub, Some(sup), primes) }),
-			(inner.clone(), row, primes()).prop_map(|(b, sub, primes)| Expr::Scripts(
+			(inner.clone(), row.clone(), primes()).prop_map(|(b, sub, primes)| Expr::Scripts(
 				Box::new(b),
 				Some(sub),
 				None,
@@ -434,6 +442,7 @@ fn expr() -> BoxedStrategy<Expr> {
 			)),
 			(inner.clone(), 1usize..4).prop_map(|(b, primes)| Expr::Scripts(Box::new(b), None, None, primes)),
 			inner.clone().prop_map(|e| Expr::Factorial(Box::new(e))),
+			(option::of(row.clone()), row, inner.clone()).prop_map(|(sub, sup, e)| Expr::Left(sub, sup, Box::new(e))),
 			(select(PREFIXES), inner).prop_map(|(signs, e)| Expr::Prefixed(signs, Box::new(e))),
 		]
 	})
@@ -447,7 +456,11 @@ fn primes() -> impl Strategy<Value = usize> {
 
 /// The expression without the signs that `into_node` leaves off.
 fn bare(mut e: &Expr) -> &Expr {
-	while let Expr::Prefixed(_, inner) | Expr::Factorial(inner) | Expr::Compared(_, _, inner) = e {
+	while let Expr::Prefixed(_, inner)
+	| Expr::Factorial(inner)
+	| Expr::Compared(_, _, inner)
+	| Expr::Left(_, _, inner) = e
+	{
 		e = inner;
 	}
 	e
@@ -465,7 +478,9 @@ fn starts_with_digit(e: &Expr) -> bool {
 /// True if the expression's last printed thing is a numeral on the line.
 fn ends_with_number(e: &Expr) -> bool {
 	match e {
-		Expr::Prefixed(_, inner) | Expr::Compared(_, _, inner) => matches!(bare(inner), Expr::Number(_)),
+		Expr::Prefixed(_, inner) | Expr::Compared(_, _, inner) | Expr::Left(_, _, inner) => {
+			matches!(bare(inner), Expr::Number(_))
+		}
 		_ => matches!(e, Expr::Number(_)),
 	}
 }
@@ -500,6 +515,13 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 				items.push(b.modified(sign, None, Some(over)));
 				items.push(into_node(b, inner));
 			}
+			Expr::Left(sub, sup, inner) => {
+				let sub = sub.as_ref().map(|row| into_row(b, row));
+				let sup = into_row(b, sup);
+				let base = b.row(Vec::new());
+				items.push(b.scripts(base, sub, Some(sup)));
+				items.push(into_node(b, inner));
+			}
 			_ => items.push(into_node(b, operand)),
 		}
 	}
@@ -520,7 +542,9 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 		Expr::Letter(text) => b.identifier(text),
 		Expr::Text(text) => b.text(text),
 		Expr::Ellipsis => b.operator("\u{2026}"),
-		Expr::Factorial(inner) | Expr::Prefixed(_, inner) | Expr::Compared(_, _, inner) => into_node(b, inner),
+		Expr::Factorial(inner) | Expr::Prefixed(_, inner) | Expr::Compared(_, _, inner) | Expr::Left(_, _, inner) => {
+			into_node(b, inner)
+		}
 		Expr::Integral(sign) => b.operator(sign),
 		Expr::Limits(name, under, over) => {
 			let base = if name.is_ascii() { b.identifier(name) } else { b.operator(name) };
@@ -635,9 +659,20 @@ proptest! {
 		let mut doubtful = false;
 		// The two bars of a pair are the same sign, and so are single bars.
 		// So are a colon and a ratio sign, and a full stop and a decimal
-		// point.
+		// point. A left script after something that can have scripts on its
+		// right reads as one of those, and a left superscript after a radical
+		// sign as an index (GTM 8.2).
+		let left = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if base.is_empty_row());
+		let carries = |node: &Node| match &node.kind {
+			NodeKind::Operator(op) => ["!", "…", "∀", "∃", "∼", "¬"].contains(&op.as_str()),
+			_ => true,
+		};
 		tree.walk(&mut |node| doubtful |= match &node.kind {
+			NodeKind::Row(items) => items.windows(2).any(|pair| left(&pair[1]) && carries(&pair[0])),
 			NodeKind::Group { open, .. } => open == "|",
+			NodeKind::Radical { radicand, index: None, .. } => {
+				radicand.row_items().is_some_and(|items| items.first().is_some_and(left))
+			}
 			// Words are not supported in UEB.
 			NodeKind::Text(_) => true,
 			// Nor are things over and under others, large operators, and
