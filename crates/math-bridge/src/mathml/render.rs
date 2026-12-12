@@ -11,14 +11,16 @@
 use super::{NAMESPACE, escape, xml};
 use crate::{
 	Notation, Options, Rendered,
+	bars::{is_bar, lost_in_print},
 	diag::DiagnosticCode,
 	map::Part,
 	sink::Writer,
+	symbols::{BAR, SUCH_THAT},
 	tree::{Node, NodeId, NodeKind},
 };
 
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
-	let mut r = Renderer { w: Writer::new(), max_height: options.limits.max_tree_height() };
+	let mut r = Renderer { w: Writer::new(), max_height: options.limits.max_tree_height(), in_bars: false };
 	let open = if options.mathml.xmlns { format!("<math xmlns=\"{NAMESPACE}\">") } else { "<math>".to_string() };
 	r.w.push(&open, tree.id, Part::Open, "start tag");
 	match tree.row_items() {
@@ -30,12 +32,15 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		None => r.node(tree, 1),
 	}
 	r.w.push("</math>", tree.id, Part::Close, "end tag");
+	lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	r.w.finish(Notation::MathMl)
 }
 
 struct Renderer {
 	w: Writer,
 	max_height: usize,
+	/// What is written next stands directly between two vertical bars.
+	in_bars: bool,
 }
 
 impl Renderer {
@@ -77,6 +82,7 @@ impl Renderer {
 			self.w.diag(DiagnosticCode::NestingTooDeep, node.id, message);
 			return;
 		}
+		let in_bars = std::mem::take(&mut self.in_bars);
 		match &node.kind {
 			NodeKind::Row(items) => {
 				self.tag("<mrow>", node.id);
@@ -95,6 +101,10 @@ impl Renderer {
 				}
 			}
 			NodeKind::Identifier(text) => self.token("mi", text, node.id, Part::Atom, "letter"),
+			// `|` is for pairs: it would be read as one of them.
+			NodeKind::Operator(text) if text == BAR => {
+				self.token("mo", SUCH_THAT, node.id, Part::Atom, "operator");
+			}
 			NodeKind::Operator(text) => self.token("mo", text, node.id, Part::Atom, "operator"),
 			NodeKind::Group { open, body, close } => {
 				// The `<mrow>` keeps the group one element, as the MathML
@@ -104,8 +114,10 @@ impl Renderer {
 				match body.row_items() {
 					Some(items) => {
 						for item in items {
+							self.in_bars = open == BAR;
 							self.node(item, height + 2);
 						}
+						self.in_bars = false;
 					}
 					None => self.node(body, height + 1),
 				}
@@ -156,7 +168,12 @@ impl Renderer {
 				self.w.push(&format!("<{name}>"), node.id, Part::Open, "start tag");
 				// A base that is a row is an argument like the others; any
 				// other base is one element already.
-				self.node(base, height + 1);
+				if is_bar(base) && !in_bars {
+					// "Evaluated at", which is as tall as what it follows.
+					self.token("mo", BAR, base.id, Part::Atom, "operator");
+				} else {
+					self.node(base, height + 1);
+				}
 				for script in [sub, sup].into_iter().flatten() {
 					self.argument(script, height + 1);
 				}

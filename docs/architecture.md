@@ -351,6 +351,14 @@ group all carried over.
 - *A cursor in the middle of a closing mark* (inside `</mfrac>`) could land
   outside the structure that the mark closes.
 
+**Single vertical bars, later.** Both codes space the bar that means "such
+that" and not the one that means "divides" or "given", and print shows them
+alike. So the tree has two operators, U+2223 for the first and `|` for the second.
+The braille readers tell them apart by the spaces. The print readers read every
+bar first, and then `bars.rs` settles which each one is from where it stands,
+and reports the ones in doubt. The print writers use the same function to
+report a bar that will come back as the other kind.
+
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:
 

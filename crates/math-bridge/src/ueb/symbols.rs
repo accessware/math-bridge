@@ -84,6 +84,24 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::GREATER, "@>", "greater-than sign"),
 	sign(sym::LESS_EQUAL, "_@<", "less-than-or-equal sign"),
 	sign(sym::GREATER_EQUAL, "_@>", "greater-than-or-equal sign"),
+	// GTM 10, symbol list. The negated signs have the "line through previous
+	// item" after them (GTM 12), as the not-equal sign does.
+	sign(sym::UNION, ".6", "union sign"),
+	sign(sym::INTERSECTION, ".8", "intersection sign"),
+	sign(sym::NOT_ELEMENT, "^e@:", "negated membership sign"),
+	sign(sym::ELEMENT, "^e", "membership sign"),
+	sign(sym::NOT_CONTAINS, "@^e@:", "negated reverse membership sign"),
+	sign(sym::CONTAINS, "@^e", "reverse membership sign"),
+	sign(sym::NOT_SUBSET, "^<@:", "negated subset sign"),
+	sign(sym::SUBSET, "^<", "subset sign"),
+	sign(sym::NOT_SUPERSET, "^>@:", "negated superset sign"),
+	sign(sym::SUPERSET, "^>", "superset sign"),
+	sign(sym::NOT_SUBSET_EQUAL, "_^<@:", "negated subset-or-equal sign"),
+	sign(sym::SUBSET_EQUAL, "_^<", "subset-or-equal sign"),
+	sign(sym::NOT_SUPERSET_EQUAL, "_^>@:", "negated superset-or-equal sign"),
+	sign(sym::SUPERSET_EQUAL, "_^>", "superset-or-equal sign"),
+	// GTM 11, symbol list.
+	sign(sym::SET_MINUS, "_*", "backslash"),
 ];
 
 /// Grouping devices: GTM 5.
@@ -96,8 +114,16 @@ pub(crate) static BRACKETS: &[Sign] = &[
 	sign("}", "_>", "closing brace"),
 ];
 
-/// The vertical bar, the same on both sides: GTM 5.
+/// The vertical bar, the same on both sides: GTM 5. GTM 11.4 has the same
+/// sign for every use of it.
 pub(crate) static BAR: Sign = sign(sym::BAR, "_\\", "vertical bar");
+
+/// The vertical bar as a sign of comparison, which the spaces around it
+/// show: GTM 11.1 and 11.5.6.
+pub(crate) static SUCH_THAT: Sign = sign(sym::SUCH_THAT, "_\\", "vertical bar meaning \"such that\"");
+
+/// The null set: GTM 10, symbol list.
+pub(crate) static EMPTY_SET: Sign = sign(sym::EMPTY_SET, "@j", "empty set");
 
 /// Function names as contracted braille spells them, for those it spells
 /// differently. GTM 9.3 writes `s9` for `sin`; the rest follow from the
@@ -199,14 +225,14 @@ mod tests {
 
 	#[test]
 	fn tables_are_consistent() {
-		let all: Vec<&Sign> = SIGNS.iter().chain(BRACKETS).chain([&BAR]).collect();
+		let all: Vec<&Sign> = SIGNS.iter().chain(BRACKETS).chain([&BAR, &EMPTY_SET]).collect();
 		for (i, a) in all.iter().enumerate() {
 			assert_eq!(cells(a.braille).len(), a.braille.len(), "{}", a.name);
-			let (root, prefixes) =
-				cells(a.braille[..if a.print == sym::NOT_EQUAL { 2 } else { a.braille.len() }].as_ref())
-					.split_last()
-					.map(|(root, prefixes)| (*root, prefixes.to_vec()))
-					.unwrap();
+			// The negated signs are two symbols.
+			let (root, prefixes) = cells(a.braille.strip_suffix("@:").unwrap_or(a.braille))
+				.split_last()
+				.map(|(root, prefixes)| (*root, prefixes.to_vec()))
+				.unwrap();
 			assert!(!is_prefix(root) && prefixes.iter().all(|&p| is_prefix(p)), "{}", a.name);
 			for b in &all[i + 1..] {
 				assert_ne!(a.print, b.print);

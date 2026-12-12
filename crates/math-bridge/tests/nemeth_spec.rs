@@ -35,7 +35,7 @@ use math_bridge::{
 /// Examples that are a sign on its own. The sign must be written and read
 /// as the book has it; that it has nothing on either side is reported, and
 /// that is all that may be reported.
-const LONE_SIGNS: &[(&str, &str, &str)] = &[("21-1", r"\ne", "/.k")];
+const LONE_SIGNS: &[(&str, &str, &str)] = &[("21-1", r"\ne", "/.k"), ("21-3", r"\notin", "/`e")];
 
 /// Examples with a diagonal fraction line inside fraction indicators (Rule
 /// 13.2.2). They are read as fractions with a horizontal line, which is
@@ -85,9 +85,6 @@ const LOOKALIKES: &[(&str, &str, &str)] = &[
 	("19-17", r#""x+y<.(]"#, "a brace over an expression"),
 	("8-37", "#6.5--#7.5", "a dash; two minus signs would have a dot 5 between them"),
 	("24-4", "#t1e4", "a numeral with letters for digits"),
-	("19-28", r"f(x)\;b^a", "an \"evaluated at\" bar with a subscript and a superscript"),
-	("19-29", "f(x)|;x ;.k #4", "an \"evaluated at\" bar with a subscript"),
-	("24-22", r#"\x\"\;x ;.k #0"#, "an absolute value beside an \"evaluated at\" bar"),
 ];
 
 /// Examples whose braille has a function name with no space after it, so
@@ -98,6 +95,10 @@ const UNSPACED_FUNCTION_NAMES: &[(&str, &str, &str)] = &[
 	("18-20", r"1/\cos-\cos=\tan\cdot\sin", "#1_/cos -cos .k tan *sin"),
 	("18-21", r"\frac{1}{\cos}-\cos=\tan\cdot\sin", "?1/cos#-cos .k tan *sin"),
 ];
+
+/// Examples with a closing quotation mark, whose cells are also the empty
+/// set.
+const QUOTATION_MARKS: &[(&str, &str)] = &[("6-28", "8x .k y_0"), ("8-5", "8#4.9_0 '''"), ("8-17", "8$4+$c .k $t_0")];
 
 fn ascii_options() -> Options {
 	let mut options = Options::default();
@@ -229,6 +230,44 @@ fn function_names_without_a_space_are_read_and_reported() {
 			.map(|d| d.to_string())
 			.collect();
 		assert!(other.is_empty(), "Example {id}: {}", other.join("; "));
+	}
+}
+
+/// Example 23-56, `a|b`. While it is being typed it could also be the
+/// beginning of a product with an absolute value, which is reported, but
+/// not as anything missing.
+#[test]
+fn a_bar_for_an_operation() {
+	let options = ascii_options();
+	let print = parse(r"a\mid b", Notation::Latex, &options);
+	assert!(print.diagnostics.is_empty());
+	let written = render(&print.tree, Notation::Nemeth, &options);
+	assert_eq!(written.text, canonical("a|b"));
+	assert!(written.diagnostics.is_empty());
+	let read = parse("a|b", Notation::Nemeth, &options);
+	assert!(read.tree.same_structure(&print.tree), "{}", read.tree);
+	assert_eq!(read.diagnostics.iter().map(|d| d.class()).collect::<Vec<_>>(), [DiagnosticClass::Ambiguous]);
+}
+
+/// Example 21-18, `x | x .k y~2`. The spaces say that the bar means "such
+/// that". Print does not, outside braces, and the LaTeX says so.
+#[test]
+fn such_that_without_braces() {
+	let options = ascii_options();
+	let t = translate("x | x .k y~2", Notation::Nemeth, Notation::Latex, &options);
+	assert_eq!(t.text(), r"x\mid x=y^2");
+	assert!(t.parsed.diagnostics.is_empty());
+	assert_eq!(t.rendered.diagnostics.iter().map(|d| d.class()).collect::<Vec<_>>(), [DiagnosticClass::Ambiguous]);
+	assert_eq!(t.parsed.render(Notation::Nemeth, &options).text, canonical("x | x .k y~2"));
+	assert!(parse(t.text(), Notation::Latex, &options).has(DiagnosticClass::Ambiguous));
+}
+
+#[test]
+fn quotation_marks_are_not_silently_the_empty_set() {
+	for &(id, braille) in QUOTATION_MARKS {
+		let read = parse(braille, Notation::Nemeth, &Options::default());
+		let quotation = |d: &math_bridge::Diagnostic| d.alternatives.iter().any(|a| a.contains("quotation"));
+		assert!(read.diagnostics.iter().any(quotation), "Example {id}: read as {}", read.tree);
 	}
 }
 

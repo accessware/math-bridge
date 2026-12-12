@@ -118,6 +118,11 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 9.3.3", r"\sin 2\beta=2\sin\beta\cos\beta", r##"s9#b.b "7 #bsin.bcos.b"##),
 	("GTM 9.5", r"3\log x", "#clog ;x"),
 	("GTM 9.5", r"\ln e=1", r#"ln ;e "7 #a"#),
+	// GTM 10, sets.
+	("GTM 10", r"A=\{1, 2, 3, 4\}", r##",a "7 _<#a1 #b1 #c1 #d_>"##),
+	("GTM 10", r"B=\{2, 4, 5, 8\}", r##";,b "7 _<#b1 #d1 #e1 #h_>"##),
+	("GTM 10", r"3\in A\cap B", "#c ^e ,a.8,b"),
+	("GTM 10", r"A\cap B\subset A\cup B", ",a.8,B ^< ,a.6,B"),
 	// RUEB, primes as the signs for feet and inches.
 	("RUEB 3.15.1", "6'", "#f7"),
 	("RUEB 3.15.1", "5'10''", "#e7#aj77"),
@@ -167,6 +172,8 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("RUEB 2.6.3", "X'", ",x7"),
 	("RUEB 2.6.3", "Y''", ",y77"),
 	("RUEB 5.9.2, 'rather than'", r"x^{\frac{a}{b}}y=x", r#"x;9;(a./b;)y "7 ;x"#),
+	("GTM 10", r"A'\cup B'=(A\cap B)'", r#";;;,a7.6,b7 "7 "<,a.8,b">7;'"#),
+	("GTM 11.5.6", r"\{(x,y)\mid x+y=6\}", r##";;;_<"<x1 y"> _\ x"6y "7 #f_>;'"##),
 ];
 
 /// Examples that the document prints inside a grade 1 passage whose

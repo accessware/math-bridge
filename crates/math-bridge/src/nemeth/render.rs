@@ -103,6 +103,8 @@ enum Kind {
 	},
 	/// A function name such as `sin` (Rule 18).
 	Function,
+	/// A sign that stands for a thing, as the empty set does (Rule 23.7).
+	Symbol,
 	/// Not a sign: the place after a function name and its scripts, where
 	/// its space goes if anything follows that calls for one (Rule 18.4.1).
 	/// The token's level is the level of the function name.
@@ -130,7 +132,7 @@ enum Kind {
 	},
 	/// `+ − ± ∓`
 	Sign,
-	/// `× ⋅ ÷ /`
+	/// `× ⋅ ÷ / ∪ ∩ ∖ |`
 	Operation,
 	Comparison,
 	OpenGroup,
@@ -279,6 +281,17 @@ struct Linearizer {
 	/// The vertical bars with no partner yet, and how many tokens there were
 	/// after what they hold.
 	unclosed_bars: Vec<(NodeId, usize)>,
+	/// The bars that mean "such that" and would be read as left ones if
+	/// nothing came after them, and how many tokens there were then.
+	late_bars: Vec<(NodeId, usize)>,
+	/// The bars that mean "such that" while a single bar before them is still
+	/// open, and how many tokens there were then. Only a space after them
+	/// shows that they are not its partner.
+	inner_bars: Vec<(NodeId, usize)>,
+	/// The unspaced single bars after an ellipsis, whose space comes before
+	/// them, and how many tokens there were then. With a space after it too,
+	/// such a bar would be read as "such that".
+	spaced_bars: Vec<(NodeId, usize)>,
 	close_unclosed: bool,
 	max_height: usize,
 	/// The next row to be flattened is the body of an enclosed list.
@@ -326,7 +339,7 @@ impl Linearizer {
 		let mut place = std::mem::take(&mut self.place);
 		for (i, item) in items.iter().enumerate() {
 			self.place = place;
-			place.pass(item);
+			place.pass_in_braille(item);
 			let previous = i.checked_sub(1).map(|j| &items[j]);
 			self.in_list = list;
 			self.node(item, previous, level, radicals, height);
@@ -385,6 +398,19 @@ impl Linearizer {
 				self.push(Kind::Function, cells, level, node.id, Part::Atom, "function name");
 				self.owed_space = Some((level, node.id));
 			}
+			NodeKind::Identifier(text) if text == sym::EMPTY_SET => {
+				self.sign(Kind::Symbol, &nem::EMPTY_SET, level, node.id, Part::Atom);
+				if place.after_operand && !place.after_function {
+					self.ambiguities.push(
+						Diagnostic::for_node(
+							DiagnosticCode::AmbiguousSymbol,
+							node.id,
+							"directly after something, the empty set is the same braille as a closing quotation mark",
+						)
+						.with_alternatives(&["the empty set"]),
+					);
+				}
+			}
 			NodeKind::Identifier(text) => match single_char(text).and_then(letters::letter_spelling) {
 				Some(spelling) => {
 					// Rule 6.2 (Greek-letter indicator) and Rule 5
@@ -406,6 +432,28 @@ impl Linearizer {
 					format!("{text:?} is not a letter or a function name that is supported, and was left out"),
 				),
 			},
+			NodeKind::Operator(op) if op == sym::BAR => {
+				self.sign(Kind::Operation, &nem::BAR, level, node.id, Part::Atom);
+				// After a function name and its space a bar is a left one.
+				if !place.fits_single_bar() || place.after_function {
+					self.bar_misread(node.id);
+				} else if place.after_ellipsis {
+					self.spaced_bars.push((node.id, self.tokens.len()));
+				}
+			}
+			NodeKind::Operator(op) if op == sym::SUCH_THAT => {
+				// Rule 21.7.
+				self.sign(Kind::Comparison, &nem::SUCH_THAT, level, node.id, Part::Atom);
+				match place.such_that_in_open_bar() {
+					_ if !place.after_operand => self.bar_misread(node.id),
+					Some(false) => self.bar_misread(node.id),
+					Some(true) => self.inner_bars.push((node.id, self.tokens.len())),
+					None if place.after_function || place.after_ellipsis => {
+						self.late_bars.push((node.id, self.tokens.len()));
+					}
+					None => {}
+				}
+			}
 			NodeKind::Operator(op) => self.operator(node, op, level),
 			NodeKind::Group { open, body, close } => {
 				let bars = [Some(open), close.as_ref()].into_iter().flatten().any(|d| d == sym::BAR);
@@ -549,10 +597,24 @@ impl Linearizer {
 		if !closed {
 			self.unclosed_bars.push((node.id, self.tokens.len()));
 		}
+		// A bar after an operand is a single one if no partner comes.
+		let single = !closed && place.after_operand && !place.after_function;
 		let closes = !closed || (is_bar_group(node) && body.row_items().is_some_and(ends_operand));
-		if !(opens && closes) {
+		if single || !(opens && closes) {
 			self.bars_misread(node.id);
 		}
+	}
+
+	/// Reports a single bar that will be read as a left or a right one.
+	fn bar_misread(&mut self, node: NodeId) {
+		self.ambiguities.push(
+			Diagnostic::for_node(
+				DiagnosticCode::AmbiguousSymbol,
+				node,
+				"this single vertical bar is the same braille as one of a pair, which is how it will be read",
+			)
+			.with_alternatives(&["the single bar that was meant"]),
+		);
 	}
 
 	fn bars_misread(&mut self, node: NodeId) {
@@ -856,7 +918,9 @@ fn kappa_like_equals(before: &[Token], in_function_script: bool) -> Option<NodeI
 		return Some(last.node);
 	}
 	let first = signs.find(|t| t.cells != same_cells)?;
-	matches!(first.kind, Kind::FunctionSpace | Kind::Ellipsis { .. }).then_some(last.node)
+	// After a bar that may be a left one it is as at the beginning.
+	let after_bar = in_function_script && first.kind == Kind::Operation && first.cells == cells(nem::BAR.braille);
+	(after_bar || matches!(first.kind, Kind::FunctionSpace | Kind::Ellipsis { .. })).then_some(last.node)
 }
 
 fn is_baseline_comma(token: &Token) -> bool {
@@ -1246,8 +1310,12 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 			}
 			_ => e.guard_point(t.node),
 		}
+		// A bar with scripts, "evaluated at", is taller than the bars of an
+		// absolute value before it, and is kept from them in the same way
+		// (Example 24-22).
 		let bar = cells(nem::BAR.braille);
-		if t.kind == Kind::OpenGroup
+		let scripted = t.kind == Kind::Operation && tokens.get(i + 1).is_some_and(|n| matches!(n.kind, Kind::Enter(_)));
+		if (t.kind == Kind::OpenGroup || scripted)
 			&& t.cells == bar
 			&& e.adjacent == Some(Kind::CloseGroup)
 			&& tokens[..i].last().is_some_and(|before| before.cells == bar)
@@ -1297,6 +1365,9 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		problems: Vec::new(),
 		ambiguities: Vec::new(),
 		unclosed_bars: Vec::new(),
+		late_bars: Vec::new(),
+		inner_bars: Vec::new(),
+		spaced_bars: Vec::new(),
 		close_unclosed: options.nemeth.unclosed == Unclosed::Close,
 		max_height: options.limits.max_tree_height(),
 		list_row: false,
@@ -1317,6 +1388,34 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	for (node, end) in std::mem::take(&mut lin.unclosed_bars) {
 		if lin.tokens[end..].iter().any(|t| !t.cells.is_empty()) {
 			lin.bars_misread(node);
+		}
+	}
+	for (node, end) in std::mem::take(&mut lin.late_bars) {
+		if lin.tokens[end..].iter().all(|t| t.cells.is_empty()) {
+			lin.bar_misread(node);
+		}
+	}
+	for (node, end) in std::mem::take(&mut lin.inner_bars) {
+		let next = lin.tokens[end..].iter().find(|t| !t.cells.is_empty());
+		if next.is_some_and(|t| {
+			matches!(t.kind, Kind::Comparison | Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator)
+		}) {
+			lin.bar_misread(node);
+		}
+	}
+	for (node, end) in std::mem::take(&mut lin.spaced_bars) {
+		let next = lin.tokens[end..].iter().find(|t| !t.cells.is_empty());
+		if next.is_some_and(|t| {
+			matches!(t.kind, Kind::Ellipsis { .. } | Kind::Comparison | Kind::Comma { .. } | Kind::CloseGroup)
+		}) {
+			lin.ambiguities.push(
+				Diagnostic::for_node(
+					DiagnosticCode::AmbiguousSymbol,
+					node,
+					"with a space before it and one due after it, this vertical bar will be read as \"such that\"",
+				)
+				.with_alternatives(&["the single bar that was meant"]),
+			);
 		}
 	}
 	let mut w = emit(&lin.tokens, &lin.levels, options.nemeth.output, lin.problems.is_empty());

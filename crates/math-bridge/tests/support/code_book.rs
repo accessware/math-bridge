@@ -241,7 +241,23 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("19-26", "|x|", r"\x\"),
 	("19-27", "|x||y|", r#"|x|"|y|"#),
 	("24-19", "|x||y|", r#"\x\"\y\"#),
+	// Rules 19.5.2 and 24.1.i: the bar that means "evaluated at".
+	("19-28", "f(x)|_b^a", r"f(x)\;b^a"),
+	("19-29", "f(x)|_{x=4}", "f(x)|;x ;.k #4"),
+	("24-22", "|x||_{x=0}", r#"\x\"\;x ;.k #0"#),
+	// Rule 20: signs of operation.
+	("20-8", r"a\setminus b", "a_*b"),
+	("20-31", r"A\cap B", ",a.%,b"),
+	("20-33", r"A\cup B", ",a.+,b"),
 	// Rule 21: signs of comparison.
+	("21-13", r"x\in A", "x `e ,a"),
+	("21-19", r"\{x\mid |x|<10\}", r#".(x | |x| "k #10.)"#),
+	("21-30", r"X\subset Y", r#",x _"k ,y"#),
+	("21-33", r"A\ni x", ",a `5 x"),
+	("21-38, the set", r"\{x\mid 0\le x\le 1\}", r#".(x | #0 "k: x "k: #1.)"#),
+	// Rule 23: the empty set, and the vertical bar again.
+	("23-8", r"A\cup\emptyset=A", ",a.+_0 .k ,a"),
+	("23-55", r"\{x\mid |x|<10\}", r#".(x | |x| "k #10.)"#),
 	("21-26", "x=y", "x .k y"),
 	("21-29", "x>y", "x .1 y"),
 	// Rule 24: the multipurpose indicator.

@@ -56,8 +56,48 @@ pub const ELLIPSIS: &str = "\u{2026}";
 pub const MIDLINE_ELLIPSIS: &str = "\u{22EF}";
 /// `|` VERTICAL LINE. A pair of them is a [`Group`](crate::NodeKind::Group)
 /// that opens and closes with it, as in an absolute value. One on its own is
-/// an operator, and is not supported in braille.
+/// an operator: "divides", "given", and, with scripts, "evaluated at". No
+/// space goes around it, which is how it differs from [`SUCH_THAT`].
 pub const BAR: &str = "|";
+/// `∣` DIVIDES, U+2223. In the tree this is the bar that is a sign of
+/// comparison, "such that", with a space on each side in braille. (Unicode
+/// names the character after another use, but it is what `\mid` and MathML
+/// give for a bar that is spaced as a relation.) Print seldom shows which
+/// of the two a bar is, so the readers of print go by where it stands.
+pub const SUCH_THAT: &str = "\u{2223}";
+/// `∪` UNION, U+222A.
+pub const UNION: &str = "\u{222A}";
+/// `∩` INTERSECTION, U+2229.
+pub const INTERSECTION: &str = "\u{2229}";
+/// `∖` SET MINUS, U+2216. Both braille codes write it as a backslash.
+pub const SET_MINUS: &str = "\u{2216}";
+/// `∈` ELEMENT OF, U+2208.
+pub const ELEMENT: &str = "\u{2208}";
+/// `∉` NOT AN ELEMENT OF, U+2209.
+pub const NOT_ELEMENT: &str = "\u{2209}";
+/// `∋` CONTAINS AS MEMBER, U+220B.
+pub const CONTAINS: &str = "\u{220B}";
+/// `∌` DOES NOT CONTAIN AS MEMBER, U+220C.
+pub const NOT_CONTAINS: &str = "\u{220C}";
+/// `⊂` SUBSET OF, U+2282.
+pub const SUBSET: &str = "\u{2282}";
+/// `⊃` SUPERSET OF, U+2283.
+pub const SUPERSET: &str = "\u{2283}";
+/// `⊄` NOT A SUBSET OF, U+2284.
+pub const NOT_SUBSET: &str = "\u{2284}";
+/// `⊅` NOT A SUPERSET OF, U+2285.
+pub const NOT_SUPERSET: &str = "\u{2285}";
+/// `⊆` SUBSET OF OR EQUAL TO, U+2286.
+pub const SUBSET_EQUAL: &str = "\u{2286}";
+/// `⊇` SUPERSET OF OR EQUAL TO, U+2287.
+pub const SUPERSET_EQUAL: &str = "\u{2287}";
+/// `⊈` NEITHER A SUBSET OF NOR EQUAL TO, U+2288.
+pub const NOT_SUBSET_EQUAL: &str = "\u{2288}";
+/// `⊉` NEITHER A SUPERSET OF NOR EQUAL TO, U+2289.
+pub const NOT_SUPERSET_EQUAL: &str = "\u{2289}";
+/// `∅` EMPTY SET, U+2205. It stands for a thing and not for a relation or
+/// an operation, so in the tree it is an identifier.
+pub const EMPTY_SET: &str = "\u{2205}";
 /// `,` used as a mark of punctuation between items. A comma inside a
 /// numeral (`1,000`) is part of the numeral, not an operator.
 pub const COMMA: &str = ",";
@@ -89,9 +129,10 @@ pub fn is_function_name(text: &str) -> bool {
 pub enum OperatorClass {
 	/// `+ − ± ∓`: stands between two operands, or before one as a sign.
 	Sign,
-	/// `× ⋅ ÷ /`: stands between two operands.
+	/// `× ⋅ ÷ / ∪ ∩ ∖` and the single bar `|`: stands between two operands.
 	Operation,
-	/// `= < > ≤ ≥ ≠`: stands between two expressions.
+	/// `= < > ≤ ≥ ≠`, the signs of membership and inclusion, and the bar
+	/// that means "such that": stands between two expressions.
 	Comparison,
 	/// An opening delimiter that is not paired into a group.
 	Open,
@@ -117,8 +158,11 @@ pub enum OperatorClass {
 pub fn operator_class(op: &str) -> OperatorClass {
 	match op {
 		PLUS | MINUS | PLUS_MINUS | MINUS_PLUS => OperatorClass::Sign,
-		TIMES | DOT | DIVIDE | SLASH => OperatorClass::Operation,
-		EQUALS | LESS | GREATER | LESS_EQUAL | GREATER_EQUAL | NOT_EQUAL => OperatorClass::Comparison,
+		TIMES | DOT | DIVIDE | SLASH | UNION | INTERSECTION | SET_MINUS | BAR => OperatorClass::Operation,
+		EQUALS | LESS | GREATER | LESS_EQUAL | GREATER_EQUAL | NOT_EQUAL | SUCH_THAT => OperatorClass::Comparison,
+		ELEMENT | NOT_ELEMENT | CONTAINS | NOT_CONTAINS => OperatorClass::Comparison,
+		SUBSET | SUPERSET | SUBSET_EQUAL | SUPERSET_EQUAL => OperatorClass::Comparison,
+		NOT_SUBSET | NOT_SUPERSET | NOT_SUBSET_EQUAL | NOT_SUPERSET_EQUAL => OperatorClass::Comparison,
 		"(" | "[" | "{" => OperatorClass::Open,
 		")" | "]" | "}" => OperatorClass::Close,
 		"\u{2061}" | "\u{2062}" | "\u{2063}" | "\u{2064}" => OperatorClass::Invisible,
@@ -140,8 +184,33 @@ pub fn canonical_operator(op: &str) -> &str {
 		"\u{2A7D}" => LESS_EQUAL,
 		"\u{2A7E}" => GREATER_EQUAL,
 		"'" => PRIME,
-		other => other,
+		"\\" | "\u{29F5}" => SET_MINUS,
+		"\u{220A}" => ELEMENT,
+		"\u{220D}" => CONTAINS,
+		// A sign and U+0338, the long solidus over it.
+		other => other.strip_suffix('\u{338}').and_then(negated).unwrap_or(other),
 	}
+}
+
+/// Signs, and the same signs with a stroke through them.
+const NEGATIONS: &[(&str, &str)] = &[
+	(EQUALS, NOT_EQUAL),
+	(ELEMENT, NOT_ELEMENT),
+	(CONTAINS, NOT_CONTAINS),
+	(SUBSET, NOT_SUBSET),
+	(SUPERSET, NOT_SUPERSET),
+	(SUBSET_EQUAL, NOT_SUBSET_EQUAL),
+	(SUPERSET_EQUAL, NOT_SUPERSET_EQUAL),
+];
+
+/// The sign that is `op` with a stroke through it.
+pub(crate) fn negated(op: &str) -> Option<&'static str> {
+	NEGATIONS.iter().find(|(plain, _)| *plain == op).map(|&(_, negated)| negated)
+}
+
+/// The sign that has a stroke through it in `op`.
+pub(crate) fn without_negation(op: &str) -> Option<&'static str> {
+	NEGATIONS.iter().find(|(_, negated)| *negated == op).map(|&(plain, _)| plain)
 }
 
 /// How many primes `op` is: 1 for `′`, 2 for `″`, 3 for `‴`, and 0 for
@@ -230,6 +299,21 @@ mod tests {
 		assert_eq!(operator_class("…"), OperatorClass::Ellipsis);
 		assert_eq!(operator_class(";"), OperatorClass::Other);
 		assert_eq!(operator_class(","), OperatorClass::Separator);
+		assert_eq!(operator_class("∪"), OperatorClass::Operation);
+		assert_eq!(operator_class("∈"), OperatorClass::Comparison);
+		assert_eq!(operator_class(BAR), OperatorClass::Operation);
+		assert_eq!(operator_class(SUCH_THAT), OperatorClass::Comparison);
+	}
+
+	#[test]
+	fn negations() {
+		assert_eq!(canonical_operator("=\u{338}"), NOT_EQUAL);
+		assert_eq!(canonical_operator("∈\u{338}"), "∉");
+		assert_eq!(canonical_operator("+\u{338}"), "+\u{338}");
+		for (plain, negated) in NEGATIONS {
+			assert_eq!(operator_class(plain), OperatorClass::Comparison);
+			assert_eq!(operator_class(negated), OperatorClass::Comparison);
+		}
 	}
 
 	#[test]

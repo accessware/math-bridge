@@ -20,11 +20,11 @@ use std::collections::HashMap;
 use super::xml::{self, Token};
 use crate::{
 	Notation, Options, Parsed,
-	bars::{OTHER_MEANINGS, SINGLE_BAR, could_pair_otherwise, ends_operand, is_bar},
+	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
-	symbols::{OperatorClass, canonical_operator, is_close_delimiter, is_open_delimiter, operator_class},
+	symbols::{EMPTY_SET, OperatorClass, canonical_operator, is_close_delimiter, is_open_delimiter, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
 };
@@ -39,11 +39,15 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		sink,
 		open: Vec::new(),
 		delimiters: HashMap::new(),
+		single_bars: Vec::new(),
 	};
 	let (arguments, _) = parser.children(root_id, 0);
 	let items = arguments.into_iter().flat_map(|a| a.items).collect();
 	let items = parser.pair_delimiters(items, 0, false);
-	let root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
+	let mut root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
+	let mut doubtful = Vec::new();
+	settle(&mut root, false, &mut doubtful, &|id| parser.sink.span(id));
+	doubtful.into_iter().for_each(|diagnostic| parser.sink.diag_full(diagnostic));
 	parser.report_unpaired(&root);
 	parser.sink.finish(root)
 }
@@ -112,6 +116,8 @@ struct Parser<'a> {
 	open: Vec<&'a str>,
 	/// For each `<mo>` holding a delimiter, where its text is.
 	delimiters: HashMap<NodeId, TokenSegments>,
+	/// The bars written `|` that found no partner in their own row.
+	single_bars: Vec<NodeId>,
 }
 
 impl<'a> Parser<'a> {
@@ -526,6 +532,8 @@ impl<'a> Parser<'a> {
 				}
 				NodeKind::Identifier(content.to_string())
 			}
+			// The empty set is an identifier, whatever element it is in.
+			_ if content == EMPTY_SET => NodeKind::Identifier(content.to_string()),
 			_ => NodeKind::Operator(canonical_operator(content).to_string()),
 		};
 		let node = self.sink.node_with(id, kind, whole);
@@ -562,7 +570,7 @@ impl<'a> Parser<'a> {
 	/// closes the nearest left delimiter before it, whatever their shapes
 	/// (`[0, 1)` is legitimate). A left delimiter with no partner becomes a
 	/// group that is not closed; a right delimiter with none stays an
-	/// operator.
+	/// operator, and so does a single vertical bar.
 	///
 	/// Converters from TeX often attach a script to the closing delimiter
 	/// alone, as in `<msup><mo>)</mo><mn>2</mn></msup>`. That closes the
@@ -655,22 +663,19 @@ impl<'a> Parser<'a> {
 		while let Some(open_at) = opens.pop() {
 			let bar = is_bar(&out[open_at]);
 			if bar && in_mrow && (open_at > 0 || out.len() == 1) {
+				self.single_bars.push(out[open_at].id);
 				continue;
 			}
 			if !self.group_fits(&out[open_at + 1..], depth + opens.len(), false) {
 				continue;
 			}
-			let after_operand = ends_operand(&out[opens.last().map_or(0, |at| at + 1)..open_at]);
+			if bar && ends_operand(&out[opens.last().map_or(0, |at| at + 1)..open_at]) {
+				// A single bar, as far as this row shows.
+				self.single_bars.push(out[open_at].id);
+				continue;
+			}
 			let body: Vec<Node> = out.drain(open_at + 1..).collect();
 			if let Some(open) = out.pop() {
-				if bar && after_operand {
-					let diagnostic = Diagnostic::new(
-						DiagnosticCode::AmbiguousSymbol,
-						self.sink.span(open.id),
-						"read as a left vertical bar whose partner is still to come",
-					);
-					self.sink.diag_full(diagnostic.with_node(open.id).with_alternatives(&[OTHER_MEANINGS]));
-				}
 				let group = self.group(open, body, None);
 				out.push(group);
 			}
@@ -690,12 +695,15 @@ impl<'a> Parser<'a> {
 	/// tree is built. A delimiter left over in an `<mrow>` may yet find its
 	/// partner in the row around it, so this cannot be said any earlier.
 	fn report_unpaired(&mut self, root: &Node) {
-		let mut unpaired: Vec<(NodeId, bool)> = Vec::new();
-		let mut bars: Vec<NodeId> = Vec::new();
-		root.walk(&mut |node| {
-			if is_bar(node) {
-				bars.push(node.id);
+		// Nothing has closed around the bars in the outermost row, so their
+		// partners could still come.
+		for item in root.row_items().unwrap_or_default().iter().filter(|item| is_bar(item)) {
+			if self.single_bars.contains(&item.id) {
+				self.sink.diag_full(may_open(item.id, self.sink.span(item.id)));
 			}
+		}
+		let mut unpaired: Vec<(NodeId, bool)> = Vec::new();
+		root.walk(&mut |node| {
 			let NodeKind::Row(items) = &node.kind else { return };
 			for item in items {
 				if let NodeKind::Operator(op) = &item.kind {
@@ -707,10 +715,6 @@ impl<'a> Parser<'a> {
 				}
 			}
 		});
-		for id in bars {
-			let diagnostic = Diagnostic::new(DiagnosticCode::UnsupportedConstruct, self.sink.span(id), SINGLE_BAR);
-			self.sink.diag_full(diagnostic.with_node(id));
-		}
 		for (id, open) in unpaired {
 			let span = self.sink.span(id);
 			let diagnostic = if open {

@@ -18,6 +18,7 @@
 use super::symbols::{self as ueb, BRACKETS, Misreading, SIGNS, Sign, cells, misreading, sign_for};
 use crate::{
 	Limits, Notation, Options, Rendered, Unclosed,
+	bars::{MAY_OPEN, ends_operand, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticClass, DiagnosticCode},
 	letters,
@@ -64,6 +65,8 @@ enum Kind {
 		capital: bool,
 	},
 	Function(&'static str),
+	/// A sign that stands for a thing, as the empty set does.
+	Symbol,
 	NumericIndicator,
 	/// A digit, or a point, comma, or fraction line in a numeral.
 	Digit,
@@ -202,6 +205,16 @@ impl Linearizer {
 	fn items(&mut self, items: &[Node], height: usize) {
 		for (i, item) in items.iter().enumerate() {
 			self.followed(i + 1 < items.len(), |lin| lin.node(item, height));
+			let unclosed_bar = matches!(&item.kind, NodeKind::Group { open, close: None, .. } if open == sym::BAR);
+			if unclosed_bar && self.unclosed == Unclosed::AsTyped && ends_operand(&items[..i]) {
+				let message = "with no partner, this left bar will be read as a single one".to_string();
+				self.problems.push((DiagnosticCode::AmbiguousSymbol, item.id, message));
+			}
+			let such_that = matches!(&item.kind, NodeKind::Operator(op) if op == sym::SUCH_THAT);
+			if such_that && self.tail && i + 1 == items.len() && !such_that_is_due(&items[..i]) {
+				let message = "with nothing after it, this bar will be read as the first of a pair".to_string();
+				self.problems.push((DiagnosticCode::AmbiguousSymbol, item.id, message));
+			}
 		}
 	}
 
@@ -308,6 +321,8 @@ impl Linearizer {
 	fn identifier(&mut self, node: &Node, text: &str) {
 		if let Some(name) = sym::FUNCTION_NAMES.iter().find(|name| **name == text) {
 			self.push(Kind::Function(name), cells(name), node.id, Part::Atom, "function name");
+		} else if text == sym::EMPTY_SET {
+			self.sign(Kind::Symbol, &ueb::EMPTY_SET, node.id, Part::Atom);
 		} else if let Some(letter) = single_char(text).and_then(letters::letter_spelling) {
 			let kind = Kind::Letter { greek: letter.greek, capital: letter.capital };
 			let label = if letter.greek { "Greek letter" } else { "letter" };
@@ -331,7 +346,11 @@ impl Linearizer {
 			if self.baseline {
 				self.space(id);
 			}
-		} else if let Some(sign) = sign_for(SIGNS, op) {
+		} else if let Some(sign) = match op {
+			sym::BAR => Some(&ueb::BAR),
+			sym::SUCH_THAT => Some(&ueb::SUCH_THAT),
+			_ => sign_for(SIGNS, op),
+		} {
 			if class != OperatorClass::Comparison {
 				self.sign(Kind::Operation, sign, id, Part::Atom);
 			} else if self.baseline {
@@ -750,7 +769,9 @@ fn read_back(tree: &Node, rendered: &mut Rendered, options: &Options) {
 		rendered.diagnostics.push(diagnostic);
 		return;
 	}
-	for found in read.diagnostics.iter().filter(|d| d.class() != DiagnosticClass::Incomplete) {
+	// That a bar's partner may still come concerns only what is being typed.
+	let matters = |d: &&Diagnostic| d.class() != DiagnosticClass::Incomplete && d.message != MAY_OPEN;
+	for found in read.diagnostics.iter().filter(matters) {
 		let at = found.span.map_or(0, |span| span.start);
 		let node = rendered.segments.iter().find(|s| s.span.end > at).map_or(tree.id, |s| s.node);
 		let mut diagnostic = Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, found.message.clone());

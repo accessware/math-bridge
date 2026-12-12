@@ -32,22 +32,74 @@ fn config(cases: u32) -> Config {
 // ----- arbitrary text -----
 
 const LATEX_PIECES: &[&str] = &[
-	"{", "}", "^", "_", "(", ")", "[", "]", "\\{", "\\}", "\\frac", "\\sqrt", "\\left", "\\right", "\\alpha", "\\pm",
-	"\\le", "\\foo", "\\", "+", "-", "=", "<", "/", ".", ",", " ", "0", "1", "23", "4.5", "x", "y", "A", "$", "&", "#",
-	"é", "α", "−", "|", "|", "\\lvert", "\\rvert", "\\vert",
+	"{",
+	"}",
+	"^",
+	"_",
+	"(",
+	")",
+	"[",
+	"]",
+	"\\{",
+	"\\}",
+	"\\frac",
+	"\\sqrt",
+	"\\left",
+	"\\right",
+	"\\alpha",
+	"\\pm",
+	"\\le",
+	"\\foo",
+	"\\",
+	"+",
+	"-",
+	"=",
+	"<",
+	"/",
+	".",
+	",",
+	" ",
+	"0",
+	"1",
+	"23",
+	"4.5",
+	"x",
+	"y",
+	"A",
+	"$",
+	"&",
+	"#",
+	"é",
+	"α",
+	"−",
+	"|",
+	"|",
+	"\\lvert",
+	"\\rvert",
+	"\\vert",
+	"\\mid",
+	"\\mid",
+	"\\not",
+	"\\in",
+	"\\subset",
+	"\\cup",
+	"\\emptyset",
+	"∣",
 ];
 
 const NEMETH_PIECES: &[&str] = &[
 	"?", "/", "#", ">", "<", "]", "(", ")", "@(", "@)", ".(", ".)", "^", ";", "\"", ",", ".", "_", "@", "+", "-", "*",
 	"@*", "./", "_/", " .k ", " \"k ", " .1 ", ":", " ", "0", "1", "23", "4.5", "x", "y", "a", "_?", "_#", ",?", ",/",
-	",#", ".k", "k", "%", "$", "=", "é", "|", "|", "|\"|", "'", "'''", "&", "sin",
+	",#", ".k", "k", "%", "$", "=", "é", "|", "|", "|\"|", "'", "'''", "&", "sin", " | ", " | ", " @e ", " _\"k ", "/",
+	".+", ".%", "_0", "_*",
 ];
 
 const UEB_PIECES: &[&str] = &[
 	";", ";;", ";;;", ";'", ",", ",,", ",,,", ",'", "(", ")", "./", "%", "+", "<", ">", "9", "5", "7", "77", "6", "1",
 	"444", "4", "#", "#a", "#bc", "#a4e", "#c/d", "/", "\"6", "\"-", "\"7", " \"7 ", "\"7@:", "@<", "@>", "_@<", "_/",
 	"\"<", "\">", ".<", ".>", "_<", "_>", "_\\", "_\\", "\"", ".", "_", "@", "^", " ", "x", "y", "a", "b", "ab", "s9",
-	"sin", "log", ">g", ".a", ".d", ".?", ",.s", "-", "!", "é", "=",
+	"sin", "log", ">g", ".a", ".d", ".?", ",.s", "-", "!", "é", "=", " _\\ ", " _\\ ", "^e", "^<", "@:", ".6", ".8",
+	"@j",
 ];
 
 const MATHML_PIECES: &[&str] = &[
@@ -55,6 +107,9 @@ const MATHML_PIECES: &[&str] = &[
 	"<mo>|</mo>",
 	"<mo>|</mo>",
 	"<msup><mo>|</mo><mn>2</mn></msup>",
+	"<mo>∣</mo>",
+	"<mo>∈</mo>",
+	"<mi>∅</mi>",
 	"</math>",
 	"<mrow>",
 	"</mrow>",
@@ -183,8 +238,12 @@ enum Expr {
 /// Operands, each with the operator written before it, if any.
 type Row = Vec<(Option<&'static str>, Expr)>;
 
-const LETTERS: &[&str] = &["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "κ", "ϵ", "ϕ", "Σ", "Γ"];
-const OPERATORS: &[&str] = &["+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ","];
+const LETTERS: &[&str] =
+	&["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "κ", "ϵ", "ϕ", "Σ", "Γ", "∅"];
+const OPERATORS: &[&str] = &[
+	"+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ",", "∪", "∩", "∖", "∈", "∉", "⊂", "⊇", "|",
+	"∣",
+];
 /// None of the letters above spells part of one of these.
 const FUNCTIONS: &[&str] = &["sin", "cos", "log", "ln", "arctan"];
 const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")"), ("|", "|")];
@@ -355,8 +414,12 @@ proptest! {
 	fn ueb_is_unambiguous(tree in tree()) {
 		let written = render(&tree, Notation::Ueb, &Options::default());
 		let mut doubtful = false;
-		// The two bars of a pair are the same sign.
-		tree.walk(&mut |node| doubtful |= matches!(&node.kind, NodeKind::Group { open, .. } if open == "|"));
+		// The two bars of a pair are the same sign, and so are single bars.
+		tree.walk(&mut |node| doubtful |= match &node.kind {
+			NodeKind::Group { open, .. } => open == "|",
+			NodeKind::Operator(op) => op == "|" || op == "∣",
+			_ => false,
+		});
 		if !doubtful {
 			prop_assert!(written.diagnostics.is_empty(), "{:?}: {:?} from {tree}", written.text, written.diagnostics);
 		}

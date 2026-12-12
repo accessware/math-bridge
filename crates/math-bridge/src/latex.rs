@@ -68,6 +68,8 @@ pub(crate) enum CommandKind {
 	Bar(Side),
 	/// `\sqrt`.
 	Root,
+	/// `\not`, which puts a stroke through the sign after it.
+	Not,
 	/// `\left` and `\right`, which size the delimiter after them, and say
 	/// which way it faces if it is a bar.
 	Sizing(Side),
@@ -84,7 +86,9 @@ pub(crate) enum CommandKind {
 /// `amsmath` for `\dfrac`, `\tfrac`, `\lt`-style
 /// aliases being MathJax and KaTeX extensions. `\epsilon` is the lunate
 /// form U+03F5 and `\varepsilon` is U+03B5; `\phi` is U+03D5 and `\varphi`
-/// is U+03C6, following the `unicode-math` symbol table.
+/// is U+03C6, following the `unicode-math` symbol table. `\varnothing`,
+/// `\smallsetminus`, `\nsubseteq`, and `\nsupseteq` are from `amssymb`. They
+/// are read, and what is written needs no package.
 pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("alpha", CommandKind::Identifier("α")),
 	("beta", CommandKind::Identifier("β")),
@@ -140,6 +144,25 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("cdots", CommandKind::Operator("\u{22EF}")),
 	("lt", CommandKind::Operator("<")),
 	("gt", CommandKind::Operator(">")),
+	("cup", CommandKind::Operator("\u{222A}")),
+	("cap", CommandKind::Operator("\u{2229}")),
+	("setminus", CommandKind::Operator("\u{2216}")),
+	("smallsetminus", CommandKind::Operator("\u{2216}")),
+	("backslash", CommandKind::Operator("\u{2216}")),
+	("in", CommandKind::Operator("\u{2208}")),
+	("notin", CommandKind::Operator("\u{2209}")),
+	("ni", CommandKind::Operator("\u{220B}")),
+	("owns", CommandKind::Operator("\u{220B}")),
+	("subset", CommandKind::Operator("\u{2282}")),
+	("supset", CommandKind::Operator("\u{2283}")),
+	("subseteq", CommandKind::Operator("\u{2286}")),
+	("supseteq", CommandKind::Operator("\u{2287}")),
+	("nsubseteq", CommandKind::Operator("\u{2288}")),
+	("nsupseteq", CommandKind::Operator("\u{2289}")),
+	("mid", CommandKind::Operator("\u{2223}")),
+	("not", CommandKind::Not),
+	("emptyset", CommandKind::Identifier("\u{2205}")),
+	("varnothing", CommandKind::Identifier("\u{2205}")),
 	// The function names of `crate::symbols::FUNCTION_NAMES`. Each command
 	// has the name of its function.
 	("arccos", CommandKind::Function("arccos")),

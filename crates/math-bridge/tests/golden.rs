@@ -124,6 +124,26 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 		 <mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi>\
 		 </mrow></mfrac></math>",
 	),
+	// Sets and single vertical bars.
+	(r"x\in A\cup B", "x @e ,a.+,b", "<math><mi>x</mi><mo>∈</mo><mi>A</mi><mo>∪</mo><mi>B</mi></math>"),
+	(r"A\cap B=\emptyset", ",a.%,b .k _0", "<math><mi>A</mi><mo>∩</mo><mi>B</mi><mo>=</mo><mi>∅</mi></math>"),
+	(
+		r"\{x\mid|x|<10\}",
+		r#".(x \ \x\ "k #10.)"#,
+		"<math><mrow><mo>{</mo><mi>x</mi><mo>∣</mo><mrow><mo>|</mo><mi>x</mi><mo>|</mo></mrow>\
+		 <mo>&lt;</mo><mn>10</mn><mo>}</mo></mrow></math>",
+	),
+	(
+		r"P(A\mid B)",
+		r",p(,a\,b)",
+		"<math><mi>P</mi><mrow><mo>(</mo><mi>A</mi><mo>∣</mo><mi>B</mi><mo>)</mo></mrow></math>",
+	),
+	(
+		"f(x)|_{x=4}",
+		r"f(x)\;x ;.k #4",
+		"<math><mi>f</mi><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow><msub><mo>|</mo>\
+		 <mrow><mi>x</mi><mo>=</mo><mn>4</mn></mrow></msub></math>",
+	),
 ];
 
 /// The UEB for each row of [`COMPLETE`], in the same order.
@@ -162,6 +182,11 @@ const COMPLETE_UEB: &[&str] = &[
 	";;%9na9n+",
 	r#""<x;5#a9#b"6#a">9#c"#,
 	r#";x "7 ;;("-b_6%b9#b"-#d;ac+./#b;a)"#,
+	";x ^e ,a.6,b",
+	r#",a.8,b "7 @j"#,
+	r"_<;x _\ _\x_\ @< #aj_>",
+	r#",p"<,a_\,b">"#,
+	r##";;f"<x">_\5<x"7#d>"##,
 ];
 
 #[test]
