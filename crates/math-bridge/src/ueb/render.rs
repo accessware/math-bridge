@@ -15,19 +15,23 @@
 //! else, or the reader would have to guess, the output says so. That finds
 //! every such case, where foreseeing them one by one would miss some.
 
+mod modifiers;
+
 use super::symbols::{self as ueb, BRACKETS, Misreading, PUNCTUATION, SIGNS, Sign, cells, misreading, sign_for};
 use crate::{
 	Notation, Options, Rendered, Unclosed,
 	bars::{ends_operand, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::DiagnosticCode,
+	left::is_left_script,
 	letters,
 	map::Part,
+	modified::is_modified_numeral,
 	read_back::read_back,
 	sink::Writer,
 	symbols::{
-		self as sym, OperatorClass, is_function_name, is_grouped_number, is_primes, leading_primes, operator_class,
-		prime_count, single_char,
+		self as sym, OperatorClass, is_function_name, is_grouped_number, is_numeral_start, is_primes, leading_primes,
+		operator_class, prime_count, single_char,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
 };
@@ -40,6 +44,8 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		baseline: true,
 		tail: options.ueb.unclosed == Unclosed::AsTyped,
 		after_operand: false,
+		after_number: false,
+		digits_follow: false,
 		max_height: options.limits.max_tree_height(),
 		unclosed: options.ueb.unclosed,
 	};
@@ -94,6 +100,12 @@ enum Kind {
 	FractionLine,
 	/// A level indicator, also a contraction.
 	Level,
+	/// The indicator for what is directly over or under an item.
+	Place,
+	/// A bar, a dot, or the like, over or under the item before it.
+	Mark,
+	/// One, two, or three integral signs.
+	Integral,
 	Space,
 	/// Nothing: the end of a script that is one item, so that the letter
 	/// after it is not taken to be next to the letter in it.
@@ -108,7 +120,7 @@ enum Kind {
 impl Kind {
 	/// True if a space just after this token would serve no purpose.
 	fn opens(self) -> bool {
-		matches!(self, Kind::OpenBracket | Kind::OpenBar | Kind::Open | Kind::FractionLine | Kind::Level)
+		matches!(self, Kind::OpenBracket | Kind::OpenBar | Kind::Open | Kind::FractionLine | Kind::Level | Kind::Place)
 	}
 
 	/// True if a space just before this token would serve no purpose.
@@ -142,6 +154,12 @@ struct Linearizer {
 	tail: bool,
 	/// What is being written comes after an operand in its row.
 	after_operand: bool,
+	/// The item before the one written next is a numeral, or the beginning
+	/// of one.
+	after_number: bool,
+	/// The item after the one written next is digits with something over or
+	/// under them.
+	digits_follow: bool,
 	max_height: usize,
 	unclosed: Unclosed,
 }
@@ -176,6 +194,8 @@ impl Linearizer {
 					| Kind::Punctuation
 					| Kind::Factorial
 					| Kind::Level
+					| Kind::Place
+					| Kind::Mark
 					| Kind::Prime
 			));
 		// The last token itself, not the last one that writes something: a
@@ -215,13 +235,57 @@ impl Linearizer {
 		self.tail = tail;
 	}
 
+	/// True if `script`, written after `before`, will be read as a script on
+	/// it. It mirrors what the parser takes for a base.
+	fn takes_script(&self, before: &Node, script: &Node) -> bool {
+		match &before.kind {
+			// A subscript and then a superscript are simultaneous.
+			NodeKind::Scripts { base, sup, .. } if base.is_empty_row() => {
+				sup.is_none() && matches!(script.kind, NodeKind::Scripts { sub: None, .. })
+			}
+			NodeKind::Operator(op) => {
+				op == sym::BAR
+					|| !matches!(
+						operator_class(op),
+						OperatorClass::Sign
+							| OperatorClass::Operation
+							| OperatorClass::Comparison
+							| OperatorClass::Separator
+							| OperatorClass::Open
+							| OperatorClass::Invisible
+					)
+			}
+			_ => true,
+		}
+	}
+
 	fn items(&mut self, items: &[Node], height: usize) {
 		for (i, item) in items.iter().enumerate() {
 			self.after_operand = ends_operand(&items[..i]);
+			self.after_number = i
+				.checked_sub(1)
+				.is_some_and(|j| matches!(items[j].kind, NodeKind::Number(_)) || is_modified_numeral(&items[j]));
+			self.digits_follow = items.get(i + 1).is_some_and(is_modified_numeral);
+			if is_left_script(item)
+				&& i > 0
+				&& self.takes_script(&items[i - 1], item)
+				&& self.tokens.last().is_some_and(|t| t.kind != Kind::Space)
+			{
+				let message =
+					"with no space before it, this will be read as belonging to what is before it".to_string();
+				self.problems.push((DiagnosticCode::AmbiguousSymbol, item.id, message));
+			}
 			self.followed(i + 1 < items.len(), |lin| lin.node(item, height));
 			let unclosed_bar = matches!(&item.kind, NodeKind::Group { open, close: None, .. } if open == sym::BAR);
 			if unclosed_bar && self.unclosed == Unclosed::AsTyped && ends_operand(&items[..i]) {
 				let message = "with no partner, this left bar will be read as a single one".to_string();
+				self.problems.push((DiagnosticCode::AmbiguousSymbol, item.id, message));
+			}
+			// Nothing will be written that shows it is not the first of a
+			// pair.
+			let single = matches!(&item.kind, NodeKind::Operator(op) if op == sym::BAR);
+			if single && self.tail && !self.after_operand && i + 1 < items.len() {
+				let message = "with nothing before it, this bar will be read as the first of a pair".to_string();
 				self.problems.push((DiagnosticCode::AmbiguousSymbol, item.id, message));
 			}
 			let such_that = matches!(&item.kind, NodeKind::Operator(op) if op == sym::SUCH_THAT);
@@ -233,6 +297,8 @@ impl Linearizer {
 	}
 
 	fn node(&mut self, node: &Node, height: usize) {
+		let after_number = std::mem::take(&mut self.after_number);
+		let digits_follow = std::mem::take(&mut self.digits_follow);
 		if height > self.max_height {
 			let message = "this part of the tree is nested too deeply and was left out".to_string();
 			self.problems.push((DiagnosticCode::NestingTooDeep, node.id, message));
@@ -240,6 +306,7 @@ impl Linearizer {
 		}
 		match &node.kind {
 			NodeKind::Row(items) => self.items(items, height + 1),
+			NodeKind::Number(text) if digits_follow && is_numeral_start(text) => self.digits(node, text, true),
 			NodeKind::Number(text) => self.number(node, text, true),
 			NodeKind::Identifier(text) => self.identifier(node, text),
 			NodeKind::Text(text) => {
@@ -296,14 +363,11 @@ impl Linearizer {
 					self.push(Kind::Close, vec![ueb::RADICAL_CLOSE], node.id, Part::Close, "close radical");
 				}
 			}
-			NodeKind::Modified { .. } => {
-				let what = "something printed over or under an expression is not supported, and was left out with the \
-				            expression";
-				self.unsupported(node, what.to_string());
-			}
+			NodeKind::Modified { .. } => self.modified(node, after_number, height),
 			NodeKind::Scripts { base, sub, sup, open } => {
 				self.incomplete |= open.is_some();
 				let open = open.filter(|_| self.unclosed == Unclosed::AsTyped);
+				self.after_number = after_number;
 				self.scripts(node, base, [sub.as_deref(), sup.as_deref()], open, height);
 			}
 			NodeKind::Unknown { notation: Notation::Ueb, text } => {
@@ -329,6 +393,11 @@ impl Linearizer {
 			self.unsupported(node, format!("the numeral {text:?} cannot be written in UEB by this crate"));
 			return;
 		}
+		self.digits(node, text, indicator);
+	}
+
+	/// Writes a numeral, or the beginning of one.
+	fn digits(&mut self, node: &Node, text: &str, indicator: bool) {
 		if indicator {
 			let label = "numeric indicator";
 			self.push(Kind::NumericIndicator, vec![ueb::NUMERIC], node.id, Part::Extra, label);
@@ -348,6 +417,8 @@ impl Linearizer {
 			self.push(Kind::Function(name), cells(name), node.id, Part::Atom, "function name");
 		} else if text == sym::EMPTY_SET {
 			self.sign(Kind::Symbol, &ueb::EMPTY_SET, node.id, Part::Atom);
+		} else if text == sym::INFINITY {
+			self.sign(Kind::Symbol, &ueb::INFINITY, node.id, Part::Atom);
 		} else if let Some(letter) = single_char(text).and_then(letters::letter_spelling) {
 			let kind = Kind::Letter { greek: letter.greek, capital: letter.capital };
 			let label = if letter.greek { "Greek letter" } else { "letter" };
@@ -366,6 +437,16 @@ impl Linearizer {
 			self.push(Kind::Factorial, vec![ueb::FACTORIAL], id, Part::Atom, "factorial sign");
 		} else if class == OperatorClass::Ellipsis {
 			self.push(Kind::Ellipsis, vec![ueb::POINT; 3], id, Part::Atom, "ellipsis");
+		} else if sym::is_integral(op) {
+			let count = match op {
+				sym::DOUBLE_INTEGRAL => 2,
+				sym::TRIPLE_INTEGRAL => 3,
+				_ => 1,
+			};
+			self.push(Kind::Integral, vec![ueb::INTEGRAL; count], id, Part::Atom, "integral sign");
+		} else if let Some(braille) = large(op) {
+			// GTM 7.9 writes a summation sign as the letter it looks like.
+			self.push(Kind::Symbol, braille, id, Part::Atom, "large operator");
 		} else if op == sym::RATIO {
 			// GTM 3.1.1: "it is best treated as an operation sign for
 			// purposes of spacing".
@@ -459,6 +540,12 @@ impl Linearizer {
 			NodeKind::Row(items) => !items.is_empty(),
 			NodeKind::Scripts { sup: None, .. } => true,
 			NodeKind::Scripts { sup: Some(sup), .. } => sup.is_empty_row() || is_primes(sup),
+			// GTM 12.2. A prime is a sign and not an indicator, but after an
+			// indicator and its item it would seem to belong to that.
+			NodeKind::Modified { under, over, .. } => {
+				let marks = under.iter().chain(over).all(|row| modifiers::is_marks(row));
+				sub.is_some() || !sup.is_some_and(is_primes) || !marks
+			}
 			_ => false,
 		};
 		if merges {
@@ -496,11 +583,9 @@ impl Linearizer {
 	/// Writes a level indicator and its item (GTM 7.1). An item that is not
 	/// `closed` gets an opening grouping indicator and no closing one.
 	fn script_items(&mut self, owner: NodeId, items: &[Node], slot: Slot, closed: bool, height: usize) {
-		let (cell, label) = match slot {
-			Slot::Subscript => (ueb::SUBSCRIPT, "subscript indicator"),
-			_ => (ueb::SUPERSCRIPT, "superscript indicator"),
-		};
-		self.push(Kind::Level, vec![cell], owner, Part::Before(slot), label);
+		let (indicator, label) = level(slot);
+		let kind = if indicator.len() > 1 { Kind::Place } else { Kind::Level };
+		self.push(kind, indicator, owner, Part::Before(slot), label);
 		let baseline = std::mem::replace(&mut self.baseline, false);
 		match items {
 			[] if closed => {
@@ -525,6 +610,27 @@ impl Linearizer {
 	}
 }
 
+/// The indicator for what goes in `slot`, and what it is called.
+fn level(slot: Slot) -> (Vec<Cell>, &'static str) {
+	match slot {
+		Slot::Subscript => (vec![ueb::SUBSCRIPT], "subscript indicator"),
+		Slot::Under => (cells(ueb::DIRECTLY_BELOW), "directly below indicator"),
+		Slot::Over => (cells(ueb::DIRECTLY_ABOVE), "directly above indicator"),
+		_ => (vec![ueb::SUPERSCRIPT], "superscript indicator"),
+	}
+}
+
+/// The cells for a sum, a product, or another large operator that is not an
+/// integral sign: those of the letter or the sign of ordinary size.
+fn large(op: &str) -> Option<Vec<Cell>> {
+	let &(_, small) = sym::LARGE.iter().find(|(large, _)| *large == op)?;
+	if let Some(sign) = sign_for(SIGNS, small) {
+		return Some(cells(sign.braille));
+	}
+	let letter = single_char(small).and_then(letters::letter_spelling)?;
+	Some(vec![ueb::CAPITAL, ueb::DOTS46, letter.cell])
+}
+
 /// The numeral that is all of `row`.
 fn numeral(row: &Node) -> Option<(&Node, &str)> {
 	match row.row_items()? {
@@ -541,6 +647,9 @@ fn is_item(node: &Node) -> bool {
 		// Several letters are several symbols.
 		NodeKind::Identifier(text) => !is_function_name(text),
 		NodeKind::Text(_) => false,
+		// These are two signs or three.
+		NodeKind::Operator(op) if matches!(op.as_str(), sym::DOUBLE_INTEGRAL | sym::TRIPLE_INTEGRAL) => false,
+		NodeKind::Operator(op) if op == sym::RING => true,
 		NodeKind::Operator(op) => matches!(
 			operator_class(op),
 			OperatorClass::Sign
@@ -711,7 +820,11 @@ fn capitals(tokens: &[Token]) -> Vec<usize> {
 		// With a script on the last of them, GTM 16.2 writes each with its
 		// own (`,c,h5#d`).
 		let next = tokens.get(i).map(|t| t.kind);
-		if i > start + 1 && !matches!(next, Some(Kind::Letter { .. } | Kind::Function(_) | Kind::Level | Kind::Prime)) {
+		if i > start + 1
+			&& !matches!(
+				next,
+				Some(Kind::Letter { .. } | Kind::Function(_) | Kind::Level | Kind::Place | Kind::Mark | Kind::Prime)
+			) {
 			counts[start..i].fill(0);
 			counts[start] = 2;
 		}
@@ -765,6 +878,9 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 		let grade1 = match token.kind {
 			_ if numeric => 0,
 			Kind::Open | Kind::Close | Kind::Level => 1,
+			// GTM 11.3.
+			Kind::Integral => token.cells.len(),
+			Kind::Mark => usize::from(ueb::is_contraction(&token.cells)),
 			// GTM 13.1.
 			Kind::Comparison if token.cells.first() == Some(&ueb::ARROW) => 1,
 			// GTM 11.3. A double prime is one symbol (RUEB 3.15), and a

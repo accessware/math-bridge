@@ -44,8 +44,9 @@ Not supported in any notation:
 - `¬` in Nemeth. The Nemeth Code has no symbol for it, so it is left out and
   reported. The sign the code gives for "not" is the tilde (Rule 20.9). The
   library does not put one sign in place of the other.
-- Large operators, integrals, `∞`, and anything over or under an expression, in
-  UEB. They are reported and left out. The other notations have them.
+- In UEB, a hat upside down, an arc under an expression or curving up, and
+  horizontal braces and brackets. The GTM has no signs for them. They are reported
+  and left out, and what they are over or under is kept.
 - Large operators other than the six, and integral signs other than the three, in
   `docs/coverage.md`, such as `∮` and `⨁`.
 - A bar, an arrow, or a tilde directly over or under a sign of comparison, and a
@@ -305,6 +306,25 @@ spell out. Each could turn out to be wrong.
 - **Left scripts after an operand or a radical sign.** The indicators are those of
   a right script, or of the index of the root (GTM 8.2). The library writes them
   and reports that they will be read as that.
+- **Large operators.** GTM 7.9 writes a sum as a capital sigma. The library writes
+  `∏` as a capital pi in the same way, and `⋂ ⋃ ⋀ ⋁` as the signs of ordinary size.
+  A sum with no limits is read back as a sigma, and that is reported.
+- **Double and triple integrals.** The GTM has only the single sign. The library
+  writes two or three of them, and reads two or three as one `∬` or `∭`.
+- **Limits of an integral.** GTM 11.5.2 treats them as a subscript and a
+  superscript, and so does the library where print has them at the side. Where
+  they are printed under and over the sign (`\int\limits`), it uses the
+  indicators for that.
+- **Three dots over something, and a ring.** GTM 12.1 writes two dots as `.9<44>`.
+  The library writes three as `.9<444>`, where an ellipsis would be the same, and a
+  ring as the hollow dot of GTM 11.
+- **Scripts and primes after a bar.** A script on something with a bar takes
+  grouping indicators (`<x:>5#a`), by GTM 12.2, which has no example of just that.
+  A prime takes none (`x:7`). An absolute value under a bar takes none either, as
+  with a script.
+- **Grade 1 indicators before marks.** `^:` and `":` are contractions and take one,
+  as `:` does in the GTM. The marks that go under begin with dot 6, and take none,
+  as in GTM 15.6 (`p,:`).
 - **The space around an ellipsis.** RUEB 7.3.1 says to follow print, and to
   space it where print does not settle it. The tree does not keep the
   spacing, so the library always spaces it, except beside a sign of operation

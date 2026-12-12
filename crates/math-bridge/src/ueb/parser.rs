@@ -27,8 +27,10 @@
 //! closing sign with nothing to close is kept as a sign, or as unknown
 //! braille, and reported.
 
+mod modifiers;
+
 use super::symbols::{
-	self as ueb, BAR, BRACKETS, EMPTY_SET, Misreading, PUNCTUATION, SIGNS, Sign, is_prefix, misreading,
+	self as ueb, BAR, BRACKETS, EMPTY_SET, INFINITY, Misreading, PUNCTUATION, SIGNS, Sign, is_prefix, misreading,
 };
 use crate::{
 	Notation, Options, Parsed,
@@ -39,8 +41,8 @@ use crate::{
 	map::Part,
 	sink::Sink,
 	symbols::{
-		self as sym, FUNCTION_NAMES, OperatorClass, is_function_name, is_grouped_number, is_primes, leading_primes,
-		operator_class,
+		self as sym, FUNCTION_NAMES, OperatorClass, is_function_name, is_grouped_number, is_numeral_start, is_primes,
+		leading_primes, operator_class,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
@@ -72,6 +74,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		only_brackets: true,
 		letter_end: None,
 		sealed: None,
+		placed: None,
 		scripts: 0,
 		ratios: Vec::new(),
 	};
@@ -143,6 +146,9 @@ struct Parser<'a> {
 	/// The last item read that was in grouping indicators of its own: what
 	/// follows applies to all of it.
 	sealed: Option<NodeId>,
+	/// The last item read with something over or under it that came after an
+	/// indicator, as a script does, and which of the two it was.
+	placed: Option<(NodeId, Slot)>,
 	/// How many scripts and indexes what is being read is in. There signs of
 	/// comparison have no spaces (GTM 3.1.3).
 	scripts: usize,
@@ -394,6 +400,8 @@ impl Parser<'_> {
 				self.script(&mut items, after_space, depth);
 			} else if self.at(self.pos, ueb::PRIME) {
 				self.prime(&mut items, after_space, depth);
+			} else if self.modifies_at(self.pos) {
+				self.modifier(&mut items, after_space, depth);
 			} else if self.at(self.pos, ueb::GROUPING_OPEN) {
 				self.grouped_base(&mut items, owner, depth);
 			} else {
@@ -517,6 +525,23 @@ impl Parser<'_> {
 			items.push(self.function_name(name, count));
 		} else if cell_letter(cell).is_some() {
 			self.letters(items, one);
+		} else if self.matches(self.pos, INFINITY.braille) {
+			self.begin_symbol();
+			let id = self.sink.fresh();
+			let span = self.take(2, id, Part::Atom, INFINITY.name);
+			items.push(self.sink.node_with(id, NodeKind::Identifier(sym::INFINITY.to_string()), span));
+		} else if cell == ueb::INTEGRAL {
+			let most = if one { 1 } else { 3 };
+			let count = (0..most).take_while(|&k| self.at(self.pos + k, ueb::INTEGRAL)).count();
+			let grade1 = self.begin_symbol();
+			let (print, label) = match count {
+				1 => (sym::INTEGRAL, "integral sign"),
+				2 => (sym::DOUBLE_INTEGRAL, "double integral sign"),
+				_ => (sym::TRIPLE_INTEGRAL, "triple integral sign"),
+			};
+			let node = self.operator(count, print, label);
+			self.needs_grade1(grade1, self.sink.span(node.id), "an integral sign", "the");
+			items.push(node);
 		} else if cell == ueb::NUMERIC {
 			items.push(self.number());
 		} else if cell == ueb::FRACTION_OPEN {
@@ -869,7 +894,8 @@ impl Parser<'_> {
 		let first = self.pos + 1;
 		let begins = digit_at(self, first)
 			|| ((self.at(first, ueb::POINT) || self.at(first, ueb::COMMA))
-				&& (digit_at(self, first + 1) || first + 1 >= self.cells.len()));
+				&& (digit_at(self, first + 1) || first + 1 >= self.cells.len()))
+			|| (self.at(first, ueb::POINT) && self.modified_digits_at(first + 1));
 		if !begins && first >= self.cells.len() {
 			self.begin_symbol();
 			let message = "a numeric indicator with no digits yet".to_string();
@@ -927,7 +953,10 @@ impl Parser<'_> {
 				let part = Part::Char(text.len() as u32 - 1);
 				self.take(1, id, part, "numeric space");
 				(c, 1, "digit")
-			} else if self.at(self.pos, ueb::COMMA) && digit(self.pos + 1).is_some() {
+			} else if self.at(self.pos, ueb::COMMA)
+				&& (digit(self.pos + 1).is_some()
+					|| (text.ends_with(|c: char| c.is_ascii_digit()) && self.modified_digits_at(self.pos + 1)))
+			{
 				(',', 1, "comma in a numeral")
 			} else if self.at(self.pos, ueb::POINT)
 				&& (digit(self.pos + 1).is_some()
@@ -952,6 +981,8 @@ impl Parser<'_> {
 			text.push(',');
 			let message = "the input ends in the middle of a numeral";
 			self.sink.diag(DiagnosticCode::PartialToken, self.span(at, self.pos), message);
+		} else if is_numeral_start(&text) && self.modified_digits_at(self.pos) {
+			// The rest of the numeral has something over or under it.
 		} else if text == "." {
 			let message = "the input ends in the middle of a numeral";
 			self.sink.diag(DiagnosticCode::PartialToken, self.span(self.pos - 1, self.pos), message);
@@ -1153,14 +1184,17 @@ impl Parser<'_> {
 		}
 		let span = Span::new(start, self.here());
 		self.indicators(owner);
-		let applies = [ueb::SUBSCRIPT, ueb::SUPERSCRIPT, ueb::PRIME].iter().any(|&c| self.at(self.pos, c));
+		let modifies = self.modifies_at(self.pos);
+		let applies = modifies || [ueb::SUBSCRIPT, ueb::SUPERSCRIPT, ueb::PRIME].iter().any(|&c| self.at(self.pos, c));
 		if applies && inside.len() != 1 {
 			let row = self.sink.node(NodeKind::Row(inside), span);
 			self.sealed = Some(row.id);
 			items.push(row);
 			// Whatever comes next takes the row for its base, so that no row
 			// is left directly inside another.
-			if self.at(self.pos, ueb::PRIME) {
+			if modifies {
+				self.modifier(items, false, depth);
+			} else if self.at(self.pos, ueb::PRIME) {
 				self.prime(items, false, depth);
 			} else {
 				self.script(items, false, depth);
@@ -1201,17 +1235,25 @@ impl Parser<'_> {
 		}
 		let (what, contraction, label) = match slot {
 			Slot::Subscript => ("a subscript indicator", "en", "subscript indicator"),
+			Slot::Under => ("", "", "directly below indicator"),
+			Slot::Over => ("", "", "directly above indicator"),
 			_ => ("a superscript indicator", "in", "superscript indicator"),
 		};
-		let span = self.take(1, owner, Part::Before(slot), label);
-		self.needs_grade1(grade1, span, what, contraction);
+		let places = matches!(slot, Slot::Under | Slot::Over);
+		let span = self.take(1 + usize::from(places), owner, Part::Before(slot), label);
+		if !places {
+			self.needs_grade1(grade1, span, what, contraction);
+		}
 		self.letter_end = None;
 		self.indicators(owner);
 		let (row, start) = (self.sink.fresh(), self.here());
 		let mut items = Vec::new();
 		let mut unclosed = None;
 		self.scripts += 1;
-		if self.at(self.pos, ueb::GROUPING_OPEN) {
+		let dots = if places { self.dots(owner, slot) } else { None };
+		if let Some(dots) = dots {
+			items.push(dots);
+		} else if self.at(self.pos, ueb::GROUPING_OPEN) {
 			let grade1 = self.begin_symbol();
 			let opening = self.take(1, owner, Part::Extra, "opening braille grouping indicator");
 			self.needs_grade1(grade1, opening, "an opening braille grouping indicator", "gh");
@@ -1276,6 +1318,9 @@ impl Parser<'_> {
 		let start = self.here();
 		let base = self.base(items, after_space);
 		let sealed = base.as_ref().is_some_and(|b| self.sealed == Some(b.id));
+		if let Some(base @ Node { kind: NodeKind::Modified { .. }, .. }) = &base {
+			self.check_grouped(base, None, self.span(self.pos, self.pos + 1));
+		}
 		// A script joins the one its base already has if the two are
 		// written as GTM 7.7 writes a subscript and a superscript together,
 		// from bottom to top, or if what is there is only primes.
@@ -1386,6 +1431,9 @@ impl Parser<'_> {
 		let start = self.here();
 		let base = self.base(items, after_space);
 		let sealed = base.as_ref().is_some_and(|b| self.sealed == Some(b.id));
+		if let Some(base) = base.as_ref().filter(|base| self.placed.is_some_and(|(id, _)| id == base.id)) {
+			self.check_grouped(base, None, self.span(self.pos, self.pos + 1));
+		}
 		let between = self.between_letters();
 		let grade1 = self.begin_symbol() || !between;
 		let prime = self.operator(1, sym::PRIME, "prime");
@@ -1459,6 +1507,7 @@ fn goes_with_space(item: &Node) -> bool {
 						| OperatorClass::Ellipsis
 				)
 		}
+		NodeKind::Modified { base, .. } => goes_with_space(base),
 		_ => is_function_base(item),
 	}
 }

@@ -173,12 +173,7 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 		r#"x+;n"y1"#,
 		"<math><mi>x</mi><mo>+</mo><mmultiscripts><msub><mi>y</mi><mn>1</mn></msub><mprescripts/><mi>n</mi><none/></mmultiscripts></math>",
 	),
-];
-
-/// Rows like those of [`COMPLETE`], of what this crate does not write in
-/// UEB: things directly over and under others, large operators, integrals,
-/// and infinity.
-const NOT_IN_UEB: &[(&str, &str, &str)] = &[
+	// Things over and under, limits, sums, and integrals.
 	(
 		r"\overline{x+y}",
 		r#""x+y<:]"#,
@@ -264,12 +259,18 @@ const COMPLETE_UEB: &[&str] = &[
 	"a;3b 33 c;3d",
 	";5#ib9#bch,u",
 	r#";;x"65ny5#a"#,
+	r##";;<x"6y>:"##,
+	r##"v;^: "7 x;":"##,
+	r##"#j4a<#f>:"##,
+	r##"f;7"<x"> "7 ;;lim.5<h\o#j>(f"<x"6h">"-f"<x">./h)"##,
+	r##",.s.5;<k"7#a>.9nk "7 ;(n"<n"6#a">./#b)"##,
+	r##";;!5#j9#=e9<"-x>dx "7 #a"##,
 ];
 
 #[test]
 fn complete_expressions_translate_in_all_six_directions() {
 	let options = options();
-	for &(latex, nemeth, mathml) in COMPLETE.iter().chain(NOT_IN_UEB) {
+	for &(latex, nemeth, mathml) in COMPLETE {
 		let texts = [(Latex, latex), (Nemeth, nemeth), (MathMl, mathml)];
 		for (from, input) in texts {
 			for (to, expected) in texts {
@@ -285,15 +286,6 @@ fn complete_expressions_translate_in_all_six_directions() {
 				);
 			}
 		}
-	}
-}
-
-#[test]
-fn what_is_not_written_in_ueb_is_reported() {
-	for &(latex, _, _) in NOT_IN_UEB {
-		let t = translate(latex, Latex, Ueb, &options());
-		assert!(t.parsed.diagnostics.is_empty(), "{latex}");
-		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == Unsupported), "{latex}");
 	}
 }
 

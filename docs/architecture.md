@@ -413,6 +413,12 @@ can have scripts on its left, and the analysis reports a script with nothing
 after it to belong to, as it did before. Where a script could belong to either
 neighbour, braille does not say which, and the Nemeth reader reports it.
 
+**Things over and under in UEB, later.** These fitted the node that Nemeth had
+brought. What differs is where the grouping goes. Nemeth counts the order of each
+modifier with more indicators (Rule 15.3), and UEB puts grouping indicators around
+the item and the first one (GTM 12.2). So neither code's way is in the tree, which
+says only what is over and under what.
+
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:
 

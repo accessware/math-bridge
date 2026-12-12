@@ -20,14 +20,12 @@ In rough order of how often the notation occurs:
 2. **More signs**: the remaining comparison signs, with those that have a bar,
    an arrow, or a tilde over or under them, the remaining arrows, and double
    vertical bars.
-3. **Modified expressions, limits, and integrals in UEB**, which the tree has and
-   the UEB reader and writer do not.
-4. **Omission signs and the long dash**, which several of the code book's
+3. **Omission signs and the long dash**, which several of the code book's
    examples of lists use.
-5. **The style of a fraction line**: diagonal and bevelled fractions as
+4. **The style of a fraction line**: diagonal and bevelled fractions as
    something the tree keeps, not only reads.
-6. **Typefaces.**
-7. **Spatial arrangements**: matrices, aligned work. These need a
+5. **Typefaces.**
+6. **Spatial arrangements**: matrices, aligned work. These need a
    two-dimensional braille layout and are a large step.
 
 Each addition should come with its code-book examples in the tests before

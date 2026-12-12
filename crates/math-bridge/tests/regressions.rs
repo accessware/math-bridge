@@ -1181,7 +1181,7 @@ fn modifiers_of_high_order_are_bounded() {
 /// it is not a decimal point.
 #[test]
 fn a_full_stop_before_an_expression_that_begins_with_a_barred_digit() {
-	for latex in [r"a.\overline{\bar{0}+z}", r"a.\overline{\bar{0}^2}"] {
+	for latex in [r"a.\overline{\bar{0}+z}", r"a.\overline{\bar{0}^2}", r"a.\overline{0{.}0}"] {
 		let t = translate(latex, Latex, Latex, &ascii());
 		assert_eq!(t.text(), latex);
 		assert!(matches!(&t.parsed.tree.row_items().unwrap()[1].kind, NodeKind::Operator(op) if op == "."));
@@ -1239,9 +1239,95 @@ fn a_left_script_after_an_operand_is_reported() {
 		let t = translate(latex, Latex, notation, &ascii());
 		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
 	}
+	// So does what is not finished.
+	let t = translate(";<#j<9", Ueb, Ueb, &ascii());
+	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
 	// The space after a function name keeps the two apart.
 	let t = translate(r"\sin{}^ax", Latex, Nemeth, &ascii());
 	assert_eq!(t.text(), r#"sin ^a"x"#);
 	assert!(t.is_clean());
 	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sin{}^ax");
+}
+
+/// GTM 12.2: two indicators on one item need grouping indicators, but for
+/// what is under and over a sum (GTM 7.9).
+#[test]
+fn more_than_one_thing_on_an_item_in_ueb() {
+	for (latex, braille) in [
+		(r"\bar{x}_1", ";;<x:>5#a"),
+		(r"\hat{\overline{x}}", r#";;<x:>":"#),
+		(r"\underline{\overline{x}}", ";;<x,:>:"),
+		(r"\underset{a}{\overset{b}{x}}", "x.5a.9b"),
+		(r"\underset{b}{\underset{a}{x}}", ";;<x.5a>.5b"),
+		(r"\varlimsup_{n} x", ";;<<lim>:>.5nx"),
+		(r"\overline{x_1}", ";;<x5#a>:"),
+		(r"\bar{x}'", ";;x:7"),
+		(r"a\overset{b}{=}c", "a \"7.9b ;c"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Ueb, Ueb, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{braille}: {}", back.parsed.tree);
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+	// Without them, the braille can be read in two ways, or is not correct.
+	for (braille, code) in [
+		(";;x9y:", DiagnosticCode::AmbiguousSymbol),
+		(";;x.9a5b", DiagnosticCode::AmbiguousSymbol),
+		(";;x.5a.5b", DiagnosticCode::AmbiguousSymbol),
+		(";;lim:", DiagnosticCode::AmbiguousSymbol),
+		(";;x:^4", DiagnosticCode::MissingIndicator),
+		(";;x:5#a", DiagnosticCode::MissingIndicator),
+		// And these lack a grade 1 indicator, or an item.
+		("x:", DiagnosticCode::MissingIndicator),
+		("!x", DiagnosticCode::MissingIndicator),
+		(";:", DiagnosticCode::UnexpectedToken),
+		("x.9", DiagnosticCode::MissingModifier),
+		(".9a", DiagnosticCode::MissingBase),
+	] {
+		let t = translate(braille, Ueb, Latex, &ascii());
+		assert!(codes(&t).contains(&code), "{braille}: {:?}", codes(&t));
+		check_everything(braille, Ueb, &ascii());
+	}
+}
+
+/// Signs that UEB has no braille for are left out, and that is reported.
+/// What they are over is kept.
+#[test]
+fn marks_that_ueb_does_not_have() {
+	for (latex, braille) in [(r"\check{x}", ";x"), (r"\overbrace{x+y}", r#"x"6y"#), (r"\underset{\smile}{x}", ";x")] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(codes(&t).contains(&DiagnosticCode::NotRepresentable), "{latex}: {:?}", codes(&t));
+	}
+}
+
+/// Digits with a dot or a bar are in grouping indicators when the numeral
+/// begins before them (GTM 12.1), and the point before them is a decimal
+/// point.
+#[test]
+fn recurring_decimals_in_ueb() {
+	for (latex, braille) in
+		[(r"0.\dot{3}", "#j4<#c>^4"), (r".\bar{3}", "#4<#c>:"), (r"12{,}\underline{7}52", "#ab1<#g>,:#eb")]
+	{
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		let back = translate(braille, Ueb, Latex, &ascii());
+		assert_eq!(back.text(), latex);
+		assert!(t.is_clean() && back.is_clean(), "{latex}: {:?} {:?}", codes(&t), codes(&back));
+	}
+}
+
+/// A sum without limits is the letter sigma in braille, a double integral is
+/// two integral signs, and a lone bar in what is not finished may be the
+/// first of a pair.
+#[test]
+fn signs_ueb_cannot_tell_apart_are_reported() {
+	for latex in [r"\sum x", r"\int\int x", r"\overset{\ldots}{x}"] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	let t = translate(r#";;x9<<"6_\#j>"#, Ueb, Ueb, &ascii());
+	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
 }

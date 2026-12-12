@@ -153,6 +153,26 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 3.1", "3+7=?", r##"#c"6#g "7 ;8"##),
 	("GTM 11.5.5", r"f: X\to Y", r";;;f3 ,x \o ,y;'"),
 	("GTM 11.5.5", r"f^{-1}: Y\to X", r#";;;f9<"-#a>3 ,y \o ,x;'"#),
+	// Things over and under, sums, and integrals.
+	("GTM 3.1.3", r##"\sum_{n=1}^{10}3n"##, r##",.s.5;<n"7#a>.9#aj#cn"##),
+	("GTM 3.1.3", r##"\int_{x=1}^{x=5}x^2dx"##, r##";;!5<x"7#a>9<x"7#e>x9#b;dx"##),
+	("GTM 1.7.3 (a)", r##"x\to\infty"##, r##";x ;|o #="##),
+	("GTM 1.7.9", r##"\bar{B}"##, r##",b;:"##),
+	("GTM 1.7.9", r##"\overset{\leftrightarrow}{M}"##, r##",m.9;\wro"##),
+	("GTM 1.7.9", r##"\overset{\leftrightarrow}{AZ}"##, r##";;<,,az>.9\wro"##),
+	("GTM 1.7.9", r##"V=\int\pi y^2dx"##, r##";,v "7 ;;!.py9#b;dx"##),
+	("GTM 7.9, 12.1, 15.6", r##"\bar{x}"##, r##"x;:"##),
+	("GTM 12.1", r##"\underline{x+y}"##, r##";;<x"6y>,:"##),
+	("GTM 12.1", r##"0.\dot{3}"##, r##"#j4<#c>^4"##),
+	("GTM 12.1", r##"0.56\dot{1}2\dot{3}"##, r##"#j4ef<#a>^4#b<#c>^4"##),
+	("GTM 12.1", r##"0.56\dot{123}"##, r##"#j4ef<#abc>^4"##),
+	("GTM 12.1", r##"\dot{x}"##, r##"x^4"##),
+	("GTM 12.1", r##"\ddot{x}"##, r##";;x.9<44>"##),
+	("GTM 12.2", r##"x^{\bar{y}}"##, r##";;x9<y:>"##),
+	("GTM 12.2", r##"\overline{x^y}"##, r##";;<x9y>:"##),
+	("GTM 15.6", r##"\vec{AB}"##, r##";;<,,ab>^:"##),
+	("GTM 15.6", r##"\underline{AB}"##, r##";;<,,ab>,:"##),
+	("GTM 15.6", r##"\underline{p}"##, r##"p,:"##),
 ];
 
 /// Examples whose grade 1 indicators are placed in some other way that the
@@ -189,6 +209,12 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	// Print has a space before the second quantifier, and the braille follows
 	// it. The tree has no place for one.
 	("GTM 11.5.5, the condition", r"\forall y\in Y\exists x\in X", ";;;^ay ^e ,y ^5x ^e ,x;'"),
+	("GTM 7.9", r##"\sum_{x=1}^nx_i^2"##, r##";;,.s.5<x"7#a>.9nx5i9#b"##),
+	("GTM 7.9", r##"\lim_{x\to a}f(x)=1"##, r##";;;lim.5<x\oa>f"<x"> "7 #a;'"##),
+	("GTM 9.5", r##"\int\tan xdx=\ln\cos x+c"##, r##";;;!tan xdx "7 ln cos x"6c;'"##),
+	("GTM 11.5.2", r##"\int_2^3(2x+1)dx=[x^2+x]_2^3"##, r##";;;!5#b9#c"<#bx"6#a">dx "7 .<x9#b"6x.>5#b9#c;'"##),
+	("GTM 12.1", r##"\bar{x}=\frac{10+11+12}{3}"##, r##";;;x: "7 (#aj"6#aa"6#ab./#c);'"##),
+	("GTM 12.1", r##"A\hat{B}C"##, r##";;,a,b":,c"##),
 ];
 
 /// Examples that the document prints inside a grade 1 passage whose
@@ -227,14 +253,11 @@ pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
 /// unsupported, or, where what is there could be part of something in the
 /// subset, as ambiguous or incomplete.
 pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
-	("GTM 1.7.3 (a)", ";x ;|o #=", "infinity"),
 	("GTM 1.7.5 (a)", "spe$ \"7 ;(di/.e./\"t;)", "contracted words"),
 	("GTM 3.1.1", "#a _= #e", "a congruence sign"),
 	("GTM 5", "@<,t;5n@>", "angle brackets"),
-	("GTM 7.9", ";;,.s.5<x\"7#a>.9nx5i9#b", "modifiers directly above and below"),
 	("GTM 8.3", "\"% sign", "a radical sign on its own"),
 	("GTM 11.5.1", ";;(@dy./@dx)", "partial derivatives"),
-	("GTM 12.1", "x;:", "a bar over a letter"),
 	("GTM 13.1", r"^\o", "a boldface arrow"),
 	("GTM 13.2", r";\44+", "an arrow with a sharp turn"),
 	("GTM 13.2", r";\55o", "a curved arrow"),
@@ -248,6 +271,7 @@ pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
 	("GTM 13.3", r";\33rr[", "an arrow with two heads"),
 	("GTM 15.2", ",\"< a \"-b,\">", "enlarged brackets"),
 	("GTM 2.1", "#e\"jjj\"jjj", "a numeral with spaces"),
+	("GTM 9.6", r##";;,lim.5<x\oa>f"<x"> "7 #a"##, r##"a function name with a capital"##),
 ];
 
 /// Examples with a cell that has two readings: a ratio sign is written as a

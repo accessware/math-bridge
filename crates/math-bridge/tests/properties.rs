@@ -664,22 +664,37 @@ proptest! {
 		// sign as an index (GTM 8.2).
 		let left = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if base.is_empty_row());
 		let carries = |node: &Node| match &node.kind {
-			NodeKind::Operator(op) => ["!", "…", "∀", "∃", "∼", "¬"].contains(&op.as_str()),
+			NodeKind::Operator(op) => ["!", "?", "…", "∀", "∃", "∼", "¬", "∫", "∬", "∭"].contains(&op.as_str()),
 			_ => true,
 		};
+		// Integral signs side by side read as a double or a triple one.
+		let integral = |mut node: &Node| {
+			while let NodeKind::Scripts { base, .. } | NodeKind::Modified { base, .. } = &node.kind {
+				node = base;
+			}
+			matches!(&node.kind, NodeKind::Operator(op) if ["∫", "∬", "∭"].contains(&op.as_str()))
+		};
 		tree.walk(&mut |node| doubtful |= match &node.kind {
-			NodeKind::Row(items) => items.windows(2).any(|pair| left(&pair[1]) && carries(&pair[0])),
+			NodeKind::Row(items) => items.windows(2).any(|pair| {
+				(left(&pair[1]) && carries(&pair[0]))
+					|| (matches!(pair[0].kind, NodeKind::Operator(_)) && integral(&pair[0]) && integral(&pair[1]))
+			}),
 			NodeKind::Group { open, .. } => open == "|",
 			NodeKind::Radical { radicand, index: None, .. } => {
 				radicand.row_items().is_some_and(|items| items.first().is_some_and(left))
 			}
 			// Words are not supported in UEB.
 			NodeKind::Text(_) => true,
-			// Nor are things over and under others, large operators, and
-			// integrals.
-			NodeKind::Modified { .. } => true,
-			NodeKind::Identifier(text) if text == "∞" => true,
-			NodeKind::Operator(op) if ["∫", "∬", "∭"].contains(&op.as_str()) => true,
+			// UEB has no sign for a hat upside down, or for an arc under
+			// something. An ellipsis over something is three dots.
+			NodeKind::Modified { under, over, .. } => {
+				let only = |row: &Option<Box<Node>>, signs: &[&str]| {
+					row.as_deref().and_then(Node::row_items).is_some_and(|items| {
+						matches!(items, [Node { kind: NodeKind::Operator(op), .. }] if signs.contains(&op.as_str()))
+					})
+				};
+				only(under, &["ˇ", "⌒", "⌣", "…"]) || only(over, &["ˇ", "⌣", "…"])
+			}
 			NodeKind::Operator(op) => ["|", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
 			_ => false,
 		});

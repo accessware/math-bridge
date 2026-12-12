@@ -67,25 +67,28 @@ pub(crate) fn bars(row: &Node) -> Option<usize> {
 /// True if `row` is a mark that changes what it is over or under, such as a
 /// bar or a hat, and not a limit or a label.
 pub(crate) fn is_accent(row: &Node) -> bool {
-	let accent = |op: &str| {
-		matches!(
-			op,
-			sym::HAT
-				| sym::CARON
-				| sym::TILDE
-				| sym::ONE_DOT
-				| sym::TWO_DOTS
-				| sym::THREE_DOTS
-				| sym::RING
-				| sym::ARC
-				| sym::ARC_UP
-				| sym::BRACE_OVER
-				| sym::BRACE_UNDER
-				| sym::BRACKET_OVER
-				| sym::BRACKET_UNDER
-		) || sym::is_arrow(op)
-	};
-	bars(row).is_some() || only_sign(row).is_some_and(accent)
+	bars(row).is_some() || only_sign(row).is_some_and(|op| is_mark(op) || sym::is_arrow(op))
+}
+
+/// True for a sign, not an arrow or a bar, that print puts over or under an
+/// expression to change it.
+pub(crate) fn is_mark(op: &str) -> bool {
+	matches!(
+		op,
+		sym::HAT
+			| sym::CARON
+			| sym::TILDE
+			| sym::ONE_DOT
+			| sym::TWO_DOTS
+			| sym::THREE_DOTS
+			| sym::RING
+			| sym::ARC
+			| sym::ARC_UP
+			| sym::BRACE_OVER
+			| sym::BRACE_UNDER
+			| sym::BRACKET_OVER
+			| sym::BRACKET_UNDER
+	)
 }
 
 /// True for digits with something over or under them, so that a numeral may
@@ -229,8 +232,8 @@ fn join(
 				if let (NodeKind::Row(items), NodeKind::Row(more)) = (&mut here.kind, row.kind) {
 					items.extend(more);
 				}
-				let whole = Node { id: here.id, kind: here.kind.clone() };
-				*here = sink.node_with(whole.id, whole.kind, spans);
+				let kind = std::mem::replace(&mut here.kind, NodeKind::Row(Vec::new()));
+				*here = sink.node_with(here.id, kind, spans);
 			}
 			(_, row) => *more = row,
 		}
