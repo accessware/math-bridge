@@ -63,6 +63,9 @@ pub enum DiagnosticCode {
 	UnclosedFraction,
 	/// A radical was started and not terminated.
 	UnclosedRadical,
+	/// A superscript or subscript was enclosed, and the enclosing not
+	/// finished.
+	UnclosedScript,
 	/// A LaTeX `{` or a MathML element was opened and not closed.
 	UnclosedDelimiter,
 	/// An operator or relation has nothing on a side where it needs something.
@@ -127,9 +130,9 @@ impl DiagnosticCode {
 	pub fn class(self) -> DiagnosticClass {
 		use DiagnosticCode::*;
 		match self {
-			UnclosedGroup | UnclosedFraction | UnclosedRadical | UnclosedDelimiter | MissingOperand
-			| MissingNumerator | MissingDenominator | MissingRadicand | MissingIndex | MissingScript | MissingBase
-			| PartialToken => DiagnosticClass::Incomplete,
+			UnclosedGroup | UnclosedFraction | UnclosedRadical | UnclosedScript | UnclosedDelimiter
+			| MissingOperand | MissingNumerator | MissingDenominator | MissingRadicand | MissingIndex
+			| MissingScript | MissingBase | PartialToken => DiagnosticClass::Incomplete,
 			AmbiguousSymbol => DiagnosticClass::Ambiguous,
 			UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace | NestingTooDeep
 			| InputTooLong => DiagnosticClass::Unsupported,

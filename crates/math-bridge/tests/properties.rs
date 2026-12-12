@@ -15,7 +15,8 @@ mod checks;
 
 use checks::check_everything;
 use math_bridge::{
-	Affinity, Node, NodeId, NodeKind, Notation, Options, Part, Span, parse, render, translate, tree::TreeBuilder,
+	Affinity, Diagnostic, DiagnosticClass, DiagnosticCode, Node, NodeId, NodeKind, Notation, Options, Part, Span,
+	Unclosed, parse, render, translate, tree::TreeBuilder,
 };
 use proptest::{collection::vec, option, prelude::*, sample::select, test_runner::Config};
 
@@ -40,6 +41,13 @@ const NEMETH_PIECES: &[&str] = &[
 	"?", "/", "#", ">", "<", "]", "(", ")", "@(", "@)", ".(", ".)", "^", ";", "\"", ",", ".", "_", "@", "+", "-", "*",
 	"@*", "./", "_/", " .k ", " \"k ", " .1 ", ":", " ", "0", "1", "23", "4.5", "x", "y", "a", "_?", "_#", ",?", ",/",
 	",#", ".k", "k", "%", "$", "=", "é", "|", "|", "|\"|", "'", "'''", "&", "sin",
+];
+
+const UEB_PIECES: &[&str] = &[
+	";", ";;", ";;;", ";'", ",", ",,", ",,,", ",'", "(", ")", "./", "%", "+", "<", ">", "9", "5", "7", "77", "6", "1",
+	"444", "4", "#", "#a", "#bc", "#a4e", "#c/d", "/", "\"6", "\"-", "\"7", " \"7 ", "\"7@:", "@<", "@>", "_@<", "_/",
+	"\"<", "\">", ".<", ".>", "_<", "_>", "_\\", "_\\", "\"", ".", "_", "@", "^", " ", "x", "y", "a", "b", "ab", "s9",
+	"sin", "log", ">g", ".a", ".d", ".?", ",.s", "-", "!", "é", "=",
 ];
 
 const MATHML_PIECES: &[&str] = &[
@@ -121,6 +129,14 @@ proptest! {
 	}
 
 	#[test]
+	fn ueb_made_of_ueb_pieces(input in pieces(UEB_PIECES), grade1 in any::<bool>()) {
+		let mut options = Options::default();
+		options.ueb.grade1 = grade1;
+		check_everything(&input, Notation::Ueb, &options);
+		check_everything(&math_bridge::braille::ascii_to_unicode(&input), Notation::Ueb, &options);
+	}
+
+	#[test]
 	fn mathml_made_of_mathml_pieces(input in pieces(MATHML_PIECES)) {
 		check_everything(&input, Notation::MathMl, &Options::default());
 	}
@@ -133,11 +149,12 @@ proptest! {
 	}
 
 	#[test]
-	fn a_small_depth_limit_is_respected(input in pieces(LATEX_PIECES), nemeth in pieces(NEMETH_PIECES), depth in 1usize..4) {
+	fn a_small_depth_limit_is_respected(input in pieces(LATEX_PIECES), nemeth in pieces(NEMETH_PIECES), ueb in pieces(UEB_PIECES), depth in 1usize..4) {
 		let mut options = Options::default();
 		options.limits.max_depth = depth;
 		check_everything(&input, Notation::Latex, &options);
 		check_everything(&nemeth, Notation::Nemeth, &options);
+		check_everything(&ueb, Notation::Ueb, &options);
 	}
 }
 
@@ -331,6 +348,20 @@ proptest! {
 		}
 	}
 
+	/// The UEB writer reads back what it wrote and reports it if it would be
+	/// read differently. That must not hide a mistake in it: there are few
+	/// things UEB really cannot tell apart, and only they may be reported.
+	#[test]
+	fn ueb_is_unambiguous(tree in tree()) {
+		let written = render(&tree, Notation::Ueb, &Options::default());
+		let mut doubtful = false;
+		// The two bars of a pair are the same sign.
+		tree.walk(&mut |node| doubtful |= matches!(&node.kind, NodeKind::Group { open, .. } if open == "|"));
+		if !doubtful {
+			prop_assert!(written.diagnostics.is_empty(), "{:?}: {:?} from {tree}", written.text, written.diagnostics);
+		}
+	}
+
 	/// Going through a second notation changes nothing either: A to B to A
 	/// is A, when A and B can both write the tree without complaint.
 	#[test]
@@ -356,6 +387,45 @@ proptest! {
 
 proptest! {
 	#![proptest_config(config(60))]
+
+	/// What is left open is left open in the output, if the option asks for
+	/// that: a prefix of an expression, written again in its own notation,
+	/// is read as the same tree. These are the notations that enclose what
+	/// they have to. MathML is always well formed, and what Nemeth means can
+	/// depend on cells still to come (see `docs/limitations.md`).
+	#[test]
+	fn unfinished_input_stays_unfinished(tree in tree()) {
+		let mut options = Options::default();
+		options.latex.unclosed = Unclosed::AsTyped;
+		for notation in [Notation::Latex, Notation::Ueb] {
+			let whole = render(&tree, notation, &options);
+			if !whole.diagnostics.is_empty() {
+				continue;
+			}
+			for (end, _) in whole.text.char_indices() {
+				let prefix = &whole.text[..end];
+				let read = parse(prefix, notation, &options);
+				// A prefix can be something a notation has no unambiguous way
+				// to write, or have a reading that depends on what comes next.
+				// Half a symbol joins with whatever is written after it.
+				let unsettled =
+					|d: &Diagnostic| d.class() != DiagnosticClass::Incomplete || d.code == DiagnosticCode::PartialToken;
+				if read.diagnostics.iter().any(unsettled) {
+					continue;
+				}
+				let written = read.render(notation, &options);
+				if !written.diagnostics.is_empty() {
+					continue;
+				}
+				let again = parse(&written.text, notation, &options);
+				prop_assert!(
+					again.tree.same_structure(&read.tree),
+					"{notation}: {prefix:?} is {}\n  written {:?}\n  which is {}",
+					read.tree, written.text, again.tree
+				);
+			}
+		}
+	}
 
 	/// Every prefix of a well-formed expression, in every notation, is
 	/// handled like any other input.

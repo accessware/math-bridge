@@ -4,7 +4,7 @@ version = "0.0.0"
 edition = "2024"
 license = "MIT"
 publish = false
-description = "Compares math-bridge's Nemeth output with MathCAT's. A development tool, not part of the library."
+description = "Compares the braille math-bridge writes with what MathCAT writes. A development tool, not part of the library."
 
 # This directory is its own workspace, so that MathCAT and everything it
 # depends on stay out of the library's build and lock file.
@@ -14,4 +14,4 @@ description = "Compares math-bridge's Nemeth output with MathCAT's. A developmen
 math-bridge = { path = "../../crates/math-bridge" }
 # Pinned, so that a difference in the report is a difference in this
 # repository and not in MathCAT. The rules are embedded in the binary.
-mathcat = { version = "=0.7.8", default-features = false, features = ["include-zip", "braille-nemeth", "lang-en"] }
+mathcat = { version = "=0.7.8", default-features = false, features = ["include-zip", "braille-nemeth", "braille-ueb", "lang-en"] }

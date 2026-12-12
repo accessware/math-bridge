@@ -801,7 +801,7 @@ No crate was found that back-translates Nemeth to MathML or LaTeX.
 | `louis-rs` | 0.4.3 (2026-12-11) | LGPL-2.1-or-later | Not used. It is excluded by licence. It is a pure Rust reimplementation by the liblouis organisation, in beta. |
 | `braille` | 1.0.3 (2021-07-25) | MIT | Not used. It generates Unicode braille and box-drawing characters and does no translation. |
 | `braille-ascii` | 0.1.0 (2022-12-11) | MIT OR Apache-2.0 | Not used. A 64-entry table is simple to write by hand. |
-| `mathcat` | 0.7.8 (2026-11-16) | MIT | Used in development only, in `tools/mathcat-diff`, as an oracle for Nemeth output. See [MathCAT](#mathcat). |
+| `mathcat` | 0.7.8 (2026-11-16) | MIT | Used in development only, in `tools/mathcat-diff`, as an oracle for braille output. See [MathCAT](#mathcat). |
 | `mathra` | 1.12.0 (2026-11-10) | (MIT OR Apache-2.0) AND OFL-1.1 | Not used. The survey named it as a possible second oracle for Nemeth output. It works in one direction and was first released on 2026-10-20, and its README says its braille "still needs a braille transcriber's review before it reaches students". |
 | `momors-braille`, `braillify` | 0.14.5, 2.3.0 | BSD-3-Clause, Apache-2.0 | Not used. They have no mathematics. |
 
@@ -858,7 +858,7 @@ record yet, and the survey advises looking at them again in six months.
 | Nemeth 2022 errata, 1972 Revision, 2007 to 2015 updates, 2018 guidance, and chemistry notation (BANA and APH) | No terms are stated (unverified), so all rights are assumed to be reserved. | They can be read, cited, and linked. |
 | BANA "Computer Braille Code, Revised 2000" | "may be duplicated but not altered" | It can be cited as corroboration of the Braille ASCII mapping. |
 | APH tutorials, the NLS and NFB course, Project INSPIRE, the Nemeth curriculum and symbol library, and TSBVI material | None is openly licensed. The APH and Perkins terms restrict reuse, and the rest are unstated or unverified. | They can be studied, and test cases can be written independently. Their example sets cannot be copied. |
-| UEB Guidelines for Technical Material and its section revisions (ICEB) | Free to download, with no licence stated | They can be read, cited by section number, and linked. |
+| UEB Guidelines for Technical Material and its section revisions (ICEB) | Free to download, with no licence stated | They can be read, cited by section number, and linked. On quoting examples, see [The UEB examples in the tests](#the-ueb-examples-in-the-tests). |
 | The Rules of Unified English Braille 2024 (ICEB) | Creative Commons Attribution-Noncommercial-No Derivative Works 2.5 Australia | It can be read, cited, and linked. Neither it nor anything derived from it can be included. |
 | BANA guidance on mathematics and science in UEB, 2026 | Not stated (unverified) | It can be read, cited, and linked. |
 | MathML 3 (W3C) | W3C Document License | It can be quoted in software documentation with the W3C notice. Its marked code examples fall under the Software License. |
@@ -911,7 +911,9 @@ builds.
 Two things that the repository does contain are stated here, so that the
 list is not read more broadly than it is meant.
 
-- The test suite holds individual examples from the 2022 Nemeth Code, each
+- The test suite holds individual examples from the UEB documents, described
+  under [The UEB examples in the tests](#the-ueb-examples-in-the-tests), and
+  from the 2022 Nemeth Code, each
   cited by its example number, with the print transcribed by hand into LaTeX
   and the braille written in Braille ASCII
   (`crates/math-bridge/tests/support/code_book.rs` and
@@ -993,6 +995,28 @@ If BANA objects, the examples can be removed and the tests reduced to
 citations, at the cost of the traceability they provide. BANA's announcement
 of the 2022 edition gives a contact for questions about the code.
 
+### The UEB examples in the tests
+
+The same need applies to UEB. `crates/math-bridge/tests/support/ueb_book.rs`
+holds 139 rows: 121 from the *Guidelines for Technical Material* and its
+revised sections, 6 from *The Rules of Unified English Braille*, and 12 from
+BANA's guidance. Each has its section or example number, the print
+transcribed by hand into LaTeX, and the braille exactly as the document gives
+it. Where an example is a sentence or a chain of several expressions, the row
+may hold one of them.
+
+The terms are less clear than for the Nemeth Code. The *Guidelines* and BANA's
+guidance state none. The *Rules* are under a licence that forbids commercial
+use and derivative works. The project's reading is that single short
+expressions, quoted unaltered and with their source in order to check software
+against the rules, are ordinary quotation, and not a copy or a derivative of
+the documents. They are treated as ICEB's and BANA's material: the file and the
+README say that they are not covered by the MIT licence, and no rule text is in
+the repository.
+
+This is a judgement too, and not legal advice. If ICEB or BANA objects, the
+file can be removed without touching the library.
+
 ### Errata
 
 The October 2025 errata are applied. They delete Rule 24.1.e and the two
@@ -1019,5 +1043,5 @@ spellings on input and writes one of them.
 - The licence terms of the errata and of the documents for other national
   codes were not examined, and would need to be before those codes are
   implemented.
-- Whether to ask BANA for explicit permission for the test examples is
-  undecided.
+- Whether to ask BANA and ICEB for explicit permission for the test examples
+  is undecided.

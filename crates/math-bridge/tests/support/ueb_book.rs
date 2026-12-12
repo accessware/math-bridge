@@ -1,0 +1,208 @@
+//! Examples from the UEB rulebooks that this crate must agree with.
+//!
+//! Every row is an example from one of four documents. The first column
+//! says which, and where in it:
+//!
+//! * `GTM`: *Unified English Braille Guidelines for Technical Material*,
+//!   International Council on English Braille (ICEB), 2014, as corrected by
+//!   its errata.
+//! * `GTM 1.7` and `GTM 3`: its revised sections 1.7 (July 2025) and 3
+//!   (October 2018).
+//! * `RUEB`: *The Rules of Unified English Braille*, third edition, ICEB,
+//!   2024.
+//! * `BANA`: *Guidance on Transcribing Mathematics and Science in UEB*,
+//!   Braille Authority of North America, May 2026, by example number.
+//!
+//! The second column is the example's print, transcribed by hand into LaTeX.
+//! The third is its braille as ASCII braille, joined into one line where the
+//! document divides it. Where an example is words and mathematics, or
+//! several expressions, a row may be one expression from it, with its
+//! braille unaltered.
+//!
+//! The examples belong to ICEB and BANA. They are quoted here to check this
+//! software against the rules, and are not covered by this repository's MIT
+//! licence. See `docs/research.md`.
+
+/// Examples that must translate exactly in both directions and without any
+/// diagnostic.
+pub const EXAMPLES: &[(&str, &str, &str)] = &[
+	// GTM 1.7, choice and placement of grade 1 indicators.
+	("GTM 1.7.2", "y=x+4c", r#";y "7 x"6#d;c"#),
+	("GTM 1.7.3 (a)", "x^2", "x;9#b"),
+	("GTM 1.7.3 (a)", r"\frac{x}{y}", ";;(x./y)"),
+	("GTM 1.7.3 (b)", "x_a=x_b=x_c", r#";;;x5a "7 x5b "7 x5c;'"#),
+	("GTM 1.7.9", "y=x", r#";y "7 ;x"#),
+	("GTM 1.7.9", r"\sqrt{25}=5", r#";%#be+ "7 #e"#),
+	("GTM 1.7.9", r"\sqrt{x}=7", r#";;%x+ "7 #g"#),
+	("GTM 1.7.9", r"y=\frac{x}{2}", r#";y "7 ;(x./#b)"#),
+	("GTM 1.7.9", r"y=\frac{x^2}{2}", r#";y "7 ;;(x9#b./#b)"#),
+	("GTM 1.7.9", r"\frac{x}{y}=\frac{c}{d}", r#";;(x./y) "7 ;;(c./d)"#),
+	("GTM 1.7.9", "(x, y)", r#""<;x1 ;y">"#),
+	("GTM 1.7.9", "(x_i, y_i)", r#""<x;5i1 y;5i">"#),
+	("GTM 1.7.9", "(x_i^2, y_i^2)", r#";;"<x5i9#b1 ;;y5i9#b">"#),
+	("GTM 1.7.9", "y=mx+c", r#";y "7 mx"6c"#),
+	("GTM 1.7.9", r"A=\pi r^2", r#",a "7 .pr;9#b"#),
+	("GTM 1.7.9", "E=mc^2", r#";,e "7 mc;9#b"#),
+	("GTM 1.7.9", "x^2-2x+1=(x-1)^2", r#"x;9#b"-#bx"6#a "7 "<x"-#a">9#b"#),
+	("GTM 1.7.9", r"x_n=1+\frac{-1^n}{n}", r#"x;5n "7 #a"6("-#a9n./n)"#),
+	("GTM 1.7.9", r"x_n=\frac{2^n}{n^2}", r#"x;5n "7 ;(#b9n./n9#b)"#),
+	("GTM 1.7.9", r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}", r#";x "7 ;;("-b_6%b9#b"-#d;ac+./#b;a)"#),
+	("GTM 1.7.9", r"x\sqrt{\sin\theta}", ";;x%sin.?+"),
+	("GTM 1.7.9", "W=Fs", r#";,w "7 ,fs"#),
+	("GTM 1.7.9", r"P=\{t, u, v\}", r#";;;,p "7 _<t1 u1 v_>;'"#),
+	("GTM 1.7.9", "x_a=x_b=x_c=x_d", r#";;;x5a "7 x5b "7 x5c "7 x5d;'"#),
+	("GTM 1.7.9", r"x^2\times x^3=x^{2+3}=x^5", r#";;;x9#b"8x9#c "7 x9<#b"6#c> "7 x9#e;'"#),
+	("GTM 1.7.9", "x+y=5", r#"x"6y "7 #e"#),
+	// GTM 2, numbers.
+	("GTM 2.1", "456", "#def"),
+	("GTM 2.1", "3{,}000", "#c1jjj"),
+	("GTM 2.2", "8.93", "#h4ic"),
+	("GTM 2.2", "0.7", "#j4g"),
+	("GTM 2.2", ".7", "#4g"),
+	// GTM 3, signs of operation and comparison.
+	("GTM 3.1.1", "2y=x+4", r#"#by "7 x"6#d"#),
+	("GTM 3.1.1", r"5-3\neq 3-5", r#"#e"-#c "7@: #c"-#e"#),
+	("GTM 3.1.1", r"3\times 5=5\times 3=15", r#"#c"8#e "7 #e"8#c "7 #ae"#),
+	("GTM 3.1.1", r"\frac{3}{15}=3\div 15=0.2", r##"#c/ae "7 #c"/#ae "7 #j4b"##),
+	("GTM 3.1.1", r"15\pm 0.5", "#ae_6#j4e"),
+	("GTM 3.1.1", r"x^2-y^2=(x\pm y)(x\mp y)", r#"x;9#b"-y9#b "7 "<x_6y">"<x_-y">"#),
+	("GTM 3.1.1", r"3\times 1<3+1", r#"#c"8#a @< #c"6#a"#),
+	("GTM 3.1.1", "4^2>4+4", r#"#d9#b @> #d"6#d"#),
+	("GTM 3.1.1", r"0\le\theta\le\pi", "#j _@< .? _@< .p"),
+	("GTM 3.1.1", r"-a\ge -b", r#""-a _@> "-b"#),
+	("GTM 3.1.1", r"5\cdot 3=15", r#"#e"4#c "7 #ae"#),
+	// GTM 5, grouping devices.
+	("GTM 5", r"[2(x+y)]\div 4<10", r#".<#b"<x"6y">.>"/#d @< #aj"#),
+	("GTM 5", "|-6|=|6|=6", r#"_\"-#f_\ "7 _\#f_\ "7 #f"#),
+	// GTM 6, fractions.
+	("GTM 6.1", r"\frac{5}{8}", "#e/h"),
+	("GTM 6.1", r"\frac{5.7}{2{,}000}", "#e4g/b1jjj"),
+	("GTM 6.2", r"2\frac{1}{2}", "#b#a/b"),
+	("GTM 6.3", "3/8", "#c_/#h"),
+	("GTM 6.4", r"\frac{2\frac{1}{2}}{x+y}", r#";(#b#a/b./x"6y)"#),
+	("GTM 6.4", r"\frac{2/3}{5}", ";(#b_/#c./#e)"),
+	("GTM 6.4", r"\frac{\frac{x}{2}+\frac{y}{3}}{x+y}", r#";;((x./#b)"6(y./#c)./x"6y)"#),
+	// GTM 7, superscripts and subscripts.
+	("GTM 7.3", "x^2y", "x;9#by"),
+	("GTM 7.3", "x^{2y}", ";;x9<#by>"),
+	("GTM 7.3", "x^y+1", r#"x;9y"6#a"#),
+	("GTM 7.3", "x^{y+1}", r#";;x9<y"6#a>"#),
+	("GTM 7.3", "x^{y+1}+3", r#";;x9<y"6#a>"6#c"#),
+	("GTM 7.3", r"x^{\frac{2}{3}}", "x;9#b/c"),
+	("GTM 7.3", r"\frac{x^2}{3}", ";;(x9#b./#c)"),
+	("GTM 7.3", r"x^{\frac{1}{2}y}", ";;x9<#a/by>"),
+	("GTM 7.3", r"x^{\frac{1}{2}}y", "x;9#a/by"),
+	("RUEB 5.9.2", r"x^{\frac{a}{b}}y=x", r#";;x9(a./b)y "7 ;x"#),
+	("GTM 7.4", "e^{x^2}", ";;e9<x9#b>"),
+	("GTM 7.4", "e^{(x^2)}", r#";;e9"<x9#b">"#),
+	("GTM 7.4", "P_{x_i}", ";;,p5<x5i>"),
+	("GTM 7.5", r"0.0045=4.5\times 10^{-3}", r##"#j4jjde "7 #d4e"8#aj9<"-#c>"##),
+	("GTM 7.5", "a^{-2b}", r#";;a9<"-#b;b>"#),
+	// GTM 8, radicals.
+	("GTM 8.1", r"\sqrt{9}=3", r#";%#i+ "7 #c"#),
+	("GTM 8.1", r"\sqrt{\frac{783.2\times 6.547}{0.4628}}", r##";;%(#ghc4b"8#f4edg./#j4dfbh)+"##),
+	("GTM 8.2", r"\sqrt[3]{8}=2", r#";;%9#c#h+ "7 #b"#),
+	("GTM 8.2", r"\sqrt[mn]{xy}", ";;%9<mn>xy+"),
+	(
+		"GTM 8.2",
+		r"81^{\frac{3}{4}}=(\sqrt[4]{81})^3=(\sqrt{\sqrt{81}})^3=(\sqrt{9})^3=3^3=27",
+		r##";;;#ha9#c/d "7 "<%9#d#ha+">9#c "7 "<%%#ha++">9#c "7 "<%#i+">9#c "7 #c9#c "7 #bg;'"##,
+	),
+	// GTM 9, functions.
+	("GTM 9.3.1", r"4\cos 5x", "#d;cos#ex"),
+	("GTM 9.3.2", r"\log y", "log ;y"),
+	("GTM 9.3.2", r"\sin\theta", "s9.?"),
+	("GTM 9.3.2", r"\log(x+y)", r#"log"<x"6y">"#),
+	("GTM 9.3.3", r"x\sin 60", ";x s9#fj"),
+	("GTM 9.3.3", r"X\log y", ";,x log ;y"),
+	("GTM 9.3.3", r"\sin 2\beta=2\sin\beta\cos\beta", r##"s9#b.b "7 #bsin.bcos.b"##),
+	("GTM 9.5", r"3\log x", "#clog ;x"),
+	("GTM 9.5", r"\ln e=1", r#"ln ;e "7 #a"#),
+	// RUEB, primes as the signs for feet and inches.
+	("RUEB 3.15.1", "6'", "#f7"),
+	("RUEB 3.15.1", "5'10''", "#e7#aj77"),
+	// BANA's guidance.
+	("BANA 2-1", r"6=1\times 2\times 3=1+2+3", r##"#f "7 #a"8#b"8#c "7 #a"6#b"6#c"##),
+	("BANA 4-4, line 1", "8x^3+125y^3", r##"#hx9#c"6#abey9#c"##),
+	("BANA 5-1", "x+y=6", r#"x"6y "7 #f"#),
+	("BANA 5-2", "2lh+2lw+2wh", r##"#blh"6#blw"6#bwh"##),
+	("BANA 5-4", r"\frac{5x^2}{y^3z}", ";(#ex9#b./y9#cz)"),
+	("BANA 5-7", "x^2+y^2=C", r#"x;9#b"6y9#b "7 ;,c"#),
+	("BANA 5-8", r"\log_2 x+\log x", r#"log;5#bx"6log ;x"#),
+	("BANA 5-10", r"\frac{a}{b}+\frac{c}{d}", r#";;(a./b)"6(c./d)"#),
+	("BANA 5-13", r"x^{-1}=\frac{1}{x}", r#";;x9<"-#a> "7 ;(#a./x)"#),
+	("BANA 5-14", r"a^n\times a^m=a^{n+m}", r#";;a9n"8a9m "7 ;;a9<n"6m>"#),
+	(
+		"BANA 7-2",
+		r"x=\frac{6\sqrt{36-4(9)+3(12)}}{18}=\frac{6\sqrt{36-36+36}}{18}=\frac{6(6)}{18}=\frac{36}{18}=\frac{1}{2}=0.5",
+		r##";;;x "7 (#f%#cf"-#d"<#i">"6#c"<#ab">+./#ah) "7 (#f%#cf"-#cf"6#cf+./#ah) "7 (#f"<#f">./#ah) "7 #cf/ah "7 #a/b "7 #j4e;'"##,
+	),
+	("BANA 7-3", r"54+7-111\times 2+8{,}000+1{,}000-42", r##"#ed"6#g"-#aaa"8#b"6#h1jjj"6#a1jjj"-#db"##),
+];
+
+/// Examples whose grade 1 indicators are placed in some other way that the
+/// rules also allow, or allowed before the 2025 revision of GTM 1.7. They
+/// must be read as the same print and without any diagnostic. What is
+/// written for that print is different.
+pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
+	("GTM 1.7.9, 'rather than'", "x_a=x_b=x_c=x_d", r#"x;5a "7 x;5b "7 x;5c "7 x;5d"#),
+	("GTM 1.7.9, 'rather than'", "x+y=5", r#";;;x"6y "7 #e;'"#),
+	("GTM 1.7.9, 'rather than'", r"P=\{t, u, v\}", r#";,p "7 _<;t1 ;u1 ;v_>"#),
+	("GTM 1.7.9, 'rather than'", r"x\sqrt{\sin\theta}", "x;%s9.?;+"),
+	("GTM 1.7.3 (a), 'rather than'", r"\frac{x}{y}", ";(x./y;)"),
+	("GTM 6.4", r"y=\frac{x}{2}", r#";;;y "7 (x./#b);'"#),
+	("GTM 7.3", r"x^{\frac{a}{b}}y=x", r#";;;x9(a./b)y "7 x;'"#),
+	("GTM 7.7", "x_1^2=y_2^3", r#";;;x5#a9#b "7 y5#b9#c;'"#),
+	("GTM 7.7", "{x^2}_k", ";;x9#b5k"),
+	("GTM 8.1", "r=\\sqrt{x^2+y^2}", r#";;;r "7 %x9#b"6y9#b+;'"#),
+	("GTM 8.1", r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}", r#";;;x "7 ("-b_6%b9#b"-#d;ac+./#b;a);'"#),
+	("GTM 8.2", r"q=\sqrt[3]{x^3+y^3+z^3}", r#";;;q "7 %9#cx9#c"6y9#c"6z9#c+;'"#),
+	("GTM 9.4", r"\sin\theta=\frac{o}{h}=\frac{2}{4}", r#";;;sin.? "7 (o./h) "7 #b/d;'"#),
+	("GTM 9.4", r"\sec^2 x=1+\tan^2 x", r##";;;sec9#bx "7 #a"6tan9#bx;'"##),
+	("GTM 9.4", r"f(x)=\frac{\cosh x}{\sinh x^2}", r#";;;f"<x"> "7 (cosh x./sinh x9#b);'"#),
+	("GTM 11.5.1", "f'(x)", r#";;f7"<x">"#),
+	("GTM 9.5", r"\log_2 8=3", r#";;log5#b#h "7 #c"#),
+	("GTM 9.5", r"\log_b x=\frac{\log_a x}{\log_a b}", r#";;;log5bx "7 (log5ax./log5ab);'"#),
+	("GTM 9.8", r"\arg(z_1z_2)=\arg z_1+\arg z_2", r#";;;arg"<z5#az5#b"> "7 arg z5#a"6arg z5#b;'"#),
+	("RUEB 2.6.3", "X'", ",x7"),
+	("RUEB 2.6.3", "Y''", ",y77"),
+	("RUEB 5.9.2, 'rather than'", r"x^{\frac{a}{b}}y=x", r#"x;9;(a./b;)y "7 ;x"#),
+];
+
+/// Examples that the document prints inside a grade 1 passage whose
+/// indicators are on lines of their own. They must translate exactly in
+/// both directions when grade 1 mode is taken to be in effect already.
+pub const WITHIN_GRADE1: &[(&str, &str, &str)] = &[
+	("GTM 1.7.4", "x^2-x-2=0", r#"x9#b"-x"-#b "7 #j"#),
+	("GTM 1.7.4", "x^2-4x-3=0", r#"x9#b"-#dx"-#c "7 #j"#),
+	("GTM 1.7.4", "x^2-1=0", r#"x9#b"-#a "7 #j"#),
+	("GTM 1.7.9, laws of indices", r"a^m\times a^n=a^{m+n}", r#"a9m"8a9n "7 a9<m"6n>"#),
+	("GTM 1.7.9, laws of indices", "(a^m)^n=a^{mn}", r#""<a9m">9n "7 a9<mn>"#),
+	("GTM 1.7.9, laws of indices", r"\frac{a^m}{a^n}=a^{m-n}", r#"(a9m./a9n) "7 a9<m"-n>"#),
+	("GTM 1.7.9, laws of indices", r"a^{-m}=\frac{1}{a^m}", r#"a9<"-m> "7 (#a./a9m)"#),
+	("GTM 1.7.9, laws of indices", "a^0=1", r#"a9#j "7 #a"#),
+	("GTM 1.7.9, laws of indices", r"a^{\frac{1}{n}}=\sqrt[n]{a}", r#"a9(#a./n) "7 %9na+"#),
+];
+
+/// Examples that end in a sign, as the charge of an ion does. They must
+/// translate exactly, though the sign seems to lack what should follow it.
+pub const TRAILING_SIGNS: &[(&str, &str, &str)] = &[("GTM 1.7.9", "O^{2-}", r#";;,o9<#b"->"#)];
+
+/// Examples of constructs outside the subset. They must be reported as
+/// unsupported, or, where what is there could be part of something in the
+/// subset, as ambiguous or incomplete.
+pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
+	("GTM 1.7.3 (a)", ";x ;|o #=", "an arrow and infinity"),
+	("GTM 1.7.5 (a)", "spe$ \"7 ;(di/.e./\"t;)", "contracted words"),
+	("GTM 3.1.1", "#b3#d \"7 #f3#ab", "ratios"),
+	("GTM 3.1.1", ";x @9 ;y", "a tilde"),
+	("GTM 3.1.1", "#a _= #e", "a congruence sign"),
+	("GTM 5", "@<,t;5n@>", "angle brackets"),
+	("GTM 7.7", ";;5#ib9#bch,u", "left-displaced scripts"),
+	("GTM 7.9", ";;,.s.5<x\"7#a>.9nx5i9#b", "modifiers directly above and below"),
+	("GTM 8.3", "\"% sign", "a radical sign on its own"),
+	("GTM 11.5.1", ";;(@dy./@dx)", "partial derivatives"),
+	("GTM 12.1", "x;:", "a bar over a letter"),
+	("GTM 15.2", ",\"< a \"-b,\">", "enlarged brackets"),
+	("GTM 2.1", "#e\"jjj\"jjj", "a numeral with spaces"),
+];

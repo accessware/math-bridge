@@ -4,10 +4,10 @@ This is a list of directions, roughly in the order they seem worth
 taking. None of it is promised, and the order should give way to what
 braille readers and transcribers say they need.
 
-## First: review by people who read and write Nemeth
+## First: review by people who read and write braille mathematics
 
-The most valuable next step is not code. A certified Nemeth transcriber
-and braille readers who use Nemeth should look at the output for the
+The most valuable next step is not code. Certified transcribers, and braille
+readers who use Nemeth or UEB for mathematics, should look at the output for the
 current subset, at the judgements listed in `docs/limitations.md`, and at
 how unfinished input is presented. Their corrections come before
 everything below.
@@ -37,11 +37,11 @@ it is called supported.
 
 ## Other notations
 
-- **UEB Technical.** The second braille code, and the test of whether
-  adding a code really leaves the others untouched.
 - **ASCIIMath**, as a second linear print notation.
 - **Other national braille codes** (French, Spanish, and others), each
-  from its own authority's specification.
+  from its own authority's specification. UEB was the test of whether a
+  second code fits; `docs/architecture.md` says what it showed.
+- **Contracted UEB**, so that mathematics and words can be read together.
 - **Surrounding text**: Nemeth inside UEB with the switch indicators, and
   LaTeX math inside a document. This is a layer above the library as it
   stands.

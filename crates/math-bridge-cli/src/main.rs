@@ -30,18 +30,21 @@ Usage:
       Edit interactively, starting from TEXT if it is given.
   mathbridge help
 
-NOTATION is latex, mathml, or nemeth. Nemeth is read as Unicode braille or
-ASCII braille, whichever the text is. If TEXT is left out (or is -), it is
-read from standard input. Put -- before a TEXT that begins with a hyphen.
+NOTATION is latex, mathml, nemeth, or ueb. Braille is read as Unicode
+braille or ASCII braille, whichever the text is. If TEXT is left out (or is
+-), it is read from standard input. Put -- before a TEXT that begins with a
+hyphen.
 
 Options:
   -f, --from NOTATION   the notation of TEXT
   -t, --to NOTATION     the notation to translate to
-  --ascii               write Nemeth as ASCII braille, not Unicode braille
-  --unclosed MODE       how LaTeX and Nemeth write a fraction, radical, or
-                        group that was not closed: as-typed leaves it open,
-                        close writes the closing. LaTeX closes by default,
-                        Nemeth does not.
+  --ascii               write braille as ASCII braille, not Unicode braille
+  --grade1              take UEB to be in grade 1 mode throughout, so that it
+                        needs no grade 1 indicators
+  --unclosed MODE       how LaTeX and braille write a fraction, radical,
+                        or group that was not closed: as-typed leaves it
+                        open, close writes the closing. LaTeX closes by
+                        default, braille does not.
   --no-xmlns            write <math> without the namespace declaration
   --max-depth N         the deepest nesting that is read (default 64)
 
@@ -58,7 +61,7 @@ struct Args {
 
 fn notation(value: Option<String>, flag: &str) -> Result<Notation, String> {
 	let value = value.ok_or_else(|| format!("{flag} needs a notation"))?;
-	Notation::from_name(&value).ok_or_else(|| format!("{value:?} is not a notation; use latex, mathml, or nemeth"))
+	Notation::from_name(&value).ok_or_else(|| format!("{value:?} is not a notation; use latex, mathml, nemeth, or ueb"))
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -75,7 +78,11 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
 			"--" => only_text = true,
 			"-f" | "--from" => parsed.from = Some(notation(args.next(), "--from")?),
 			"-t" | "--to" => parsed.to = Some(notation(args.next(), "--to")?),
-			"--ascii" => parsed.options.nemeth.output = BrailleEncoding::Ascii,
+			"--ascii" => {
+				parsed.options.nemeth.output = BrailleEncoding::Ascii;
+				parsed.options.ueb.output = BrailleEncoding::Ascii;
+			}
+			"--grade1" => parsed.options.ueb.grade1 = true,
 			"--no-xmlns" => parsed.options.mathml.xmlns = false,
 			"--unclosed" => {
 				let mode = match args.next().as_deref() {
@@ -85,6 +92,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
 				};
 				parsed.options.latex.unclosed = mode;
 				parsed.options.nemeth.unclosed = mode;
+				parsed.options.ueb.unclosed = mode;
 			}
 			"--max-depth" => {
 				let depth = args.next().and_then(|v| v.parse::<usize>().ok()).filter(|d| (1..=1024).contains(d));
@@ -196,6 +204,10 @@ mod tests {
 		assert_eq!((a.from, a.to), (Some(Notation::Latex), Some(Notation::Nemeth)));
 		assert_eq!(a.options.nemeth.output, BrailleEncoding::Ascii);
 		assert_eq!(a.text.as_deref(), Some("x + 1"));
+
+		let a = args("translate -f ueb -t latex --ascii --grade1 x").expect("valid");
+		assert_eq!((a.from, a.options.ueb.output), (Some(Notation::Ueb), BrailleEncoding::Ascii));
+		assert!(a.options.ueb.grade1);
 
 		let a = args("translate -f latex -t mathml -- -x").expect("valid");
 		assert_eq!(a.text.as_deref(), Some("-x"));

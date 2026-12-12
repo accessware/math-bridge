@@ -81,7 +81,8 @@ pub fn status<'a>(diagnostics: impl Iterator<Item = &'a Diagnostic>) -> String {
 /// as ASCII braille.
 pub fn text_lines(notation: Notation, text: &str) -> String {
 	let mut out = format!("{notation}: {text}\n");
-	if notation == Notation::Nemeth && !text.is_empty() && BrailleEncoding::detect(text) == BrailleEncoding::Unicode {
+	let braille = matches!(notation, Notation::Nemeth | Notation::Ueb);
+	if braille && !text.is_empty() && BrailleEncoding::detect(text) == BrailleEncoding::Unicode {
 		writeln!(out, "{notation} as ASCII braille: {}", unicode_to_ascii(text)).unwrap_or(());
 	}
 	out

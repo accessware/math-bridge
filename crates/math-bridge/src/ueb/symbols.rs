@@ -1,0 +1,254 @@
+//! UEB symbol tables.
+//!
+//! Everything here is data. Braille is written in ASCII braille, the form
+//! the *Guidelines for Technical Material* (GTM) themselves print, so that
+//! an entry can be compared with its source by eye. Each entry names the
+//! section it was taken from. Nothing was entered from memory.
+
+use crate::{braille::Cell, symbols as sym};
+
+/// Numeric indicator (RUEB 6.1). In numeric mode the digits are the letters
+/// a to j.
+pub(crate) const NUMERIC: Cell = Cell::ascii(b'#');
+/// Simple numeric fraction line, in numeric mode only (GTM 6.1).
+pub(crate) const NUMERIC_LINE: Cell = Cell::ascii(b'/');
+/// Decimal point (RUEB 6.2.1). Three of them are the ellipsis (RUEB 7.3).
+pub(crate) const POINT: Cell = Cell::ascii(b'4');
+/// Comma, inside a numeral (RUEB 6.2.1) and between items.
+pub(crate) const COMMA: Cell = Cell::ascii(b'1');
+/// General fraction indicators (GTM 6.4).
+pub(crate) const FRACTION_OPEN: Cell = Cell::ascii(b'(');
+pub(crate) const FRACTION_CLOSE: Cell = Cell::ascii(b')');
+/// Radical signs (GTM 8).
+pub(crate) const RADICAL_OPEN: Cell = Cell::ascii(b'%');
+pub(crate) const RADICAL_CLOSE: Cell = Cell::ascii(b'+');
+/// Level change indicators and braille grouping indicators (GTM 7).
+pub(crate) const SUBSCRIPT: Cell = Cell::ascii(b'5');
+pub(crate) const SUPERSCRIPT: Cell = Cell::ascii(b'9');
+pub(crate) const GROUPING_OPEN: Cell = Cell::ascii(b'<');
+pub(crate) const GROUPING_CLOSE: Cell = Cell::ascii(b'>');
+/// Prime (GTM 11).
+pub(crate) const PRIME: Cell = Cell::ascii(b'7');
+/// Factorial sign (GTM 11).
+pub(crate) const FACTORIAL: Cell = Cell::ascii(b'6');
+/// Hyphen, which GTM 3.2.1 permits for a minus sign.
+pub(crate) const HYPHEN: Cell = Cell::ascii(b'-');
+/// Grade 1 indicator (RUEB 5.2 to 5.4): one for a symbol, two for a
+/// symbols-sequence, three for a passage.
+pub(crate) const GRADE1: Cell = Cell::ascii(b';');
+/// Capitals indicator (RUEB 8.3 to 8.5), counted the same way.
+pub(crate) const CAPITAL: Cell = Cell::ascii(b',');
+/// After a grade 1 or capitals indicator, ends the mode (RUEB 5.5, 8.6).
+pub(crate) const TERMINATOR: Cell = Cell::ascii(b'\'');
+/// Before a letter, the Greek letter (RUEB 4.5); before a general fraction
+/// line (GTM 6), part of it.
+pub(crate) const DOTS46: Cell = Cell::ascii(b'.');
+/// Dot 5: in numeric mode before a digit, a space in a numeral (RUEB 6.6).
+pub(crate) const DOT5: Cell = Cell::ascii(b'"');
+
+/// The cells that begin a symbol of more than one cell (RUEB 2.1): a symbol
+/// is any number of these and then one other cell.
+pub(crate) fn is_prefix(cell: Cell) -> bool {
+	matches!(cell.to_ascii(), '"' | '.' | '_' | '@' | '^' | ',' | '#')
+}
+
+/// A printed character and the cells that stand for it.
+#[derive(PartialEq, Eq, Debug)]
+pub(crate) struct Sign {
+	/// The character, as the tree stores it.
+	pub(crate) print: &'static str,
+	/// The cells, in ASCII braille.
+	pub(crate) braille: &'static str,
+	/// What the sign is called in messages and segment labels.
+	pub(crate) name: &'static str,
+}
+
+const fn sign(print: &'static str, braille: &'static str, name: &'static str) -> Sign {
+	Sign { print, braille, name }
+}
+
+/// Signs of operation and comparison: GTM 3 (2018), symbol lists. The slash
+/// is GTM 6.3. Where one sign begins another, the longer comes first.
+pub(crate) static SIGNS: &[Sign] = &[
+	sign(sym::PLUS, "\"6", "plus sign"),
+	sign(sym::MINUS, "\"-", "minus sign"),
+	sign(sym::PLUS_MINUS, "_6", "plus-or-minus sign"),
+	sign(sym::MINUS_PLUS, "_-", "minus-or-plus sign"),
+	sign(sym::TIMES, "\"8", "multiplication cross"),
+	sign(sym::DOT, "\"4", "multiplication dot"),
+	sign(sym::DIVIDE, "\"/", "division sign"),
+	sign(sym::SLASH, "_/", "slash"),
+	sign(sym::NOT_EQUAL, "\"7@:", "not-equal sign"),
+	sign(sym::EQUALS, "\"7", "equals sign"),
+	sign(sym::LESS, "@<", "less-than sign"),
+	sign(sym::GREATER, "@>", "greater-than sign"),
+	sign(sym::LESS_EQUAL, "_@<", "less-than-or-equal sign"),
+	sign(sym::GREATER_EQUAL, "_@>", "greater-than-or-equal sign"),
+];
+
+/// Grouping devices: GTM 5.
+pub(crate) static BRACKETS: &[Sign] = &[
+	sign("(", "\"<", "opening parenthesis"),
+	sign(")", "\">", "closing parenthesis"),
+	sign("[", ".<", "opening bracket"),
+	sign("]", ".>", "closing bracket"),
+	sign("{", "_<", "opening brace"),
+	sign("}", "_>", "closing brace"),
+];
+
+/// The vertical bar, the same on both sides: GTM 5.
+pub(crate) static BAR: Sign = sign(sym::BAR, "_\\", "vertical bar");
+
+/// Function names as contracted braille spells them, for those it spells
+/// differently. GTM 9.3 writes `s9` for `sin`; the rest follow from the
+/// same rules, which use these groupsigns wherever their letters come
+/// (RUEB 10.4.1 for `ar`, `sh`, and `th`, 10.6.8 for `in`).
+pub(crate) static CONTRACTED_NAMES: &[(&str, &str)] = &[
+	("arccos", ">ccos"),
+	("arcsin", ">cs9"),
+	("arctan", ">ctan"),
+	("arg", ">g"),
+	("cosh", "co%"),
+	("coth", "co?"),
+	("sinh", "s9h"),
+	("sin", "s9"),
+];
+
+/// The shortforms (RUEB 10.9) that are written with letters alone, and so
+/// look like letters side by side.
+const SHORTFORMS: &[&str] = &[
+	"ab", "abv", "ac", "acr", "af", "afn", "afw", "ag", "al", "alm", "alr", "alt", "alw", "bl", "brl", "cd", "dcl",
+	"dclg", "dcv", "dcvg", "ei", "fr", "gd", "grt", "hm", "hmf", "imm", "ll", "lr", "myf", "nec", "nei", "pd", "qk",
+	"rcv", "rcvg", "rjc", "rjcg", "sd", "td", "tgr", "tm", "tn", "wd", "xf", "xs", "yr", "yrf", "yrvs",
+];
+
+/// How a run of letters standing alone would be misread without a grade 1
+/// indicator.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Misreading {
+	None,
+	/// As a word, or a word that begins with a shortform: a grade 1 symbol
+	/// indicator before it prevents that (RUEB 5.7.1, 10.9.7, 10.9.8).
+	AtStart,
+	/// As a word with a shortform further on: that takes a grade 1 word
+	/// indicator (RUEB 10.9.9).
+	Inside,
+}
+
+/// What `letters`, in lower case and standing alone, would be misread as.
+/// The longer words of RUEB's Appendix 1 are not looked for.
+pub(crate) fn misreading(letters: &str) -> Misreading {
+	if letters.len() == 1 {
+		// Every letter but these is also a wordsign (RUEB 5.2.1, note).
+		return if matches!(letters, "a" | "i" | "o") { Misreading::None } else { Misreading::AtStart };
+	}
+	// RUEB 10.9.5: a shortform with `s` added, but for three of them.
+	let is_shortform = SHORTFORMS.contains(&letters)
+		|| letters
+			.strip_suffix('s')
+			.is_some_and(|word| SHORTFORMS.contains(&word) && !matches!(word, "ab" | "alm" | "hm"));
+	// RUEB 10.9.3 (c): these begin longer words unless a vowel or y follows.
+	let begins = ["bl", "fr", "gd", "lr", "ll", "qk"]
+		.iter()
+		.any(|start| letters.strip_prefix(start).is_some_and(|rest| !rest.starts_with(['a', 'e', 'i', 'o', 'u', 'y'])));
+	// RUEB 10.9.3 (a): and these two are used wherever they come.
+	let anywhere = ["brl", "grt"].iter().filter_map(|word| letters.find(word)).min();
+	match anywhere {
+		_ if is_shortform || begins => Misreading::AtStart,
+		Some(0) => Misreading::AtStart,
+		Some(_) => Misreading::Inside,
+		None => Misreading::None,
+	}
+}
+
+/// The Greek letters whose cells are also a final groupsign after a letter
+/// (RUEB 10.8): `ound`, `ance`, `sion`, `less`, and `ount`.
+pub(crate) fn is_final_groupsign(letter: Cell) -> bool {
+	matches!(letter.to_ascii(), 'D' | 'E' | 'N' | 'S' | 'T')
+}
+
+/// The cells of a string of ASCII braille from the tables above.
+pub(crate) fn cells(braille: &str) -> Vec<Cell> {
+	braille.chars().filter_map(Cell::from_ascii).collect()
+}
+
+/// Looks up a sign by its printed character.
+pub(crate) fn sign_for(table: &'static [Sign], print: &str) -> Option<&'static Sign> {
+	table.iter().find(|s| s.print == print)
+}
+
+/// The cell for an ASCII digit, in numeric mode.
+pub(crate) fn digit_cell(digit: u8) -> Cell {
+	debug_assert!(digit.is_ascii_digit());
+	Cell::ascii(if digit == b'0' { b'j' } else { digit - b'1' + b'a' })
+}
+
+/// The ASCII digit a cell stands for in numeric mode.
+pub(crate) fn cell_digit(cell: Cell) -> Option<char> {
+	match cell.to_ascii() {
+		'J' => Some('0'),
+		c @ 'A'..='I' => Some((c as u8 - b'A' + b'1') as char),
+		_ => None,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::{braille::ascii_to_unicode, symbols::is_function_name};
+
+	#[test]
+	fn tables_are_consistent() {
+		let all: Vec<&Sign> = SIGNS.iter().chain(BRACKETS).chain([&BAR]).collect();
+		for (i, a) in all.iter().enumerate() {
+			assert_eq!(cells(a.braille).len(), a.braille.len(), "{}", a.name);
+			let (root, prefixes) =
+				cells(a.braille[..if a.print == sym::NOT_EQUAL { 2 } else { a.braille.len() }].as_ref())
+					.split_last()
+					.map(|(root, prefixes)| (*root, prefixes.to_vec()))
+					.unwrap();
+			assert!(!is_prefix(root) && prefixes.iter().all(|&p| is_prefix(p)), "{}", a.name);
+			for b in &all[i + 1..] {
+				assert_ne!(a.print, b.print);
+				assert!(!b.braille.starts_with(a.braille), "{} hides {}", a.name, b.name);
+			}
+		}
+		for (name, _) in CONTRACTED_NAMES {
+			assert!(is_function_name(name), "{name}");
+		}
+	}
+
+	#[test]
+	fn digits() {
+		for digit in b'0'..=b'9' {
+			assert_eq!(cell_digit(digit_cell(digit)), Some(digit as char));
+		}
+		assert_eq!(digit_cell(b'0'), Cell::ascii(b'j'));
+		assert_eq!(digit_cell(b'1'), Cell::ascii(b'a'));
+		assert_eq!(cell_digit(Cell::ascii(b'k')), None);
+	}
+
+	/// The same signs in the Unicode braille of GTM 1.7 (2025).
+	#[test]
+	fn signs_agree_with_the_revised_section() {
+		let unicode = |table: &'static [Sign], print: &str| ascii_to_unicode(sign_for(table, print).unwrap().braille);
+		assert_eq!(unicode(SIGNS, "="), "⠐⠶");
+		assert_eq!(unicode(SIGNS, "+"), "⠐⠖");
+		assert_eq!(unicode(SIGNS, sym::MINUS), "⠐⠤");
+		assert_eq!(unicode(SIGNS, sym::PLUS_MINUS), "⠸⠖");
+		assert_eq!(unicode(SIGNS, "/"), "⠸⠌");
+		assert_eq!(unicode(BRACKETS, "("), "⠐⠣");
+		assert_eq!(unicode(BRACKETS, "}"), "⠸⠜");
+	}
+
+	#[test]
+	fn letters_that_could_be_words() {
+		for fine in ["a", "i", "o", "xy", "mx", "bh", "abc", "abs", "lla", "frey"] {
+			assert_eq!(misreading(fine), Misreading::None, "{fine}");
+		}
+		for word in ["x", "e", "ab", "ac", "cd", "als", "brl", "blvd", "llc", "grtx"] {
+			assert_eq!(misreading(word), Misreading::AtStart, "{word}");
+		}
+		assert_eq!(misreading("xbrl"), Misreading::Inside);
+	}
+}

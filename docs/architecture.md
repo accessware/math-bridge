@@ -32,8 +32,8 @@ Four requirements decided most of the architecture.
 - **Positions must carry across notations.** A cursor in the braille has to
   be placeable in the LaTeX and the other way round, including next to
   indicators and delimiters that exist on one side only.
-- **Braille correctness comes before breadth.** Every Nemeth rule in the
-  code has to be traceable to the code book, so the rules are written as
+- **Braille correctness comes before breadth.** Every braille rule in the
+  code has to be traceable to its rulebook, so the rules are written as
   explicit, commented code that can be read next to the rule, not derived
   from a generic engine.
 - **It has to run anywhere.** No unsafe code, no dependencies in the
@@ -59,8 +59,9 @@ Parsed` and `render(&Node, &Options) -> Rendered`. The notation modules do
 not refer to each other. The only things they share are the tree
 (`tree.rs`), the segment and source-map types (`map.rs`), the diagnostic
 types (`diag.rs`), a table that classifies operator characters
-(`symbols.rs`), the rule for telling a left vertical bar from a right one
-(`bars.rs`), and two small helpers that collect segments and diagnostics
+(`symbols.rs`), the cells of the letters, which Nemeth and UEB have in
+common (`letters.rs`), the rule for telling a left vertical bar from a right
+one (`bars.rs`), and two small helpers that collect segments and diagnostics
 while parsing and rendering (`sink.rs`).
 
 Translation is `parse`, then `render`, then pairing the two segment lists.
@@ -86,7 +87,7 @@ node:
 | `Group` | An opening delimiter, a body, and a closing delimiter if there is one. |
 | `Fraction` | A numerator, a denominator if there is one yet, and whether it was closed. |
 | `Radical` | An optional index, a radicand, and whether it was closed. |
-| `Scripts` | A base with a subscript, a superscript, or both. |
+| `Scripts` | A base with a subscript, a superscript, or both, and which of them is still open, if one is. |
 | `Unknown` | Input that was not understood, kept as its original text with the notation it came from. |
 
 Three properties matter.
@@ -95,14 +96,15 @@ Three properties matter.
 not "x squared". There is no node for multiplication, function application,
 or a derivative. The tree is deliberately close to the token and layout
 elements of Presentation MathML, because that vocabulary is the one all
-three notations share. A semantic tree would need to guess meaning that the
+the notations share. A semantic tree would need to guess meaning that the
 notations do not carry (is `f(x)` a product?), and the guess would have to
 be undone to write braille, which is itself presentational.
 
 **Incompleteness is in the tree.** A group has `close: None` until its
 closing delimiter is typed. A fraction has `denominator: None` before its
 fraction line, `Some(empty row)` after the line, and `closed: false` until
-its end. This is what lets a renderer write `⠹⠂⠌` for `\frac{1}{` and not
+its end. A script that was enclosed and not finished (`x^{a+`) is named in
+the `open` field of its node. This is what lets a renderer write `⠹⠂⠌` for `\frac{1}{` and not
 have to invent or drop anything. A separate pass (`analysis.rs`) turns the
 gaps in the tree into `Incomplete` diagnostics, so every notation reports
 them the same way.
@@ -277,27 +279,86 @@ what dots 3-4-5-6 means when it is read.
 Every rule in both files cites its number in the code book, and
 `docs/coverage.md` lists the examples that test it.
 
+### UEB
+
+UEB encloses things. A fraction has an opening and a closing indicator, and
+a level indicator applies to the next item, which is one symbol unless
+something encloses more. So `ueb/parser.rs` is recursive descent, and looks
+more like the LaTeX parser than the Nemeth one.
+
+What is hard is grade 1 mode. Most of the indicators are contractions too
+(the superscript indicator is `in`), and an indicator has to say where the
+mathematical meaning is in force. The number and kind of those indicators
+depend on everything between two spaces, and then on how many such stretches
+need one. `ueb/render.rs` therefore works in two steps, as the Nemeth
+renderer does: the tree is flattened into signs, and then the needs are
+counted and the indicators placed.
+
+The renderer then reads its own output back. If that gives another tree, or
+the reader had to guess, the output carries an `Ambiguous` diagnostic. The
+Nemeth renderer foresees each such case by itself, and the property tests
+kept finding ones it had missed. Reading back finds every one that this
+library's own reader would stumble on. The danger is that it would also cover for mistakes in the renderer, so a property test
+requires that generated trees come out with no such diagnostic, except for
+the one thing UEB really has two readings for: vertical bars.
+
+The reader always takes the mathematical meaning, since it reads nothing
+else, and reports where an indicator is missing.
+
 ## Adding a notation
 
-A new notation (UEB Technical, ASCIIMath, another national braille code)
-needs:
+A new notation (ASCIIMath, another national braille code) needs:
 
 1. A module with `parse` and `render`, its options struct, and its symbol
    tables.
-2. A variant of `Notation`, and its line in the three `match` expressions
-   in `lib.rs` that dispatch on it.
+2. A variant of `Notation`, and its lines in `lib.rs`: its name, its place in
+   `Notation::ALL`, its options, and the two `match` expressions that
+   dispatch on it.
 3. Tests for it.
 
-Nothing in the other notations changes. If the new notation has notation
+Nothing in the other notations should have to change. If the new notation has notation
 the tree cannot represent, the tree has to grow, and that is a change to
 shared code that every renderer then has to answer for (even if only by
 reporting `NotRepresentable`); see the roadmap for the cases already known.
 
-A second braille code would reuse `braille.rs` (cells, Unicode and ASCII
-braille) and the general shape of the Nemeth renderer's second pass, but
-its rules would be its own code. Sharing rule logic between braille codes
-is not attempted, because the codes differ in exactly the contextual rules
+Braille codes share `braille.rs` (cells, Unicode and ASCII braille) and
+`letters.rs`, but not rules: the codes differ in exactly the contextual rules
 that are hard to get right.
+
+### What adding UEB showed
+
+UEB was added to test this design, over the subset that Nemeth already had.
+
+**What held.** The translation core, the segments, the diagnostics, and the
+sessions did not change, and no code for any pair of notations was needed.
+The eight kinds of node that stand for notation were enough: simultaneous
+and nested scripts, primes as the beginning of a superscript, and bars as a
+group all carried over.
+
+**What was wrong, and was fixed.**
+
+- *An open script had no place in the tree.* A fraction and a radical record
+  that they are unfinished, and a script did not, so `x^{a+b` written back
+  as typed came out as `x^{a+b}`. LaTeX had this fault from the beginning.
+  Nemeth could not show it, because its scripts have no closing sign. UEB
+  has one, and it was being supplied when nobody had typed it.
+- *The LaTeX renderer left out braces in the wrong places.* A `}` closes the
+  innermost brace, so an open brace can be left open only at the very end of
+  the text. A property test now writes every prefix of an expression back in
+  its own notation, for LaTeX and UEB, and requires the same tree.
+- *The Greek letters belonged to Nemeth.* The table was in
+  `nemeth/symbols.rs`, though both codes spell the letters alike.
+- *A cursor in the middle of a closing mark* (inside `</mfrac>`) could land
+  outside the structure that the mark closes.
+
+**What is still missing.** These are outside the subset in every notation, or
+are told only by a diagnostic:
+
+- Scripts to the left of a base (GTM 7.8, Nemeth Rule 14.5).
+- A radical's index, and a base in grouping indicators, that are cut off
+  before they are closed. These are reported, but the tree does not record
+  them.
+- A function name with a capital (`Sin`).
 
 ## Editing sessions
 
@@ -307,7 +368,7 @@ reparses the whole text after each one. `Edit::transform_offset` carries a
 cursor position across an edit.
 
 Reparsing everything is a deliberate choice. A single expression is tens or
-hundreds of bytes, all three parsers are linear in the input, and a full
+hundreds of bytes, all the parsers are linear in the input, and a full
 parse is far below anything a person could notice. Incremental reparsing
 would add the most intricate kind of state to the part of the system that
 most needs to be obviously correct. The session interface does not expose
@@ -345,7 +406,7 @@ check.
 
 - **Exact text.** The same characters come back. This holds for Nemeth
   written by this library and read back and written again, and likewise
-  for LaTeX and MathML. It does not hold for arbitrary input: `x^{2}` comes
+  for UEB, LaTeX, and MathML. It does not hold for arbitrary input: `x^{2}` comes
   back as `x^2`, and `\left(` as `(`.
 - **Structure.** The same tree comes back (`Node::same_structure`, which
   ignores ids). This holds when a tree is written in a notation without any
@@ -416,7 +477,7 @@ interaction between rules and a generic engine.
 
 ### Parser generators and parser combinators
 
-These were rejected for all three parsers. Error recovery is the main
+These were rejected for all the parsers. Error recovery is the main
 requirement, not an addition, and generated parsers make the recovery
 behaviour the hardest part to control. Nemeth in particular resists a
 context-free grammar (see the note on earlier parsing work in

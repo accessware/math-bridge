@@ -69,9 +69,10 @@ use crate::{
 	bars::{OTHER_MEANINGS, SINGLE_BAR, could_pair_otherwise, ends_operand, is_bar_group, is_function_base},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
+	letters,
 	map::Part,
 	sink::Sink,
-	symbols::{self as sym, FUNCTION_NAMES, OperatorClass, leading_primes, operator_class},
+	symbols::{self as sym, FUNCTION_NAMES, OperatorClass, is_primes, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
 };
@@ -658,7 +659,7 @@ impl<'a> Parser<'a> {
 					// The beginning of one.
 					Some('?') => false,
 					// A capital letter. Anything else is a comma.
-					_ => !(k == j + 1 && self.cell(k).and_then(nem::cell_letter).is_some()),
+					_ => !(k == j + 1 && self.cell(k).and_then(letters::cell_letter).is_some()),
 				}
 			}
 			// A numeric subscript that begins with a decimal point.
@@ -919,10 +920,10 @@ impl<'a> Parser<'a> {
 			// After primes the subscript joins them on the same base (Rule
 			// 14.12.2, Example 14-39).
 			let scripts = match base {
-				Node { id, kind: NodeKind::Scripts { base, sub: None, sup: Some(sup) } } if is_primes(&sup) => {
-					self.sink.node_with(id, NodeKind::Scripts { base, sub, sup: Some(sup) }, whole)
+				Node { id, kind: NodeKind::Scripts { base, sub: None, sup: Some(sup), open } } if is_primes(&sup) => {
+					self.sink.node_with(id, NodeKind::Scripts { base, sub, sup: Some(sup), open }, whole)
 				}
-				base => self.sink.node(NodeKind::Scripts { base: Box::new(base), sub, sup: None }, whole),
+				base => self.sink.node(NodeKind::Scripts { base: Box::new(base), sub, sup: None, open: None }, whole),
 			};
 			self.push_item(scripts);
 			self.top().after_numeric_subscript = true;
@@ -1288,7 +1289,7 @@ impl<'a> Parser<'a> {
 		// Primes after a script, back on the baseline, mark the whole
 		// scripted expression: primes on its base come before its scripts
 		// (Rule 14.12.2, Example 14-129).
-		let kind = NodeKind::Scripts { base: Box::new(base), sub: None, sup: Some(Box::new(row)) };
+		let kind = NodeKind::Scripts { base: Box::new(base), sub: None, sup: Some(Box::new(row)), open: None };
 		let scripts = self.sink.node(kind, whole);
 		self.push_item(scripts);
 		let frame = self.top();
@@ -1327,7 +1328,7 @@ impl<'a> Parser<'a> {
 			// subscript indicator with nothing before it: a left subscript
 			// (Rule 14.5).
 			let single = !matches!(self.cell(letter + 1), Some(nem::SUPERSCRIPT | nem::SUBSCRIPT | nem::DOT5));
-			if single && self.cell(letter).and_then(nem::cell_letter).is_some() {
+			if single && self.cell(letter).and_then(letters::cell_letter).is_some() {
 				let owner = self.top().id;
 				self.sink.seg(self.span(i, i + 1), owner, Part::Extra, "English-letter indicator");
 				if self.context == Context::FunctionSpace {
@@ -1519,7 +1520,7 @@ impl<'a> Parser<'a> {
 				_ => false,
 			};
 			if free {
-				if let Some(Node { id, kind: NodeKind::Scripts { base, sub, sup } }) = self.top().items.pop() {
+				if let Some(Node { id, kind: NodeKind::Scripts { base, sub, sup, .. } }) = self.top().items.pop() {
 					// Rule 14.12.2: primes come before the subscript, so a
 					// superscript of primes alone may come first.
 					if step == Step::Sub && !sup.as_deref().is_some_and(is_primes) {
@@ -1634,7 +1635,7 @@ impl<'a> Parser<'a> {
 						_ => (sub, Some(row)),
 					},
 				};
-				NodeKind::Scripts { base: Box::new(base), sub: sub.map(Box::new), sup: sup.map(Box::new) }
+				NodeKind::Scripts { base: Box::new(base), sub: sub.map(Box::new), sup: sup.map(Box::new), open: None }
 			}
 		};
 		self.sink.node_with(frame.id, kind, Span::new(frame.start, end.max(frame.start)))
@@ -1956,7 +1957,7 @@ impl<'a> Parser<'a> {
 			self.sink.seg(span, owner, Part::Extra, "numeric indicator");
 			if i + 1 >= self.cells.len() {
 				self.sink.diag(DiagnosticCode::PartialToken, span, "a numeric indicator with no numeral after it yet");
-			} else if self.cell(i + 1).and_then(nem::cell_letter).is_some() {
+			} else if self.cell(i + 1).and_then(letters::cell_letter).is_some() {
 				self.sink.diag(
 					DiagnosticCode::UnsupportedConstruct,
 					span,
@@ -2149,7 +2150,7 @@ impl<'a> Parser<'a> {
 		// indicator if the letter is a capital.
 		let capital = self.cell(i + 1) == Some(nem::DOT6);
 		let at = if capital { i + 2 } else { i + 1 };
-		if let Some(letter) = self.cell(at).and_then(|c| nem::cell_greek(c, capital)) {
+		if let Some(letter) = self.cell(at).and_then(|c| letters::cell_greek(c, capital)) {
 			let lone_kappa = letter == 'κ'
 				&& matches!(self.context, Context::Start | Context::Open)
 				&& self.sign_ends_at(at + 1)
@@ -2192,7 +2193,7 @@ impl<'a> Parser<'a> {
 		}
 		// Rule 5.
 		if j == i + 1
-			&& let Some(letter) = self.cell(j).and_then(nem::cell_letter)
+			&& let Some(letter) = self.cell(j).and_then(letters::cell_letter)
 		{
 			return self.letter(i, j + 1, letter.to_ascii_uppercase(), "capital letter");
 		}
@@ -2213,11 +2214,6 @@ impl<'a> Parser<'a> {
 		// Rule 8.6.
 		self.comma(i)
 	}
-}
-
-/// True if `node` is a row of primes and nothing else.
-fn is_primes(node: &Node) -> bool {
-	node.row_items().is_some_and(|items| !items.is_empty() && leading_primes(items) == items.len())
 }
 
 fn describe(cell: Cell) -> String {

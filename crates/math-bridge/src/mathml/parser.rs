@@ -381,7 +381,7 @@ impl<'a> Parser<'a> {
 					"msup" => (None, Some(script(second, &mut self.sink))),
 					_ => (Some(script(second, &mut self.sink)), Some(script(third, &mut self.sink))),
 				};
-				NodeKind::Scripts { base: Box::new(base), sub: sub.map(Box::new), sup: sup.map(Box::new) }
+				NodeKind::Scripts { base: Box::new(base), sub: sub.map(Box::new), sup: sup.map(Box::new), open: None }
 			}
 		};
 		self.sink.node_with(id, kind, span)
@@ -621,11 +621,11 @@ impl<'a> Parser<'a> {
 				let body: Vec<Node> = out.drain(open_at + 1..).collect();
 				let Some(open) = out.pop() else { continue };
 				match item {
-					Node { id, kind: NodeKind::Scripts { base, sub, sup } } => {
+					Node { id, kind: NodeKind::Scripts { base, sub, sup, open: open_script } } => {
 						let end = self.sink.span(id).end;
 						let group = self.group(open, body, Some(*base));
 						let start = self.sink.span(group.id).start;
-						let kind = NodeKind::Scripts { base: Box::new(group), sub, sup };
+						let kind = NodeKind::Scripts { base: Box::new(group), sub, sup, open: open_script };
 						out.push(self.sink.node_with(id, kind, Span::new(start, end)));
 					}
 					close => {
