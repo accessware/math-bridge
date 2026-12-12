@@ -58,6 +58,7 @@ const WORDS: &[&str] = &[
 	"cents",
 	"change",
 	"circle",
+	"cone",
 	"constant",
 	"cosine",
 	"cost",
@@ -348,7 +349,11 @@ pub(crate) fn spells(letters: &str) -> Spells {
 /// True if `letters` spell a word of a length that nobody would take for a
 /// product.
 pub(crate) fn is_plainly_a_word(letters: &str) -> bool {
-	letters.len() >= 5 && spells(letters) == Spells::Known
+	match spells(letters) {
+		Spells::Known => letters.len() >= 5,
+		Spells::Perhaps => letters.len() >= 8,
+		Spells::Nothing => false,
+	}
 }
 
 /// True if letters with nothing else to show what they are would be taken

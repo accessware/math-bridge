@@ -168,6 +168,20 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 15.6", r##"\vec{AB}"##, r##";;<,,ab>^:"##),
 	("GTM 15.6", r##"\underline{AB}"##, r##";;<,,ab>,:"##),
 	("GTM 15.6", r##"\underline{p}"##, r##"p,:"##),
+	// Words and abbreviations that are spelled out.
+	("GTM 3.1.5", r##"2\text{ ft}+4\text{ ft}=6\text{ ft}"##, r##"#b ft "6 #d ft "7 #f ft"##),
+	("GTM 3.1.5", r##"57.2\text{ mm}\div10=.572\text{ cm}"##, r##"#eg4b mm "/ #aj "7 #4egb cm"##),
+	("GTM 1.7.9", r##"V_{\text{cone}}=\frac13\pi r^2h"##, r##";;,v5<cone> "7 #a/c.pr9#b;h"##),
+	("GTM 1.7.9", r##"g=9.81\text{ ms}^{-2}"##, r##";g "7 #i4ha ;;ms9<"-#b>"##),
+	("GTM 1.7.9", r##"v_1=x\text{ ms}^{-1}"##, r##";;;v5#a "7 x ms9<"-#a>;'"##),
+	("GTM 2.10", r##"50\text{ km}/\text{h}"##, r##"#ej km_/h"##),
+	("GTM 2.10", r##"30\text{ mph}"##, r##"#cj mph"##),
+	("GTM 2.10", r##"0.45\text{ m}"##, r##"#j4de ;m"##),
+	("GTM 2.10", r##"45\text{ cm}"##, r##"#de cm"##),
+	("GTM 2.10", r##"1000\text{ g}"##, r##"#ajjj ;g"##),
+	("GTM 2.10", r##"1\text{ L}"##, r##"#a ;,l"##),
+	("GTM 2.10", r##"2\text{ lbs}"##, r##"#b lbs"##),
+	("GTM 7.2", r##"6\text{ m}^2"##, r##"#f m;9#b"##),
 ];
 
 /// Examples whose grade 1 indicators are placed in some other way that the
@@ -207,6 +221,7 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("GTM 11.5.2", r##"\int_2^3(2x+1)dx=[x^2+x]_2^3"##, r##";;;!5#b9#c"<#bx"6#a">dx "7 .<x9#b"6x.>5#b9#c;'"##),
 	("GTM 12.1", r##"\bar{x}=\frac{10+11+12}{3}"##, r##";;;x: "7 (#aj"6#aa"6#ab./#c);'"##),
 	("GTM 12.1", r##"A\hat{B}C"##, r##";;,a,b":,c"##),
+	("GTM 6.4", r##"\text{speed}=\frac{\text{distance}}{\text{time}}"##, r##";;;speed "7 (distance./time);'"##),
 ];
 
 /// Examples that the document prints inside a grade 1 passage whose

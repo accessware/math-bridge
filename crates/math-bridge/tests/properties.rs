@@ -136,12 +136,13 @@ const NEMETH_PIECES: &[&str] = &[
 ];
 
 const UEB_PIECES: &[&str] = &[
-	";", ";;", ";;;", ";'", ",", ",,", ",,,", ",'", "(", ")", "./", "%", "+", "<", ">", "9", "5", "7", "77", "6", "1",
-	"444", "4", "#", "#a", "#bc", "#a4e", "#c/d", "/", "\"6", "\"-", "\"7", " \"7 ", "\"7@:", "@<", "@>", "_@<", "_/",
-	"\"<", "\">", ".<", ".>", "_<", "_>", "_\\", "_\\", "\"", ".", "_", "@", "^", " ", "x", "y", "a", "b", "ab", "s9",
-	"sin", "log", ">g", ".a", ".d", ".?", ",.s", "-", "!", "é", "=", " _\\ ", " _\\ ", "^e", "^<", "@:", ".6", ".8",
-	"@j", "^a", "^5", "^56", "@?", "@9", " @9 ", "@8", "@6", "\\", "\\o", " ;\\o ", "\\[", "\\77o", "\\w", "r", "2",
-	"3", "33", " 33 ", "8",
+	"ft", "ft4", " if ", "#c ", "speed", "time", "-plane", "'s", ";m", "_/h", "m4p4h4", ",a", ";", ";;", ";;;", ";'",
+	",", ",,", ",,,", ",'", "(", ")", "./", "%", "+", "<", ">", "9", "5", "7", "77", "6", "1", "444", "4", "#", "#a",
+	"#bc", "#a4e", "#c/d", "/", "\"6", "\"-", "\"7", " \"7 ", "\"7@:", "@<", "@>", "_@<", "_/", "\"<", "\">", ".<",
+	".>", "_<", "_>", "_\\", "_\\", "\"", ".", "_", "@", "^", " ", "x", "y", "a", "b", "ab", "s9", "sin", "log", ">g",
+	".a", ".d", ".?", ",.s", "-", "!", "é", "=", " _\\ ", " _\\ ", "^e", "^<", "@:", ".6", ".8", "@j", "^a", "^5",
+	"^56", "@?", "@9", " @9 ", "@8", "@6", "\\", "\\o", " ;\\o ", "\\[", "\\77o", "\\w", "r", "2", "3", "33", " 33 ",
+	"8",
 ];
 
 const MATHML_PIECES: &[&str] = &[
@@ -752,6 +753,15 @@ proptest! {
 				let unsettled =
 					|d: &Diagnostic| d.class() != DiagnosticClass::Incomplete || d.code == DiagnosticCode::PartialToken;
 				if read.diagnostics.iter().any(unsettled) {
+					continue;
+				}
+				// The tree does not record a base in grouping indicators that
+				// are not closed, and those can be all that keeps a word from
+				// what is next to it (see `docs/limitations.md`).
+				let grouping = |d: &Diagnostic| d.message.contains("braille grouping indicator has not been closed");
+				let mut words = false;
+				read.tree.walk(&mut |node| words |= matches!(node.kind, NodeKind::Text(_)));
+				if words && read.diagnostics.iter().any(grouping) {
 					continue;
 				}
 				let written = read.render(notation, &options);

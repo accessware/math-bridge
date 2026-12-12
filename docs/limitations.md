@@ -26,9 +26,10 @@ Not supported in any notation:
   exclamation point that is not a factorial sign.
 - The general omission symbol and the long dash in Nemeth, so also a `?` that
   stands for something left out.
-- Words in UEB. They are reported and left out. The other notations have them.
+- Contracted words in UEB. Words are written spelled out (see the judgements below),
+  and contracted ones in the input are reported and kept as unknown braille.
 - Text with anything in it but English letters, spaces, the marks `, ; : ?`, full
-  stops, hyphens, and apostrophes, in Nemeth: `\text{1st}` is reported and left
+  stops, hyphens, and apostrophes, in braille: `\text{1st}` is reported and left
   out. So are possessives of letters (`x's`) and the degree sign.
 - Upright letters as units, as in `\mathrm{cm}`. Only `\text`, `\textrm`, `\mbox`,
   and `<mtext>` are read as words.
@@ -325,6 +326,27 @@ spell out. Each could turn out to be wrong.
 - **Grade 1 indicators before marks.** `^:` and `":` are contractions and take one,
   as `:` does in the GTM. The marks that go under begin with dot 6, and take none,
   as in GTM 15.6 (`p,:`).
+- **Words are spelled out.** GTM 1.7.6 prefers them contracted, "where possible". But
+  which contractions a word takes depends on how it is divided and pronounced
+  (RUEB 10.7.3 and 10.11), which its letters do not say, and the library would rather
+  write correct grade 1 than guess. So a word that could have a contraction
+  counts as needing grade 1 mode: `5 min` is `#e ;;min`, where a transcriber would
+  write `#e m9`. Words and units that have none, such as `cm`, `ft`, and `is`, are the
+  same either way. The library looks for letters that some rule contracts, and does
+  not ask whether the rule applies, so it sometimes writes an indicator that is not
+  needed, which is correct (RUEB 5.10).
+- **Words or letters side by side, in UEB.** As in Nemeth, the cells are the same. A
+  space that nothing else accounts for shows a word. Without one, the reader goes by
+  the spelling, and reports a word of fewer than five letters, unless another word
+  has come before it. `S` with the subscript `max` is read with the function name, and
+  initials such as `SD` as letters. The writer reports what will be read so.
+- **Signs of operation after a unit** are spaced, as in both examples of GTM 3.1.5
+  (2018), which says that they may be. GTM 3.1 (2014) has `#b cm"6#d cm` unspaced, which
+  is read too. The slash and the dot between units are not spaced.
+- **A capital delta before a word** has no space after it, as in GTM 1.7.9.
+- **A lone grouping indicator.** The tree does not record grouping indicators that are
+  not closed, so when such input is written again a word next to one may be read as
+  something else.
 - **The space around an ellipsis.** RUEB 7.3.1 says to follow print, and to
   space it where print does not settle it. The tree does not keep the
   spacing, so the library always spaces it, except beside a sign of operation

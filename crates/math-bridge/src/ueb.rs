@@ -9,8 +9,9 @@
 //! Only the mathematics is handled, on one braille line. The text around it
 //! is taken to be contracted (grade 2) braille, which is what decides where
 //! grade 1 indicators go, unless [`UebOptions::grade1`] says otherwise.
-//! Words, and so contractions, are not read or written, with one exception:
-//! function names such as `sin`, which the GTM contracts outside grade 1.
+//! Words are spelled out. Contractions are not read or written, with one
+//! exception: function names such as `sin`, which the GTM contracts outside
+//! grade 1.
 //!
 //! # Structure
 //!

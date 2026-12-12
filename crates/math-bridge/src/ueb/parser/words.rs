@@ -1,0 +1,337 @@
+//! Words and abbreviations in UEB, spelled out.
+//!
+//! The letters of a word are the same cells as those letters multiplied
+//! together, as in Nemeth. But UEB puts spaces in mathematics in few places
+//! (GTM 3.1 and 9.3), so one that nothing else accounts for has a word on
+//! one side of it. Where there is none, as in `(distance./time)`, letters
+//! are taken for a word if they spell one (see [`crate::words`]), and the
+//! other reading is reported unless nobody would take it for that.
+//!
+//! Contracted words are not read. A word with a contraction in it is not
+//! taken for one, and its cells are reported where they are not letters.
+
+use super::{Capitals, Open, Parser};
+use crate::{
+	braille::Cell,
+	diag::{Diagnostic, DiagnosticCode},
+	letters::cell_letter,
+	map::Part,
+	symbols::{self as sym, FUNCTION_NAMES},
+	text::Span,
+	tree::{Node, NodeKind},
+	ueb::symbols::{self as ueb, PUNCTUATION, SIGNS},
+	words::{Spells, ends_in_text, is_abbreviation, is_plainly_a_word, reads_as_word, spells},
+};
+
+/// Letters side by side, with their capitals indicators.
+struct Run {
+	letters: String,
+	/// The cells of each letter.
+	cells: Vec<(usize, usize)>,
+	end: usize,
+}
+
+/// Cells that have been found to be a word or an abbreviation.
+pub(super) struct Word {
+	text: String,
+	/// The cells of each character.
+	cells: Vec<(usize, usize)>,
+	end: usize,
+	/// The other reading, where nothing but the spelling decides.
+	doubt: Option<&'static str>,
+}
+
+/// The longest word that marks are added to, which bounds the work for each
+/// letter of `a4b4c4...`.
+const LONGEST: usize = 64;
+
+const LETTERS: &str = "letters written side by side, which are the same braille";
+const VARIABLE: &str = "a letter that stands for a quantity";
+
+impl Parser<'_> {
+	fn run_at(&self, i: usize) -> Option<Run> {
+		let letter = |j: usize| self.cell(j).and_then(cell_letter);
+		let mut run = Run { letters: String::new(), cells: Vec::new(), end: i };
+		let all_capital = self.at(i, ueb::CAPITAL) && self.at(i + 1, ueb::CAPITAL);
+		if all_capital {
+			run.end = i + 2;
+		}
+		loop {
+			let capital = !all_capital && self.at(run.end, ueb::CAPITAL);
+			let at = run.end + usize::from(capital);
+			let Some(c) = letter(at) else { break };
+			let from = if run.cells.is_empty() { i } else { run.end };
+			run.letters.push(if capital || all_capital { c.to_ascii_uppercase() } else { c });
+			run.cells.push((from, at + 1));
+			run.end = at + 1;
+		}
+		(!run.letters.is_empty()).then_some(run)
+	}
+
+	fn is_mark(&self, i: usize) -> bool {
+		self.at(i, ueb::COMMA) || self.sign_at(i, PUNCTUATION).is_some()
+	}
+
+	/// True if nothing that could be part of a word begins at `i`.
+	fn word_ends(&self, i: usize) -> bool {
+		self.cell(i).is_none_or(|cell| {
+			!matches!(
+				cell.to_ascii(),
+				'$' | ']' | '*' | '[' | '?' | '=' | '&' | '!' | '(' | '%' | '<' | '\\' | '/' | '#'
+			)
+		}) || self.cells.get(i).is_none()
+	}
+
+	/// What continues a word at its end: a mark, and any letters after it.
+	fn joined(&self, word: &Word, count: usize) -> Option<(char, Option<Run>)> {
+		let at = word.end;
+		if word.text.len() >= LONGEST || word.text.ends_with(['.', '-', '\'']) {
+			return None;
+		}
+		match self.cell(at)?.to_ascii() {
+			'4' if !self.matches(at, "444") => {
+				let next = self.run_at(at + 1);
+				let ends = next.is_none();
+				// `m4p4h4`.
+				let initials = count == 1 && next.as_ref().is_some_and(|run| run.letters.len() == 1);
+				(initials || ends).then_some(('.', next.filter(|_| initials)))
+			}
+			'-' if count > 1 => {
+				let next = self.run_at(at + 1)?;
+				let is_word = spells(&next.letters) == Spells::Known || reads_as_word(&next.letters);
+				is_word.then_some(('-', Some(next)))
+			}
+			'\'' if count > 1 => {
+				let next = self.run_at(at + 1)?;
+				matches!(next.letters.as_str(), "s" | "t" | "re" | "ll" | "ve").then_some(('\'', Some(next)))
+			}
+			_ => None,
+		}
+	}
+
+	/// Where the next thing is after a space at `i`, if it is not something
+	/// that UEB puts a space before in any case.
+	fn after_plain_space(&self, i: usize) -> Option<usize> {
+		let mut j = i;
+		while self.at(j, Cell::BLANK) {
+			j += 1;
+		}
+		if j == i || j >= self.cells.len() {
+			return None;
+		}
+		// Grouping indicators with nothing in them yet are nothing.
+		while self.at(j, ueb::GRADE1) || self.at(j, ueb::GROUPING_OPEN) || self.at(j, Cell::BLANK) {
+			j += 1;
+		}
+		if j >= self.cells.len() {
+			return None;
+		}
+		let name = |run: Run| FUNCTION_NAMES.contains(&run.letters.as_str());
+		let expected = self.ends_at(j)
+			|| self.at(j, ueb::TERMINATOR)
+			|| self.sign_at(j, SIGNS).is_some()
+			|| self.is_mark(j)
+			|| self.close_at(j).is_some()
+			|| self.run_at(j).is_some_and(name);
+		(!expected).then_some(j)
+	}
+
+	/// The word or abbreviation at `pos`, if there is one. With `gap`, there
+	/// is a space before it that nothing accounts for yet.
+	pub(super) fn word_at(&self, items: &[Node], gap: bool) -> Option<Word> {
+		if self.capitals != Capitals::Off {
+			return None;
+		}
+		if self.at(self.pos, ueb::HYPHEN) {
+			return self.after_hyphen(items, gap);
+		}
+		if self.letter_end == Some(self.pos) {
+			return None;
+		}
+		let run = self.run_at(self.pos)?;
+		let count = run.letters.len();
+		let mut word = Word { text: run.letters.clone(), cells: run.cells, end: run.end, doubt: None };
+		self.join_marks(&mut word, count);
+		if !self.word_ends(word.end) {
+			return None;
+		}
+		let initials = word.text.matches('.').count() > 1;
+
+		let last = items.last();
+		let after_text = last.is_some_and(ends_in_text);
+		let after_quantity =
+			gap && last.is_some_and(|last| matches!(last.kind, NodeKind::Number(_) | NodeKind::Fraction { .. }));
+		let after_unit = !gap && after_unit(items);
+		let next = self.after_plain_space(word.end);
+		let next_run = next.and_then(|j| self.run_at(j));
+		let next_is_word = next_run.as_ref().is_some_and(|run| spells(&run.letters) > Spells::Nothing);
+
+		if after_quantity || after_unit || initials {
+			// `5 m`, `km/h`, and `p.e.`. Nothing else has a space after a
+			// numeral, but a function name does not have to be a unit.
+			let known = spells(&run.letters) == Spells::Known;
+			let name = FUNCTION_NAMES.contains(&run.letters.as_str());
+			let unit = if after_quantity { !name || known } else { known || count == 1 || initials };
+			return unit.then_some(word);
+		}
+		if count == 1 {
+			let before = last.and_then(|last| match &last.kind {
+				NodeKind::Text(text) if gap => text.rsplit(' ').next(),
+				_ => None,
+			})?;
+			if is_abbreviation(before) && before != "a" {
+				// `3 N m`.
+				return Some(word);
+			}
+			let joins = next_run.is_some_and(|run| {
+				matches!(
+					run.letters.as_str(),
+					"and" | "or" | "is" | "are" | "to" | "in" | "if" | "has" | "does" | "when"
+				)
+			});
+			word.doubt = Some(VARIABLE);
+			return (matches!(word.text.as_str(), "a" | "A") && next_is_word && !joins).then_some(word);
+		}
+		let spelled = spells(&run.letters);
+		if run.letters.bytes().all(|b| b.is_ascii_uppercase()) {
+			// `AB` is two points more often than a word.
+			return None;
+		}
+		if FUNCTION_NAMES.contains(&run.letters.as_str()) {
+			return None;
+		}
+		let beside_name = FUNCTION_NAMES.iter().any(|n| run.letters.starts_with(n) || run.letters.ends_with(n));
+		if beside_name && spelled != Spells::Known && !gap && next.is_none() {
+			return None;
+		}
+		let sure = spelled == Spells::Known || (spelled == Spells::Perhaps && count >= 5);
+		// After a comma that a word came before.
+		let in_list = matches!(items, [.., before, Node { kind: NodeKind::Operator(op), .. }]
+			if op == sym::COMMA && ends_in_text(before));
+		if gap || next.is_some() || in_list {
+			if spelled == Spells::Nothing {
+				return None;
+			}
+			let shown = (gap && !after_text) || (next.is_some() && !next_is_word);
+			if !sure && !shown {
+				word.doubt = Some(LETTERS);
+			}
+			return Some(word);
+		}
+		// `cone` as the whole of a subscript.
+		let ends = |i: usize| {
+			let after = (i..self.cells.len()).find(|&j| !self.at(j, Cell::BLANK)).unwrap_or(self.cells.len());
+			self.ends_at(after) || self.at(after, ueb::GROUPING_CLOSE)
+		};
+		let label = spelled == Spells::Known
+			&& count >= 3
+			&& items.is_empty()
+			&& self.open.iter().rev().find(|&&open| open != Open::Grouping) == Some(&Open::Script)
+			&& ends(word.end);
+		if !label && !reads_as_word(&run.letters) {
+			return None;
+		}
+		let plain =
+			is_plainly_a_word(&run.letters) || ((label || self.seen_word) && count >= 4 && spelled == Spells::Known);
+		if !plain {
+			word.doubt = Some(LETTERS);
+		}
+		Some(word)
+	}
+
+	/// A full stop that only a space or an indicator keeps from the word
+	/// before it. It means the same as one straight after the word, and is
+	/// read the same.
+	pub(super) fn full_stop_after_word(&mut self, items: &mut Vec<Node>) -> bool {
+		let stop = self.at(self.pos, ueb::POINT) && !self.matches(self.pos, "444");
+		let word = items.last().is_some_and(|last| matches!(&last.kind, NodeKind::Text(text) if !text.ends_with('.')));
+		if !stop || !word || self.run_at(self.pos + 1).is_some() {
+			return false;
+		}
+		let Some(Node { id, kind: NodeKind::Text(mut text) }) = items.pop() else { return false };
+		self.begin_symbol();
+		let end = self.take(1, id, Part::Char(text.len() as u32), "text").end;
+		text.push('.');
+		let span = Span::new(self.sink.span(id).start, end);
+		items.push(self.sink.node_with(id, NodeKind::Text(text), span));
+		true
+	}
+
+	fn join_marks(&self, word: &mut Word, count: usize) {
+		while let Some((mark, next)) = self.joined(word, count) {
+			word.text.push(mark);
+			word.cells.push((word.end, word.end + 1));
+			word.end += 1;
+			if let Some(next) = next {
+				word.text.push_str(&next.letters);
+				word.cells.extend(next.cells);
+				word.end = next.end;
+			}
+		}
+	}
+
+	/// A hyphen and the word after it, joined to what comes before them, as
+	/// in `xy-plane`. A minus sign has another cell (GTM 3.2).
+	fn after_hyphen(&self, items: &[Node], gap: bool) -> Option<Word> {
+		let last = items.last()?;
+		if gap || matches!(last.kind, NodeKind::Operator(_)) || self.at(self.pos - 1, Cell::BLANK) {
+			return None;
+		}
+		let run = self.run_at(self.pos + 1)?;
+		let mut word = Word {
+			text: format!("-{}", run.letters),
+			cells: std::iter::once((self.pos, self.pos + 1)).chain(run.cells).collect(),
+			end: run.end,
+			doubt: None,
+		};
+		self.join_marks(&mut word, run.letters.len());
+		let name = FUNCTION_NAMES.contains(&run.letters.as_str());
+		(reads_as_word(&run.letters) && !name && self.word_ends(word.end)).then_some(word)
+	}
+
+	/// Adds `word`, which is at `pos`, to `items`.
+	pub(super) fn word(&mut self, items: &mut Vec<Node>, gap: bool, word: Word) {
+		let start = self.pos;
+		let span = self.span(start, word.end);
+		let only_brackets = self.only_brackets;
+		let grade1 = self.begin_symbol();
+		let letters_end = word.text.find(|c: char| !c.is_ascii_alphabetic()).map_or(word.end, |i| word.cells[i].0);
+		self.check_alone(start, letters_end, only_brackets, grade1);
+		if word.text.contains('-') {
+			// RUEB 5.6.2.
+			self.numeric = false;
+		}
+		// The words of a phrase are one text.
+		let continues = gap && matches!(items.last(), Some(Node { kind: NodeKind::Text(_), .. }));
+		let (id, text, at, whole) = match if continues { items.pop() } else { None } {
+			Some(Node { id, kind: NodeKind::Text(mut text) }) => {
+				let whole = Span::new(self.sink.span(id).start, span.end);
+				let at = text.len() + 1;
+				text.push(' ');
+				text.push_str(&word.text);
+				(id, text, at, whole)
+			}
+			_ => (self.sink.fresh(), word.text, 0, span),
+		};
+		for (k, &(from, to)) in word.cells.iter().enumerate() {
+			self.sink.seg(self.span(from, to), id, Part::Char((at + k) as u32), "text");
+		}
+		self.pos = word.end;
+		self.letter_end = Some(word.end);
+		items.push(self.sink.node_with(id, NodeKind::Text(text), whole));
+		self.seen_word |= word.doubt.is_none();
+		if let Some(other) = word.doubt {
+			self.sink.diag_full(
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as a word or an abbreviation")
+					.with_node(id)
+					.with_alternatives(&[other]),
+			);
+		}
+	}
+}
+
+/// True straight after a slash or a multiplication dot that follows a word.
+fn after_unit(items: &[Node]) -> bool {
+	matches!(items, [.., before, Node { kind: NodeKind::Operator(op), .. }]
+		if (op == sym::SLASH || op == sym::DOT) && ends_in_text(before))
+}

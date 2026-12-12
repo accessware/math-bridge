@@ -28,6 +28,7 @@
 //! braille, and reported.
 
 mod modifiers;
+mod words;
 
 use super::symbols::{
 	self as ueb, BAR, BRACKETS, EMPTY_SET, INFINITY, Misreading, PUNCTUATION, SIGNS, Sign, is_prefix, misreading,
@@ -46,6 +47,7 @@ use crate::{
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
+	words::ends_in_text,
 };
 
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
@@ -75,6 +77,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		letter_end: None,
 		sealed: None,
 		placed: None,
+		seen_word: false,
 		scripts: 0,
 		ratios: Vec::new(),
 	};
@@ -149,6 +152,8 @@ struct Parser<'a> {
 	/// The last item read with something over or under it that came after an
 	/// indicator, as a script does, and which of the two it was.
 	placed: Option<(NodeId, Slot)>,
+	/// A word has been read that could be nothing else.
+	seen_word: bool,
 	/// How many scripts and indexes what is being read is in. There signs of
 	/// comparison have no spaces (GTM 3.1.3).
 	scripts: usize,
@@ -396,7 +401,13 @@ impl Parser<'_> {
 				}
 			}
 			let before = items.len();
-			if self.at(self.pos, ueb::SUBSCRIPT) || self.at(self.pos, ueb::SUPERSCRIPT) {
+			let mut spaced_word = items.last().is_some_and(ends_in_text);
+			if let Some(word) = self.word_at(&items, space.is_some()) {
+				self.word(&mut items, space.is_some(), word);
+				spaced_word = true;
+			} else if self.full_stop_after_word(&mut items) {
+				spaced_word = true;
+			} else if self.at(self.pos, ueb::SUBSCRIPT) || self.at(self.pos, ueb::SUPERSCRIPT) {
 				self.script(&mut items, after_space, depth);
 			} else if self.at(self.pos, ueb::PRIME) {
 				self.prime(&mut items, after_space, depth);
@@ -408,13 +419,14 @@ impl Parser<'_> {
 				self.symbols(&mut items, owner, depth, false);
 			}
 			if let Some(span) = space.take()
+				&& !spaced_word
 				&& items.get(before).is_some_and(|item| !goes_with_space(item))
 			{
 				self.sink.diag(
 					DiagnosticCode::SignificantSpace,
 					span,
-					"only the spaces around signs of operation and comparison, after commas, and beside function names \
-					 and ellipses are understood; this one was passed over",
+					"only the spaces around signs of operation and comparison, after commas, and beside words, function \
+					 names, and ellipses are understood; this one was passed over",
 				);
 			}
 			after_space = false;

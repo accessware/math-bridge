@@ -419,6 +419,12 @@ modifier with more indicators (Rule 15.3), and UEB puts grouping indicators arou
 the item and the first one (GTM 12.2). So neither code's way is in the tree, which
 says only what is over and under what.
 
+**Words in UEB, later.** `Text` served as it was. The UEB reader finds words mostly by
+space, as the Nemeth reader does, with a rule that is shorter because UEB puts fewer
+spaces in mathematics. The two share the lists and not the code, since what explains a
+space differs. The tree keeps letters and never contractions, so contracted words,
+when they come, will concern only the UEB reader and writer.
+
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:
 

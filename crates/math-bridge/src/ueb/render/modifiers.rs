@@ -52,6 +52,7 @@ impl Linearizer {
 				NodeKind::Scripts { .. } | NodeKind::Modified { .. } => true,
 				// A mark is over one symbol, and a name is several.
 				NodeKind::Identifier(text) => marked && is_function_name(text),
+				NodeKind::Text(_) => super::words::is_long_text(base),
 				// Nor are two integral signs one.
 				NodeKind::Operator(op) => marked && matches!(op.as_str(), sym::DOUBLE_INTEGRAL | sym::TRIPLE_INTEGRAL),
 				// GTM 12.1: "otherwise the dot would refer to the entire

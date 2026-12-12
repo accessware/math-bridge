@@ -48,8 +48,9 @@ any nesting of these, and unfinished forms of all of them.
 
 That is all. There are no quotation marks or dashes, and there are no binomial
 coefficients, matrices, or typefaces yet.
-UEB covers a little less than Nemeth: it reports and leaves out words, and the few
-marks it has no sign for, such as a horizontal brace.
+UEB covers a little less than Nemeth: it spells words out and does not read
+contracted ones, and it reports and leaves out the few marks it has no sign for, such
+as a horizontal brace.
 [`docs/coverage.md`](docs/coverage.md) is the exact statement of the
 subset, and [`docs/limitations.md`](docs/limitations.md) lists what is
 missing or uncertain.
@@ -183,7 +184,7 @@ cargo test
   for Mathematics and Science Notation 2022* must be written exactly as
   the book writes them and read back exactly, and so must sixteen signs that
   stand on their own. Another 62 that fall outside the subset or have a second
-  reading must be reported the intended way. The same goes for UEB and 143
+  reading must be reported the intended way. The same goes for UEB and 160
   examples from ICEB's *Guidelines for Technical Material* and *The Rules of
   Unified English Braille*, and from BANA's guidance, with 4 more that have a
   second reading and 19 outside the subset. `docs/coverage.md` lists the
@@ -198,7 +199,7 @@ cargo test
   braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
   expressions. In Nemeth they agree on 460 of 550. Eighty-six of the 90
   differences are the book's own examples, and there the book agrees with this
-  library. In UEB they agree on 464 of 536, and on 123 of the 126 published
+  library. In UEB they agree on 500 of 615, and on 133 of the 143 published
   examples compared; most of the differences are places where the rules leave a
   choice. `docs/coverage.md` describes them all. The tool is a separate
   workspace so that MathCAT is never a dependency of the library.
