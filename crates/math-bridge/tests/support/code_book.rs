@@ -289,4 +289,33 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("24-25", r"\sim\sim T", r#"@:"@:,T"#),
 	// Rule 26: the mathematics of an example about line length.
 	("26-23, the mathematics", r"2+4+6+\ldots+2n=n(n+1)+(n-1)", "#2+4+6+ ''' +2n .k n(n+1)+(n-1)"),
+	// Rule 8: marks of punctuation. An ellipsis at the end is the book's: it
+	// shows "that technical material continues following the period".
+	("8-4", r"98.6.\ldots", "#98.6_4 '''"),
+	("8-11", r"a-b, c.\ldots", "a-b, ;c_4 '''"),
+	("8-12", "27-3=y. y=24", "#27-3 .k y_4 y .k #24"),
+	("8-46", r"\{x: x>0\}", ".(;x_3 x .1 #0.)"),
+	("8-47", r"f\colon(x, y)", ";f_3(x, y)"),
+	("8-48", r"n:v\to r", ";n_3 v $o r"),
+	("8-65", r"x+y+\ldots.\ldots", "x+y+ '''_4 '''"),
+	// The mathematics without the words around it.
+	("14-68", "x^2. y^2", "x~2_4 y~2"),
+	// Letters and numerals that label an exercise: from each example, a line
+	// or two, and not all of it.
+	("3-102", r"i. \frac54", ";i_4 ?5/4#"),
+	("4-64", "8{.}f(7)", "#8_4 f(7)"),
+	("6-9", "a. 7.6", ";a_4 #7.6"),
+	("6-9", "b. .076", ";b_4 #.076"),
+	("9-7", "75{.}x^4-y^2", r#"#75_4 x~4"-y~2"#),
+	("9-7", "76{.}x^2+5y-112", r#"#76_4 x~2"+5y-112"#),
+	("25-72", "1{.}x=-2y", "#1_4 x .k -#2y"),
+	("26-7", r"a. (3\times5)\times2=3\times(N\times2)", ";a_4 (3@*5)@*2 .k #3@*(,n@*2)"),
+	("26-7", r"b. 3\times(5\times2)=(3\times5)\times N", ";b_4 #3@*(5@*2) .k (3@*5)@*,n"),
+	("26-10", "a. 5x-1=0", ";a_4 #5x-1 .k #0"),
+	("26-10", r"b. \frac5x-1=0", ";b_4 ?5/x#-1 .k #0"),
+	("26-12", "1{.}6+10+14+18", "#1_4 #6+10+14+18"),
+	("26-12", "2{.}a_1b_1+a_2b_2+a_3b_3", "#2_4 a1b1+a2b2+a3b3"),
+	// Rule 21: ratio and proportion.
+	("21-34", "1:2::3:6", r##"#1 "1 #2 ;2 #3 "1 #6"##),
+	("21-35", "a+b:b::c+d:d", r#"a+b "1 b ;2 c+d "1 d"#),
 ];

@@ -15,7 +15,7 @@
 //! else, or the reader would have to guess, the output says so. That finds
 //! every such case, where foreseeing them one by one would miss some.
 
-use super::symbols::{self as ueb, BRACKETS, Misreading, SIGNS, Sign, cells, misreading, sign_for};
+use super::symbols::{self as ueb, BRACKETS, Misreading, PUNCTUATION, SIGNS, Sign, cells, misreading, sign_for};
 use crate::{
 	Limits, Notation, Options, Rendered, Unclosed,
 	bars::{MAY_OPEN, ends_operand, such_that_is_due},
@@ -76,6 +76,8 @@ enum Kind {
 	Operation,
 	Comparison,
 	Comma,
+	/// Another mark of punctuation, or a ratio sign.
+	Punctuation,
 	Factorial,
 	Ellipsis,
 	Prime,
@@ -167,7 +169,13 @@ impl Linearizer {
 		let operand = !(kind.closes()
 			|| matches!(
 				kind,
-				Kind::Operation | Kind::Comparison | Kind::Comma | Kind::Factorial | Kind::Level | Kind::Prime
+				Kind::Operation
+					| Kind::Comparison
+					| Kind::Comma
+					| Kind::Punctuation
+					| Kind::Factorial
+					| Kind::Level
+					| Kind::Prime
 			));
 		// The last token itself, not the last one that writes something: a
 		// level indicator already separates a function name from what
@@ -346,6 +354,24 @@ impl Linearizer {
 			self.push(Kind::Factorial, vec![ueb::FACTORIAL], id, Part::Atom, "factorial sign");
 		} else if class == OperatorClass::Ellipsis {
 			self.push(Kind::Ellipsis, vec![ueb::POINT; 3], id, Part::Atom, "ellipsis");
+		} else if op == sym::RATIO {
+			// GTM 3.1.1: "it is best treated as an operation sign for
+			// purposes of spacing".
+			self.push(Kind::Punctuation, vec![ueb::COLON], id, Part::Atom, "ratio sign");
+		} else if let Some(sign) = sign_for(PUNCTUATION, op) {
+			let mut before = self.tokens.iter().rev().filter(|t| t.kind != Kind::Space);
+			let mut full_stop =
+				|| before.next().is_some_and(|t| t.kind == Kind::Punctuation && t.cells == [ueb::POINT]);
+			if op == sym::PERIOD && full_stop() && full_stop() {
+				let message = "three full stops side by side will be read as an ellipsis".to_string();
+				self.problems.push((DiagnosticCode::AmbiguousSymbol, id, message));
+			}
+			self.sign(Kind::Punctuation, sign, id, Part::Atom);
+			// RUEB 7.1.1 follows print, which the tree does not keep. A
+			// space is what tells a colon from a ratio sign.
+			if self.baseline {
+				self.space(id);
+			}
 		} else if class == OperatorClass::Separator {
 			self.push(Kind::Comma, vec![ueb::COMMA], id, Part::Atom, "comma");
 			if self.baseline {
@@ -633,7 +659,20 @@ fn tidy(tokens: &mut Vec<Token>) {
 		if token.kind == Kind::Space && last.is_none_or(|k| k == Kind::Space || k.opens()) {
 			continue;
 		}
-		if token.kind.closes() && kept.last().is_some_and(|t| t.kind == Kind::Space) {
+		let spaced = kept.last().is_some_and(|t| t.kind == Kind::Space);
+		// The space after a mark of punctuation comes after the last of
+		// several.
+		let mark = |t: &Token| matches!(t.kind, Kind::Punctuation | Kind::Comma);
+		// A time of day (GTM 2.4).
+		let time = token.kind == Kind::NumericIndicator
+			&& kept.len() > 2
+			&& kept[kept.len() - 2].cells == [ueb::COLON]
+			&& kept[kept.len() - 3].kind == Kind::Digit;
+		let sequence = matches!(token.kind, Kind::Punctuation | Kind::Comma)
+			&& kept.iter().rev().nth(1).is_some_and(mark)
+			&& (token.kind == Kind::Punctuation
+				|| kept.iter().rev().nth(1).is_some_and(|t| t.kind == Kind::Punctuation));
+		if spaced && (token.kind.closes() || sequence || time) {
 			kept.pop();
 		}
 		kept.push(token);
@@ -696,6 +735,12 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 					.is_some_and(|t| t.kind == Kind::Digit);
 			needs[i].after_digit = before == Some(Kind::Digit) || after_comma;
 		}
+		// RUEB 6.5.2 names the full stop too.
+		let after_point =
+			before == Some(Kind::Punctuation) && numeric && previous.is_some_and(|j| tokens[j].cells == [ueb::POINT]);
+		if after_point && first_cell.is_some_and(|&cell| ueb::cell_digit(cell).is_some()) {
+			needs[i].after_digit = true;
+		}
 		let after_letter = matches!(before, Some(k) if k.is_latin_letter() || matches!(k, Kind::Function(_)));
 		// Between two letters these are the groupsigns `ff` and `ea`.
 		let between_letters = || {
@@ -720,6 +765,17 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 				usize::from(after_letter && token.cells.first().is_some_and(|&c| ueb::is_final_groupsign(c)))
 			}
 			Kind::Factorial | Kind::Comma => usize::from(between_letters()),
+			// RUEB 7.1.3 and 7.5.
+			Kind::Punctuation => {
+				let cell = token.cells.first().map(|c| c.to_ascii());
+				let next = tokens[i + 1..].iter().map(|t| t.kind).find(|&k| k != Kind::ItemEnd);
+				let alone = next.is_none_or(|k| k == Kind::Space);
+				usize::from(if only_brackets {
+					!alone || matches!(cell, Some('2' | '8'))
+				} else {
+					matches!(cell, Some('2' | '3')) && between_letters()
+				})
+			}
 			Kind::Letter { greek: false, .. } if i >= in_run => {
 				let run: Vec<&Token> = tokens[i..].iter().take_while(|t| t.kind.is_latin_letter()).collect();
 				in_run = i + run.len();
@@ -730,7 +786,12 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 						.map(|t| t.kind)
 						.filter(|&k| k != Kind::ItemEnd)
 						.take_while(|&k| k != Kind::Space)
-						.all(|k| matches!(k, Kind::Comma | Kind::CloseBracket | Kind::Factorial | Kind::Ellipsis));
+						.all(|k| {
+							matches!(
+								k,
+								Kind::Comma | Kind::Punctuation | Kind::CloseBracket | Kind::Factorial | Kind::Ellipsis
+							)
+						});
 				let letters =
 					|| run.iter().flat_map(|t| &t.cells).map(|c| c.to_ascii().to_ascii_lowercase()).collect::<String>();
 				match alone.then(|| misreading(&letters())) {

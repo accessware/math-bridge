@@ -22,15 +22,17 @@ be used to produce braille for someone to study or work from.
 
 Not supported in any notation:
 
-- Punctuation other than the comma, and the punctuation indicator.
+- Quotation marks, the apostrophe, the hyphen, dashes, and an exclamation point
+  that is not a factorial sign.
+- The general omission symbol and the long dash in Nemeth, so also a `?` that
+  stands for something left out.
 - Words, abbreviations, and units. A run of letters is read as that many
   single-letter identifiers.
 - Function names other than the seventeen in `docs/coverage.md`. Names
   that take limits underneath (`lim`, `max`, `min`) are among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- Double vertical bars (`\|`), a colon (so also a colon that means "such
-  that"), `∴` and `∵`, `⊢` and `⊨`, `⊊` and `⊋`, `∞`, and every other sign of
+- Double vertical bars (`\|`), `∴` and `∵`, `⊢` and `⊨`, `⊊` and `⊋`, `∞`, and every other sign of
   operation or comparison that is not in `docs/coverage.md`.
 - Every negated quantifier or arrow (`∄`, `↛`, `⇏`), and arrows other than the
   ten in `docs/coverage.md`: diagonal, curved, bold, and vertical double ones,
@@ -105,7 +107,7 @@ spell out. Each could turn out to be wrong.
   reads it back as the standard form, so `\varepsilon` becomes `\epsilon`
   after a round trip.
 - **The English-letter indicator.** Within the subset, a letter stands
-  alone next to commas or when it is the whole expression. Whether it
+  alone next to punctuation or when it is the whole expression. Whether it
   "stands alone" also depends on the text around the expression, which the
   library never sees. Inside a superscript or subscript the library never
   writes the indicator, since the contracted comma there has no space
@@ -137,6 +139,21 @@ spell out. Each could turn out to be wrong.
   the end of the expression or before a closing sign. While braille is
   being typed, dot 6 at the very end may also become a capital letter or
   a complex-fraction indicator, and the reading says so.
+- **The space after a mark of punctuation.** The Nemeth Code follows print for
+  it, and the tree does not keep the spacing of print. The library leaves one
+  space after `;`, `.`, `?`, and `:`, except before another mark or a closing
+  sign. After a colon it also leaves none between two numerals, as in a time of
+  day (Example 8-49), or before an opening grouping sign (Example 8-47). It
+  reads either.
+- **Punctuation inside a script.** The punctuation indicator returns to the
+  baseline (Rule 14.8.2), so the library states the level again before it, as
+  Example 14-67 does before an apostrophe, and leaves no space after the mark,
+  since a space would return to the baseline too.
+- **A mark with nothing before it.** Rule 8.3.1 uses no punctuation indicator
+  there, so the mark is the same braille as a digit. The library writes it so
+  and reports it.
+- **`:=`** has no example in the book. The library writes a colon and an equals
+  sign, and reports it.
 - **An ellipsis that ends a script.** Rule 14.8.6 says the space after an
   ellipsis keeps the level in effect, so a space there cannot also end the
   script. Where the script ends after the ellipsis, the library writes the
@@ -240,6 +257,14 @@ spell out. Each could turn out to be wrong.
   space it where print does not settle it. The tree does not keep the
   spacing, so the library always spaces it, except beside a sign of operation
   or inside a bracket. It is read either way.
+- **Colons and ratio signs.** They are the same cell. The examples have no space
+  after a ratio sign (GTM 3.1.1) and one after a colon (GTM 11.5.5), so the
+  library writes them that way, except in a time of day. It reads an unspaced one
+  between two operands as a ratio sign, and reports it unless there is a
+  proportion sign beside it.
+- **A full stop after a numeral** is the same cell as a decimal point. At the end
+  of a numeral the library reads a full stop if nothing but closing signs,
+  other punctuation, or a space follows, and reports it either way.
 - **Single vertical bars.** GTM 11.5.6 spaces the one that means "such that".
   The library writes "divides" and "given" with no spaces, as a sign of
   operation. The GTM has no example of those.

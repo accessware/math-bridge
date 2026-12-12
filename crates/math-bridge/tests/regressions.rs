@@ -912,3 +912,67 @@ fn long_arrows() {
 		}
 	}
 }
+
+/// `3:15` may be a ratio or a time of day, and print does not say. `\colon`
+/// is always a colon.
+#[test]
+fn colons_and_ratio_signs() {
+	for (latex, nemeth, doubtful) in [
+		("3:15", r##"#3 "1 #15"##, true),
+		(r"3\colon 15", "#3_3#15", false),
+		("a:b", ";a_3 ;b", true),
+		("a:b::c:d", r#"a "1 b ;2 c "1 d"#, false),
+		(r"f:X\to Y", ";f_3 ,x $o ,y", false),
+		(r"\{x: x>0\}", ".(;x_3 x .1 #0.)", false),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), nemeth, "{latex}");
+		assert_eq!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), doubtful, "{latex}: {:?}", codes(&t));
+		let back = translate(nemeth, Nemeth, Nemeth, &ascii());
+		assert_eq!(back.text(), nemeth);
+		assert!(back.is_clean(), "{nemeth}: {:?}", codes(&back));
+	}
+}
+
+/// The punctuation indicator returns to the baseline (Nemeth Rule 14.8.2),
+/// so a mark inside a script has the level stated before it.
+#[test]
+fn punctuation_and_levels() {
+	for (latex, nemeth) in [("x^2; y", "x^2_2 ;y"), ("x_{a;b}", "x;a;_2b"), ("x_{a_b;c}", "x;a;;b;_2c")] {
+		assert_eq!(translate(latex, Latex, Nemeth, &ascii()).text(), nemeth, "{latex}");
+		let back = translate(nemeth, Nemeth, Nemeth, &ascii());
+		assert_eq!(back.text(), nemeth);
+		assert!(back.is_clean(), "{nemeth}: {:?}", codes(&back));
+	}
+}
+
+/// A colon is the same cell as a ratio sign in UEB. The space after it is
+/// what shows which it is.
+#[test]
+fn a_colon_in_ueb() {
+	let spaced = translate(";f3 ;x", Ueb, Latex, &ascii());
+	assert_eq!(spaced.text(), r"f\colon x");
+	assert!(spaced.is_clean(), "{:?}", codes(&spaced));
+	let unspaced = translate("x;3y", Ueb, Latex, &ascii());
+	assert!(codes(&unspaced).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&unspaced));
+}
+
+/// A full stop after a numeral is braille of its own in Nemeth. In UEB it is
+/// a decimal point too, and LaTeX input that ends in one may be either.
+#[test]
+fn a_full_stop_after_a_numeral() {
+	assert_eq!(translate("3{.}", Latex, Nemeth, &ascii()).text(), "#3_4");
+	assert_eq!(translate("3.", Latex, Nemeth, &ascii()).text(), "#3.");
+	for t in [translate("3.", Latex, Nemeth, &ascii()), translate("#c4", Ueb, Latex, &ascii())] {
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{}: {:?}", t.text(), codes(&t));
+	}
+}
+
+/// Where an operand would be, a question mark is the general omission symbol
+/// in Nemeth, which is not supported. It must not become a digit.
+#[test]
+fn a_question_mark_for_an_operand() {
+	let t = translate("3+7=?", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#3+7 .k");
+	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Unsupported));
+}

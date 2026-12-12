@@ -21,7 +21,8 @@ use std::collections::HashMap;
 use super::{
 	Step,
 	symbols::{
-		self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, PREFIX_SIGNS, Sign, delimiter_for, sign_for,
+		self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, PREFIX_SIGNS, PUNCTUATION, Sign, delimiter_for,
+		sign_for,
 	},
 };
 use crate::{
@@ -118,6 +119,8 @@ enum Kind {
 	Comma {
 		list: bool,
 	},
+	/// `:`, `;`, `.`, or `?` (Rule 8).
+	Punctuation,
 	/// An indicator that ends a part of a fraction or of a radical: the
 	/// fraction line, the closing fraction indicator, the radical sign after
 	/// an index, and the termination indicator.
@@ -257,25 +260,26 @@ fn is_comma(node: &Node) -> bool {
 	matches!(&node.kind, NodeKind::Operator(op) if op == sym::COMMA)
 }
 
-/// True if a sign of comparison is written anywhere inside `node`.
-fn contains_comparison(node: &Node, budget: usize) -> bool {
+/// True if a sign of comparison, or a mark of punctuation other than the
+/// comma, is written anywhere inside `node`.
+fn rules_out_list(node: &Node, budget: usize) -> bool {
 	let Some(budget) = budget.checked_sub(1) else { return false };
 	match &node.kind {
-		NodeKind::Operator(op) => operator_class(op) == OperatorClass::Comparison,
-		_ => node.children().into_iter().any(|(_, child)| contains_comparison(child, budget)),
+		NodeKind::Operator(op) => operator_class(op) == OperatorClass::Comparison || sym::is_punctuation(op),
+		_ => node.children().into_iter().any(|(_, child)| rules_out_list(child, budget)),
 	}
 }
 
 /// Rule 3.5.1: an enclosed list is a sequence of items inside grouping
-/// signs, separated by commas, with no sign of comparison anywhere in it.
-/// (The rule also excludes words, abbreviations, and other punctuation,
-/// none of which this crate can write.) `body` is what the grouping signs
-/// enclose.
+/// signs, separated by commas, with no sign of comparison in it and no
+/// other mark of punctuation. (The rule also excludes words and
+/// abbreviations, which this crate cannot write.) `body` is what the
+/// grouping signs enclose.
 ///
 /// A group that has not been closed yet is judged by what it holds so far,
 /// so that the braille does not change when its closing sign arrives.
 fn is_enclosed_list(body: &Node, budget: usize) -> bool {
-	body.row_items().is_some_and(|items| items.iter().any(is_comma)) && !contains_comparison(body, budget)
+	body.row_items().is_some_and(|items| items.iter().any(is_comma)) && !rules_out_list(body, budget)
 }
 
 struct Linearizer {
@@ -664,6 +668,12 @@ impl Linearizer {
 				// Rule 14.7.
 				self.push(kind, vec![nem::CONTRACTED_COMMA], level, node.id, Part::Atom, "contracted comma");
 			}
+		} else if op == sym::QUESTION && !place.after_operand {
+			let message = "a question mark where an operand would be stands for something left out, and the sign for \
+			               that (Nemeth Rule 8.2.6) is not supported; it was left out";
+			self.unsupported(node, message.to_string());
+		} else if let Some(sign) = sign_for(PUNCTUATION, op) {
+			self.sign(Kind::Punctuation, sign, level, node.id, Part::Atom);
 		} else if let Some(sign) = sign_for(OPERATION_SIGNS, op) {
 			let kind = if operator_class(op) == OperatorClass::Sign { Kind::Sign } else { Kind::Operation };
 			self.sign(kind, sign, level, node.id, Part::Atom);
@@ -674,6 +684,16 @@ impl Linearizer {
 			self.sign(kind, sign, level, node.id, Part::Atom);
 		} else if let Some(sign) = sign_for(COMPARISON_SIGNS, sym::ordinary_length(op)) {
 			self.sign(Kind::Comparison, sign, level, node.id, Part::Atom);
+			if matches!(op, sym::RATIO | sym::PROPORTION) && !place.after_operand {
+				self.ambiguities.push(
+					Diagnostic::for_node(
+						DiagnosticCode::AmbiguousSymbol,
+						node.id,
+						"with nothing before it, this sign is the same braille as an indicator and a numeral",
+					)
+					.with_alternatives(&["the sign that was meant"]),
+				);
+			}
 		} else if let Some(sign) = sign_for(GROUPING_SIGNS, op) {
 			// A delimiter that is not paired into a group (Rule 19.1.2 keeps
 			// unbalanced grouping signs as they are).
@@ -808,8 +828,11 @@ enum Last {
 	/// numeral that begins the next item takes no numeric indicator (Rule
 	/// 3.5.2).
 	ListSpace,
-	/// A minus sign that began the expression or followed a space.
+	/// A minus sign that began the expression or followed a space or a mark
+	/// of punctuation.
 	LeadingMinus,
+	/// A mark of punctuation.
+	Punctuation,
 	Other,
 }
 
@@ -917,7 +940,10 @@ impl Emitter<'_> {
 fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
 	next_sign(tokens, i).is_some_and(|next| {
 		next.level == tokens[i].level
-			&& !matches!(next.kind, Kind::Comparison | Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator)
+			&& !matches!(
+				next.kind,
+				Kind::Comparison | Kind::Comma { .. } | Kind::Punctuation | Kind::CloseGroup | Kind::CloseIndicator
+			)
 	})
 }
 
@@ -977,7 +1003,7 @@ fn tildes_like_compounds(tokens: &[Token]) -> Vec<NodeId> {
 	let begins = |before: Option<&&Token>| {
 		before.is_none_or(|t| {
 			// A single bar may be a left one.
-			matches!(t.kind, Kind::Comparison | Kind::Comma { .. } | Kind::OpenGroup)
+			matches!(t.kind, Kind::Comparison | Kind::Comma { .. } | Kind::Punctuation | Kind::OpenGroup)
 				|| t.cells == cells(nem::BAR.braille)
 		})
 	};
@@ -999,8 +1025,8 @@ fn tildes_like_compounds(tokens: &[Token]) -> Vec<NodeId> {
 		.collect()
 }
 
-fn is_baseline_comma(token: &Token) -> bool {
-	matches!(token.kind, Kind::Comma { .. }) && token.level == BASELINE
+fn is_baseline_punctuation(token: &Token) -> bool {
+	matches!(token.kind, Kind::Comma { .. } | Kind::Punctuation) && token.level == BASELINE
 }
 
 /// Rule 6.3.1: a "single letter" takes the English-letter indicator: an
@@ -1008,8 +1034,9 @@ fn is_baseline_comma(token: &Token) -> bool {
 /// each side. The spaces this crate writes are those around comparison
 /// signs, after function names, and after commas. Rule 6.4.7 excludes a
 /// letter next to a comparison sign and Rule 6.4.2 one that follows a
-/// function name, which leaves a letter that stands alone between commas,
-/// or between a comma and the beginning or the end of the expression.
+/// function name, which leaves a letter that stands alone between marks of
+/// punctuation, or between one and the beginning or the end of the
+/// expression.
 ///
 /// Rule 6.4.5 excludes a letter that is an item of an enclosed list. Rule
 /// 6.4.8 excludes a letter touching grouping signs on both sides, and Rule
@@ -1030,7 +1057,7 @@ fn is_single_letter(tokens: &[Token], i: usize) -> bool {
 	}
 	let before = tokens[..i].iter().rev().find(|t| t.kind != Kind::OpenGroup);
 	let after = tokens[i + 1..].iter().find(|t| t.kind != Kind::CloseGroup);
-	before.is_none_or(is_baseline_comma) && after.is_none_or(is_baseline_comma)
+	before.is_none_or(is_baseline_punctuation) && after.is_none_or(is_baseline_punctuation)
 }
 
 /// The lower-case English letter a token is, if it is one and nothing else.
@@ -1091,6 +1118,7 @@ fn function_lookalikes(tokens: &[Token]) -> Vec<(NodeId, &'static str)> {
 						| Kind::Prime
 						| Kind::Comparison
 						| Kind::Comma { .. }
+						| Kind::Punctuation
 						| Kind::CloseGroup
 						| Kind::CloseIndicator
 				)
@@ -1249,7 +1277,11 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					next.level == t.level
 						&& !matches!(
 							next.kind,
-							Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator | Kind::Comparison
+							Kind::Comma { .. }
+								| Kind::Punctuation
+								| Kind::CloseGroup
+								| Kind::CloseIndicator
+								| Kind::Comparison
 						)
 				});
 				if spaced {
@@ -1278,6 +1310,77 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				}
 				continue;
 			}
+			Kind::Punctuation => {
+				let sequence = e.adjacent == Some(Kind::Punctuation) && e.level == t.level && e.pending.is_none();
+				let begins = matches!(e.last, Last::Start | Last::Space | Last::ListSpace) && e.pending.is_none();
+				let opens_script = e.pending.is_some();
+				e.flush_pending();
+				if t.level != BASELINE && !sequence && !(opens_script && e.level == t.level) {
+					// Rule 14.8.2: the punctuation indicator returns to the
+					// baseline, unless the level is stated just before it
+					// (Example 14-67).
+					e.level_indicator(t.level, t.node, Part::Extra, level_label(t.level));
+				} else if t.level == BASELINE && opens_script {
+					// Straight after the indicator of an empty script it
+					// would be in the script.
+					e.level_indicator(BASELINE, t.node, Part::Extra, level_label(BASELINE));
+				}
+				e.level = t.level;
+				if begins {
+					// Rule 8.3.1 uses no indicator here.
+					e.w.diag_full(
+						Diagnostic::for_node(
+							DiagnosticCode::AmbiguousSymbol,
+							t.node,
+							"with nothing before it, a mark of punctuation is the same braille as a digit",
+						)
+						.with_alternatives(&["the mark of punctuation"]),
+					);
+				} else if !sequence {
+					// Rule 8.2, and Rule 8.3.4 for a mark after another.
+					e.write(&[nem::DOTS456], t.node, Part::Extra, "punctuation indicator");
+				}
+				// Rule 24.1.g excepts the punctuation indicator.
+				e.after_point = false;
+				e.write(&t.cells, t.node, t.part, t.label);
+				e.last = Last::Punctuation;
+				e.adjacent = Some(t.kind);
+				// A space as print has it: the tree does not say, so one is
+				// left, except inside a time of day (Example 8-49). In a
+				// script a space would return to the baseline (Rule 14.8.3).
+				let next = next_sign(tokens, i).filter(|next| next.level == t.level);
+				let colon = t.cells == cells(sign_for(PUNCTUATION, sym::COLON).map_or("", |sign| sign.braille));
+				let time = colon
+					&& tokens[..i].last().is_some_and(|n| n.kind == Kind::Number)
+					&& tokens.get(i + 1).is_some_and(|n| n.kind == Kind::Number);
+				let spaced = next.is_some_and(|next| {
+					!matches!(
+						next.kind,
+						Kind::Comma { .. }
+							| Kind::Punctuation
+							| Kind::CloseGroup
+							| Kind::CloseIndicator
+							| Kind::Comparison
+							| Kind::Ellipsis { .. }
+					)
+				});
+				// `f:(x, y)` (Example 8-47).
+				let unspaced = colon && next.is_some_and(|next| next.kind == Kind::OpenGroup);
+				if colon
+					&& next.is_some_and(|n| {
+						n.cells == cells(sign_for(COMPARISON_SIGNS, sym::EQUALS).map_or("", |s| s.braille))
+					}) {
+					e.w.diag_full(Diagnostic::for_node(
+						DiagnosticCode::UnsupportedConstruct,
+						t.node,
+						"the code book has no example of \":=\"; it was written as a colon and an equals sign",
+					));
+				}
+				if spaced && !time && !unspaced && t.level == BASELINE {
+					e.space(t.node);
+				}
+				continue;
+			}
 			Kind::Comma { list } if t.level == BASELINE => {
 				// Rule 14.8.2: a comma ends the effect of any level
 				// indicator, so no baseline indicator is written before it.
@@ -1292,7 +1395,9 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				// A comma with nothing after it, or only the end of what it
 				// is inside, separates nothing yet.
 				let next = next_sign(tokens, i);
-				let separates = next.is_some_and(|next| !matches!(next.kind, Kind::CloseGroup | Kind::CloseIndicator));
+				let separates = next.is_some_and(|next| {
+					!matches!(next.kind, Kind::CloseGroup | Kind::CloseIndicator | Kind::Punctuation)
+				});
 				// Dot 6 before a fraction line or a closing fraction
 				// indicator is how a complex fraction's are written (Rule
 				// 13.6), so a comma there is read as part of one.
@@ -1358,10 +1463,11 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				} else {
 					e.guard_point(t.node);
 				}
-				if matches!(e.last, Last::Start | Last::Space | Last::LeadingMinus) {
+				if matches!(e.last, Last::Start | Last::Space | Last::LeadingMinus | Last::Punctuation) {
 					// Rule 3.3.1: at the start, after a space, and after a
 					// minus sign that is itself at the start or after a
-					// space. Rule 3.4.1: nowhere else. Rule 3.5.2: and not
+					// space. Rule 3.3.2: after a mark of punctuation, and a
+					// minus sign after one. Rule 3.4.1: nowhere else. Rule 3.5.2: and not
 					// at the beginning of an item in an enclosed list.
 					e.write(&[nem::NUMERIC], t.node, Part::Extra, "numeric indicator");
 				} else if e.level == BASELINE
@@ -1431,7 +1537,8 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 			e.write(&t.cells, t.node, t.part, t.label);
 		}
 
-		let leading_minus = matches!(e.last, Last::Start | Last::Space) && t.kind == Kind::Sign && t.cells == minus;
+		let leading_minus =
+			matches!(e.last, Last::Start | Last::Space | Last::Punctuation) && t.kind == Kind::Sign && t.cells == minus;
 		e.last = if leading_minus { Last::LeadingMinus } else { Last::Other };
 		e.adjacent = Some(t.kind);
 		e.after_point = matches!(t.kind, Kind::Number | Kind::NumericSubscript) && t.cells.last() == Some(&nem::DOTS46);
@@ -1443,7 +1550,10 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 			// space leaves the level alone (Rule 14.8.7).
 			// Nor is a space written before a comma (Example 18-22).
 			let next = next_sign(tokens, i).map(|n| n.kind);
-			if !matches!(next, None | Some(Kind::CloseGroup | Kind::Comparison | Kind::Comma { .. })) {
+			if !matches!(
+				next,
+				None | Some(Kind::CloseGroup | Kind::Comparison | Kind::Comma { .. } | Kind::Punctuation)
+			) {
 				e.space(t.node);
 			}
 		}

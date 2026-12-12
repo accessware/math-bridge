@@ -143,6 +143,11 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 1.7.9", r"B\to C", r";;;,b \o ,c;'"),
 	("GTM 1.7.9", r"CH_4+4Cl_2\to CCl_4+4HCl", r##";;;,c,h5#d"6#d,cl5#b \o ,c,cl5#d"6#d,h,cl;'"##),
 	("GTM 3.1.1", r"x\sim y", ";x @9 ;y"),
+	// Marks of punctuation, and ratio and proportion.
+	("GTM 3 (2025)", "1:2::x:6", "#a3#b 33 x3#f"),
+	("GTM 3.1", "3+7=?", r##"#c"6#g "7 ;8"##),
+	("GTM 11.5.5", r"f: X\to Y", r";;;f3 ,x \o ,y;'"),
+	("GTM 11.5.5", r"f^{-1}: Y\to X", r#";;;f9<"-#a>3 ,y \o ,x;'"#),
 ];
 
 /// Examples whose grade 1 indicators are placed in some other way that the
@@ -213,7 +218,6 @@ pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
 pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
 	("GTM 1.7.3 (a)", ";x ;|o #=", "infinity"),
 	("GTM 1.7.5 (a)", "spe$ \"7 ;(di/.e./\"t;)", "contracted words"),
-	("GTM 3.1.1", "#b3#d \"7 #f3#ab", "ratios"),
 	("GTM 3.1.1", "#a _= #e", "a congruence sign"),
 	("GTM 5", "@<,t;5n@>", "angle brackets"),
 	("GTM 7.7", ";;5#ib9#bch,u", "left-displaced scripts"),
@@ -234,4 +238,13 @@ pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
 	("GTM 13.3", r";\33rr[", "an arrow with two heads"),
 	("GTM 15.2", ",\"< a \"-b,\">", "enlarged brackets"),
 	("GTM 2.1", "#e\"jjj\"jjj", "a numeral with spaces"),
+];
+
+/// Examples with a cell that has two readings: a ratio sign is written as a
+/// colon is, and a full stop after a numeral as a decimal point is. They must
+/// translate exactly in both directions, with nothing reported but that.
+pub const DOUBTFUL: &[(&str, &str, &str)] = &[
+	("GTM 3.1.1", "2:4=6:12", r##"#b3#d "7 #f3#ab"##),
+	("GTM 3.2", "x∶y", "x;3y"),
+	("GTM 1.7.3 (b)", "y=x^2-4; y=x^2-2x; y=x-x^2.", r#";;;y "7 x9#b"-#d2 y "7 x9#b"-#bx2 y "7 x"-x9#b4;'"#),
 ];

@@ -161,6 +161,7 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("nsubseteq", CommandKind::Operator("\u{2288}")),
 	("nsupseteq", CommandKind::Operator("\u{2289}")),
 	("mid", CommandKind::Operator("\u{2223}")),
+	("colon", CommandKind::Operator(":")),
 	("forall", CommandKind::Operator("\u{2200}")),
 	("exists", CommandKind::Operator("\u{2203}")),
 	("neg", CommandKind::Operator("\u{00AC}")),

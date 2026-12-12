@@ -367,6 +367,14 @@ operand comes before it, and every reader and writer asks that same question. `â
 operators, since that is what print has, and the Nemeth renderer and parser turn
 the second into the bar that the code asks for.
 
+**Punctuation, later.** The marks are operators in the class the comma had to
+itself. The ratio sign is a comparison of its own, U+2236, since Nemeth gives it
+other cells than the colon, and print and UEB do not. It is settled as a single
+bar is: the LaTeX and MathML readers read a colon, `bars.rs` says from where it
+stands whether it is a ratio sign, and the writers use the same function. The
+tree does not keep the spaces around punctuation, which both codes take from
+print. That is a loss, and `docs/limitations.md` says what is written instead.
+
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:
 
