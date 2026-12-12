@@ -35,7 +35,19 @@ use math_bridge::{
 /// Examples that are a sign on its own. The sign must be written and read
 /// as the book has it; that it has nothing on either side is reported, and
 /// that is all that may be reported.
-const LONE_SIGNS: &[(&str, &str, &str)] = &[("21-1", r"\ne", "/.k"), ("21-3", r"\notin", "/`e")];
+const LONE_SIGNS: &[(&str, &str, &str)] = &[
+	("21-1", r"\ne", "/.k"),
+	("21-3", r"\notin", "/`e"),
+	("22-4", r"\to", "$o"),
+	("22-6", r"\leftarrow", "$[33"),
+	("22-7", r"\leftrightarrow", "$[33o"),
+	("22-8", r"\uparrow", "$<33o"),
+	("22-9", r"\downarrow", "$%33o"),
+	("22-10", r"\updownarrow", "$<[33o"),
+	("22-19", r"\Rightarrow", "$77o"),
+	("22-20", r"\Leftarrow", "$[77"),
+	("22-21", r"\Leftrightarrow", "$[77o"),
+];
 
 /// Examples with a diagonal fraction line inside fraction indicators (Rule
 /// 13.2.2). They are read as fractions with a horizontal line, which is
@@ -85,6 +97,23 @@ const LOOKALIKES: &[(&str, &str, &str)] = &[
 	("19-17", r#""x+y<.(]"#, "a brace over an expression"),
 	("8-37", "#6.5--#7.5", "a dash; two minus signs would have a dot 5 between them"),
 	("24-4", "#t1e4", "a numeral with letters for digits"),
+	("21-22", "$33o$[33", "two arrows, one above the other"),
+	("22-1", "$<_[33o", "a boldface arrow"),
+	("22-2", "$&33y", "an arrow with curved heads"),
+	("22-3", "$~=77", "a spear with a blunted head"),
+	("22-11", "$~33o", "a slanting arrow"),
+	("22-14", "$;[33", "a slanting arrow"),
+	("22-17", "$59o", "a curved arrow"),
+	("22-18", "$[59", "a curved arrow"),
+	("22-22", "$3o", "a short arrow"),
+	("22-24", "$[3o", "a short arrow"),
+	("22-25", "$333o", "a long arrow"),
+	("22-26", "$[333", "a long arrow"),
+	("22-27", "$[333o", "a long arrow"),
+	("22-28", "$_33o", "a boldface arrow"),
+	("22-31", "$33=", "an arrow with a blunted head"),
+	("22-45", "$,[33,o", "an arrow with half barbs"),
+	("22-50", "$[33`o", "an arrow with half a barb on the right"),
 ];
 
 /// Examples whose braille has a function name with no space after it, so

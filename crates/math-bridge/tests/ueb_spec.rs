@@ -10,7 +10,7 @@ use math_bridge::{
 	braille::{BrailleEncoding, ascii_to_unicode, unicode_to_ascii},
 	parse, translate,
 };
-use ueb_book::{EXAMPLES, OTHER_PLACEMENTS, TRAILING_SIGNS, UNSUPPORTED, WITHIN_GRADE1};
+use ueb_book::{EXAMPLES, LONE_ARROWS, OTHER_PLACEMENTS, TRAILING_SIGNS, UNSUPPORTED, WITHIN_GRADE1};
 
 fn ascii_options() -> Options {
 	let mut options = Options::default();
@@ -94,7 +94,7 @@ fn mathematics_already_in_grade1() {
 #[test]
 fn signs_with_nothing_after_them() {
 	let options = ascii_options();
-	for &(id, latex, braille) in TRAILING_SIGNS {
+	for &(id, latex, braille) in TRAILING_SIGNS.iter().chain(LONE_ARROWS) {
 		let t = translate(latex, Notation::Latex, Notation::Ueb, &options);
 		assert_eq!(t.text(), canonical(braille), "{id}");
 		let read = parse(braille, Notation::Ueb, &options);

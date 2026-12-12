@@ -21,7 +21,7 @@
 
 use crate::{
 	diag::{Diagnostic, DiagnosticCode},
-	symbols::{BAR, OperatorClass, SUCH_THAT, is_function_name, is_primes, operator_class},
+	symbols::{BAR, ELEMENT, EXISTS, FACTORIAL, OperatorClass, SUCH_THAT, is_function_name, is_primes, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
 };
@@ -41,6 +41,14 @@ pub(crate) fn is_bar(node: &Node) -> bool {
 	matches!(&node.kind, NodeKind::Operator(op) if op == BAR)
 }
 
+fn is_operator(node: &Node, meant: &str) -> bool {
+	matches!(&node.kind, NodeKind::Operator(op) if op == meant)
+}
+
+pub(crate) fn is_exists(node: &Node) -> bool {
+	is_operator(node, EXISTS)
+}
+
 /// True for a bar of either kind that is not one of a pair.
 fn is_single_bar(node: &Node) -> bool {
 	matches!(&node.kind, NodeKind::Operator(op) if op == BAR || op == SUCH_THAT)
@@ -54,6 +62,12 @@ pub(crate) fn is_bar_group(node: &Node) -> bool {
 /// True if `items` end in something a right bar could follow: an operand,
 /// or a sign that ends one.
 pub(crate) fn ends_operand(items: &[Node]) -> bool {
+	if let [.., before, last] = items
+		&& is_exists(before)
+		&& is_operator(last, FACTORIAL)
+	{
+		return false;
+	}
 	items.iter().rev().find_map(ending).unwrap_or(false)
 }
 
@@ -78,6 +92,7 @@ fn ending(node: &Node) -> Option<bool> {
 			| OperatorClass::Operation
 			| OperatorClass::Comparison
 			| OperatorClass::Separator
+			| OperatorClass::Prefix
 			| OperatorClass::Open => Some(false),
 			_ => Some(true),
 		},
@@ -106,6 +121,9 @@ pub(crate) fn could_pair_otherwise(before: &[Node]) -> bool {
 /// bar. A condition follows "such that", and nearly every condition has a
 /// sign of comparison, or a bar that means "divides". If there is none in
 /// braces, or if there is one elsewhere, the bar may be of the other kind.
+///
+/// The same rule adds "or in association with one of the quantifiers", so a
+/// bar straight after what `∃` introduces is read as "such that" too.
 fn single_bars(items: &[Node], in_braces: bool) -> Vec<(usize, &'static str, bool)> {
 	let mut found = Vec::new();
 	let last = |test: fn(&Node) -> bool| items.iter().rposition(test);
@@ -119,11 +137,37 @@ fn single_bars(items: &[Node], in_braces: bool) -> Vec<(usize, &'static str, boo
 		if due && ends_operand(&items[..i]) {
 			due = false;
 			found.push((i, SUCH_THAT, condition > Some(i)));
+		} else if follows_exists(&items[..i]) {
+			found.push((i, SUCH_THAT, condition > Some(i)));
 		} else {
 			found.push((i, BAR, (in_braces && !due) || comparison < Some(i)));
 		}
 	}
 	found
+}
+
+/// True if `before` ends in `∃` and what it introduces, and nothing more:
+/// `∃x`, `∃!x`, `∃x∈A`, or a quantifier that carries its variable as a
+/// subscript.
+fn follows_exists(before: &[Node]) -> bool {
+	let scripted = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if is_exists(base));
+	let operand = |node: &Node| !matches!(node.kind, NodeKind::Operator(_));
+	// What can come between is short, so there is no need to look far.
+	for (i, node) in before.iter().enumerate().rev().take(5) {
+		if scripted(node) && i + 1 == before.len() {
+			return true;
+		}
+		if is_exists(node) || scripted(node) {
+			let rest = &before[i + 1..];
+			let rest = if rest.first().is_some_and(|first| is_operator(first, FACTORIAL)) { &rest[1..] } else { rest };
+			return match rest {
+				[one] => operand(one),
+				[one, sign, set] => operand(one) && is_operator(sign, ELEMENT) && operand(set),
+				_ => false,
+			};
+		}
+	}
+	false
 }
 
 /// Makes every single bar in a tree that was read from print the sign that
@@ -271,6 +315,8 @@ pub(crate) struct Place {
 	pub(crate) after_function: bool,
 	/// After an ellipsis.
 	pub(crate) after_ellipsis: bool,
+	/// Directly after `∃`.
+	pub(crate) after_exists: bool,
 	/// The bar that opened what this is in is a single one, which braille
 	/// shows only once something other than a right bar ends it.
 	single_bar: bool,
@@ -288,10 +334,13 @@ impl Place {
 
 	/// Moves on past `item`.
 	pub(crate) fn pass(&mut self, item: &Node) {
-		self.after_operand = ending(item).unwrap_or(self.after_operand);
+		// The `!` of `∃!` ends nothing.
+		let one = self.after_exists && is_operator(item, FACTORIAL);
+		self.after_operand = !one && ending(item).unwrap_or(self.after_operand);
 		self.after_function = is_function_base(item);
 		self.after_ellipsis =
 			matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::Ellipsis);
+		self.after_exists = is_exists(item);
 		let sign = matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) != OperatorClass::Ellipsis);
 		self.since_bars = match self.since_bars {
 			_ if is_bar_group(item) => SinceBars::Nothing,

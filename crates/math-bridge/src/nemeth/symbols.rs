@@ -85,6 +85,20 @@ pub(crate) static OPERATION_SIGNS: &[Sign] = &[
 	sign(sym::INTERSECTION, ".%", "intersection sign"),
 	// "Backslash" (Rule 20 list; Example 20-8).
 	sign(sym::SET_MINUS, "_*", "backslash"),
+	// "Logical Product (and, meet)" and "Logical Sum (join, or)" (Rule 20
+	// list; Examples 20-34, 20-35).
+	sign(sym::AND, "@%", "logical product sign"),
+	sign(sym::OR, "@+", "logical sum sign"),
+];
+
+/// Signs that come before what they apply to, with no space between.
+pub(crate) static PREFIX_SIGNS: &[Sign] = &[
+	// "Quantifiers" (Rule 23 list, 23.17; Examples 23-44, 23-46).
+	sign(sym::FOR_ALL, "@&", "universal quantifier"),
+	sign(sym::EXISTS, "@=", "existential quantifier"),
+	// "Tilde: Simple" (Rule 20 list), which means "not" (20.9; Example
+	// 20-50). The same cells, spaced, are a sign of comparison.
+	sign(sym::TILDE, "@:", "tilde meaning \"not\""),
 ];
 
 /// Signs of comparison: Rule 21, symbol list. A space goes on each side
@@ -115,7 +129,38 @@ pub(crate) static COMPARISON_SIGNS: &[Sign] = &[
 	sign(sym::NOT_SUBSET_EQUAL, "/_\"k:", "negated inclusion sign with a bar under it"),
 	sign(sym::SUPERSET_EQUAL, "_.1:", "reverse inclusion sign with a bar under it"),
 	sign(sym::NOT_SUPERSET_EQUAL, "/_.1:", "negated reverse inclusion sign with a bar under it"),
+	// "Tilde: Simple" (Rule 21 list, 21.6; Example 21-16).
+	sign(sym::TILDE, "@:", "tilde"),
+	// Arrows (Rule 21 list, Rule 22). Right-pointing, contracted (22.1;
+	// Examples 21-8, 22-4), left-pointing (21-7, 22-6), and two-way (21-9,
+	// 22-7).
+	sign(sym::RIGHT_ARROW, "$o", "right-pointing arrow"),
+	sign(sym::LEFT_ARROW, "$[33", "left-pointing arrow"),
+	sign(sym::TWO_WAY_ARROW, "$[33o", "two-way arrow"),
+	// Examples 22-8, 22-9, 22-10.
+	sign(sym::UP_ARROW, "$<33o", "up-pointing arrow"),
+	sign(sym::DOWN_ARROW, "$%33o", "down-pointing arrow"),
+	sign(sym::VERTICAL_ARROW, "$<[33o", "two-way vertical arrow"),
+	// "An arrow with a double arrow shaft is sometimes called a spear"
+	// (22.5.2; Examples 22-19, 22-20, 22-21).
+	sign(sym::RIGHT_DOUBLE_ARROW, "$77o", "right-pointing double arrow"),
+	sign(sym::LEFT_DOUBLE_ARROW, "$[77", "left-pointing double arrow"),
+	sign(sym::TWO_WAY_DOUBLE_ARROW, "$[77o", "two-way double arrow"),
+	// "Straight left full" arrowhead (Rule 22 list), an ordinary single
+	// shaft, and a barbed right one, put together in the order of 22.3. The
+	// book has no example of this arrow.
+	sign(sym::MAPS_TO, "$\\33o", "right-pointing arrow with a bar at its left end"),
 ];
+
+/// The right-pointing arrow in its uncontracted form, which is used where
+/// the arrow is modified or part of something larger (Rule 22.1; Example
+/// 22-5).
+pub(crate) static UNCONTRACTED_RIGHT_ARROW: Sign = sign(sym::RIGHT_ARROW, "$33o", "right-pointing arrow");
+
+/// The bar in the symbol for "there exists uniquely", whether print has a
+/// bar there or an exclamation point (Rule 23.17, Examples 23-45 and
+/// 23-48). The tree has the exclamation point.
+pub(crate) static EXACTLY_ONE: Sign = sign(sym::FACTORIAL, "\\", "vertical bar meaning \"exactly one\"");
 
 /// Signs of grouping: Rule 19, symbol list (normal size).
 pub(crate) static GROUPING_SIGNS: &[Sign] = &[
@@ -171,7 +216,7 @@ mod tests {
 
 	#[test]
 	fn tables_have_no_duplicates() {
-		for table in [OPERATION_SIGNS, COMPARISON_SIGNS, GROUPING_SIGNS] {
+		for table in [OPERATION_SIGNS, PREFIX_SIGNS, COMPARISON_SIGNS, GROUPING_SIGNS] {
 			for (i, a) in table.iter().enumerate() {
 				assert!(a.braille.bytes().all(|b| Cell::from_ascii(b as char).is_some()), "{}", a.name);
 				for b in &table[i + 1..] {

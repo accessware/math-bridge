@@ -110,6 +110,20 @@ const EXTRA: &[&str] = &[
 	"|a=b|",
 	r"\sin|x|",
 	r"\frac{|a|}{b}",
+	// Quantifiers, the signs of logic, and arrows.
+	r"\forall x\in A",
+	r"\exists x\in A",
+	r"\exists!x",
+	r"p\land q",
+	r"p\lor\sim q",
+	r"n\to 0",
+	r"A\leftarrow B",
+	r"p\Rightarrow q",
+	r"p\Leftarrow q",
+	r"p\Leftrightarrow q",
+	r"p\Longrightarrow q",
+	r"x\mapsto x^2",
+	r"x_{n\to 3}",
 ];
 
 /// One expression, written three ways.
@@ -280,17 +294,28 @@ mod tests {
 			 bars (Rule 24.1.i), and so does math-bridge. MathCAT does not.",
 		),
 		("21-19", SUCH_THAT),
+		("21-20", EXACTLY_ONE),
 		("21-38, the set", SUCH_THAT),
 		("23-55", SUCH_THAT),
+		("23-45", EXACTLY_ONE),
 		(r"\{x\mid x>0\}", SUCH_THAT),
 		(r"\{x\in A\mid x\notin B\}", SUCH_THAT),
+		(r"\exists!x", EXACTLY_ONE),
+		(
+			r"p\Longrightarrow q",
+			"A long arrow. math-bridge writes the arrow of ordinary length: Rule 22.5.3 shows the length only \
+			 where it means something. MathCAT writes a long shaft.",
+		),
 	];
+
+	const EXACTLY_ONE: &str = "\"There exists uniquely\". The book writes the exclamation point as a vertical bar \
+	                           (Rule 23.17), and so does math-bridge. MathCAT writes a factorial sign.";
 
 	const SUCH_THAT: &str = "A vertical bar that means \"such that\". The book puts a space on each side of it (Rules \
 		 21.7 and 21.13), and so does math-bridge. MathCAT, given <mo>∣</mo>, writes none.";
 
-	/// The same for UEB, with one reason for each group of expressions. No
-	/// published example is among them. Most are judgements, which
+	/// The same for UEB, with one reason for each group of expressions. One
+	/// is a published example, the chemical equation. Most are judgements, which
 	/// `docs/limitations.md` explains.
 	const UEB_DIFFERENCES: &[(&str, &[&str])] = &[
 		(
@@ -336,8 +361,9 @@ mod tests {
 		),
 		(
 			"Capital letters side by side with a script on the last. math-bridge gives each its own capitals \
-			 indicator, as in GTM 16.2. MathCAT writes a capitalised word indicator.",
-			&["Na_2CO_3"],
+			 indicator, as in GTM 16.2. MathCAT writes a capitalised word indicator, and a \
+			 passage indicator in the second of these, which GTM 1.7.9 prints the way math-bridge writes it.",
+			&["Na_2CO_3", r"CH_4+4Cl_2\to CCl_4+4HCl"],
 		),
 		(
 			"A function name as a superscript. math-bridge writes it as several letters in grouping indicators. \
@@ -347,7 +373,13 @@ mod tests {
 		(
 			"A vertical bar that means \"such that\". math-bridge puts a space on each side of it, as GTM 11.5.6 does. \
 			 MathCAT writes none.",
-			&[r"\{x\mid |x|<10\}", r"\{x\mid 0\le x\le 1\}", r"\{x\mid x>0\}", r"\{x\in A\mid x\notin B\}"],
+			&[
+				r"\exists!_x\mid x=-x",
+				r"\{x\mid |x|<10\}",
+				r"\{x\mid 0\le x\le 1\}",
+				r"\{x\mid x>0\}",
+				r"\{x\in A\mid x\notin B\}",
+			],
 		),
 		(
 			"The negations of the subset signs. math-bridge writes the sign and then the indicator for a line through \
@@ -359,6 +391,16 @@ mod tests {
 			"Capital letters in three sequences or more. MathCAT writes a capitals passage. math-bridge gives each \
 			 letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.",
 			&[r"A\cup(B\cap C)=(A\cup B)\cap(A\cup C)"],
+		),
+		(
+			"Double arrows. math-bridge writes the double shaft with two cells, as the example in GTM 13.2 does. \
+			 MathCAT writes one cell.",
+			&[r"p\Rightarrow q", r"p\Leftarrow q", r"p\Leftrightarrow q"],
+		),
+		(
+			"A long arrow. math-bridge writes the arrow of ordinary length. MathCAT 0.7.8 has no braille for this \
+			 character, and writes its code point.",
+			&[r"p\Longrightarrow q"],
 		),
 	];
 
@@ -372,7 +414,9 @@ mod tests {
 		let nemeth = nemeth.expect("MathCAT starts and every expression translates");
 		let ueb = ueb.expect("MathCAT starts and every expression translates");
 		let differing = |rows: &[Row]| -> Vec<&str> {
-			rows.iter().filter(|r| !r.agree()).map(|r| if r.id.is_empty() { r.latex } else { r.id }).collect()
+			// The sections of the UEB documents have several examples each.
+			let name = |r: &Row| if r.id.is_empty() || r.code == Notation::Ueb { r.latex } else { r.id };
+			rows.iter().filter(|r| !r.agree()).map(name).collect()
 		};
 		let known: Vec<&str> = NEMETH_DIFFERENCES.iter().map(|&(id, _)| id).collect();
 		assert_eq!(differing(&nemeth), known);

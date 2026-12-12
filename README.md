@@ -33,12 +33,14 @@ those two things in from the start:
 
 ## What it handles
 
-Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and
-`= ≠ < > ≤ ≥`, the signs of set notation `∪ ∩ ∖ ∈ ∋ ⊂ ⊃ ⊆ ⊇` with their
-negations and `∅`, the vertical bars that mean "such that", "divides", "given",
-and "evaluated at", primes, the factorial sign, the comma, the ellipsis,
-seventeen function names such as `sin` and `log`, parentheses, brackets,
-braces, absolute values, fractions, radicals with and without an index,
+Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and `= ≠
+< > ≤ ≥`, the signs of set notation `∪ ∩ ∖ ∈ ∋ ⊂ ⊃ ⊆ ⊇` with their
+negations and `∅`, the quantifiers `∀ ∃ ∃!`, the signs of logic `∧ ∨ ∼ ¬`
+(`¬` has no symbol in Nemeth), ten arrows such as `→` and `⇔`, the
+vertical bars that mean "such that", "divides", "given", and "evaluated
+at", primes, the factorial sign, the comma, the ellipsis, seventeen
+function names such as `sin` and `log`, parentheses, brackets, braces,
+absolute values, fractions, radicals with and without an index,
 superscripts and subscripts, any nesting of these, and unfinished forms of
 all of them.
 
@@ -189,9 +191,9 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's
   braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. In Nemeth they agree on 283 of 294. Nine of the differences are
-  the book's own examples, and there the book agrees with this library. In UEB they agree on 341 of 373, all
-  98 published examples among them; most of the differences are places
+  expressions. In Nemeth they agree on 306 of 321. Eleven of the differences are
+  the book's own examples, and there the book agrees with this library. In UEB they agree on 363 of 401, and
+  on 100 of the 101 published examples; most of the differences are places
   where the rules leave a choice. `docs/coverage.md` describes them all. The tool is a separate workspace so that MathCAT is
   never a dependency of the library.
 

@@ -38,6 +38,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		incomplete: false,
 		baseline: true,
 		tail: options.ueb.unclosed == Unclosed::AsTyped,
+		after_operand: false,
 		max_height: options.limits.max_tree_height(),
 		unclosed: options.ueb.unclosed,
 	};
@@ -65,7 +66,8 @@ enum Kind {
 		capital: bool,
 	},
 	Function(&'static str),
-	/// A sign that stands for a thing, as the empty set does.
+	/// A sign that stands for a thing, as the empty set does, or one that
+	/// comes before what it applies to, as a quantifier does.
 	Symbol,
 	NumericIndicator,
 	/// A digit, or a point, comma, or fraction line in a numeral.
@@ -135,6 +137,8 @@ struct Linearizer {
 	baseline: bool,
 	/// Nothing will be written after the node being written.
 	tail: bool,
+	/// What is being written comes after an operand in its row.
+	after_operand: bool,
 	max_height: usize,
 	unclosed: Unclosed,
 }
@@ -204,6 +208,7 @@ impl Linearizer {
 
 	fn items(&mut self, items: &[Node], height: usize) {
 		for (i, item) in items.iter().enumerate() {
+			self.after_operand = ends_operand(&items[..i]);
 			self.followed(i + 1 < items.len(), |lin| lin.node(item, height));
 			let unclosed_bar = matches!(&item.kind, NodeKind::Group { open, close: None, .. } if open == sym::BAR);
 			if unclosed_bar && self.unclosed == Unclosed::AsTyped && ends_operand(&items[..i]) {
@@ -349,9 +354,12 @@ impl Linearizer {
 		} else if let Some(sign) = match op {
 			sym::BAR => Some(&ueb::BAR),
 			sym::SUCH_THAT => Some(&ueb::SUCH_THAT),
-			_ => sign_for(SIGNS, op),
+			_ => sign_for(SIGNS, sym::ordinary_length(op)),
 		} {
-			if class != OperatorClass::Comparison {
+			// With nothing before it, a tilde means "not".
+			if class == OperatorClass::Prefix || (op == sym::TILDE && !self.after_operand) {
+				self.sign(Kind::Symbol, sign, id, Part::Atom);
+			} else if class != OperatorClass::Comparison {
 				self.sign(Kind::Operation, sign, id, Part::Atom);
 			} else if self.baseline {
 				// GTM 3.1.1.
@@ -497,7 +505,11 @@ fn is_item(node: &Node) -> bool {
 		NodeKind::Identifier(text) => !is_function_name(text),
 		NodeKind::Operator(op) => matches!(
 			operator_class(op),
-			OperatorClass::Sign | OperatorClass::Operation | OperatorClass::Comparison | OperatorClass::Postfix
+			OperatorClass::Sign
+				| OperatorClass::Operation
+				| OperatorClass::Comparison
+				| OperatorClass::Prefix
+				| OperatorClass::Postfix
 		),
 		NodeKind::Fraction { denominator, closed, .. } => *closed && denominator.is_some(),
 		NodeKind::Radical { closed, .. } => *closed,
@@ -696,6 +708,8 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 		let grade1 = match token.kind {
 			_ if numeric => 0,
 			Kind::Open | Kind::Close | Kind::Level => 1,
+			// GTM 13.1.
+			Kind::Comparison if token.cells.first() == Some(&ueb::ARROW) => 1,
 			// GTM 11.3. A double prime is one symbol (RUEB 3.15), and a
 			// triple prime is written as a double and a single one.
 			Kind::Prime if before != Some(Kind::Prime) => {
@@ -797,7 +811,7 @@ fn outline(node: &Node, out: &mut Vec<(String, NodeId)>) {
 				out.extend((0..prime_count(op)).map(|_| (sym::PRIME.to_string(), node.id)));
 				return;
 			}
-			_ => op.clone(),
+			_ => sym::ordinary_length(op).to_string(),
 		},
 		NodeKind::Group { open, close, .. } => format!("group {open}{}", close.as_deref().unwrap_or("?")),
 		NodeKind::Fraction { denominator, closed, .. } => format!("fraction {} {closed}", denominator.is_some()),

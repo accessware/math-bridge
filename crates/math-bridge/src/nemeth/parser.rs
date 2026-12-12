@@ -62,7 +62,7 @@
 
 use super::{
 	Step,
-	symbols::{self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, Sign},
+	symbols::{self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, PREFIX_SIGNS, Sign},
 };
 use crate::{
 	Notation, Options, Parsed,
@@ -403,12 +403,55 @@ impl<'a> Parser<'a> {
 		i >= self.cells.len() || self.is_blank(i) || self.cell(i) == Some(nem::DOT5) || self.close_sign_at(i)
 	}
 
+	/// The comparison sign spelled by the cells at `i`, if nothing but where
+	/// it stands could make them something else.
+	fn comparison_sign(&self, i: usize) -> Option<&'static Sign> {
+		let uncontracted = &nem::UNCONTRACTED_RIGHT_ARROW;
+		let sign = match self.sign_at(i, COMPARISON_SIGNS) {
+			None if self.at(i, uncontracted.braille) => uncontracted,
+			sign => sign?,
+		};
+		let end = i + sign.braille.len();
+		let is_one = match sign.print {
+			// A tilde that means "not" has no space after it.
+			sym::TILDE => {
+				self.is_blank(end) || (self.cell(end) == Some(nem::DOT5) && self.comparison_sign(end + 1).is_some())
+			}
+			print if sym::is_arrow(print) => self.arrow_ends_at(end),
+			_ => true,
+		};
+		is_one.then_some(sign)
+	}
+
+	/// True if the arrow that this crate knows and that ends before `i` is
+	/// all of what is there. A longer shaft, another arrowhead, or another
+	/// arrow printed above or below it would follow directly.
+	fn arrow_ends_at(&self, i: usize) -> bool {
+		let has_head = self.ascii(i.wrapping_sub(1)) == Some('O');
+		if has_head {
+			return self.ascii(i) != Some('$');
+		}
+		self.sign_ends_at(i)
+			|| self.level_step(i).is_some()
+			|| matches!(self.ascii(i), Some('/' | '#' | ']'))
+			|| (self.cell(i) == Some(nem::DOT6) && (i + 1 >= self.cells.len() || self.is_blank(i + 1)))
+	}
+
 	/// The comparison sign at `i`, if the cells there are one in `context`.
 	fn comparison_at(&self, i: usize, context: Context) -> Option<&'static Sign> {
 		if !context.admits_comparison() {
 			return None;
 		}
-		let Some(sign) = self.sign_at(i, COMPARISON_SIGNS) else { return self.such_that_at(i, context) };
+		// With nothing after it yet, a tilde after a space is a sign of
+		// comparison if there is something for it to relate.
+		let tilde = || {
+			let sign = self.sign_at(i, COMPARISON_SIGNS).filter(|sign| sign.print == sym::TILDE)?;
+			let end = i + sign.braille.len();
+			let ends = end >= self.cells.len() || self.close_sign_at(end);
+			let relates = self.stack.last().is_some_and(|top| ends_operand(&top.items));
+			(context == Context::Space && ends && relates).then_some(sign)
+		};
+		let Some(sign) = self.comparison_sign(i).or_else(tilde) else { return self.such_that_at(i, context) };
 		let end = i + sign.braille.len();
 		if sign.print == sym::EQUALS {
 			// Dots 4-6, 1-3 is also the Greek letter kappa.
@@ -476,7 +519,7 @@ impl<'a> Parser<'a> {
 		self.is_blank(i + 1)
 			|| self.sign_at(i + 1, GROUPING_SIGNS).is_some_and(|s| operator_class(s.print) == OperatorClass::Close)
 			|| (self.cell(i + 1) == Some(nem::DOT6) && (i + 2 >= self.cells.len() || self.is_blank(i + 2)))
-			|| (self.cell(i + 1) == Some(nem::DOT5) && self.sign_at(i + 2, COMPARISON_SIGNS).is_some())
+			|| (self.cell(i + 1) == Some(nem::DOT5) && self.comparison_sign(i + 2).is_some())
 	}
 
 	/// True if a comparison sign that ends before `end` and has nothing
@@ -503,7 +546,7 @@ impl<'a> Parser<'a> {
 	fn joins_comparison(&self, mut i: usize) -> bool {
 		let mut joined = false;
 		while self.cell(i) == Some(nem::DOT5)
-			&& let Some(sign) = self.sign_at(i + 1, COMPARISON_SIGNS)
+			&& let Some(sign) = self.comparison_sign(i + 1)
 		{
 			joined = true;
 			i += 1 + sign.braille.len();
@@ -521,7 +564,7 @@ impl<'a> Parser<'a> {
 	/// themselves.
 	fn restated_comparison(&self, mut i: usize) -> Option<(usize, &'static Sign)> {
 		loop {
-			if let Some(sign) = self.sign_at(i, COMPARISON_SIGNS) {
+			if let Some(sign) = self.comparison_sign(i) {
 				return Some((i, sign));
 			}
 			if self.at(i, nem::BAR.braille) && self.spaced_after_bar(i) {
@@ -591,6 +634,9 @@ impl<'a> Parser<'a> {
 		if let Some(sign) = self.sign_at(i, OPERATION_SIGNS) {
 			return self.operation(i, sign);
 		}
+		if let Some(sign) = self.sign_at(i, PREFIX_SIGNS) {
+			return self.prefix_sign(i, sign);
+		}
 		if let Some(sign) = self.sign_at(i, GROUPING_SIGNS) {
 			return if operator_class(sign.print) == OperatorClass::Open {
 				self.open_group(i, sign)
@@ -628,6 +674,7 @@ impl<'a> Parser<'a> {
 				self.modifier(i, end)
 			}
 			'@' => self.prefix_cell(i, "dot 4"),
+			'$' => self.shape(i),
 			c @ 'A'..='Z' => match self.function_name_at(i) {
 				Some(name) => self.function_name(i, name),
 				None => self.letter(i, i + 1, c.to_ascii_lowercase(), "letter"),
@@ -1042,6 +1089,96 @@ impl<'a> Parser<'a> {
 			_ => Context::Other,
 		};
 		j
+	}
+
+	/// A quantifier (Rule 23.17), or a tilde that means "not" (Rule 20.9).
+	fn prefix_sign(&mut self, i: usize, sign: &'static Sign) -> usize {
+		let j = i + sign.braille.len();
+		if sign.print == sym::TILDE
+			&& let Some(end) = self.compound_tilde_end(j)
+		{
+			let message = "signs of comparison made of a tilde and another sign are not supported".to_string();
+			return self.unknown(i, end, DiagnosticCode::UnsupportedConstruct, message);
+		}
+		let span = self.span(i, j);
+		let node = self.sink.node(NodeKind::Operator(sign.print.to_string()), span);
+		let id = node.id;
+		// The spaces are what tell a tilde that relates two things.
+		let relates = sign.print == sym::TILDE && self.context == Context::Other && ends_operand(&self.top().items);
+		self.sink.seg(span, id, Part::Atom, if relates { "tilde" } else { sign.name });
+		if relates {
+			let message = "a space is left on each side of a tilde that relates two things (Nemeth Rule 21.13)";
+			let diagnostic = Diagnostic::new(DiagnosticCode::MissingSpace, span, message);
+			self.sink.diag_full(diagnostic.with_node(id));
+		}
+		self.push_item(node);
+		self.context = Context::Other;
+		// Rule 23.17: straight after the existential quantifier, a vertical
+		// bar means "exactly one".
+		let one = &nem::EXACTLY_ONE;
+		if sign.print == sym::EXISTS && self.at(j, one.braille) {
+			let span = self.span(j, j + 1);
+			let node = self.sink.node(NodeKind::Operator(one.print.to_string()), span);
+			self.sink.seg(span, node.id, Part::Atom, one.name);
+			self.push_item(node);
+			return j + 1;
+		}
+		j
+	}
+
+	/// Where a sign of comparison made of a tilde and what is printed above
+	/// or below it ends (Rule 21.9), if the tilde that ends before `i` is the
+	/// beginning of one.
+	fn compound_tilde_end(&self, i: usize) -> Option<usize> {
+		let tilde = sign_braille(sym::TILDE);
+		let mut end = i;
+		loop {
+			if self.ascii(end) == Some(':') {
+				end += 1;
+			} else if self.at(end, tilde) {
+				end += tilde.len();
+			} else {
+				break;
+			}
+		}
+		// Dots 4-6, 1-3 may also be kappa, with "not" before it.
+		let equals = sign_braille(sym::EQUALS);
+		if self.at(end, equals) && self.context.admits_comparison() {
+			let after = end + equals.len();
+			let joined = self.cell(after) == Some(nem::DOT5) && self.comparison_sign(after + 1).is_some();
+			if after >= self.cells.len() || self.is_blank(after) || self.close_sign_at(after) || joined {
+				end = after;
+			}
+		}
+		(end > i).then_some(end)
+	}
+
+	/// What begins with the shape indicator and is not an arrow this crate
+	/// knows: another arrow (Rule 22), or a shape (Rule 17).
+	fn shape(&mut self, i: usize) -> usize {
+		let mut j = i + 1;
+		loop {
+			j += match self.ascii(j) {
+				Some(
+					'<' | '%' | '^' | ';' | '_' | '[' | '=' | '&' | '\\' | '3' | '5' | '9' | '7' | '1' | '*' | '$',
+				) => 1,
+				Some('O' | 'Y') => 1,
+				Some('@' | ',') if matches!(self.ascii(j + 1), Some('[' | '=' | '&' | '\\' | 'O' | 'Y')) => 1,
+				_ => break,
+			};
+		}
+		let unfinished = j >= self.cells.len()
+			&& COMPARISON_SIGNS.iter().chain([&nem::UNCONTRACTED_RIGHT_ARROW]).any(|sign| {
+				sign.braille.len() > j - i
+					&& sign.braille.chars().zip(i..j).all(|(c, k)| self.cell(k) == Cell::from_ascii(c))
+			});
+		if unfinished {
+			let message = "the beginning of an arrow or a shape".to_string();
+			self.unknown(i, j, DiagnosticCode::PartialToken, message)
+		} else {
+			let message = "this arrow or shape is not supported here".to_string();
+			self.unknown(i, j, DiagnosticCode::UnsupportedConstruct, message)
+		}
 	}
 
 	fn comparison(&mut self, i: usize, sign: &'static Sign) -> usize {
@@ -2296,4 +2433,9 @@ impl<'a> Parser<'a> {
 
 fn describe(cell: Cell) -> String {
 	format!("{} (dots {})", cell.to_unicode(), cell.dots())
+}
+
+/// The cells of a sign of comparison.
+fn sign_braille(print: &str) -> &'static str {
+	COMPARISON_SIGNS.iter().find(|sign| sign.print == print).map_or("", |sign| sign.braille)
 }

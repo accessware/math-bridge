@@ -16,8 +16,9 @@ own, and `docs/roadmap.md` for what might come next.
 |---|---|
 | Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`), and with commas grouping the digits before the point (`1,000`). |
 | Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; and the function names `arccos arcsin arctan arg cos cosh cot coth csc exp ln log sec sin sinh tan tanh`. |
-| Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, and the single vertical bar `\|` that means "divides" or "given". |
-| Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, and the single vertical bar `∣` that means "such that". |
+| Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, and the single vertical bar `\|` that means "divides" or "given". |
+| Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
+| Signs before an operand | `∀`, `∃`, `¬`, `∼` with no operand before it (it means "not"), and the `!` of `∃!`. |
 | Punctuation | The comma between items. |
 | Other signs | `∅`; `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
 | Groups | `( )`, `[ ]`, `{ }`, and a pair of vertical bars (an absolute value), closed or still open. |
@@ -43,6 +44,11 @@ own, and `docs/roadmap.md` for what might come next.
 | `\le \leq \ge \geq \ne \neq \lt \gt` | Signs of comparison. |
 | `\cup \cap \setminus \smallsetminus \backslash` | Signs of operation. |
 | `\in \notin \ni \owns \subset \supset \subseteq \supseteq \nsubseteq \nsupseteq` | Signs of comparison. |
+| `\forall`, `\exists`, `\neg`, `\lnot` | Quantifiers and "not". `\exists!` is `∃` and then `!`. |
+| `\land \wedge \lor \vee` | Signs of operation. |
+| `\sim`, `~` as a character in MathML | A tilde. |
+| `\to \rightarrow \leftarrow \gets \leftrightarrow \uparrow \downarrow \updownarrow \Rightarrow \Leftarrow \Leftrightarrow \mapsto` | Arrows. |
+| `\longrightarrow \longleftarrow \longleftrightarrow \Longrightarrow \implies \Longleftarrow \impliedby \iff \Longleftrightarrow \longmapsto` | Long arrows. |
 | `\not` | The negation of the sign after it, if that is `=`, `\in`, `\ni`, or one of the four subset and superset signs. Before anything else it is `unsupported`. |
 | `\emptyset`, `\varnothing` | The empty set. |
 | `\alpha` to `\omega`, `\varepsilon`, `\varphi`, and the capital Greek letters that have commands | Identifiers. |
@@ -62,7 +68,8 @@ own, and `docs/roadmap.md` for what might come next.
 | `$ ... $`, `$$ ... $$` around the whole input | Passed over. |
 
 Print does not show which kind a single vertical bar is. The first one
-directly inside braces, after an operand, is read as "such that", and every
+directly inside braces, after an operand, is read as "such that", so is one
+straight after what `∃` introduces (`∃x∣`, `∃x∈A∣`), and every
 other as the unspaced bar ("divides", "given"). The reading is reported as
 `ambiguous` if it is in doubt: in braces, if no condition seems to follow;
 elsewhere, if a sign of comparison does. A bar whose partner could still come
@@ -182,11 +189,16 @@ wrong, the script is wrong; the example number is the reference.
 | 19.5.2 | Vertical bars in pairs. | 19-26 |
 | 19.5, 24.1.i | A single vertical bar with scripts ("evaluated at"), with a dot 5 between it and an absolute value before it. | 19-28, 19-29, 24-22 |
 | 20 | The signs of operation `+ − ± ∓ × ⋅ ÷ / ∪ ∩ ∖`, unspaced. | 20-1, 20-8, 20-10, 20-31, 20-33, 20-39, 20-40, 20-41, 20-42 |
+| 20 | `∧` and `∨`, unspaced. | 20-34, 20-35 |
+| 20.9, 24.1.k | A tilde that means "not", unspaced, with a dot 5 between two of them. | 20-50, 20-51, 20-52, 24-25 |
 | 20.6 | A dot 5 between a plus and a minus sign printed side by side. | 20-36, 20-37, 20-38 |
 | 21 | The signs of comparison `= ≠ < > ≤ ≥`, with a space on each side (21.13). | 21-26, 21-29, the comparison signs in 3-14, 3-24, 14-91, 14-92, and 16-16, and 21-1 (a sign on its own, tested separately) |
 | 21 | The signs of comparison `∈ ∋ ⊂ ⊃ ⊆ ⊇` and their negations, with a space on each side. | 21-3 (a sign on its own, tested separately), 21-13, 21-30, 21-33 |
 | 21.7, 21.13 | A vertical bar that means "such that": a sign of comparison, with a space on each side. | 21-18 (the mathematics; tested separately), 21-19, 21-38 (the set only), 23-55 |
+| 21.6 | A tilde as a sign of comparison, spaced. | 21-16 |
+| 21, 22 | Arrows, as signs of comparison: `→` in its contracted form, `← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔`, and `↦`, which the book has no example of. The uncontracted `→` is read too. | 21-7, 21-8, 21-9, and on their own (tested separately) 22-4, 22-6 to 22-10, 22-19, 22-20, 22-21 |
 | 23.7 | The empty set. | 23-8 |
+| 23.17 | The quantifiers, unspaced from what they apply to, and the bar that means "exactly one" for the `!` of `∃!`. | 21-20, 23-44, 23-45, 23-46, 23-47 |
 | 23.20 | A vertical bar as a sign of operation, unspaced. | 23-56 (tested separately) |
 | 23.9 | The factorial sign, unspaced. | 23-11, 23-12 |
 | 14.12, 23.16 | Primes: dot 3 each, unspaced, never with the superscript indicator, and before any subscript of the same base. A numeral after a primed letter is its subscript. | 14-39, 14-47, 14-129 to 14-134, 23-34 to 23-40 |
@@ -226,6 +238,7 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | Left superscripts and subscripts | 14.5 | `unsupported` | 14-23 to 14-26, 14-122, 14-126, 14-127 |
 | A script that may be a left script of what follows, or a later script of what came before | 14.5, 14.11.2, 24.1.d | `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
 | Modified expressions, a letter used as a digit, and other braille that resembles supported braille | 15, 3.6, and others | `unsupported`, and never `malformed` | 8-37, 14-99, 15-79, 19-17, 24-4 |
+| Other arrows: oblique, curved, bold, short, long, with other heads, or one above another | 22 | `unsupported` | 21-22, 22-1, 22-2, 22-3, 22-11, 22-14, 22-17, 22-18, 22-22, 22-24 to 22-28, 22-31, 22-45, 22-50 |
 | A closing quotation mark, which is the same braille as the empty set | 8.3, 23.7 | Read as the empty set; `ambiguous` directly after anything | 6-28, 8-5, 8-17 |
 | A single vertical bar that may still become one of a pair | 23.20 | Read as a single bar; `ambiguous` | 23-56 |
 | A function name with no space after it, which is the same braille as its letters side by side | 18.1, 18.4.3 | Read as the function name; `ambiguous` | 18-20, 18-21 |
@@ -268,18 +281,20 @@ exactly, unless the table says otherwise.
 
 | Section | What the library does | Examples tested |
 |---|---|---|
-| GTM 1.7.2, 1.7.3, 1.7.9 | Chooses grade 1 symbol, word, and passage indicators by counting: one need in a sequence between spaces takes a symbol indicator, more than one a word indicator, and three sequences with a need a passage. | 27 examples, and 5 other placements that the section mentions, which are read only |
-| GTM 1.7.4, 1.7.7, RUEB 5.11 | Writes no grade 1 indicators where grade 1 mode is already in effect. | 9 examples from grade 1 passages, with the option on |
+| GTM 1.7.2, 1.7.3, 1.7.9 | Chooses grade 1 symbol, word, and passage indicators by counting: one need in a sequence between spaces takes a symbol indicator, more than one a word indicator, and three sequences with a need a passage. | 29 examples, and 5 other placements that the section mentions, which are read only |
+| GTM 1.7.4, 1.7.7, RUEB 5.11 | Writes no grade 1 indicators where grade 1 mode is already in effect. | 10 examples from grade 1 passages, with the option on |
 | RUEB 2.6, 5.7, 10.9 | A letter standing alone (other than a, i, or o), and letters that would be read as a shortform, take a grade 1 indicator. | Through the examples of GTM 1.7 and 9 |
 | RUEB 6.5.2, GTM 1.7.2 | A letter from a to j after a digit takes a grade 1 indicator. | Through the examples of GTM 1.7 and BANA 7 |
 | GTM 2.1, 2.2, RUEB 6 | Numeric mode, with the decimal point and commas. | 5 |
-| GTM 3.1.1, 3.1.3 | Signs of operation unspaced, and signs of comparison spaced, except in a script. | 11 |
+| GTM 3.1.1, 3.1.3 | Signs of operation unspaced, and signs of comparison spaced, except in a script. A tilde after an operand is a sign of comparison, and any other means "not", unspaced. | 12 |
 | GTM 5 | Round, square, and curly brackets, and vertical bars as an absolute value. | 2, and in others |
 | GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
 | GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, and a subscript before a superscript. | 15, and 4 read only |
 | GTM 8.1, 8.2 | Square roots, and roots with an index. | 5, and 3 read only |
 | GTM 9.3 to 9.5 | Function names: contracted outside grade 1 mode and spelled out in it, and the spaces beside them. | 9, and 6 read only |
-| GTM 10 | The signs of set notation, and the empty set. | 4, and 1 read only |
+| GTM 10 | The signs of set notation, the empty set, and `∧ ∨ ¬`. | 5, and 1 read only |
+| GTM 11.5.5 | The quantifiers. | 1 read only, since print has a space before the second one |
+| GTM 13, RUEB 3.2 | Arrows, as signs of comparison. They need grade 1 mode. | 2 in GTM 1.7.9, 1 read only, and 6 on their own (tested separately) |
 | GTM 11.5.6 | A vertical bar that means "such that", spaced like a sign of comparison. | 1 read only |
 | GTM 12 | The negation of a sign of comparison: the line through the item before it. | None for the set signs |
 | GTM 11.3, 11.5.1, RUEB 2.6.3, 3.15 | Primes. | 2, and 3 read only |
@@ -288,8 +303,8 @@ exactly, unless the table says otherwise.
 
 ### Read and reported, on purpose
 
-Thirteen examples of notation outside the subset must be kept and reported,
-and not taken for something else: arrows, ratios, tildes, congruence signs,
+Twenty-three examples of notation outside the subset must be kept and reported,
+and not taken for something else: other arrows, infinity, ratios, congruence signs,
 angle brackets, left-displaced scripts, modifiers, a radical sign on its
 own, partial derivatives, a bar over a letter, enlarged brackets, a numeral
 with spaces, and contracted words.
@@ -304,9 +319,9 @@ is not needed is correct (RUEB 5.10) and is passed over.
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 226 examples from the code book, in both directions, and 34 more examples, outside the subset or with more than one reading, are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 108 published examples in both directions. Twenty-four more, whose grade 1 indicators are placed in some other way, are read the same, and 13 outside the subset are reported. |
-| `tests/golden.rs` | Thirty-nine expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 241 examples from the code book, in both directions. Eleven more, each a sign on its own, do too, and 49 that are outside the subset or have more than one reading are reported the intended way. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 118 published examples in both directions. Twenty-six more, whose grade 1 indicators are placed in some other way, are read the same, and 23 outside the subset are reported. |
+| `tests/golden.rs` | Forty-four expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
 | `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX and UEB stay unfinished. |
@@ -328,13 +343,13 @@ brailles.
 
 ### Nemeth
 
-Over the 226 code-book examples and 68 further expressions, the
-two programs write the same braille for 283 of 294. Nineteen of the
+Over the 241 code-book examples and 80 further expressions, the
+two programs write the same braille for 306 of 321. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-Nine of the eleven differences are code-book examples, and in each the book
+Eleven of the fifteen differences are code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -356,15 +371,20 @@ agrees with this library:
   book puts a space on each side (Rules 21.7 and 21.13). MathCAT, given
   `<mo>∣</mo>`, writes none.
 
-The other two are further expressions with a "such that" bar, and differ in
-the same way.
+- Examples 21-20 and 23-45, "there exists uniquely". The book writes the
+  exclamation point as a vertical bar (Rule 23.17). MathCAT writes a factorial
+  sign.
+
+Of the other four, two are further expressions with a "such that" bar and one is
+`∃!x`, which differ in the same ways. The last is `⟹`, which this library
+writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 98 examples from the UEB documents that are written exactly, and 275
+Over the 101 examples from the UEB documents that are written exactly, and 300
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 341 of 373. All 98 published examples are among the 341.
-The 32 differences are these:
+the same braille for 363 of 401, and for 100 of the 101 published examples.
+The 38 differences are these:
 
 - **Ellipses** (5). This library puts a space on each side. MathCAT puts none.
 - **Commas in scripts** (6). This library leaves out the space after them.
@@ -379,17 +399,24 @@ The 32 differences are these:
 - **An absolute value with a superscript** (1). MathCAT puts grouping
   indicators around it.
 - **`ar` as two letters** (1). MathCAT writes a contraction.
-- **Capitals with a script on the last** (1), as in `CO_3`. This library
+- **Capitals with a script on the last** (2), as in `CO_3`. This library
   follows GTM 16.2 and gives each letter its own indicator. MathCAT writes a
-  capitalised word indicator.
+  capitalised word indicator. One of these is the published example that
+  differs, the chemical equation in GTM 1.7.9, which this library writes as the
+  GTM does.
 - **A function name as a superscript** (1). This library spells it out in
   grouping indicators. MathCAT contracts `sin` and uses none.
-- **"Such that"** (4). This library puts a space on each side of the bar, as
+- **"Such that"** (5). This library puts a space on each side of the bar, as
   GTM 11.5.6 does. MathCAT puts none.
 - **`⊄` and `⊈`** (2). MathCAT 0.7.8 has no braille for these characters, and
   writes their code points.
 - **Many capitals** (1). MathCAT writes a capitals passage. This library gives
   each letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.
+
+- **Double arrows** (3). This library writes two cells for the double shaft, as
+  GTM 13.2 does for `⇒`. MathCAT writes one.
+- **A long arrow** (1). MathCAT 0.7.8 has no braille for `⟹`, and writes its
+  code point.
 
 `docs/limitations.md` says which of these are judgements.
 

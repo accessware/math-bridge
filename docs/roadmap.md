@@ -16,10 +16,10 @@ everything below.
 
 In rough order of how often the notation occurs:
 
-1. **More signs**: the remaining comparison signs, arrows, the quantifiers and
-   the signs of logic, and double vertical bars.
-2. **Other punctuation, and words and abbreviations**, which need the
+1. **Other punctuation, and words and abbreviations**, which need the
    punctuation indicator and the rules for words in Nemeth.
+2. **More signs**: the remaining comparison signs and arrows, infinity, and
+   double vertical bars.
 3. **Left scripts, and scripts above and below** (Rule 14.5 and the
    modifier rules). The tree needs places for them.
 4. **Modified expressions** (Rule 15): bars, hats, and limits above and

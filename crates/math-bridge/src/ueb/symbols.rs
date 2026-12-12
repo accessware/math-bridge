@@ -46,6 +46,10 @@ pub(crate) const DOTS46: Cell = Cell::ascii(b'.');
 /// Dot 5: in numeric mode before a digit, a space in a numeral (RUEB 6.6).
 pub(crate) const DOT5: Cell = Cell::ascii(b'"');
 
+/// Arrow indicator (GTM 13.1). It needs grade 1 mode, and what follows it
+/// up to the sign for the arrow's direction belongs to the arrow.
+pub(crate) const ARROW: Cell = Cell::ascii(b'\\');
+
 /// The cells that begin a symbol of more than one cell (RUEB 2.1): a symbol
 /// is any number of these and then one other cell.
 pub(crate) fn is_prefix(cell: Cell) -> bool {
@@ -67,8 +71,9 @@ const fn sign(print: &'static str, braille: &'static str, name: &'static str) ->
 	Sign { print, braille, name }
 }
 
-/// Signs of operation and comparison: GTM 3 (2018), symbol lists. The slash
-/// is GTM 6.3. Where one sign begins another, the longer comes first.
+/// Signs of operation and comparison, and signs that come before what they
+/// apply to: GTM 3 (2018), symbol lists, where no other section is named.
+/// The slash is GTM 6.3. Where one sign begins another, the longer comes first.
 pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::PLUS, "\"6", "plus sign"),
 	sign(sym::MINUS, "\"-", "minus sign"),
@@ -102,6 +107,29 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::SUPERSET_EQUAL, "_^>", "superset-or-equal sign"),
 	// GTM 11, symbol list.
 	sign(sym::SET_MINUS, "_*", "backslash"),
+	sign(sym::FOR_ALL, "^a", "universal quantifier"),
+	sign(sym::EXISTS, "^5", "existential quantifier"),
+	// GTM 10, symbol list.
+	sign(sym::OR, "@6", "logical or sign"),
+	sign(sym::AND, "@8", "logical and sign"),
+	sign(sym::NOT, "@?", "logical not sign"),
+	// GTM 3 (2018), symbol list.
+	sign(sym::TILDE, "@9", "tilde"),
+	// GTM 13.1, symbol list.
+	sign(sym::RIGHT_ARROW, "\\o", "right-pointing arrow"),
+	sign(sym::LEFT_ARROW, "\\[", "left-pointing arrow"),
+	sign(sym::UP_ARROW, "\\+", "up-pointing arrow"),
+	sign(sym::DOWN_ARROW, "\\%", "down-pointing arrow"),
+	// GTM 13.3, examples: a barb at the tail, a barb at the head, and the
+	// direction. The vertical one is put together in the same way.
+	sign(sym::TWO_WAY_ARROW, "\\wro", "two-way arrow"),
+	sign(sym::VERTICAL_ARROW, "\\wr+", "two-way vertical arrow"),
+	sign(sym::MAPS_TO, "\\\\ro", "right-pointing arrow with a bar at its left end"),
+	// GTM 13.2, example: a double shaft of medium length. The other two are
+	// put together by the rules of 13.3, from the tail to the head.
+	sign(sym::RIGHT_DOUBLE_ARROW, "\\77o", "right-pointing double arrow"),
+	sign(sym::LEFT_DOUBLE_ARROW, "\\77[", "left-pointing double arrow"),
+	sign(sym::TWO_WAY_DOUBLE_ARROW, "\\w77ro", "two-way double arrow"),
 ];
 
 /// Grouping devices: GTM 5.
@@ -233,7 +261,8 @@ mod tests {
 				.split_last()
 				.map(|(root, prefixes)| (*root, prefixes.to_vec()))
 				.unwrap();
-			assert!(!is_prefix(root) && prefixes.iter().all(|&p| is_prefix(p)), "{}", a.name);
+			let symbol = !is_prefix(root) && prefixes.iter().all(|&p| is_prefix(p));
+			assert!(symbol || cells(a.braille).first() == Some(&ARROW), "{}", a.name);
 			for b in &all[i + 1..] {
 				assert_ne!(a.print, b.print);
 				assert!(!b.braille.starts_with(a.braille), "{} hides {}", a.name, b.name);

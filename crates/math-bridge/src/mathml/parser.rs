@@ -530,7 +530,13 @@ impl<'a> Parser<'a> {
 						"the mathvariant attribute is not supported; the letter was read as plain",
 					);
 				}
-				NodeKind::Identifier(content.to_string())
+				// MathJax writes `∀`, `∃`, and `¬` as identifiers.
+				let sign = canonical_operator(content);
+				if operator_class(sign) == OperatorClass::Prefix {
+					NodeKind::Operator(sign.to_string())
+				} else {
+					NodeKind::Identifier(content.to_string())
+				}
 			}
 			// The empty set is an identifier, whatever element it is in.
 			_ if content == EMPTY_SET => NodeKind::Identifier(content.to_string()),

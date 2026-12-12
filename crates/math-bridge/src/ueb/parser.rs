@@ -560,6 +560,9 @@ impl Parser<'_> {
 		let grade1 = self.begin_symbol();
 		let prefixes = (self.pos..self.cells.len()).take_while(|&i| self.cell(i).is_some_and(is_prefix)).count();
 		let end = self.pos + prefixes;
+		if self.at(end, ueb::ARROW) && (grade1 || prefixes > 0) {
+			return self.other_arrow(end + 1);
+		}
 		if end >= self.cells.len() && prefixes > 0 {
 			let message = "the input ends in the middle of a symbol".to_string();
 			return self.unknown(prefixes, DiagnosticCode::PartialToken, message);
@@ -576,10 +579,32 @@ impl Parser<'_> {
 		self.unknown(count, DiagnosticCode::UnsupportedConstruct, message.to_string())
 	}
 
+	/// Keeps an arrow this crate does not know, whose indicator ends before
+	/// `i`: its shaft and tips, up to the cell for its direction (GTM 13).
+	fn other_arrow(&mut self, mut i: usize) -> Node {
+		let component = |c: Cell| {
+			matches!(c.to_ascii(), '3' | '7' | '1' | '9' | '5' | '4' | '0' | 'R' | 'W' | '&' | 'Y' | '\\' | '@' | ',')
+		};
+		while self.cell(i).is_some_and(component) {
+			i += 1;
+		}
+		if i >= self.cells.len() {
+			let message = "the input ends in the middle of an arrow".to_string();
+			return self.unknown(i - self.pos, DiagnosticCode::PartialToken, message);
+		}
+		let directed =
+			self.cell(i).is_some_and(|c| matches!(c.to_ascii(), 'O' | '[' | '+' | '%' | 'S' | '<' | ':' | '>'));
+		let message = "this arrow is not supported; it was kept as it is".to_string();
+		self.unknown(i + usize::from(directed) - self.pos, DiagnosticCode::UnsupportedConstruct, message)
+	}
+
 	fn sign(&mut self, sign: &'static Sign) -> Node {
 		let starts = self.pos == 0 || self.at(self.pos - 1, Cell::BLANK) || self.only_brackets;
-		self.begin_symbol();
+		let grade1 = self.begin_symbol();
 		let node = self.operator(sign.braille.len(), sign.print, sign.name);
+		if sym::is_arrow(sign.print) {
+			self.needs_grade1(grade1, self.sink.span(node.id), "an arrow", "ou");
+		}
 		let spaced_after = self.pos >= self.cells.len() || self.at(self.pos, Cell::BLANK);
 		if sign.print == sym::LESS && starts && !spaced_after {
 			// GTM 5: the angle brackets are the same cells, and unspaced from
@@ -1346,7 +1371,8 @@ impl Parser<'_> {
 
 /// True if a space beside `item` is one that UEB puts there: beside a sign
 /// of comparison or operation (GTM 3.1), after a comma, or beside a function
-/// name (GTM 9.3) or an ellipsis.
+/// name (GTM 9.3) or an ellipsis. The example in GTM 11.5.5 has one before a
+/// quantifier, as its print does.
 fn goes_with_space(item: &Node) -> bool {
 	match &item.kind {
 		NodeKind::Operator(op) => matches!(
@@ -1355,6 +1381,7 @@ fn goes_with_space(item: &Node) -> bool {
 				| OperatorClass::Operation
 				| OperatorClass::Comparison
 				| OperatorClass::Separator
+				| OperatorClass::Prefix
 				| OperatorClass::Ellipsis
 		),
 		_ => is_function_base(item),

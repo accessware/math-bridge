@@ -249,15 +249,30 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("20-8", r"a\setminus b", "a_*b"),
 	("20-31", r"A\cap B", ",a.%,b"),
 	("20-33", r"A\cup B", ",a.+,b"),
+	("20-34", r"x\land y", "x`%y"),
+	("20-35", r"x\lor y", "x`+y"),
+	("20-50", r"\sim p", "`:p"),
+	("20-51", r"\sim p\lor\sim q\lor\sim r", "`:p`+`:q`+`:r"),
+	("20-52", r"\sim\sim T\lor R", r#"`:"`:,t`+,r"#),
 	// Rule 21: signs of comparison.
+	("21-7", r"B\leftarrow A", ",b $[33 ,a"),
+	("21-8", r"A\to B", ",a $o ,b"),
+	("21-9", r"A\leftrightarrow B", ",a $[33o ,b"),
 	("21-13", r"x\in A", "x `e ,a"),
+	("21-16", r"x\sim y", "x `: y"),
 	("21-19", r"\{x\mid |x|<10\}", r#".(x | |x| "k #10.)"#),
+	("21-20", r"\exists!_x\mid x=-x", r"`=|;x | x .k -x"),
 	("21-30", r"X\subset Y", r#",x _"k ,y"#),
 	("21-33", r"A\ni x", ",a `5 x"),
 	("21-38, the set", r"\{x\mid 0\le x\le 1\}", r#".(x | #0 "k: x "k: #1.)"#),
 	// Rule 23: the empty set, and the vertical bar again.
 	("23-8", r"A\cup\emptyset=A", ",a.+_0 .k ,a"),
 	("23-55", r"\{x\mid |x|<10\}", r#".(x | |x| "k #10.)"#),
+	// Rule 23.17: quantifiers.
+	("23-44", r"\exists x, x<\frac{1}{n}", r#"`=x, x "k ?1/n#"#),
+	("23-45", r"\exists!_x\mid x=-x", r"`=\;x \ x .k -x"),
+	("23-46", r"\forall x\in A", "`&x `e ,a"),
+	("23-47", r"\forall_x\forall_y-\frac{y-x}{x+y}=\frac{x-y}{x+y}", r##"`&;x"`&;y"-?y-x/x+y# .k ?x-y/x+y#"##),
 	("21-26", "x=y", "x .k y"),
 	("21-29", "x>y", "x .1 y"),
 	// Rule 24: the multipurpose indicator.
@@ -271,6 +286,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("24-15", "3.+.4=3.4", r#"#3."+.4 .k #3.4"#),
 	("24-16", "(3.)", r#"(3.")"#),
 	("24-17", r"\frac{1.}{2.}", r##"?1."/2."#"##),
+	("24-25", r"\sim\sim T", r#"@:"@:,T"#),
 	// Rule 26: the mathematics of an example about line length.
 	("26-23, the mathematics", r"2+4+6+\ldots+2n=n(n+1)+(n-1)", "#2+4+6+ ''' +2n .k n(n+1)+(n-1)"),
 ];

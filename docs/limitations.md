@@ -30,9 +30,14 @@ Not supported in any notation:
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
 - Double vertical bars (`\|`), a colon (so also a colon that means "such
-  that"), the quantifiers `∃` and `∀`, the signs of logic, `⊊` and `⊋`, and
-  every other sign of operation or comparison that is not in
-  `docs/coverage.md`.
+  that"), `∴` and `∵`, `⊢` and `⊨`, `⊊` and `⊋`, `∞`, and every other sign of
+  operation or comparison that is not in `docs/coverage.md`.
+- Every negated quantifier or arrow (`∄`, `↛`, `⇏`), and arrows other than the
+  ten in `docs/coverage.md`: diagonal, curved, bold, and vertical double ones,
+  ones with other heads, and ones with something written above or below.
+- `¬` in Nemeth. The Nemeth Code has no symbol for it, so it is left out and
+  reported. The sign the code gives for "not" is the tilde (Rule 20.9). The
+  library does not put one sign in place of the other.
 - Large operators (sums, integrals, and products) and limits written above
   and below.
 - Modifiers: bars, hats, arrows, and anything else over or under an
@@ -177,6 +182,27 @@ spell out. Each could turn out to be wrong.
   single bar, a bar with a space on each side is read as "such that"
   (`{2∣n ∣ n<10}`). After a function name or an ellipsis, which have a space of
   their own, it is not certain. The book has no example of either.
+- **What a tilde means.** The Nemeth Code uses the same cells for a tilde that
+  means "not", unspaced (Rule 20.9), and for one that relates two things,
+  spaced (Rule 21.6). Print does not show the difference. The library takes a
+  tilde after an operand for the second, and any other for the first. UEB is
+  written the same way, though the GTM has no example of a tilde that means
+  "not".
+- **"Not" before kappa.** In Nemeth these are the same cells as a tilde with an
+  equals sign under it, which is not supported. The writer says so where the two
+  will be read that way.
+- **"There exists uniquely".** Nemeth writes the exclamation point of `∃!` as a
+  vertical bar (Rule 23.17). The library reads a bar straight after `∃` as that
+  exclamation point, so a true bar there is written and reported as
+  `ambiguous`.
+- **A bar after a quantified variable.** Rule 21.7 says that "such that" also
+  occurs with the quantifiers. So in print, a single bar straight after what
+  `∃` introduces (`∃x`, `∃!x`, or `∃x∈A`) is read as "such that". After a
+  comma, as in `∃n, 2∣n`, it is not, and neither is one after `∀`.
+- **The arrow `↦`** in Nemeth is put together by the rules for arrowheads and
+  shafts (Rules 22.2 and 22.3), and so are `↕`, `⇐`, and `⇔` in UEB (GTM 13.2
+  and 13.3). The documents have no example of these. MathCAT writes `↦` the
+  same way.
 - **The empty set or a closing quotation mark.** In Nemeth they are the same
   cells (Rules 23.7 and 8.3). Quotation marks are not supported, so the library
   reads the empty set, and reports it as `ambiguous` directly after anything.
@@ -242,6 +268,11 @@ spell out. Each could turn out to be wrong.
 
 ## Things that are read, but not kept
 
+- **The length of an arrow.** `⟶`, `⟹`, and the other long arrows stay long in
+  the tree, in LaTeX, and in MathML. In braille they are written as arrows of
+  ordinary length, since both codes show the length only where it means
+  something (Rule 22.5.3, GTM 13.2), and they are read back as such. Braille
+  arrows with a short or a long shaft are kept and reported as `unsupported`.
 - **Diagonal fraction lines.** A fraction written with a slanted line
   inside fraction indicators is read as an ordinary fraction and reported.
   The tree has no place for the style of the line.
