@@ -1,7 +1,7 @@
 # Notation coverage
 
 This document says exactly what MathBridge reads and writes in each
-notation, which rules of the Nemeth Code it implements, and which tests
+notation, which rules of the braille codes it implements, and which tests
 stand behind each of them. Anything not listed here is not supported.
 Unsupported input is never dropped silently: it is kept in the tree as an
 unknown node and reported with a diagnostic of class `unsupported`.
@@ -224,15 +224,69 @@ behaviours are the library's own; the book describes correct braille and
 has nothing to say about them. They are tested in the unit tests of
 `nemeth/parser.rs` and in `tests/regressions.rs`.
 
+## UEB
+
+The authorities are these, cited by the abbreviations in front:
+
+- **GTM**: *Unified English Braille Guidelines for Technical Material*
+  (International Council on English Braille, 2014), with its revised
+  sections 1.7 (July 2025) and 3 (October 2018), and its errata.
+- **RUEB**: *The Rules of Unified English Braille*, third edition (ICEB,
+  2024).
+- **BANA**: *Guidance on Transcribing Mathematics and Science in UEB*
+  (Braille Authority of North America, May 2026), by example number.
+
+Only the mathematics is read and written, with the same subset as Nemeth.
+The braille around it is taken to be contracted, which decides where grade 1
+indicators go. An option (`UebOptions::grade1`, and `--grade1` on the command
+line) takes it to be in grade 1 mode throughout.
+
+### Rules implemented, and the examples that test them
+
+Each example is written exactly as the document has it, and read back
+exactly, unless the table says otherwise.
+
+| Section | What the library does | Examples tested |
+|---|---|---|
+| GTM 1.7.2, 1.7.3, 1.7.9 | Chooses grade 1 symbol, word, and passage indicators by counting: one need in a sequence between spaces takes a symbol indicator, more than one a word indicator, and three sequences with a need a passage. | 27 examples, and 5 other placements that the section mentions, which are read only |
+| GTM 1.7.4, 1.7.7, RUEB 5.11 | Writes no grade 1 indicators where grade 1 mode is already in effect. | 9 examples from grade 1 passages, with the option on |
+| RUEB 2.6, 5.7, 10.9 | A letter standing alone (other than a, i, or o), and letters that would be read as a shortform, take a grade 1 indicator. | Through the examples of GTM 1.7 and 9 |
+| RUEB 6.5.2, GTM 1.7.2 | A letter from a to j after a digit takes a grade 1 indicator. | Through the examples of GTM 1.7 and BANA 7 |
+| GTM 2.1, 2.2, RUEB 6 | Numeric mode, with the decimal point and commas. | 5 |
+| GTM 3.1.1, 3.1.3 | Signs of operation unspaced, and signs of comparison spaced, except in a script. | 11 |
+| GTM 5 | Round, square, and curly brackets, and vertical bars as an absolute value. | 2, and in others |
+| GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
+| GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, and a subscript before a superscript. | 15, and 4 read only |
+| GTM 8.1, 8.2 | Square roots, and roots with an index. | 5, and 3 read only |
+| GTM 9.3 to 9.5 | Function names: contracted outside grade 1 mode and spelled out in it, and the spaces beside them. | 9, and 6 read only |
+| GTM 11.3, 11.5.1, RUEB 2.6.3, 3.15 | Primes. | 2, and 3 read only |
+| RUEB 8.4, GTM 16.2 | Capitals: an indicator for one letter, and a word indicator for several side by side unless a script or a lower-case letter follows. | Through others |
+| BANA | Its examples within the subset. | 12 |
+
+### Read and reported, on purpose
+
+Thirteen examples of notation outside the subset must be kept and reported,
+and not taken for something else: arrows, ratios, tildes, congruence signs,
+angle brackets, left-displaced scripts, modifiers, a radical sign on its
+own, partial derivatives, a bar over a letter, enlarged brackets, a numeral
+with spaces, and contracted words.
+
+### Input that breaks the rules
+
+Braille that lacks a grade 1 indicator it needs is read as mathematics, and
+reported as `malformed`, with the contraction it would be. An indicator that
+is not needed is correct (RUEB 5.10) and is passed over.
+
 ## Where each kind of evidence is
 
 | Tests | What they establish |
 |---|---|
 | `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 213 examples from the code book, in both directions, and 31 more examples, outside the subset or with more than one reading, are reported the intended way. |
-| `tests/golden.rs` | Thirty-four expressions translate exactly in all six directions; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the book. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 104 published examples in both directions. Twenty-two more, whose grade 1 indicators are placed in some other way, are read the same, and 13 outside the subset are reported. |
+| `tests/golden.rs` | Thirty-four expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
-| `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. |
+| `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX and UEB stay unfinished. |
 | `tests/regressions.rs` | Each fault those tests found, as a fixed case. |
 | Unit tests in `src/` | The pieces: offsets, the tree, the source map, the XML tokenizer, and each parser and renderer. |
 | `tools/mathcat-diff` | Agreement with MathCAT; see below. |
@@ -245,10 +299,14 @@ any diagnostic.
 
 ## Comparison with MathCAT
 
-`tools/mathcat-diff` writes each expression as Nemeth and as MathML with
+`tools/mathcat-diff` writes each expression as braille and as MathML with
 this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles. Over the 213 code-book examples and 48 further expressions, the
-two programs write the same braille for 256 of 261. Nineteen of the
+brailles.
+
+### Nemeth
+
+Over the 213 code-book examples and 51 further expressions, the
+two programs write the same braille for 259 of 264. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
@@ -270,10 +328,40 @@ agrees with this library:
 - Example 23-36, a triple prime. The book writes three dot 3s. MathCAT,
   given three `<mo>′</mo>`, writes two dot 3s and a dot 4-6.
 
+### UEB
+
+Over the 94 examples from the UEB documents that are written exactly, and 246
+further expressions (those of the Nemeth comparison), the two programs write
+the same braille for 315 of 340. All 94 published examples are among the 315.
+The 25 differences are these:
+
+- **Ellipses** (5). This library puts a space on each side. MathCAT puts none.
+- **Commas in scripts** (6). This library leaves out the space after them.
+  MathCAT has one.
+- **Primes with a subscript or a superscript** (7). This library writes a prime
+  straight after what it marks. MathCAT, given MathML with the prime in the
+  superscript, writes a superscript indicator first.
+- **Scripts that are not simultaneous** (2), as in `{x_1}^2`. This library puts
+  grouping indicators around the base. MathCAT writes them as simultaneous.
+- **A triple prime** (1). This library uses a grade 1 word indicator, and
+  MathCAT a symbol indicator.
+- **An absolute value with a superscript** (1). MathCAT puts grouping
+  indicators around it.
+- **`ar` as two letters** (1). MathCAT writes a contraction.
+- **Capitals with a script on the last** (1), as in `CO_3`. This library
+  follows GTM 16.2 and gives each letter its own indicator. MathCAT writes a
+  capitalised word indicator.
+- **A function name as a superscript** (1). This library spells it out in
+  grouping indicators. MathCAT contracts `sin` and uses none.
+
+`docs/limitations.md` says which of these are judgements.
+
+### What it shows
+
 This comparison covers only expressions inside this library's subset,
 which is a small part of what MathCAT handles, and it measures agreement,
 not correctness: where the two agree they could both be wrong, which is
-why the code-book examples are the primary tests. To run it:
+why the published examples are the primary tests. To run it:
 
 ```text
 cd tools/mathcat-diff

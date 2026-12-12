@@ -116,48 +116,6 @@ pub(crate) fn delimiter_for(print: &str) -> Option<&'static Sign> {
 	if print == sym::BAR { Some(&BAR) } else { sign_for(GROUPING_SIGNS, print) }
 }
 
-/// The Greek alphabet: lower case, capital, and the letter cell that follows
-/// the Greek-letter indicator. Rule 6.1.4.
-pub(crate) static GREEK: &[(char, char, u8)] = &[
-	('α', 'Α', b'a'),
-	('β', 'Β', b'b'),
-	('γ', 'Γ', b'g'),
-	('δ', 'Δ', b'd'),
-	('ϵ', 'Ε', b'e'),
-	('ζ', 'Ζ', b'z'),
-	('η', 'Η', b':'),
-	('θ', 'Θ', b'?'),
-	('ι', 'Ι', b'i'),
-	('κ', 'Κ', b'k'),
-	('λ', 'Λ', b'l'),
-	('μ', 'Μ', b'm'),
-	('ν', 'Ν', b'n'),
-	('ξ', 'Ξ', b'x'),
-	('ο', 'Ο', b'o'),
-	('π', 'Π', b'p'),
-	('ρ', 'Ρ', b'r'),
-	('σ', 'Σ', b's'),
-	('τ', 'Τ', b't'),
-	('υ', 'Υ', b'u'),
-	('ϕ', 'Φ', b'f'),
-	('χ', 'Χ', b'&'),
-	('ψ', 'Ψ', b'y'),
-	('ω', 'Ω', b'w'),
-];
-
-/// The code book prints epsilon as "ϵ or ε" with one braille symbol, and
-/// prints phi as ϕ. Unicode has two code points for each, so both are read
-/// as the standard letter. Rule 6.2.2 reserves the alternative-letter
-/// indicator for texts that give the two forms different meanings, which
-/// this crate cannot know; see `docs/limitations.md`.
-pub(crate) fn greek_spelling_variant(c: char) -> char {
-	match c {
-		'ε' => 'ϵ',
-		'φ' => 'ϕ',
-		other => other,
-	}
-}
-
 /// The cell for an ASCII digit.
 pub(crate) fn digit_cell(digit: u8) -> Cell {
 	debug_assert!(digit.is_ascii_digit());
@@ -169,39 +127,6 @@ pub(crate) fn digit_cell(digit: u8) -> Cell {
 pub(crate) fn cell_digit(cell: Cell) -> Option<char> {
 	let c = cell.to_ascii();
 	c.is_ascii_digit().then_some(c)
-}
-
-/// The lower-case English letter a cell stands for, if it is a letter cell.
-pub(crate) fn cell_letter(cell: Cell) -> Option<char> {
-	let c = cell.to_ascii();
-	c.is_ascii_uppercase().then(|| c.to_ascii_lowercase())
-}
-
-/// The Greek letter a cell stands for after the Greek-letter indicator.
-pub(crate) fn cell_greek(cell: Cell, capital: bool) -> Option<char> {
-	GREEK.iter().find(|(_, _, b)| Cell::ascii(*b) == cell).map(|&(lower, upper, _)| if capital { upper } else { lower })
-}
-
-/// How a letter is written, apart from the English-letter indicator.
-pub(crate) struct LetterSpelling {
-	/// True for a Greek letter.
-	pub(crate) greek: bool,
-	/// True for a capital.
-	pub(crate) capital: bool,
-	/// The letter cell.
-	pub(crate) cell: Cell,
-}
-
-/// Looks up a letter the renderer was given.
-pub(crate) fn letter_spelling(c: char) -> Option<LetterSpelling> {
-	if c.is_ascii_alphabetic() {
-		let cell = Cell::ascii(c.to_ascii_uppercase() as u8);
-		return Some(LetterSpelling { greek: false, capital: c.is_ascii_uppercase(), cell });
-	}
-	let c = greek_spelling_variant(c);
-	GREEK.iter().find_map(|&(lower, upper, b)| {
-		(c == lower || c == upper).then(|| LetterSpelling { greek: true, capital: c == upper, cell: Cell::ascii(b) })
-	})
 }
 
 /// Looks up a sign by its printed character.
@@ -225,13 +150,6 @@ mod tests {
 				}
 			}
 		}
-		for (i, a) in GREEK.iter().enumerate() {
-			for b in &GREEK[i + 1..] {
-				assert_ne!(a.0, b.0);
-				assert_ne!(a.1, b.1);
-				assert_ne!(a.2, b.2);
-			}
-		}
 	}
 
 	/// The same signs as MathCAT's Nemeth tests write them (an independent
@@ -249,20 +167,7 @@ mod tests {
 	}
 
 	#[test]
-	fn letters() {
-		let s = letter_spelling('x').unwrap();
-		assert!(!s.greek && !s.capital && s.cell == Cell::ascii(b'x'));
-		let s = letter_spelling('Σ').unwrap();
-		assert!(s.greek && s.capital && s.cell == Cell::ascii(b's'));
-		assert!(letter_spelling('ε').unwrap().cell == Cell::ascii(b'e'));
-		assert!(letter_spelling('φ').unwrap().cell == Cell::ascii(b'f'));
-		assert!(letter_spelling('ϑ').is_none(), "alternative theta is not supported");
-		assert!(letter_spelling('é').is_none());
-		assert_eq!(cell_greek(Cell::ascii(b'?'), false), Some('θ'));
-		assert_eq!(cell_greek(Cell::ascii(b'g'), true), Some('Γ'));
-		assert_eq!(cell_greek(Cell::ascii(b'c'), false), None);
-		assert_eq!(cell_letter(Cell::ascii(b'k')), Some('k'));
-		assert_eq!(cell_letter(Cell::ascii(b'1')), None);
+	fn digits() {
 		assert_eq!(cell_digit(Cell::ascii(b'7')), Some('7'));
 		assert_eq!(cell_digit(Cell::ascii(b'g')), None);
 	}

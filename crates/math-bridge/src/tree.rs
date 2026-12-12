@@ -147,6 +147,11 @@ pub enum NodeKind {
 		sub: Option<Box<Node>>,
 		/// The superscript. Always a `Row` when present.
 		sup: Option<Box<Node>>,
+		/// The script that the input ended inside of, or that was cut off by
+		/// the end of something further out. There is at most one, since
+		/// what follows an open script is part of it. Always `None` from a
+		/// notation that does not enclose its scripts, such as Nemeth.
+		open: Option<Slot>,
 	},
 	/// Input that was not understood, kept exactly as written.
 	Unknown {
@@ -222,7 +227,7 @@ impl Node {
 				v.push((Some(Slot::Radicand), radicand.as_ref()));
 				v
 			}
-			NodeKind::Scripts { base, sub, sup } => {
+			NodeKind::Scripts { base, sub, sup, .. } => {
 				let mut v = vec![(Some(Slot::Base), base.as_ref())];
 				if let Some(s) = sub {
 					v.push((Some(Slot::Subscript), s.as_ref()));
@@ -255,6 +260,21 @@ impl Node {
 		1 + self.children().iter().map(|(_, c)| c.depth()).max().unwrap_or(0)
 	}
 
+	/// True if the last thing in this node is open, so that a delimiter
+	/// written after it might close that.
+	pub(crate) fn ends_open(&self) -> bool {
+		match &self.kind {
+			NodeKind::Row(items) => items.last().is_some_and(Node::ends_open),
+			NodeKind::Group { close, .. } => close.is_none(),
+			NodeKind::Fraction { closed, .. } | NodeKind::Radical { closed, .. } => !closed,
+			NodeKind::Scripts { sub, sup, open, .. } => {
+				open.is_some() || sup.as_ref().or(sub.as_ref()).is_some_and(|last| last.ends_open())
+			}
+			NodeKind::Unknown { text, .. } => text.ends_with('\\'),
+			NodeKind::Number(_) | NodeKind::Identifier(_) | NodeKind::Operator(_) => false,
+		}
+	}
+
 	/// True if the two subtrees denote the same notation: same kinds, same
 	/// text, same completeness, in the same arrangement. Node ids are ignored.
 	pub fn same_structure(&self, other: &Node) -> bool {
@@ -284,9 +304,9 @@ impl Node {
 				NodeKind::Radical { index: bi, radicand: br, closed: bc },
 			) => ac == bc && opt(ai, bi) && ar.same_structure(br),
 			(
-				NodeKind::Scripts { base: ab, sub: asub, sup: asup },
-				NodeKind::Scripts { base: bb, sub: bsub, sup: bsup },
-			) => ab.same_structure(bb) && opt(asub, bsub) && opt(asup, bsup),
+				NodeKind::Scripts { base: ab, sub: asub, sup: asup, open: aopen },
+				NodeKind::Scripts { base: bb, sub: bsub, sup: bsup, open: bopen },
+			) => aopen == bopen && ab.same_structure(bb) && opt(asub, bsub) && opt(asup, bsup),
 			(NodeKind::Unknown { notation: an, text: at }, NodeKind::Unknown { notation: bn, text: bt }) => {
 				an == bn && at == bt
 			}
@@ -328,7 +348,7 @@ impl Node {
 					}
 					slot_is_row("radicand", radicand)?;
 				}
-				NodeKind::Scripts { base, sub, sup } => {
+				NodeKind::Scripts { base, sub, sup, open } => {
 					if let Some(items) = base.row_items()
 						&& items.len() == 1
 					{
@@ -336,6 +356,15 @@ impl Node {
 					}
 					if sub.is_none() && sup.is_none() {
 						return Err(format!("Scripts {} has neither script", n.id.0));
+					}
+					let open_is_present = match open {
+						None => true,
+						Some(Slot::Subscript) => sub.is_some(),
+						Some(Slot::Superscript) => sup.is_some(),
+						Some(_) => false,
+					};
+					if !open_is_present {
+						return Err(format!("the open script of Scripts {} is not there", n.id.0));
 					}
 					for s in [sub, sup].into_iter().flatten() {
 						slot_is_row("script", s)?;
@@ -390,6 +419,7 @@ impl Node {
 						"radical (unclosed)".to_string()
 					}
 				}
+				NodeKind::Scripts { open: Some(slot), .. } => format!("scripts ({} unclosed)", slot.name()),
 				NodeKind::Scripts { .. } => "scripts".to_string(),
 				NodeKind::Unknown { notation, text } => format!("unknown {} {text:?}", notation.name()),
 			};
@@ -469,13 +499,14 @@ impl fmt::Display for Node {
 				}
 				f.write_str(")")
 			}
-			NodeKind::Scripts { base, sub, sup } => {
+			NodeKind::Scripts { base, sub, sup, open } => {
+				let unclosed = |slot| if *open == Some(slot) { " unclosed" } else { "" };
 				write!(f, "(scripts {base}")?;
 				if let Some(s) = sub {
-					write!(f, " (sub {s})")?;
+					write!(f, " (sub {s}{})", unclosed(Slot::Subscript))?;
 				}
 				if let Some(s) = sup {
-					write!(f, " (sup {s})")?;
+					write!(f, " (sup {s}{})", unclosed(Slot::Superscript))?;
 				}
 				f.write_str(")")
 			}
@@ -579,7 +610,7 @@ impl TreeBuilder {
 		};
 		let sub = sub.map(|s| Box::new(self.row(s)));
 		let sup = sup.map(|s| Box::new(self.row(s)));
-		self.node(NodeKind::Scripts { base: Box::new(base), sub, sup })
+		self.node(NodeKind::Scripts { base: Box::new(base), sub, sup, open: None })
 	}
 }
 

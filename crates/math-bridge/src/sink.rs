@@ -163,6 +163,14 @@ impl<'a> Sink<'a> {
 		}
 	}
 
+	/// Gives the segments from `from` on that belong to `old` to `new`, for
+	/// when `old` turns out not to be in the tree.
+	pub(crate) fn reassign(&mut self, from: usize, old: NodeId, new: NodeId) {
+		for segment in self.segments.iter_mut().skip(from).filter(|s| s.node == old) {
+			segment.node = new;
+		}
+	}
+
 	/// Changes which part of its node the segment at `index` (a position
 	/// from [`Sink::mark`]) writes.
 	pub(crate) fn set_part(&mut self, index: usize, part: Part, label: &'static str) {

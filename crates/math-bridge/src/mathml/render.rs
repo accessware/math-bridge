@@ -143,7 +143,7 @@ impl Renderer {
 				self.argument(index, height + 1);
 				self.w.push("</mroot>", node.id, Part::Close, "end tag");
 			}
-			NodeKind::Scripts { base, sub, sup } => {
+			NodeKind::Scripts { base, sub, sup, .. } => {
 				let name = match (sub, sup) {
 					(Some(_), Some(_)) => "msubsup",
 					(Some(_), None) => "msub",

@@ -1,12 +1,12 @@
-//! Compares the Nemeth braille written by math-bridge with the Nemeth
-//! braille written by MathCAT for the same expression.
+//! Compares the braille written by math-bridge with the braille written by
+//! MathCAT for the same expression, in Nemeth and in UEB.
 //!
 //! Each expression starts as LaTeX. math-bridge reads it and writes it
-//! twice: as Nemeth, and as Presentation MathML. MathCAT is given that
-//! MathML and asked for Nemeth. The two brailles are then compared, cell
-//! for cell, as ASCII braille.
+//! twice: as braille, and as Presentation MathML. MathCAT is given that
+//! MathML and asked for the same braille code. The two brailles are then
+//! compared, cell for cell, as ASCII braille.
 //!
-//! For the examples taken from the code book there is a third braille to
+//! For the examples taken from the code books there is a third braille to
 //! compare with: the book's own. Where the two programs differ, the book
 //! decides which is right; this tool only reports.
 //!
@@ -18,10 +18,13 @@
 
 #[path = "../../../crates/math-bridge/tests/support/code_book.rs"]
 mod code_book;
+#[path = "../../../crates/math-bridge/tests/support/ueb_book.rs"]
+#[allow(dead_code)]
+mod ueb_book;
 
 use math_bridge::{
 	Notation, Options,
-	braille::{ascii_to_unicode, unicode_to_ascii},
+	braille::{BrailleEncoding, ascii_to_unicode, unicode_to_ascii},
 	translate,
 };
 
@@ -67,6 +70,13 @@ const EXTRA: &[&str] = &[
 	"(a, (b=c))",
 	"((a, b), c)",
 	"e^{x, y}, z",
+	// Function names that contracted UEB shortens.
+	r"\sinh x",
+	r"\cosh x",
+	r"\coth x",
+	r"\arg z",
+	r"\arccos x",
+	r"\arctan x",
 	// Vertical bars beyond the few the code book shows.
 	"|3|",
 	"|-3|",
@@ -83,6 +93,8 @@ const EXTRA: &[&str] = &[
 
 /// One expression, written three ways.
 pub struct Row {
+	/// The braille code, Nemeth or UEB.
+	pub code: Notation,
 	/// The code-book example number, or empty.
 	pub id: &'static str,
 	pub latex: &'static str,
@@ -103,39 +115,58 @@ impl Row {
 	}
 }
 
-fn mathcat_setup() -> Result<(), String> {
+fn mathcat_setup(code: Notation) -> Result<(), String> {
 	use libmathcat::interface::{errors_to_string, set_preference, set_rules_dir};
 	let text = |e| errors_to_string(&e);
 	set_rules_dir(libmathcat::abs_rules_dir_path()).map_err(text)?;
-	set_preference("BrailleCode", "Nemeth").map_err(text)?;
+	let name = if code == Notation::Ueb { "UEB" } else { "Nemeth" };
+	set_preference("BrailleCode", name).map_err(text)?;
 	set_preference("BrailleNavHighlight", "Off").map_err(text)?;
 	Ok(())
 }
 
-fn mathcat_nemeth(mathml: &str) -> Result<String, String> {
+fn mathcat_braille(mathml: &str) -> Result<String, String> {
 	use libmathcat::interface::{errors_to_string, get_braille, set_mathml};
 	set_mathml(mathml).map_err(|e| errors_to_string(&e))?;
 	let braille = get_braille("").map_err(|e| errors_to_string(&e))?;
 	Ok(unicode_to_ascii(&braille))
 }
 
-pub fn rows() -> Result<Vec<Row>, String> {
-	mathcat_setup()?;
+pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
+	mathcat_setup(code)?;
 	let mut options = Options::default();
-	options.nemeth.output = math_bridge::braille::BrailleEncoding::Ascii;
+	options.nemeth.output = BrailleEncoding::Ascii;
+	options.ueb.output = BrailleEncoding::Ascii;
 
-	let book = code_book::EXAMPLES.iter().map(|&(id, latex, braille)| (id, latex, Some(braille)));
+	let nemeth_book = code_book::EXAMPLES.iter().map(|&(id, latex, braille)| (id, latex, braille));
+	// For UEB the expressions of the Nemeth code book are there too, as
+	// expressions: more of them than the UEB documents have.
+	let book: Vec<(&str, &str, Option<&str>)> = if code == Notation::Ueb {
+		let own = ueb_book::EXAMPLES.iter().map(|&(id, latex, braille)| (id, latex, Some(braille)));
+		own.chain(nemeth_book.map(|(_, latex, _)| ("", latex, None))).collect()
+	} else {
+		nemeth_book.map(|(id, latex, braille)| (id, latex, Some(braille))).collect()
+	};
 	let extra = EXTRA.iter().map(|&latex| ("", latex, None));
-	let mut rows = Vec::new();
-	for (id, latex, book) in book.chain(extra) {
-		let ours = translate(latex, Notation::Latex, Notation::Nemeth, &options);
+	let mut rows: Vec<Row> = Vec::new();
+	for (id, latex, book) in book.into_iter().chain(extra) {
+		if rows.iter().any(|row| row.latex == latex && id.is_empty()) {
+			continue;
+		}
+		let ours = translate(latex, Notation::Latex, code, &options);
 		let mathml = translate(latex, Notation::Latex, Notation::MathMl, &options);
+		if code == Notation::Ueb && book.is_none() && !ours.rendered.diagnostics.is_empty() {
+			// Borrowed from the Nemeth book, and ambiguous in UEB: the decimal
+			// point that ends `3.` may be a full stop.
+			continue;
+		}
 		if !ours.is_clean() || !mathml.is_clean() {
 			return Err(format!("{latex} did not translate cleanly; it does not belong in this comparison"));
 		}
-		let mathcat = mathcat_nemeth(mathml.text());
+		let mathcat = mathcat_braille(mathml.text());
 		let book = book.map(|braille| unicode_to_ascii(&ascii_to_unicode(braille)));
-		rows.push(Row { id, latex, mathml: mathml.text().to_string(), book, ours: ours.text().to_string(), mathcat });
+		let (mathml, ours) = (mathml.text().to_string(), ours.text().to_string());
+		rows.push(Row { code, id, latex, mathml, book, ours, mathcat });
 	}
 	Ok(rows)
 }
@@ -145,30 +176,34 @@ fn label(row: &Row) -> String {
 }
 
 fn main() {
-	let brief = std::env::args().nth(1).as_deref() == Some("brief");
-	let rows = match rows() {
-		Ok(rows) => rows,
-		Err(problem) => {
-			eprintln!("mathcat-diff: {problem}");
-			std::process::exit(1);
+	let brief = std::env::args().any(|arg| arg == "brief");
+	for code in [Notation::Nemeth, Notation::Ueb] {
+		match rows(code) {
+			Ok(rows) => report(code, &rows, brief),
+			Err(problem) => {
+				eprintln!("mathcat-diff: {problem}");
+				std::process::exit(1);
+			}
 		}
-	};
+	}
+}
 
+fn report(code: Notation, rows: &[Row], brief: bool) {
 	let total = rows.len();
 	let agreeing = rows.iter().filter(|r| r.agree()).count();
 	let from_book = rows.iter().filter(|r| r.book.is_some()).count();
 	println!("MathCAT {}", libmathcat::interface::get_version());
-	println!("{total} expressions, {from_book} of them code-book examples");
+	println!("{code}: {total} expressions, {from_book} of them published examples");
 	println!("the two programs wrote the same braille for {agreeing}, and different braille for {}", total - agreeing);
 	println!();
 
-	for row in &rows {
+	for row in rows {
 		if row.agree() && brief {
 			continue;
 		}
 		println!("{}", label(row));
 		if let Some(book) = &row.book {
-			println!("  code book:   {book}");
+			println!("  published:   {book}");
 		}
 		println!("  math-bridge: {}", row.ours);
 		match &row.mathcat {
@@ -189,7 +224,7 @@ mod tests {
 	/// The expressions for which the two programs are known to differ,
 	/// each with the reason. A change to this list, in either direction,
 	/// is something to look into and then record here.
-	const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
+	const NEMETH_DIFFERENCES: &[(&str, &str)] = &[
 		(
 			"8-66",
 			"An ellipsis at the end of a radicand. The book leaves no space between the ellipsis and the \
@@ -220,23 +255,88 @@ mod tests {
 		),
 	];
 
+	/// The same for UEB, with one reason for each group of expressions. No
+	/// published example is among them. Most are judgements, which
+	/// `docs/limitations.md` explains.
+	const UEB_DIFFERENCES: &[(&str, &[&str])] = &[
+		(
+			"An ellipsis. math-bridge spaces it, as RUEB 7.3.1 does where the spacing in print is unclear. MathCAT \
+			 does not.",
+			&[
+				r"0.333\ldots 3\ldots",
+				r"0.993939\ldots\times 10^{20-15}",
+				r"s_1\ldots s_n",
+				r"P_{s_1\ldots s_n}",
+				r"P_1^{\alpha_1}\ldots P_r^{\alpha_r}",
+			],
+		),
+		(
+			"A comma in a script. math-bridge leaves out the space after it, as GTM 3.1.3 does with the spaces \
+			 around signs of comparison there. MathCAT has the space.",
+			&["x_{i,j,k}", "x_{(a,b)}", "x_{1,2}", "P_{n_{x,y}}", "x_{n-1,n-1}, x_{n-1,n}, x_{n,n-1}", "e^{x, y}, z"],
+		),
+		(
+			"Primes with a script. math-bridge writes the prime straight after what it marks, as in GTM 11.5.1. \
+			 MathCAT, given the prime in the superscript of the MathML, writes a superscript indicator before it.",
+			&["x'_1", "{x'_a}^b", "x'_a", "x'^2", "x'_a^b", "x''_1^3", "x'_i"],
+		),
+		(
+			"A triple prime. math-bridge counts two symbols that need grade 1 mode, a double prime and a prime. \
+			 MathCAT counts one.",
+			&["x'''"],
+		),
+		(
+			"Scripts that are not simultaneous. math-bridge keeps the base together with grouping indicators. \
+			 MathCAT writes them as if simultaneous.",
+			&["{a_m}^n", "{x_1}^2"],
+		),
+		(
+			"An absolute value with a superscript. MathCAT puts grouping indicators around the base. math-bridge \
+			 does not, since its two bars already enclose it.",
+			&["|x|^2"],
+		),
+		(
+			"The letters a and r side by side. MathCAT writes them as the contraction `ar`, which is also the \
+			 closing grouping indicator.",
+			&[r"a, ar, ar^2, \ldots"],
+		),
+		(
+			"Capital letters side by side with a script on the last. math-bridge gives each its own capitals \
+			 indicator, as in GTM 16.2. MathCAT writes a capitalised word indicator.",
+			&["Na_2CO_3"],
+		),
+		(
+			"A function name as a superscript. math-bridge writes it as several letters in grouping indicators. \
+			 MathCAT writes the contraction for `sin` with none.",
+			&[r"x^{\sin}y"],
+		),
+	];
+
 	#[test]
 	fn the_differences_are_the_recorded_ones() {
-		let rows = rows();
+		let nemeth = rows(Notation::Nemeth);
+		let ueb = rows(Notation::Ueb);
 		// MathCAT installs a panic hook of its own that prints nothing.
 		// Put the default one back so that a failure here can be read.
 		drop(std::panic::take_hook());
-		let rows = rows.expect("MathCAT starts and every expression translates");
-		let differing: Vec<&str> =
-			rows.iter().filter(|r| !r.agree()).map(|r| if r.id.is_empty() { r.latex } else { r.id }).collect();
-		let known: Vec<&str> = KNOWN_DIFFERENCES.iter().map(|&(id, _)| id).collect();
-		assert_eq!(differing, known);
+		let nemeth = nemeth.expect("MathCAT starts and every expression translates");
+		let ueb = ueb.expect("MathCAT starts and every expression translates");
+		let differing = |rows: &[Row]| -> Vec<&str> {
+			rows.iter().filter(|r| !r.agree()).map(|r| if r.id.is_empty() { r.latex } else { r.id }).collect()
+		};
+		let known: Vec<&str> = NEMETH_DIFFERENCES.iter().map(|&(id, _)| id).collect();
+		assert_eq!(differing(&nemeth), known);
+		let mut known: Vec<&str> = UEB_DIFFERENCES.iter().flat_map(|&(_, latex)| latex).copied().collect();
+		known.sort_unstable();
+		let mut found = differing(&ueb);
+		found.sort_unstable();
+		assert_eq!(found, known);
 
-		// The book outranks both programs. math-bridge's own tests hold it
-		// to the book; this confirms the rows here are those same rows.
-		for row in &rows {
+		// The books outrank both programs. math-bridge's own tests hold it
+		// to them; this confirms the rows here are those same rows.
+		for row in nemeth.iter().chain(&ueb) {
 			if let Some(book) = &row.book {
-				assert_eq!(&row.ours, book, "Example {}", row.id);
+				assert_eq!(&row.ours, book, "{} example {}", row.code, row.id);
 			}
 		}
 	}

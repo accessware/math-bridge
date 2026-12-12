@@ -1,8 +1,9 @@
 # MathBridge
 
 MathBridge (`math-bridge`) is a Rust library that translates mathematical
-notation between Nemeth braille, LaTeX, and Presentation MathML, in every
-direction, and keeps translating while an expression is still being typed.
+notation between Nemeth braille, Unified English Braille (UEB), LaTeX, and
+Presentation MathML, in every direction, and keeps translating while an
+expression is still being typed.
 
 > **Experimental.** This is a proof of concept. It handles a small,
 > documented subset of each notation, its API will change, and its braille
@@ -40,23 +41,23 @@ superscripts and subscripts, any nesting of these, and unfinished forms of
 all of them.
 
 That is all. There is no other punctuation, and there are no words,
-limits, sums, integrals, matrices, or typefaces yet, and Nemeth is
-the only braille code.
+limits, sums, integrals, matrices, or typefaces yet. UEB covers the same
+subset as Nemeth: only the mathematics, not the contracted text around it.
 [`docs/coverage.md`](docs/coverage.md) is the exact statement of the
 subset, and [`docs/limitations.md`](docs/limitations.md) lists what is
 missing or uncertain.
 
 ## Examples
 
-The same expression in the three notations (the braille is shown as
+The same expression in the four notations (the braille is shown as
 Unicode braille and, in parentheses, as ASCII braille):
 
-| LaTeX | Nemeth | MathML |
-|---|---|---|
-| `\frac{1}{2}` | `⠹⠂⠌⠆⠼` (`?1/2#`) | `<mfrac><mn>1</mn><mn>2</mn></mfrac>` |
-| `x^2+1` | `⠭⠘⠆⠐⠬⠂` (`x^2"+1`) | `<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn>` |
-| `\sqrt[3]{x}` | `⠣⠒⠜⠭⠻` (`<3>x]`) | `<mroot><mi>x</mi><mn>3</mn></mroot>` |
-| `x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}` | `⠭⠀⠨⠅⠀⠹⠤⠃⠬⠤⠜⠃⠘⠆⠐⠤⠲⠁⠉⠻⠌⠆⠁⠼` | (long) |
+| LaTeX | Nemeth | UEB | MathML |
+|---|---|---|---|
+| `\frac{1}{2}` | `⠹⠂⠌⠆⠼` (`?1/2#`) | `⠼⠁⠌⠃` (`#a/b`) | `<mfrac><mn>1</mn><mn>2</mn></mfrac>` |
+| `x^2+1` | `⠭⠘⠆⠐⠬⠂` (`x^2"+1`) | `⠭⠰⠔⠼⠃⠐⠖⠼⠁` (`x;9#b"6#a`) | `<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn>` |
+| `\sqrt[3]{x}` | `⠣⠒⠜⠭⠻` (`<3>x]`) | `⠰⠰⠩⠔⠼⠉⠭⠬` (`;;%9#cx+`) | `<mroot><mi>x</mi><mn>3</mn></mroot>` |
+| `x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}` | `⠭⠀⠨⠅⠀⠹⠤⠃⠬⠤⠜⠃⠘⠆⠐⠤⠲⠁⠉⠻⠌⠆⠁⠼` | `⠰⠭⠀⠐⠶⠀⠰⠰⠷⠐⠤⠃⠸⠖⠩⠃⠔⠼⠃⠐⠤⠼⠙⠰⠁⠉⠬⠨⠌⠼⠃⠰⠁⠾` | (long) |
 
 A fraction typed in Nemeth one cell at a time, with the LaTeX after each
 cell (the output of `mathbridge prefixes`):
@@ -143,8 +144,9 @@ cargo run -p math-bridge-cli -- help
   position in it after every change. It reads and writes plain lines
   and does not take over the terminal.
 
-Nemeth is read as Unicode braille or ASCII braille, whichever the text
-is, and `--ascii` writes ASCII braille.
+Braille is read as Unicode braille or ASCII braille, whichever the text
+is, and `--ascii` writes ASCII braille. `--grade1` says that the UEB is in
+grade 1 mode already, so that it needs no grade 1 indicators of its own.
 
 ## How it is built
 
@@ -155,8 +157,8 @@ parser and renderer also cuts its text into segments tied to tree nodes;
 pairing the segments of two texts gives the source map. Adding a notation
 means adding a module with a parser and a renderer.
 
-Nemeth is written and read by explicit code in which each rule cites the
-rule of the code book it implements. The symbol tables are data; the
+Braille is written and read by explicit code in which each rule cites the
+rule of the code it implements. The symbol tables are data; the
 contextual rules are not, because the rule for writing an indicator is not
 the rule for reading one.
 
@@ -169,11 +171,13 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code book.** 213 examples from *The Nemeth Braille Code
+- **Against the code books.** 213 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
   the book writes them and read back exactly, and 28 more that fall
   outside the subset or have a second reading must be reported the
-  intended way.
+  intended way. The same goes for UEB and 126 examples from ICEB's
+  *Guidelines for Technical Material* and *The Rules of Unified English
+  Braille*, and from BANA's guidance, with 13 more outside the subset.
   `docs/coverage.md` lists the examples behind each rule.
 - **Unfinished and damaged input.** Every prefix, every suffix, every
   single deletion, and every single insertion of representative
@@ -181,11 +185,12 @@ cargo test
   parse without a panic, lose nothing, and produce valid trees and maps.
 - **Round trips, golden translations, and source mapping**, each stating
   what kind of equivalence it checks.
-- **Against MathCAT.** `tools/mathcat-diff` compares this library's Nemeth
-  with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. They agree on 256 of 261; in each difference the book
-  agrees with this library, and the differences are described in
-  `docs/coverage.md`. The tool is a separate workspace so that MathCAT is
+- **Against MathCAT.** `tools/mathcat-diff` compares this library's
+  braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
+  expressions. In Nemeth they agree on 259 of 264, and in each difference
+  the book agrees with this library. In UEB they agree on 315 of 340, all
+  94 published examples among them; most of the differences are places
+  where the rules leave a choice. `docs/coverage.md` describes them all. The tool is a separate workspace so that MathCAT is
   never a dependency of the library.
 
 Formatting uses nightly rustfmt (`cargo +nightly fmt --all`), and
@@ -220,5 +225,12 @@ book itself is available from
 <https://www.brailleauthority.org/nemeth-code>. See
 [`docs/research.md`](docs/research.md) for the reasoning.
 
+`crates/math-bridge/tests/support/ueb_book.rs` in the same way quotes
+examples from documents of the International Council on English Braille
+(the *Guidelines for Technical Material*, and *The Rules of Unified English
+Braille*, third edition, © 2024, which is licensed under CC BY-NC-ND 2.5
+AU) and from BANA's 2026 guidance on UEB mathematics. Those are theirs and
+are not covered by the MIT licence either.
+
 MathBridge is not affiliated with or endorsed by the Braille Authority of
-North America, the MathCAT project, or Desmos.
+North America, the International Council on English Braille, the MathCAT project, or Desmos.

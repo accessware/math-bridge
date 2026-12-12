@@ -2,21 +2,23 @@
 //!
 //! These are regression tests. The braille here was written by this crate
 //! and read over by hand; it is not taken from the code book. The tests
-//! that check Nemeth against the code book's own examples are in
-//! `nemeth_spec.rs`, and every rule that the braille below relies on is
-//! tested there. What these tests add is all six directions, expressions
-//! with several constructs nested in one another, and unfinished input.
+//! that check braille against the code books' own examples are in
+//! `nemeth_spec.rs` and `ueb_spec.rs`, and every rule that the braille below
+//! relies on is tested there. What these tests add is every direction,
+//! expressions with several constructs nested in one another, and
+//! unfinished input.
 //!
-//! Nemeth is written here in ASCII braille, and MathML without its
+//! Braille is written here in ASCII braille, and MathML without its
 //! namespace attribute, to keep the tables readable.
 
 use DiagnosticClass::{Ambiguous, Incomplete, Malformed, Unsupported};
-use Notation::{Latex, MathMl, Nemeth};
+use Notation::{Latex, MathMl, Nemeth, Ueb};
 use math_bridge::{DiagnosticClass, Notation, Options, Unclosed, braille::BrailleEncoding, translate};
 
 fn options() -> Options {
 	let mut options = Options::default();
 	options.nemeth.output = BrailleEncoding::Ascii;
+	options.ueb.output = BrailleEncoding::Ascii;
 	options.mathml.xmlns = false;
 	options
 }
@@ -124,6 +126,44 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 	),
 ];
 
+/// The UEB for each row of [`COMPLETE`], in the same order.
+const COMPLETE_UEB: &[&str] = &[
+	r#"#a"6#b "7 #c"#,
+	"#c4ad",
+	r#""-#e"#,
+	r#"#b"8#c"/#d"#,
+	r#".a"6.b _@< .g"#,
+	r#";x "7@: ;y"#,
+	"a @< ;b",
+	"a _@> ;b",
+	r#",a "7 .pr;9#b"#,
+	r#""<a"6b">"<a"-b">"#,
+	"_<;x_>",
+	"#a/b",
+	r#";;(a"6b./c)"#,
+	";%#b+",
+	";;%9#cx+",
+	r#"x;9#b"6y9#b "7 z;9#b"#,
+	r#"x;5#a"6x5#b"#,
+	";;x5i9#b",
+	r#";;a5<n"6#a>"#,
+	r#"s9;9#bx"6cos9#bx "7 #a"#,
+	r#"log;5#aj#a1jjj "7 #c"#,
+	r#""<;x1 ;y"> "7 "<#a1 #b">"#,
+	r#"f"<x;5#a1 x;5#b">"#,
+	";;a5<i1j>",
+	";(#a/b./#c)",
+	r#";(#a./#a"6(#a./x))"#,
+	";;%%x++",
+	";;x9<y9z>",
+	r#";;e9<x9#b>"6#a"#,
+	";;(x9#b./%y+)",
+	"x;9#a/b",
+	";;%9na9n+",
+	r#""<x;5#a9#b"6#a">9#c"#,
+	r#";x "7 ;;("-b_6%b9#b"-#d;ac+./#b;a)"#,
+];
+
 #[test]
 fn complete_expressions_translate_in_all_six_directions() {
 	let options = options();
@@ -142,6 +182,22 @@ fn complete_expressions_translate_in_all_six_directions() {
 					t.diagnostics().collect::<Vec<_>>()
 				);
 			}
+		}
+	}
+}
+
+#[test]
+fn complete_expressions_translate_to_and_from_ueb() {
+	let options = options();
+	assert_eq!(COMPLETE.len(), COMPLETE_UEB.len());
+	for (&(latex, nemeth, mathml), &ueb) in COMPLETE.iter().zip(COMPLETE_UEB) {
+		for (notation, text) in [(Latex, latex), (Nemeth, nemeth), (MathMl, mathml)] {
+			let there = translate(text, notation, Ueb, &options);
+			assert_eq!(there.text(), ueb, "{notation} to ueb: {text}");
+			assert!(there.is_clean(), "{notation} to ueb: {text}");
+			let back = translate(ueb, Ueb, notation, &options);
+			assert_eq!(back.text(), text, "ueb to {notation}: {ueb}");
+			assert!(back.is_clean(), "ueb to {notation}: {ueb}");
 		}
 	}
 }

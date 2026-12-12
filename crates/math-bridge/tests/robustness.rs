@@ -37,6 +37,17 @@ const NEMETH: &[&str] = &[
 	";n",
 ];
 
+/// And in UEB.
+const UEB: &[&str] = &[
+	r#";x "7 ;;("-b_6%b9#b"-#d;ac+./#b;a)"#,
+	r#";;((#a./#b)./#c#b/e)"6x5<i5#a>9<#b9n>"#,
+	r#";;%9#cx9#b"6%y++ _@< "<a"6b">.<c"-d.>_<e_>"#,
+	r##";;.a5#a"8,.b9<"-#b4e> "7@: #c1jjj4b"/#4d"##,
+	r#";;"<(a./b)">9#b _@> ;;<x5#a>9#b_/y"#,
+	r#";;;a @< b @> c"4d_-#ab1 sin x_\x7_\ 444 ,,ab;'"#,
+	";n",
+];
+
 const MATHML: &[&str] = &[
 	"<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>x</mi><mo>=</mo><mfrac><mrow><mo>&minus;</mo><mi>b</mi><mo>&pm;</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>-</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math>",
 	"<math><mroot><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow><mn>3</mn></mroot><mo>&#x2264;</mo><msubsup><mi>a</mi><mi>n</mi><mn>2</mn></msubsup></math>",
@@ -49,6 +60,8 @@ fn all_inputs() -> Vec<(Notation, String)> {
 	inputs.extend(LATEX.iter().map(|s| (Notation::Latex, s.to_string())));
 	inputs.extend(NEMETH.iter().map(|s| (Notation::Nemeth, s.to_string())));
 	inputs.extend(NEMETH.iter().map(|s| (Notation::Nemeth, ascii_to_unicode(s))));
+	inputs.extend(UEB.iter().map(|s| (Notation::Ueb, s.to_string())));
+	inputs.extend(UEB.iter().map(|s| (Notation::Ueb, ascii_to_unicode(s))));
 	inputs.extend(MATHML.iter().map(|s| (Notation::MathMl, s.to_string())));
 	inputs
 }
@@ -66,6 +79,10 @@ fn the_representative_expressions_are_complete() {
 	}
 	for input in NEMETH {
 		let parsed = checked_parse(input, Notation::Nemeth, &options);
+		assert!(parsed.diagnostics.is_empty(), "{input}: {:?}", parsed.diagnostics);
+	}
+	for input in UEB {
+		let parsed = checked_parse(input, Notation::Ueb, &options);
 		assert!(parsed.diagnostics.is_empty(), "{input}: {:?}", parsed.diagnostics);
 	}
 }
@@ -113,6 +130,10 @@ fn every_single_insertion() {
 		(
 			Notation::Nemeth,
 			&["⠹", "⠌", "⠼", "⠜", "⠻", "⠣", "⠘", "⠰", "⠐", "⠷", "⠾", "⠠", "⠨", "⠸", "⠈", "⠀", "⠂", "⠭", "x", "é"],
+		),
+		(
+			Notation::Ueb,
+			&["⠷", "⠨", "⠌", "⠾", "⠩", "⠬", "⠼", "⠰", "⠔", "⠢", "⠣", "⠜", "⠐", "⠸", "⠠", "⠀", "⠁", "⠶", "⠄", "x", "é"],
 		),
 		(
 			Notation::MathMl,
@@ -206,6 +227,28 @@ fn incomplete_structures_are_incomplete_not_malformed() {
 		(Notation::Nemeth, "_"),
 		(Notation::Nemeth, ","),
 		(Notation::Nemeth, "."),
+		(Notation::Ueb, ";"),
+		(Notation::Ueb, ";;"),
+		(Notation::Ueb, ";;;x"),
+		(Notation::Ueb, ";("),
+		(Notation::Ueb, ";;(x"),
+		(Notation::Ueb, ";;(x."),
+		(Notation::Ueb, ";;(x./"),
+		(Notation::Ueb, ";;(x./y"),
+		(Notation::Ueb, "#"),
+		(Notation::Ueb, "#a/"),
+		(Notation::Ueb, ";%"),
+		(Notation::Ueb, ";;%9"),
+		(Notation::Ueb, ";;%9#c"),
+		(Notation::Ueb, "x;9"),
+		(Notation::Ueb, "x;5"),
+		(Notation::Ueb, ";;x9<"),
+		(Notation::Ueb, ";;x9<a"),
+		(Notation::Ueb, r#""<a"6b"#),
+		(Notation::Ueb, r#"x""#),
+		(Notation::Ueb, r#"x"6"#),
+		(Notation::Ueb, "_"),
+		(Notation::Ueb, ","),
 		(Notation::MathMl, "<math>"),
 		(Notation::MathMl, "<math><mfrac>"),
 		(Notation::MathMl, "<math><mfrac><mn>1</mn>"),

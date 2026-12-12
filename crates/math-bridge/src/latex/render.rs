@@ -27,6 +27,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		after_function: false,
 		place: Place::default(),
 		close_unclosed: options.latex.unclosed == Unclosed::Close,
+		owed: Vec::new(),
 		max_height: options.limits.max_tree_height(),
 	};
 	r.node(tree, 1);
@@ -50,6 +51,11 @@ struct Renderer {
 	/// Where the node written next stands, as far as vertical bars care.
 	place: Place,
 	close_unclosed: bool,
+	/// The delimiters left out so far, because the tree says that what they
+	/// close is open. A `}` closes the innermost brace, so they can be left
+	/// out only at the very end: if anything is written after all, they are
+	/// written before it.
+	owed: Vec<(&'static str, NodeId, Part, &'static str)>,
 	max_height: usize,
 }
 
@@ -69,7 +75,25 @@ fn is_single_token(node: &Node) -> bool {
 }
 
 impl Renderer {
+	/// Writes what is owed, since something is about to follow it.
+	fn settle(&mut self) {
+		for (text, node, part, label) in std::mem::take(&mut self.owed) {
+			self.w.push(text, node, part, label);
+			(self.after_word, self.after_digit, self.after_function) = (false, false, false);
+		}
+	}
+
+	/// Writes a delimiter, or notes that it is owed.
+	fn put_if(&mut self, now: bool, text: &'static str, node: NodeId, part: Part, label: &'static str) {
+		if now || self.close_unclosed {
+			self.put(text, node, part, label);
+		} else {
+			self.owed.push((text, node, part, label));
+		}
+	}
+
 	fn put(&mut self, text: &str, node: NodeId, part: Part, label: &'static str) {
+		self.settle();
 		let letter = text.starts_with(|c: char| c.is_ascii_alphabetic());
 		let needs_space = self.after_word && letter;
 		let reads_better = self.after_function && (letter || is_control_word(text));
@@ -117,6 +141,7 @@ impl Renderer {
 				self.items(node, height);
 			}
 			NodeKind::Number(text) => {
+				self.settle();
 				let digits_and_points = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit() || b == b'.');
 				if digits_and_points || is_grouped_number(text) {
 					if self.after_digit || self.after_function {
@@ -204,31 +229,33 @@ impl Renderer {
 				self.put("\\frac", node.id, Part::Open, "fraction command");
 				self.put("{", node.id, Part::Before(Slot::Numerator), "left brace");
 				self.items(numerator, height + 1);
-				self.put("}", node.id, Part::After(Slot::Numerator), "right brace");
+				// With nothing after it, this brace can be left out, and has
+				// to be if it would close something in the numerator.
+				let now = denominator.is_some() || !numerator.ends_open();
+				self.put_if(now, "}", node.id, Part::After(Slot::Numerator), "right brace");
 				if denominator.is_some() || self.close_unclosed {
 					self.put("{", node.id, Part::Before(Slot::Denominator), "left brace");
 					if let Some(denominator) = denominator {
 						self.items(denominator, height + 1);
 					}
-					if *closed || self.close_unclosed {
-						self.put("}", node.id, Part::Close, "right brace");
-					}
+					self.put_if(*closed, "}", node.id, Part::Close, "right brace");
 				}
 			}
 			NodeKind::Radical { index, radicand, closed } => {
 				self.put("\\sqrt", node.id, Part::Open, "root command");
+				// The same goes for an index with nothing after it.
+				let mut now = true;
 				if let Some(index) = index {
+					now = *closed || !radicand.is_empty_row() || !index.ends_open();
 					self.put("[", node.id, Part::Before(Slot::Index), "left bracket");
 					self.items(index, height + 1);
-					self.put("]", node.id, Part::After(Slot::Index), "right bracket");
+					self.put_if(now, "]", node.id, Part::After(Slot::Index), "right bracket");
 				}
-				self.put("{", node.id, Part::Before(Slot::Radicand), "left brace");
+				self.put_if(now, "{", node.id, Part::Before(Slot::Radicand), "left brace");
 				self.items(radicand, height + 1);
-				if *closed || self.close_unclosed {
-					self.put("}", node.id, Part::Close, "right brace");
-				}
+				self.put_if(*closed, "}", node.id, Part::Close, "right brace");
 			}
-			NodeKind::Scripts { base, sub, sup } => {
+			NodeKind::Scripts { base, sub, sup, open } => {
 				// A base that is several items, or is itself a scripted
 				// expression, needs braces to stay one base.
 				let braces = matches!(base.kind, NodeKind::Row(_) | NodeKind::Scripts { .. });
@@ -244,7 +271,13 @@ impl Renderer {
 				// Primes that begin the superscript are written `'`, which TeX
 				// reads as `^\prime` and joins to a `^` that follows.
 				let sup_items = sup.as_deref().and_then(Node::row_items).unwrap_or(&[]);
-				let primes = leading_primes(sup_items);
+				// An open script is written with its brace even if there is
+				// nothing in it but primes.
+				let open = open.filter(|_| !self.close_unclosed);
+				let primes = match leading_primes(sup_items) {
+					all if all == sup_items.len() && open == Some(Slot::Superscript) => 0,
+					primes => primes,
+				};
 				for prime in &sup_items[..primes] {
 					let count = match &prime.kind {
 						NodeKind::Operator(op) => prime_count(op),
@@ -252,17 +285,13 @@ impl Renderer {
 					};
 					self.put(&"'".repeat(count), prime.id, Part::Atom, "prime");
 				}
-				if let Some(sub) = sub {
-					self.script("_", Slot::Subscript, sub, node.id, height);
-				}
-				match sup {
-					Some(_) if primes > 0 => {
-						if primes < sup_items.len() {
-							self.script_items("^", Slot::Superscript, &sup_items[primes..], node.id, height);
-						}
-					}
-					Some(sup) => self.script("^", Slot::Superscript, sup, node.id, height),
-					None => {}
+				let sub = sub.as_deref().and_then(Node::row_items).map(|items| (Slot::Subscript, items));
+				let sup = sup.is_some().then_some((Slot::Superscript, &sup_items[primes..]));
+				let sup = sup.filter(|(_, items)| primes == 0 || !items.is_empty());
+				// What follows an open script is part of it, so it goes last.
+				let order = if open == Some(Slot::Subscript) { [sup, sub] } else { [sub, sup] };
+				for (slot, items) in order.into_iter().flatten() {
+					self.script(slot, items, open != Some(slot), node.id, height);
 				}
 				// `\sin^2 x`, not `\sin^2x`.
 				self.after_function = matches!(&base.kind, NodeKind::Identifier(t) if is_function_name(t));
@@ -276,31 +305,23 @@ impl Renderer {
 		}
 	}
 
-	fn script(&mut self, mark: &str, slot: Slot, script: &Node, id: NodeId, height: usize) {
-		match script.row_items() {
-			Some(items) => self.script_items(mark, slot, items, id, height),
-			None => {
-				let label = if slot == Slot::Subscript { "subscript mark" } else { "superscript mark" };
-				self.put(mark, id, Part::Before(slot), label);
-				self.put("{", id, Part::Extra, "left brace");
-				self.node(script, height + 1);
-				self.put("}", id, Part::After(slot), "right brace");
-			}
-		}
-	}
-
-	fn script_items(&mut self, mark: &str, slot: Slot, items: &[Node], id: NodeId, height: usize) {
-		let label = if slot == Slot::Subscript { "subscript mark" } else { "superscript mark" };
+	fn script(&mut self, slot: Slot, items: &[Node], closed: bool, id: NodeId, height: usize) {
+		let (mark, label) = match slot {
+			Slot::Subscript => ("_", "subscript mark"),
+			_ => ("^", "superscript mark"),
+		};
 		self.put(mark, id, Part::Before(slot), label);
 		if let [only] = items
 			&& is_single_token(only)
+			&& closed
 		{
 			self.node(only, height + 2);
 			return;
 		}
 		self.put("{", id, Part::Extra, "left brace");
 		self.row(items, height + 2);
-		self.put("}", id, Part::After(slot), "right brace");
+		let now = closed && !items.last().is_some_and(Node::ends_open);
+		self.put_if(now, "}", id, Part::After(slot), "right brace");
 	}
 
 	fn operator(&mut self, node: &Node, op: &str) {

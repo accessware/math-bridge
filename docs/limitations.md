@@ -7,14 +7,15 @@ statement of what is supported; anything not there is not.
 
 ## It has not been reviewed by a braille transcriber
 
-Every Nemeth rule the library implements is tested against examples from
-the code book, and its output agrees with MathCAT on all but one of the
-expressions compared (see `docs/coverage.md`). A fluent Nemeth reader, who
+Every braille rule the library implements is tested against published
+examples where there are any, and its output agrees with MathCAT's on most
+of the expressions compared (see `docs/coverage.md`). A fluent Nemeth reader, who
 is not a certified transcriber, has looked over a few of the outputs and
 found them right, and agreed with the judgements about commas and function
 names listed below, as does MathCAT. That is evidence, not certification. Nobody qualified in
 Nemeth transcription has reviewed the output, the spot check was not
-systematic, and nobody has used the library for real work. It should not
+systematic, and nobody has used the library for real work. The UEB is newer,
+and no UEB reader has looked at it yet. It should not
 be used to produce braille for someone to study or work from.
 
 ## The subset is small
@@ -45,7 +46,9 @@ Not supported in any notation:
 - More than one expression, and any surrounding text. Switching between
   Nemeth and UEB, with the indicators that mark the switch, is outside the
   library.
-- Any braille code other than Nemeth.
+- Any braille code other than Nemeth and UEB.
+- Contracted UEB, apart from function names. Words and punctuation around
+  the mathematics are kept and reported.
 
 ## Judgements where the code book does not decide
 
@@ -180,6 +183,37 @@ spell out. Each could turn out to be wrong.
 - **Braille that breaks the rules.** What the reader does with malformed
   braille (see `docs/coverage.md`) is the library's own choice throughout.
 
+## Judgements where the UEB documents do not decide
+
+- **Grouping indicators around a base.** A base of several items (`{ab}^2`),
+  or one that has scripts of its own (`{x_1}^2`), gets braille grouping
+  indicators, as GTM 12.1 does for what a bar covers. The GTM has no example
+  of it for a level indicator. An absolute value gets none, though GTM 7.1
+  does not list vertical bars among the brackets that make an item.
+- **The space around an ellipsis.** RUEB 7.3.1 says to follow print, and to
+  space it where print does not settle it. The tree does not keep the
+  spacing, so the library always spaces it, except beside a sign of operation
+  or inside a bracket. It is read either way.
+- **No space after a comma in a script.** GTM 3.1.3 leaves out the spaces
+  around signs of comparison there. The library treats commas the same way.
+- **Contracted function names.** GTM 9.3 writes `sin` as `s9`. The library
+  extends that to `sinh`, `cosh`, `coth`, `arg`, `arcsin`, `arccos`, and
+  `arctan`, which have groupsigns in them by the general rules (RUEB 10.4 and
+  10.6). The GTM has no example of these outside grade 1 mode. MathCAT writes
+  all of them the same way.
+- **A triple prime** is counted as two symbols, a double prime and a prime,
+  when grade 1 indicators are chosen. UEB lists only those two.
+- **Primes without a grade 1 indicator.** GTM 11.3 says that the prime sign
+  needs one, and the library writes it. But RUEB 2.6.3 prints `X′` without,
+  and the cells are a contraction only between letters (RUEB 10.6.5). So the
+  reader reports a missing indicator only there.
+- **Longer words.** A run of letters is checked against the alphabetic
+  wordsigns and the shortforms, but not against every longer word that a
+  shortform may be part of (RUEB Appendix 1).
+- **A hyphen** is read as a minus sign and reported as `ambiguous`, and so is
+  a less-than sign that may be an opening angle bracket, and a decimal point
+  that may be a full stop.
+
 ## Things that are read, but not kept
 
 - **Diagonal fraction lines.** A fraction written with a slanted line
@@ -209,6 +243,9 @@ spell out. Each could turn out to be wrong.
   missing part. Neither invents content, but both are more complete in
   form than their source. The diagnostics are the record of what was
   actually entered.
+- In Nemeth, what a cell means can depend on the cells after it. A prefix
+  such as `(.k` followed by a space, or half an ellipsis, is read as well as
+  it can be, and may be written back as something else.
 - `\frac{1}` (no second argument yet) and `\frac{1}{` (second argument
   begun) are different trees and different braille: only the second has a
   fraction line.

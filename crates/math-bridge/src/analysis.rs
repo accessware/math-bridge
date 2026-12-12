@@ -13,7 +13,7 @@ use crate::{
 	diag::{self, Diagnostic, DiagnosticCode},
 	symbols::{OperatorClass, operator_class},
 	text::Span,
-	tree::{Node, NodeKind},
+	tree::{Node, NodeKind, Slot},
 };
 
 pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
@@ -63,17 +63,24 @@ pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
 				push(out, DiagnosticCode::UnclosedRadical, span_of(node), node, msg.into());
 			}
 		}
-		NodeKind::Scripts { base, sub, sup } => {
+		NodeKind::Scripts { base, sub, sup, open } => {
 			if base.is_empty_row() {
 				let msg = "the script has nothing to attach to";
 				push(out, DiagnosticCode::MissingBase, span_of(base), node, msg.into());
 			}
-			for (script, name) in [(sub, "subscript"), (sup, "superscript")] {
-				if let Some(s) = script
-					&& s.is_empty_row()
-				{
-					let msg = format!("the {name} is empty");
-					push(out, DiagnosticCode::MissingScript, span_of(s), node, msg);
+			for (script, slot) in [(sub, Slot::Subscript), (sup, Slot::Superscript)] {
+				let Some(s) = script else { continue };
+				if s.is_empty_row() {
+					push(out, DiagnosticCode::MissingScript, span_of(s), node, format!("the {} is empty", slot.name()));
+				}
+				if *open == Some(slot) {
+					push(
+						out,
+						DiagnosticCode::UnclosedScript,
+						span_of(node),
+						node,
+						format!("the {} is not closed", slot.name()),
+					);
 				}
 			}
 		}

@@ -293,10 +293,11 @@ fn map_offset(
 	// ends one has it before. A position on the inner side of such a mark
 	// is at the edge of the part, so it goes with the part: after the `_`
 	// of `x^2_1` is the start of the subscript, wherever the other notation
-	// writes it.
+	// writes it. A position within the mark goes the same way: in the
+	// middle of `</mfrac>` is still in the fraction.
 	let backward_first = match from[i].part {
-		Part::Open | Part::Before(_) if offset == from[i].span.end => false,
-		Part::Close | Part::After(_) if offset == from[i].span.start => true,
+		Part::Open | Part::Before(_) if offset > from[i].span.start => false,
+		Part::Close | Part::After(_) if offset < from[i].span.end => true,
 		_ => backward_first,
 	};
 	let backward = backward.and_then(|k| pairs[k]).map(|j| to[j].span.end);

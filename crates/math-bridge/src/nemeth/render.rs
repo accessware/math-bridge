@@ -27,11 +27,12 @@ use crate::{
 	bars::{Place, ends_operand, is_bar_group},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
+	letters,
 	map::Part,
 	sink::Writer,
 	symbols::{
-		self as sym, OperatorClass, is_function_name, is_grouped_number, leading_primes, operator_class, prime_count,
-		single_char,
+		self as sym, OperatorClass, is_function_name, is_grouped_number, is_primes, leading_primes, operator_class,
+		prime_count, single_char,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
 };
@@ -220,6 +221,30 @@ fn numeral_cells(text: &str) -> Vec<Cell> {
 		.collect()
 }
 
+/// True if the last thing written for `node` is a level indicator.
+fn ends_in_empty_script(node: &Node, budget: usize) -> bool {
+	let Some(budget) = budget.checked_sub(1) else { return false };
+	let goes_on = match &node.kind {
+		NodeKind::Row(_) | NodeKind::Group { close: None, .. } => true,
+		NodeKind::Fraction { closed, .. } | NodeKind::Radical { closed, .. } => !closed,
+		// Primes are written before a subscript.
+		NodeKind::Scripts { sub, sup, .. }
+			if [sup.as_ref().filter(|sup| !is_primes(sup)), sub.as_ref()]
+				.into_iter()
+				.flatten()
+				.next()
+				.is_some_and(|script| script.is_empty_row()) =>
+		{
+			return true;
+		}
+		NodeKind::Scripts { .. } => true,
+		_ => false,
+	};
+	// Past an empty radicand, to the index before it.
+	let last = node.children().into_iter().rev().map(|(_, child)| child).find(|child| !child.is_empty_row());
+	goes_on && last.is_some_and(|last| ends_in_empty_script(last, budget))
+}
+
 fn is_comma(node: &Node) -> bool {
 	matches!(&node.kind, NodeKind::Operator(op) if op == sym::COMMA)
 }
@@ -360,7 +385,7 @@ impl Linearizer {
 				self.push(Kind::Function, cells, level, node.id, Part::Atom, "function name");
 				self.owed_space = Some((level, node.id));
 			}
-			NodeKind::Identifier(text) => match single_char(text).and_then(nem::letter_spelling) {
+			NodeKind::Identifier(text) => match single_char(text).and_then(letters::letter_spelling) {
 				Some(spelling) => {
 					// Rule 6.2 (Greek-letter indicator) and Rule 5
 					// (capitalization indicator), in that order.
@@ -460,8 +485,18 @@ impl Linearizer {
 						let open = with(nem::RADICAL_INDEX);
 						self.push(Kind::Indicator, open, level, node.id, Part::Open, "index-of-radical indicator");
 						self.slot(index, level, radicals + 1, height + 1);
-						let part = Part::Before(Slot::Radicand);
-						self.push(Kind::CloseIndicator, vec![nem::RADICAL], level, node.id, part, "radical sign");
+						// The radical sign would have to go back to the level
+						// of the radical first. After a level indicator with
+						// nothing after it, that would be read as one more
+						// level, so while the index is being typed the sign
+						// is left for later.
+						let waits = !(*closed || self.close_unclosed)
+							&& radicand.is_empty_row()
+							&& ends_in_empty_script(index, self.max_height);
+						if !waits {
+							let part = Part::Before(Slot::Radicand);
+							self.push(Kind::CloseIndicator, vec![nem::RADICAL], level, node.id, part, "radical sign");
+						}
 					}
 					None => self.push(Kind::Indicator, with(nem::RADICAL), level, node.id, Part::Open, "radical sign"),
 				}
@@ -478,7 +513,7 @@ impl Linearizer {
 					);
 				}
 			}
-			NodeKind::Scripts { base, sub, sup } => {
+			NodeKind::Scripts { base, sub, sup, .. } => {
 				self.scripts(node, base, sub.as_deref(), sup.as_deref(), level, radicals, height, place)
 			}
 			NodeKind::Unknown { notation: Notation::Nemeth, text } => {
@@ -635,7 +670,7 @@ impl Linearizer {
 		let mut sub = sub;
 		let base_is_letter = matches!(
 			&base.kind,
-			NodeKind::Identifier(t) if is_function_name(t) || single_char(t).and_then(nem::letter_spelling).is_some()
+			NodeKind::Identifier(t) if is_function_name(t) || single_char(t).and_then(letters::letter_spelling).is_some()
 		);
 		if level == BASELINE
 			&& base_is_letter

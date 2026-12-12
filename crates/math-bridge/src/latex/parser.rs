@@ -294,6 +294,7 @@ impl<'a> Parser<'a> {
 		let mut id = self.sink.fresh();
 		let mut sub: Option<Node> = None;
 		let mut sup: Option<Node> = None;
+		let mut open = None;
 		// TeX reads `'` as `^\prime`, and a `^` straight after primes adds
 		// to the same superscript: `x'^2` is `x^{\prime 2}`.
 		let mut primes_only = false;
@@ -308,6 +309,7 @@ impl<'a> Parser<'a> {
 						base: Box::new(base),
 						sub: sub.take().map(Box::new),
 						sup: sup.take().map(Box::new),
+						open: open.take(),
 					};
 					out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
 					base = self.sink.empty_row(self.pos);
@@ -335,7 +337,8 @@ impl<'a> Parser<'a> {
 			if slot == Slot::Superscript && primes_only {
 				self.sink.seg(mark, id, Part::Before(slot), "superscript mark");
 				self.pos = end;
-				let script = self.script_argument(id, slot, stop, depth);
+				let (script, closed) = self.script_argument(id, slot, stop, depth);
+				open = (!closed).then_some(slot);
 				if let Some(Node { id: row, kind: NodeKind::Row(mut items) }) = sup.take() {
 					let more = match script.kind {
 						NodeKind::Row(more) => more,
@@ -358,6 +361,7 @@ impl<'a> Parser<'a> {
 					base: Box::new(base),
 					sub: sub.take().map(Box::new),
 					sup: sup.take().map(Box::new),
+					open: open.take(),
 				};
 				out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
 				base = self.sink.empty_row(self.pos);
@@ -368,40 +372,42 @@ impl<'a> Parser<'a> {
 			let label = if slot == Slot::Superscript { "superscript mark" } else { "subscript mark" };
 			self.sink.seg(mark, id, Part::Before(slot), label);
 			self.pos = end;
-			let script = self.script_argument(id, slot, stop, depth);
+			let (script, closed) = self.script_argument(id, slot, stop, depth);
+			open = (!closed).then_some(slot);
 			if slot == Slot::Superscript {
 				sup = Some(script);
 			} else {
 				sub = Some(script);
 			}
 		}
-		let kind = NodeKind::Scripts { base: Box::new(base), sub: sub.map(Box::new), sup: sup.map(Box::new) };
+		let kind = NodeKind::Scripts { base: Box::new(base), sub: sub.map(Box::new), sup: sup.map(Box::new), open };
 		out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
 	}
 
-	/// What follows `^` or `_`: a brace group or a single token.
-	fn script_argument(&mut self, id: NodeId, slot: Slot, stop: Stop, depth: usize) -> Node {
+	/// What follows `^` or `_`: a brace group or a single token. The flag is
+	/// false for a brace group that is not closed.
+	fn script_argument(&mut self, id: NodeId, slot: Slot, stop: Stop, depth: usize) -> (Node, bool) {
 		self.skip_space(id);
 		let (tok, end) = self.peek();
 		match tok {
 			Tok::Char('{') => {
-				let open = Span::new(self.pos, end);
-				self.sink.seg(open, id, Part::Extra, "left brace");
+				self.sink.seg(Span::new(self.pos, end), id, Part::Extra, "left brace");
 				self.pos = end;
 				let start = self.pos;
 				let items = self.row(id, Stop::BRACE, depth + 1);
 				let row = self.sink.node(NodeKind::Row(items), Span::new(start, self.pos));
-				match self.peek() {
+				let closed = match self.peek() {
 					(Tok::Char('}'), end) => {
 						self.sink.seg(Span::new(self.pos, end), id, Part::After(slot), "right brace");
 						self.pos = end;
+						true
 					}
-					_ => self.sink.diag(DiagnosticCode::UnclosedDelimiter, open, "this left brace is not closed"),
-				}
-				row
+					_ => false,
+				};
+				(row, closed)
 			}
-			Tok::End | Tok::Char('}' | '^' | '_') => self.sink.empty_row(self.pos),
-			_ if close_delimiter(tok).is_some() => self.sink.empty_row(self.pos),
+			Tok::End | Tok::Char('}' | '^' | '_') => (self.sink.empty_row(self.pos), true),
+			_ if close_delimiter(tok).is_some() => (self.sink.empty_row(self.pos), true),
 			_ => {
 				let start = self.pos;
 				let items = match self.atom(id, stop, depth + 1, true) {
@@ -409,7 +415,7 @@ impl<'a> Parser<'a> {
 					Piece::Many(items, _) => items,
 					Piece::Nothing => Vec::new(),
 				};
-				self.sink.node(NodeKind::Row(items), Span::new(start, self.pos))
+				(self.sink.node(NodeKind::Row(items), Span::new(start, self.pos)), true)
 			}
 		}
 	}

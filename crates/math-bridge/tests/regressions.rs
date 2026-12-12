@@ -4,13 +4,17 @@
 #[path = "support/checks.rs"]
 mod checks;
 
-use Notation::{Latex, MathMl, Nemeth};
+use Notation::{Latex, MathMl, Nemeth, Ueb};
 use checks::check_everything;
-use math_bridge::{Affinity, DiagnosticClass, DiagnosticCode, Notation, Options, translate};
+use math_bridge::{
+	Affinity, DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, Unclosed, render, translate,
+	tree::TreeBuilder,
+};
 
 fn ascii() -> Options {
 	let mut options = Options::default();
 	options.nemeth.output = math_bridge::braille::BrailleEncoding::Ascii;
+	options.ueb.output = math_bridge::braille::BrailleEncoding::Ascii;
 	options.mathml.xmlns = false;
 	options
 }
@@ -560,4 +564,112 @@ fn kappa_after_a_function_name() {
 	assert!(t.diagnostics().all(|d| d.message.contains("function name")), "{:?}", codes(&t));
 	let t = translate(r"\sin^2 \kappa x", Latex, Nemeth, &ascii());
 	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sin^2 \kappa x");
+}
+
+/// A script that is still being typed is as open as a fraction or a radical
+/// is. The tree had no place for that until UEB, whose scripts have a
+/// closing sign that could be wrongly supplied.
+#[test]
+fn an_open_script_stays_open() {
+	let mut options = ascii();
+	options.latex.unclosed = Unclosed::AsTyped;
+	for (from, input, to, expected) in [
+		(Latex, "x^{a+b", Latex, "x^{a+b"),
+		(Latex, "x^{a+b", Ueb, r#";;x9<a"6b"#),
+		(Latex, "x^{a+b", Nemeth, "x^a+b"),
+		(Ueb, r#";;x9<a"6b"#, Latex, "x^{a+b"),
+		(Ueb, r#";;x9<a"6b"#, Ueb, r#";;x9<a"6b"#),
+		// A `}` closes the innermost brace, so the one that would end the
+		// numerator is left out with the one that would end the subscript.
+		(Latex, r"\frac{16_{", Latex, r"\frac{16_{"),
+		(Latex, r"\sqrt[(", Latex, r"\sqrt[("),
+		// What is written after an open brace would be inside it. Nemeth
+		// can say that a closed fraction holds an open radical.
+		(Nemeth, "?>x/2#", Latex, r"\frac{\sqrt{x}}{2}"),
+	] {
+		let t = translate(input, from, to, &options);
+		assert_eq!(t.text(), expected, "{input} to {to}");
+		assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Incomplete), "{input} to {to}");
+	}
+	let t = translate("x^{a+b", Latex, Latex, &options);
+	assert!(t.diagnostics().any(|d| d.code == DiagnosticCode::UnclosedScript));
+}
+
+/// A brace left out at first is written once something follows it, and a
+/// numeral is something too.
+#[test]
+fn an_open_radical_before_a_numeral() {
+	let mut b = TreeBuilder::new();
+	let x = b.identifier("x");
+	let mut root = b.sqrt(vec![x]);
+	if let NodeKind::Radical { closed, .. } = &mut root.kind {
+		*closed = false;
+	}
+	let two = b.number("2");
+	let tree = b.row(vec![root, two]);
+	let mut options = ascii();
+	options.latex.unclosed = Unclosed::AsTyped;
+	assert_eq!(render(&tree, Latex, &options).text, r"\sqrt{x}2");
+}
+
+/// No radical sign is written that was not typed: after a level indicator
+/// with nothing after it, it would be read as part of a deeper level.
+#[test]
+fn a_nemeth_index_that_ends_in_a_level_indicator() {
+	assert_eq!(translate("x;<n;^", Nemeth, Nemeth, &ascii()).text(), "x;<n;^");
+}
+
+/// The braille for `x′²` with the prime inside the grouping indicators, as
+/// MathCAT writes it.
+#[test]
+fn ueb_primes_that_begin_a_grouped_superscript() {
+	let t = translate(";;x9<7#b>", Ueb, Latex, &ascii());
+	assert_eq!(t.text(), "x'^2");
+	assert!(t.is_clean());
+}
+
+/// What the UEB writer has to do beyond the published examples.
+#[test]
+fn ueb_writing() {
+	for (latex, expected) in [
+		// The groupsign `ar` is the closing grouping indicator too, so
+		// `arctan` is spelled out where one is to come.
+		(r"x^{0\arctan}", ";;x9<#j;arctan>"),
+		// A letter from a to j after a digit, with a script's end or a
+		// comma between (RUEB 6.5.2).
+		("x^2a", "x;9#b;a"),
+		("x^{0^0,a}", ";;x9<#j9#j1;a>"),
+		// A capitalised word indicator would reach the function name.
+		(r"A\Sigma\sin", ",a,.ss9"),
+		// A letter that stands alone inside a script's brackets.
+		(r"x^{(\sin b)}", r#"x;9"<s9 ;b">"#),
+		// One double prime is one symbol, and a triple prime is two.
+		("x''", "x;77"),
+		("x'''", ";;x777"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), expected, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+}
+
+/// What UEB readers would take for something else is reported on both sides.
+#[test]
+fn ueb_reading() {
+	let codes = |braille: &str| {
+		translate(braille, Ueb, Latex, &ascii()).parsed.diagnostics.iter().map(|d| d.code).collect::<Vec<_>>()
+	};
+	// Without grade 1 mode, a fraction is `of` and `with`, and the letter b
+	// standing alone is `but`.
+	assert!(codes("(a./b)").contains(&DiagnosticCode::MissingIndicator));
+	assert_eq!(codes("b"), [DiagnosticCode::MissingIndicator]);
+	assert_eq!(codes(";b"), []);
+	// `a`, `i`, and `o` are themselves.
+	assert_eq!(codes("a"), []);
+	// `gg` needs a letter on both sides (RUEB 10.6.5).
+	assert_eq!(codes("x7"), []);
+	assert_eq!(codes("x7b"), [DiagnosticCode::MissingIndicator]);
+	assert!(codes("the cat").contains(&DiagnosticCode::SignificantSpace));
+	assert_eq!(codes(";;;x9a"), [DiagnosticCode::UnclosedDelimiter]);
+	assert!(codes("#").contains(&DiagnosticCode::PartialToken));
 }

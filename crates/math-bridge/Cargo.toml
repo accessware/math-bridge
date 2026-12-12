@@ -1,12 +1,12 @@
 [package]
 name = "math-bridge"
-description = "Experimental bidirectional translation between mathematical notations (Nemeth braille, LaTeX, Presentation MathML) that keeps working on incomplete input"
+description = "Experimental bidirectional translation between mathematical notations (Nemeth braille, UEB, LaTeX, Presentation MathML) that keeps working on incomplete input"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 readme = "../../README.md"
-keywords = ["braille", "nemeth", "mathml", "latex", "accessibility"]
+keywords = ["braille", "nemeth", "ueb", "mathml", "latex"]
 categories = ["accessibility", "parser-implementations", "text-processing"]
 
 # The library has no dependencies, and that is deliberate: see
