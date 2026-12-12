@@ -75,7 +75,7 @@ The public API has two layers over the same machinery:
 
 ## The notation tree
 
-The tree records what is written, not what it means. It has nine kinds of
+The tree records what is written, not what it means. It has ten kinds of
 node:
 
 | Kind | What it is |
@@ -83,6 +83,7 @@ node:
 | `Row` | Items written one after another. |
 | `Number` | A numeral, as its characters. |
 | `Identifier` | A letter (or, from MathML, a name). |
+| `Text` | Words or abbreviations, as printed, with single spaces between them. |
 | `Operator` | A sign of operation or comparison, or a delimiter with no partner. |
 | `Group` | An opening delimiter, a body, and a closing delimiter if there is one. |
 | `Fraction` | A numerator, a denominator if there is one yet, and whether it was closed. |
@@ -196,7 +197,7 @@ editor needs:
 |---|---|---|
 | `Incomplete` | Correct so far; something is still to come. | `\frac{1}{`, `x^`, a lone numeric indicator. |
 | `Ambiguous` | The input has more than one reading and one was chosen. | A Nemeth radical sign with no termination indicator yet. |
-| `Unsupported` | Valid notation outside the supported subset. | `<mtext>`, a Nemeth left subscript, `\sum`. |
+| `Unsupported` | Valid notation outside the supported subset. | `<mtable>`, a Nemeth left subscript, `\sum`. |
 | `Malformed` | The notation's own rules are broken. | A closing parenthesis with nothing to close, a closing indicator at the wrong level. |
 
 Diagnostics come from three places: the parser (things only it can see,
@@ -374,6 +375,15 @@ bar is: the LaTeX and MathML readers read a colon, `bars.rs` says from where it
 stands whether it is a ratio sign, and the writers use the same function. The
 tree does not keep the spaces around punctuation, which both codes take from
 print. That is a loss, and `docs/limitations.md` says what is written instead.
+
+**Words, later.** These needed a node, `Text`. Print shows by its typeface that `ft`
+is feet and not f times t, and braille does not: the cells are the same. So the
+difference is in the tree, and the Nemeth reader has to find it. It goes by the
+spaces first, since no product has one, and then by the two lists in `words.rs`;
+what rests on the lists alone is reported as `ambiguous`. The Nemeth writer reads
+back what it wrote when there are words in it, as the UEB writer always does,
+and reports what would come back as something else. `read_back.rs` is the code
+they share.
 
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:

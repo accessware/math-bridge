@@ -20,6 +20,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
 | Signs before an operand | `∀`, `∃`, `¬`, `∼` with no operand before it (it means "not"), and the `!` of `∃!`. |
 | Punctuation | `,`, `:`, `;`, `.`, and `?`. A `?` where an operand would be stands for something left out; UEB can write it and Nemeth cannot. |
+| Words | Words and abbreviations: English letters, with single spaces, full stops, hyphens, and apostrophes. Not in UEB. |
 | Other signs | `∅`; `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
 | Groups | `( )`, `[ ]`, `{ }`, and a pair of vertical bars (an absolute value), closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
@@ -68,6 +69,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `\frac{}{}`, `\dfrac`, `\tfrac` | A fraction. The size variants are read as `\frac`. |
 | `\sqrt{}`, `\sqrt[]{}` | A radical. |
 | `^`, `_` | Scripts. |
+| `\text{}`, `\textrm{}`, `\mbox{}` | Words. Spaces at either end are passed over. With a command or mathematics inside, the whole is `unsupported`. |
 | Spaces, `\,` `\:` `\;` `\!` `\ ` `\quad` `\qquad` | Passed over. |
 | `$ ... $`, `$$ ... $$` around the whole input | Passed over. |
 
@@ -109,6 +111,7 @@ source left open are closed (`Unclosed::Close`); parentheses never are.
 | `<mn>` | A number. Commas inside it are kept. |
 | `<mi>` | An identifier. A function name such as `<mi>sin</mi>` is one identifier; other names of more than one letter are kept and reported by the renderers. |
 | `<mo>` | An operator or a delimiter. Delimiters are paired into groups within a row. Vertical bars are paired as in LaTeX, except that one at the end of a row closes the pair that is open. |
+| `<mtext>` | Words. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
@@ -119,7 +122,7 @@ predefined XML entities and the names for the characters in this subset)
 are decoded. All attributes other than the two on `<mfrac>` above are
 ignored.
 
-Reported as unsupported: `<mtext>`, `<mspace>`, `<ms>`, `<mglyph>`,
+Reported as unsupported: `<mspace>`, `<ms>`, `<mglyph>`,
 `<mfenced>`, `<menclose>`, `<mstyle>`, `<merror>`, `<mpadded>`,
 `<mphantom>`, `<munder>`, `<mover>`, `<munderover>`, `<mmultiscripts>`,
 `<mprescripts>`, `<none>`, `<mtable>`, `<mtr>`, `<mlabeledtr>`, `<mtd>`,
@@ -168,13 +171,18 @@ wrong, the script is wrong; the example number is the reference.
 | 3.5 | Enclosed lists: grouping signs around items separated by commas, with no sign of comparison and no other mark of punctuation anywhere inside. No numeric indicator at the start of an item. | 3-65, 3-66, 3-67, 3-68, 3-72, 3-73, 6-23, 6-24; 3-84 and 6-30 are not lists |
 | 3.4.1 | No numeric indicator elsewhere. | 3-49, 3-50, 3-51, 3-52, 3-53, 3-54 |
 | 4.6.5 | A fraction inside grouping signs. | 4-30 |
+| 4.6.8, 20.1.2 | Words, uncontracted, spaced from letters and numerals and unspaced from signs of operation. | 4-24, 4-45, 8-2, 14-45, 18-1, 19-4, 19-7, 20-16, 20-17, 20-18, 20-46, 20-48, 23-9, 23-57 |
 | 5.1 | The capitalization indicator before a capital letter. | 5-2, 14-43, 14-44 |
+| 5.3.2 | Two capitalization indicators before an abbreviation in capitals. | 5-5, 10-4 |
 | 6.2 | The Greek-letter indicator; the Greek alphabet. | 6-1 (three letters), 6-6 |
-| 6.3.1, 6.4 | The English-letter indicator for a letter on the baseline that stands alone between marks of punctuation, or between one and the beginning or end of the expression; capitals included. Not after a function name (6.4.2), for an item of an enclosed list (6.4.5), next to a comparison sign (6.4.7), or touching grouping signs on both sides (6.4.8); a grouping sign on one side only is looked through (6.4.9). | 6-8, 6-15, 6-23, 6-24, 6-30, 6-31, 3-85. See the note below. |
+| 6.3.1, 6.4 | The English-letter indicator for a letter on the baseline that stands alone between marks of punctuation, or between one and the beginning or end of the expression; capitals included. Not after a function name (6.4.2), for an item of an enclosed list (6.4.5), next to a comparison sign (6.4.7), or touching grouping signs on both sides (6.4.8); a grouping sign on one side only is looked through (6.4.9). | 6-8, 6-15, 6-16, 6-23, 6-24, 6-30, 6-31, 6-33, 6-44, 21-37, 3-85. See the note below. |
 | 8.2, 8.3 | The punctuation indicator before a colon, semicolon, period, or question mark, and not before the second of two marks side by side (8.3.4). | 8-4, 8-11, 8-12, 8-65; 3-102, 4-64, 6-9, 9-7, 25-72, 26-7, 26-10, 26-12 (from each, a line or two) |
+| 8.2.9, 8.3.2 | Literary punctuation straight after a word, also in an enclosed list, and the punctuation indicator when the word is in a script. | 3-86, 3-96, 4-29, 8-14, 8-28, 8-29, 8-30, 19-3 |
 | 8.5 | No space before a colon. | 8-46, 8-47, 8-48 |
 | 8.6 | The comma between items: dot 6 and a space, with no space before a closing sign. | 8-51, 8-52, 14-62, 14-63, 14-69 |
 | 8.8 | The ellipsis: three dot 3s, with a space on each side except next to a comma, a grouping sign, or an indicator that applies to it. A numeral after the space takes the numeric indicator. | 3-21, 3-75, 3-83, 6-29, 6-45, 8-54, 8-63, 8-66, 8-67, 11-11, 14-87, 20-3, 24-12, 26-23 |
+| 10.1 to 10.5 | Abbreviations as printed, with their periods and with no contractions, and the English-letter indicator on those of one letter. | 10-5 to 10-10, 10-12, 10-18, 10-21, 10-24 to 10-27, 10-29, 10-31 to 10-37 |
+| 10.6, 20.1.1 | A space before and after an abbreviation, except at a slash, a fraction line, a grouping sign, or punctuation. | 4-15, 4-16, 10-39 to 10-42, 10-44, 10-45, 10-46, 10-48, 10-49, 10-50, 10-52 to 10-55, 10-57 (two parts), 13-30, 20-5, 20-6 |
 | 13.2 | Simple fractions: opening indicator, horizontal line, closing indicator. | 13-1, 13-2, 13-3, 13-4 |
 | 13.3.2 | The slash as a sign of operation outside fraction indicators. | 13-10, 13-11, 13-12, 13-13, 13-14, 13-15 |
 | 13.4 | Mixed numbers: a whole number followed by a fraction of whole numbers. | 13-8, 13-18, 13-20, 13-22 |
@@ -184,6 +192,7 @@ wrong, the script is wrong; the example number is the reference.
 | 14.6 | A numeric subscript on a letter or a function name, written without the subscript indicator. | 3-22, 6-8, 14-36, 14-37, 14-40, 14-41, 14-42, 14-43, 14-44, 14-46, 14-48, 14-49, 14-52, 14-53, 14-54, 14-55 |
 | 14.7 | The contracted comma between items in a superscript or subscript, with no space. | 14-58, 14-59, 14-60, 14-61, 14-62 |
 | 14.8 | The baseline indicator when the level returns to the baseline; not before a space (14.8.7). A comma ends the effect of a level indicator, and a contracted or numeric comma does not; so does the punctuation indicator (14.8.2). The space after a function name keeps its level, and brings it back after the name's own script (14.8.4). | 14-64, 14-65, 14-66, 14-68 (the mathematics), 14-69, 14-70, 14-78 to 14-83, 14-91, 14-92 |
+| 14.8.3 | The level restated between the words of a phrase in a script. | 14-73, and 10-37 |
 | 14.9.1 | The level in effect inside radicals, fractions, and grouping signs, and restating it. | 14-95, 14-96, 14-97, 14-98, 14-101, 14-102 |
 | 14.10 | Numeric subscripts within grouping signs. | 14-116, 14-117 |
 | 14.8.6 | The spaces before and after an ellipsis keep the level in effect; a level indicator after the first gives the ellipsis a level of its own. | 14-86, 14-114, 14-115 |
@@ -220,7 +229,7 @@ wrong, the script is wrong; the example number is the reference.
 Notes:
 
 - **The English-letter indicator.** Within the subset a letter stands
-  alone only next to punctuation, or when it is the whole expression. The first
+  alone only next to punctuation, next to a word, or when it is the whole expression. The first
   case is tested by Examples 6-8 and 6-30. The second is implemented from
   the text of the rule; the book's examples of it are letters in running
   text, which the library does not read.
@@ -248,6 +257,7 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | A script that may be a left script of what follows, or a later script of what came before | 14.5, 14.11.2, 24.1.d | `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
 | Modified expressions, a letter used as a digit, and other braille that resembles supported braille | 15, 3.6, and others | `unsupported`, and never `malformed` | 8-37, 14-99, 15-79, 19-17, 24-4 |
 | Other arrows: oblique, curved, bold, short, long, with other heads, or one above another | 22 | `unsupported` | 21-22, 22-1, 22-2, 22-3, 22-11, 22-14, 22-17, 22-18, 22-22, 22-24 to 22-28, 22-31, 22-45, 22-50 |
+| Words with nothing but their spelling, or a hyphen, to show what they are | 4.6.8, 10.6 | Read as words; `ambiguous` | 6-39, 8-21, 8-32, 8-33, 8-35, 8-36, 10-11, 10-23, 10-38, 10-56, 13-5, 19-5, 19-6, 20-15, 20-47 |
 | A closing quotation mark, which is the same braille as the empty set | 8.3, 23.7 | Read as the empty set; `ambiguous` directly after anything | 6-28, 8-5, 8-17 |
 | A single vertical bar that may still become one of a pair | 23.20 | Read as a single bar; `ambiguous` | 23-56 |
 | A function name with no space after it, which is the same braille as its letters side by side | 18.1, 18.4.3 | Read as the function name; `ambiguous` | 18-20, 18-21 |
@@ -278,7 +288,8 @@ The authorities are these, cited by the abbreviations in front:
 - **BANA**: *Guidance on Transcribing Mathematics and Science in UEB*
   (Braille Authority of North America, May 2026), by example number.
 
-Only the mathematics is read and written, with the same subset as Nemeth.
+Only the mathematics is read and written, with the same subset as Nemeth
+except for words, which are reported as `unsupported` and left out.
 The braille around it is taken to be contracted, which decides where grade 1
 indicators go. An option (`UebOptions::grade1`, and `--grade1` on the command
 line) takes it to be in grade 1 mode throughout.
@@ -354,13 +365,13 @@ brailles.
 
 ### Nemeth
 
-Over the 264 code-book examples and 80 further expressions, the
-two programs write the same braille for 311 of 344. Nineteen of the
+Over the 350 code-book examples and 80 further expressions, the
+two programs write the same braille for 362 of 430. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-Twenty-nine of the 33 differences are code-book examples, and in each the book
+Sixty-four of the 68 differences are code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -381,7 +392,6 @@ agrees with this library:
 - Examples 21-19, 21-38, and 23-55, a vertical bar that means "such that". The
   book puts a space on each side (Rules 21.7 and 21.13). MathCAT, given
   `<mo>∣</mo>`, writes none.
-
 - Examples 21-20 and 23-45, "there exists uniquely". The book writes the
   exclamation point as a vertical bar (Rule 23.17). MathCAT writes a factorial
   sign.
@@ -389,6 +399,12 @@ agrees with this library:
   above and Example 14-68. The book writes the punctuation indicator and a
   period. MathCAT, given `<mo>.</mo>`, writes a decimal point. Other MathML for
   the same print might be treated differently.
+- Thirty-five expressions with words or abbreviations, given as `<mtext>`. In
+  them the book writes the literary comma after a word (Rule 8.3.2), the
+  English-letter indicator on an abbreviation of one letter (Rule 10.3), the
+  period of an abbreviation with no punctuation indicator, and a space between
+  an abbreviation and a sign after it (Rule 10.6.1). MathCAT does not, in some
+  or all of them. Four of the 35 are there for a "such that" bar or a full stop.
 
 Of the other four, two are further expressions with a "such that" bar and one is
 `∃!x`, which differ in the same ways. The last is `⟹`, which this library

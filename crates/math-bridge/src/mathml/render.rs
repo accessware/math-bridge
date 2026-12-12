@@ -17,17 +17,21 @@ use crate::{
 	sink::Writer,
 	symbols::{BAR, RATIO, SUCH_THAT},
 	tree::{Node, NodeId, NodeKind},
+	words::printed_spaces,
 };
 
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
-	let mut r = Renderer { w: Writer::new(), max_height: options.limits.max_tree_height(), in_bars: false };
+	let mut r = Renderer {
+		w: Writer::new(),
+		max_height: options.limits.max_tree_height(),
+		in_bars: false,
+		text_spaces: (false, false),
+	};
 	let open = if options.mathml.xmlns { format!("<math xmlns=\"{NAMESPACE}\">") } else { "<math>".to_string() };
 	r.w.push(&open, tree.id, Part::Open, "start tag");
 	match tree.row_items() {
 		Some(items) => {
-			for item in items {
-				r.node(item, 2);
-			}
+			r.items(items, 2, false);
 		}
 		None => r.node(tree, 1),
 	}
@@ -42,6 +46,9 @@ struct Renderer {
 	max_height: usize,
 	/// What is written next stands directly between two vertical bars.
 	in_bars: bool,
+	/// Whether the item written next is text that needs a space before it
+	/// and after it.
+	text_spaces: (bool, bool),
 }
 
 impl Renderer {
@@ -68,13 +75,20 @@ impl Renderer {
 			}
 			Some(items) => {
 				self.tag("<mrow>", row.id);
-				for item in items {
-					self.node(item, height + 1);
-				}
+				self.items(items, height + 1, false);
 				self.tag("</mrow>", row.id);
 			}
 			None => self.node(row, height),
 		}
+	}
+
+	fn items(&mut self, items: &[Node], height: usize, in_bars: bool) {
+		for (i, item) in items.iter().enumerate() {
+			self.in_bars = in_bars;
+			self.text_spaces = printed_spaces(items, i);
+			self.node(item, height);
+		}
+		self.in_bars = false;
 	}
 
 	fn node(&mut self, node: &Node, height: usize) {
@@ -84,12 +98,11 @@ impl Renderer {
 			return;
 		}
 		let in_bars = std::mem::take(&mut self.in_bars);
+		let text_spaces = std::mem::take(&mut self.text_spaces);
 		match &node.kind {
 			NodeKind::Row(items) => {
 				self.tag("<mrow>", node.id);
-				for item in items {
-					self.node(item, height + 1);
-				}
+				self.items(items, height + 1, false);
 				self.tag("</mrow>", node.id);
 			}
 			NodeKind::Number(text) => {
@@ -102,6 +115,24 @@ impl Renderer {
 				}
 			}
 			NodeKind::Identifier(text) => self.token("mi", text, node.id, Part::Atom, "letter"),
+			NodeKind::Text(text) => {
+				// White space at either end of the element is ignored, and a
+				// no-break space is not white space to MathML (MathML 3,
+				// section 2.1.7).
+				self.tag("<mtext>", node.id);
+				if text_spaces.0 {
+					self.w.push("\u{00A0}", node.id, Part::Extra, "space");
+				}
+				for (i, c) in text.chars().enumerate() {
+					let mut escaped = String::new();
+					escape(c.encode_utf8(&mut [0; 4]), &mut escaped);
+					self.w.push_text_char(i, c, &escaped, node.id);
+				}
+				if text_spaces.1 {
+					self.w.push("\u{00A0}", node.id, Part::Extra, "space");
+				}
+				self.tag("</mtext>", node.id);
+			}
 			// `|` is for pairs: it would be read as one of them.
 			NodeKind::Operator(text) if text == BAR => {
 				self.token("mo", SUCH_THAT, node.id, Part::Atom, "operator");
@@ -114,11 +145,7 @@ impl Renderer {
 				self.token("mo", open, node.id, Part::Open, "left delimiter");
 				match body.row_items() {
 					Some(items) => {
-						for item in items {
-							self.in_bars = open == BAR;
-							self.node(item, height + 2);
-						}
-						self.in_bars = false;
+						self.items(items, height + 2, open == BAR);
 					}
 					None => self.node(body, height + 1),
 				}
@@ -141,9 +168,7 @@ impl Renderer {
 				self.w.push("<msqrt>", node.id, Part::Open, "start tag");
 				match radicand.row_items() {
 					Some(items) => {
-						for item in items {
-							self.node(item, height + 2);
-						}
+						self.items(items, height + 2, false);
 					}
 					None => self.node(radicand, height + 1),
 				}
@@ -173,6 +198,7 @@ impl Renderer {
 					// "Evaluated at", which is as tall as what it follows.
 					self.token("mo", BAR, base.id, Part::Atom, "operator");
 				} else {
+					self.text_spaces = (text_spaces.0, false);
 					self.node(base, height + 1);
 				}
 				for script in [sub, sup].into_iter().flatten() {

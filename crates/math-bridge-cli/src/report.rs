@@ -95,6 +95,7 @@ fn kinds(tree: &Node) -> HashMap<NodeId, &'static str> {
 			NodeKind::Row(_) => "row",
 			NodeKind::Number(_) => "number",
 			NodeKind::Identifier(_) => "identifier",
+			NodeKind::Text(_) => "text",
 			NodeKind::Operator(_) => "operator",
 			NodeKind::Group { .. } => "group",
 			NodeKind::Fraction { .. } => "fraction",

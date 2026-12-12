@@ -32,12 +32,14 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	letters,
 	map::Part,
+	read_back::read_back,
 	sink::Writer,
 	symbols::{
 		self as sym, OperatorClass, is_function_name, is_grouped_number, is_primes, leading_primes, operator_class,
 		prime_count, single_char,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
+	words::{is_abbreviation, is_function_word, is_text},
 };
 
 /// A level, as an index into [`Levels`]. Equal levels have equal ids.
@@ -108,6 +110,25 @@ enum Kind {
 	Function,
 	/// A sign that stands for a thing, as the empty set does (Rule 23.7).
 	Symbol,
+	/// One word or abbreviation (Rules 4.6.8 and 10). `letter` is true for
+	/// an abbreviation of one letter, which takes the English-letter
+	/// indicator (Rule 10.3).
+	Word {
+		letter: bool,
+	},
+	/// Not a sign: the place before a word, where its space goes if what
+	/// comes before it calls for one (Rules 10.6 and 20.1).
+	BeforeWord {
+		abbreviation: bool,
+	},
+	/// Not a sign: the place after a word and its scripts, likewise. The
+	/// token's level is the level of the word.
+	AfterWord {
+		abbreviation: bool,
+		/// The word is a function name that is not abbreviated, such as
+		/// `sine`, and what comes next is its argument.
+		function: bool,
+	},
 	/// Not a sign: the place after a function name and its scripts, where
 	/// its space goes if anything follows that calls for one (Rule 18.4.1).
 	/// The token's level is the level of the function name.
@@ -155,6 +176,17 @@ enum Kind {
 	/// Not a sign: the level must be stated here even if it is already in
 	/// effect (Rule 14.11.2).
 	Restate,
+}
+
+impl Kind {
+	/// True for a token that is not a sign, but a place where something may
+	/// have to be written.
+	fn is_place(self) -> bool {
+		matches!(
+			self,
+			Kind::Enter(_) | Kind::Restate | Kind::FunctionSpace | Kind::BeforeWord { .. } | Kind::AfterWord { .. }
+		)
+	}
 }
 
 struct Token {
@@ -270,16 +302,23 @@ fn rules_out_list(node: &Node, budget: usize) -> bool {
 	}
 }
 
+fn holds_text(node: &Node, budget: usize) -> bool {
+	let Some(budget) = budget.checked_sub(1) else { return false };
+	is_text(node) || node.children().into_iter().any(|(_, child)| holds_text(child, budget))
+}
+
 /// Rule 3.5.1: an enclosed list is a sequence of items inside grouping
-/// signs, separated by commas, with no sign of comparison in it and no
-/// other mark of punctuation. (The rule also excludes words and
-/// abbreviations, which this crate cannot write.) `body` is what the
-/// grouping signs enclose.
+/// signs, separated by commas, with no sign of comparison in it, no other
+/// mark of punctuation, and no word or abbreviation. Rule 3.5.4 lets set
+/// notation, which is in braces, have words. `body` is what the grouping
+/// signs enclose, and `open` is the first of them.
 ///
 /// A group that has not been closed yet is judged by what it holds so far,
 /// so that the braille does not change when its closing sign arrives.
-fn is_enclosed_list(body: &Node, budget: usize) -> bool {
-	body.row_items().is_some_and(|items| items.iter().any(is_comma)) && !rules_out_list(body, budget)
+fn is_enclosed_list(open: &str, body: &Node, budget: usize) -> bool {
+	body.row_items().is_some_and(|items| items.iter().any(is_comma))
+		&& !rules_out_list(body, budget)
+		&& (open == "{" || !holds_text(body, budget))
 }
 
 struct Linearizer {
@@ -311,6 +350,9 @@ struct Linearizer {
 	/// A function name has been written whose space is still to be placed:
 	/// its level and node.
 	owed_space: Option<(LevelId, NodeId)>,
+	/// The same for a word: its level and node, and the token that marks the
+	/// place.
+	owed_word: Option<(LevelId, NodeId, Kind)>,
 	/// What is being flattened is in the scripts of a function name, with
 	/// only other scripts in between.
 	in_function_script: bool,
@@ -365,6 +407,97 @@ impl Linearizer {
 		if let Some((level, node)) = self.owed_space.take() {
 			self.push(Kind::FunctionSpace, Vec::new(), level, node, Part::Extra, "");
 		}
+		if let Some((level, node, kind)) = self.owed_word.take() {
+			self.push(kind, Vec::new(), level, node, Part::Extra, "");
+		}
+	}
+
+	/// The words of a [`NodeKind::Text`]. Rule 4.6.8.b: no contractions are
+	/// used in words that are part of the mathematics, and Rule 10.5 says
+	/// the same of abbreviations.
+	fn text(&mut self, node: &Node, text: &str, level: LevelId) {
+		// Marks of punctuation go before all of it or after a word.
+		const MARKS: [char; 4] = [',', ';', ':', '?'];
+		let words = text.trim_start_matches(MARKS);
+		let leading = &text[..text.len() - words.len()];
+		for word in words.split_whitespace() {
+			let body = word.trim_end_matches(MARKS);
+			let other = body.chars().find(|c| !(c.is_ascii_alphabetic() || matches!(c, '.' | '-' | '\'')));
+			if other.is_some() || !body.contains(|c: char| c.is_ascii_alphabetic()) {
+				let what = other.map_or_else(|| format!("{word:?}"), |c| format!("{c:?}"));
+				self.unsupported(node, format!("the text {text:?} has {what} in it, and was left out"));
+				return;
+			}
+		}
+		self.marks(node, leading, 0, level);
+		let mut at = leading.len();
+		let in_phrase = words.trim().contains(' ');
+		for word in words.split(' ') {
+			let body = word.trim_end_matches(MARKS);
+			if !body.is_empty() {
+				self.settle_function_space();
+				self.word(node, body, at, level, in_phrase);
+				self.marks(node, &word[body.len()..], at + body.len(), level);
+			}
+			at += word.len() + 1;
+		}
+	}
+
+	/// Marks of punctuation that begin at `at` in a text.
+	fn marks(&mut self, node: &Node, marks: &str, at: usize, level: LevelId) {
+		for (i, mark) in marks.chars().enumerate() {
+			self.settle_function_space();
+			let part = Part::Char((at + i) as u32);
+			if mark == ',' {
+				let list = self.in_list;
+				let cell = if level == BASELINE { nem::DOT6 } else { nem::CONTRACTED_COMMA };
+				self.push(Kind::Comma { list }, vec![cell], level, node.id, part, "comma");
+			} else if let Some(sign) = sign_for(PUNCTUATION, mark.encode_utf8(&mut [0; 4])) {
+				self.sign(Kind::Punctuation, sign, level, node.id, part);
+			}
+		}
+	}
+
+	/// One word, which begins at `at` in the text it is in.
+	fn word(&mut self, node: &Node, word: &str, at: usize, level: LevelId, in_phrase: bool) {
+		let abbreviation = is_abbreviation(word);
+		// A hyphen that begins it joins it to what it follows.
+		if !word.starts_with('-') {
+			self.push(Kind::BeforeWord { abbreviation }, Vec::new(), level, node.id, Part::Extra, "");
+		}
+		let letter =
+			word.trim_end_matches('.').len() == 1 && !(word == "a" || (in_phrase && matches!(word, "A" | "I")));
+		// Rule 5.3.2: in an abbreviation two capitalization indicators apply
+		// to all the letters after them, up to a sign that is not a letter.
+		let mut cells = Vec::with_capacity(word.len() + 2);
+		let mut rest = word;
+		while let Some(c) = rest.chars().next() {
+			let run = rest.find(|c: char| !c.is_ascii_alphabetic()).unwrap_or(rest.len());
+			let (letters, after) = rest.split_at(run);
+			if run == 0 {
+				cells.push(match c {
+					'-' => Cell::ascii(b'-'),
+					'.' => nem::LITERARY_PERIOD,
+					_ => nem::DOT3,
+				});
+				rest = &rest[1..];
+				continue;
+			}
+			let all_capital = letters.len() > 1 && letters.bytes().all(|b| b.is_ascii_uppercase());
+			if all_capital {
+				cells.extend([nem::DOT6, nem::DOT6]);
+			}
+			for b in letters.bytes() {
+				if b.is_ascii_uppercase() && !all_capital {
+					cells.push(nem::DOT6);
+				}
+				cells.push(Cell::ascii(b.to_ascii_uppercase()));
+			}
+			rest = after;
+		}
+		self.push(Kind::Word { letter }, cells, level, node.id, Part::Char(at as u32), "text");
+		let function = is_function_word(word);
+		self.owed_word = Some((level, node.id, Kind::AfterWord { abbreviation, function }));
 	}
 
 	/// `previous` is the item before `node` in its row, `radicals` the number
@@ -414,6 +547,7 @@ impl Linearizer {
 				self.push(Kind::Function, cells, level, node.id, Part::Atom, "function name");
 				self.owed_space = Some((level, node.id));
 			}
+			NodeKind::Text(text) => self.text(node, text, level),
 			NodeKind::Identifier(text) if text == sym::EMPTY_SET => {
 				self.sign(Kind::Symbol, &nem::EMPTY_SET, level, node.id, Part::Atom);
 				if place.after_operand && !place.after_function {
@@ -477,7 +611,7 @@ impl Linearizer {
 					Some(sign) => self.sign(Kind::OpenGroup, sign, level, node.id, Part::Open),
 					None => self.unsupported(node, format!("the delimiter {open:?} is not supported and was left out")),
 				}
-				self.list_row = is_enclosed_list(body, self.max_height);
+				self.list_row = is_enclosed_list(open, body, self.max_height);
 				self.place = Place::inside(open);
 				self.slot(body, level, radicals, height + 1);
 				self.list_row = false;
@@ -728,6 +862,7 @@ impl Linearizer {
 		// If the base is a function name, its space comes after these
 		// scripts (Rule 18.4.1), not inside them.
 		let owed_space = self.owed_space.take();
+		let owed_word = self.owed_word.take();
 		let in_function_script = self.in_function_script;
 		self.in_function_script |= owed_space.is_some();
 		if matches!(base.kind, NodeKind::Scripts { .. }) {
@@ -813,6 +948,7 @@ impl Linearizer {
 			}
 		}
 		self.owed_space = owed_space;
+		self.owed_word = owed_word;
 		self.in_function_script = in_function_script;
 	}
 }
@@ -928,6 +1064,14 @@ impl Emitter<'_> {
 		);
 	}
 
+	/// The space on one side of a word. Rule 14.8.3: it returns to the
+	/// baseline, so what comes next in a superscript or subscript has its
+	/// level stated again.
+	fn word_space(&mut self, node: NodeId) {
+		self.space(node);
+		self.level = BASELINE;
+	}
+
 	fn space(&mut self, node: NodeId) {
 		self.after_point = false;
 		self.write(&[Cell::BLANK], node, Part::Extra, "space");
@@ -947,10 +1091,78 @@ fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
 	})
 }
 
+/// True if the sign before token `i` is a word at the same level with
+/// nothing attached to it, so that punctuation is literary (Rule 8.3.2).
+fn follows_word(tokens: &[Token], i: usize) -> bool {
+	let before = tokens[..i].iter().rev().find(|n| !matches!(n.kind, Kind::AfterWord { .. }));
+	before.is_some_and(|n| matches!(n.kind, Kind::Word { .. }) && n.level == tokens[i].level)
+}
+
+fn is_sign(token: &Token, print: &str) -> bool {
+	sign_for(OPERATION_SIGNS, print).is_some_and(|sign| token.cells == cells(sign.braille))
+}
+
+/// Whether a word has a space between it and `before`. Rule 10.6.1 puts one
+/// on either side of an abbreviation. Rule 10.6.2 excepts what applies to
+/// it, a slash, and a fraction line, and Rule 20.1.2 a word next to a sign of
+/// operation. A multiplication dot has no space after it: Rule 10.6.2 says
+/// so where the abbreviation "has no related value", and one after a dot
+/// never has.
+fn space_before_word(before: &Token, abbreviation: bool) -> bool {
+	match before.kind {
+		Kind::Sign => abbreviation,
+		Kind::Operation => {
+			abbreviation
+				&& !is_sign(before, sym::SLASH)
+				&& !is_sign(before, sym::DOT)
+				&& before.cells != cells(nem::BAR.braille)
+		}
+		Kind::OpenGroup
+		| Kind::Indicator
+		| Kind::Comma { .. }
+		| Kind::Punctuation
+		| Kind::Quantifier
+		| Kind::Not
+		| Kind::Comparison => false,
+		Kind::CloseIndicator => before.part == Part::Close,
+		_ => true,
+	}
+}
+
+/// Whether the word and scripts that end before token `i` have a space
+/// after them. A multiplication dot takes one before it only if a value
+/// comes after it.
+fn space_after_word(tokens: &[Token], i: usize, abbreviation: bool) -> bool {
+	let Some(k) = (i + 1..tokens.len()).find(|&k| !tokens[k].kind.is_place()) else { return false };
+	let next = &tokens[k];
+	if next.level != tokens[i].level {
+		return false;
+	}
+	match next.kind {
+		Kind::Sign => abbreviation,
+		Kind::Operation => {
+			let units = is_sign(next, sym::DOT)
+				&& next_sign(tokens, k).is_some_and(|after| matches!(after.kind, Kind::Word { .. } | Kind::OpenGroup));
+			abbreviation && !is_sign(next, sym::SLASH) && !units && next.cells != cells(nem::BAR.braille)
+		}
+		Kind::Comma { .. }
+		| Kind::Punctuation
+		| Kind::CloseGroup
+		| Kind::CloseIndicator
+		| Kind::Comparison
+		| Kind::Ellipsis { .. }
+		| Kind::Prime
+		| Kind::Factorial => false,
+		// One that a hyphen begins is joined to this one.
+		Kind::Word { .. } => next.cells.first() != Some(&Cell::ascii(b'-')),
+		_ => true,
+	}
+}
+
 /// The next sign after token `i`, passing over the tokens that are not
 /// signs themselves.
 fn next_sign(tokens: &[Token], i: usize) -> Option<&Token> {
-	tokens[i + 1..].iter().find(|n| !matches!(n.kind, Kind::Enter(_) | Kind::Restate | Kind::FunctionSpace))
+	tokens[i + 1..].iter().find(|n| !n.kind.is_place())
 }
 
 /// For the tokens before a space that a kappa does not expect, before an
@@ -1025,18 +1237,24 @@ fn tildes_like_compounds(tokens: &[Token]) -> Vec<NodeId> {
 		.collect()
 }
 
-fn is_baseline_punctuation(token: &Token) -> bool {
-	matches!(token.kind, Kind::Comma { .. } | Kind::Punctuation) && token.level == BASELINE
+/// True if a letter next to this token has a mark of punctuation or the
+/// space of a word there.
+fn stands_apart(token: &Token) -> bool {
+	matches!(
+		token.kind,
+		Kind::Comma { .. } | Kind::Punctuation | Kind::BeforeWord { .. } | Kind::AfterWord { function: false, .. }
+	) && token.level == BASELINE
 }
 
 /// Rule 6.3.1: a "single letter" takes the English-letter indicator: an
 /// English letter in regular type with a space or a mark of punctuation on
 /// each side. The spaces this crate writes are those around comparison
-/// signs, after function names, and after commas. Rule 6.4.7 excludes a
+/// signs and words, after function names, and after commas. Rule 6.4.7 excludes a
 /// letter next to a comparison sign and Rule 6.4.2 one that follows a
 /// function name, which leaves a letter that stands alone between marks of
-/// punctuation, or between one and the beginning or the end of the
-/// expression.
+/// punctuation or words, or between one and the beginning or the end of the
+/// expression. A whole word that is a function name counts as one (Example
+/// 6-16).
 ///
 /// Rule 6.4.5 excludes a letter that is an item of an enclosed list. Rule
 /// 6.4.8 excludes a letter touching grouping signs on both sides, and Rule
@@ -1057,7 +1275,7 @@ fn is_single_letter(tokens: &[Token], i: usize) -> bool {
 	}
 	let before = tokens[..i].iter().rev().find(|t| t.kind != Kind::OpenGroup);
 	let after = tokens[i + 1..].iter().find(|t| t.kind != Kind::CloseGroup);
-	before.is_none_or(is_baseline_punctuation) && after.is_none_or(is_baseline_punctuation)
+	before.is_none_or(stands_apart) && after.is_none_or(stands_apart)
 }
 
 /// The lower-case English letter a token is, if it is one and nothing else.
@@ -1223,6 +1441,22 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				}
 				continue;
 			}
+			Kind::BeforeWord { abbreviation } => {
+				let opens_script = e.pending.is_some();
+				let before = tokens[..i].iter().rev().find(|n| !n.kind.is_place());
+				let spaced = matches!(e.last, Last::Start | Last::Space | Last::ListSpace);
+				if !opens_script && !spaced && before.is_some_and(|before| space_before_word(before, abbreviation)) {
+					e.word_space(t.node);
+				}
+				continue;
+			}
+			Kind::AfterWord { abbreviation, .. } => {
+				e.flush_pending();
+				if space_after_word(tokens, i, abbreviation) {
+					e.word_space(t.node);
+				}
+				continue;
+			}
 			Kind::Ellipsis { in_function_script } => {
 				// Rule 8.8.1: a space before the ellipsis, except where it
 				// begins the expression or a script, or where a sign that
@@ -1314,8 +1548,11 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				let sequence = e.adjacent == Some(Kind::Punctuation) && e.level == t.level && e.pending.is_none();
 				let begins = matches!(e.last, Last::Start | Last::Space | Last::ListSpace) && e.pending.is_none();
 				let opens_script = e.pending.is_some();
+				let literary = follows_word(tokens, i) && e.level == t.level;
 				e.flush_pending();
-				if t.level != BASELINE && !sequence && !(opens_script && e.level == t.level) {
+				if literary {
+					// Rule 8.3.2.
+				} else if t.level != BASELINE && !sequence && !(opens_script && e.level == t.level) {
 					// Rule 14.8.2: the punctuation indicator returns to the
 					// baseline, unless the level is stated just before it
 					// (Example 14-67).
@@ -1336,7 +1573,7 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 						)
 						.with_alternatives(&["the mark of punctuation"]),
 					);
-				} else if !sequence {
+				} else if !sequence && !literary {
 					// Rule 8.2, and Rule 8.3.4 for a mark after another.
 					e.write(&[nem::DOTS456], t.node, Part::Extra, "punctuation indicator");
 				}
@@ -1388,7 +1625,11 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				e.flush_pending();
 				e.level = BASELINE;
 				e.after_point = false;
-				e.write(&t.cells, t.node, t.part, t.label);
+				// Rule 8.3.2: after a word, the comma is the literary one
+				// (Example 8-35).
+				let literary = follows_word(tokens, i);
+				let comma = if literary { &[nem::LITERARY_COMMA][..] } else { &t.cells };
+				e.write(comma, t.node, t.part, t.label);
 				e.last = Last::Other;
 				e.adjacent = Some(t.kind);
 				// Rule 8.6.2: a space after a comma that separates items.
@@ -1402,6 +1643,7 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				// indicator is how a complex fraction's are written (Rule
 				// 13.6), so a comma there is read as part of one.
 				if let Some(next) = next
+					&& !literary
 					&& next.kind == Kind::CloseIndicator
 					&& next.cells.first().is_some_and(|&c| matches!(c, nem::FRACTION_LINE | nem::NUMERIC | nem::DOT6))
 				{
@@ -1508,6 +1750,15 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					e.write(&[nem::SUBSCRIPT], t.node, Part::Extra, "English-letter indicator");
 				}
 			}
+			Kind::Word { letter } => {
+				e.guard_point(t.node);
+				// Rule 10.3. In a superscript or subscript the indicator
+				// would be taken for part of a level indicator, and the code
+				// book has no example of one there, so it is left out.
+				if letter && t.level == BASELINE {
+					e.write(&[nem::SUBSCRIPT], t.node, Part::Extra, "English-letter indicator");
+				}
+			}
 			_ => e.guard_point(t.node),
 		}
 		// A bar with scripts, "evaluated at", is taller than the bars of an
@@ -1532,6 +1783,12 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					_ => t.label,
 				};
 				e.write(&[*cell], t.node, Part::Char(k as u32), label);
+			}
+		} else if let (Kind::Word { .. }, Part::Char(mut at)) = (t.kind, t.part) {
+			for cell in &t.cells {
+				// A capitalization indicator goes with the letter after it.
+				e.write(&[*cell], t.node, Part::Char(at), t.label);
+				at += u32::from(*cell != nem::DOT6);
 			}
 		} else {
 			e.write(&t.cells, t.node, t.part, t.label);
@@ -1577,6 +1834,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		list_row: false,
 		in_list: false,
 		owed_space: None,
+		owed_word: None,
 		in_function_script: false,
 		place: Place::default(),
 	};
@@ -1622,7 +1880,8 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 			);
 		}
 	}
-	let mut w = emit(&lin.tokens, &lin.levels, options.nemeth.output, lin.problems.is_empty());
+	let whole = lin.problems.is_empty();
+	let mut w = emit(&lin.tokens, &lin.levels, options.nemeth.output, whole);
 	for (code, node, message) in lin.problems {
 		w.diag(code, node, message);
 	}
@@ -1659,5 +1918,27 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 			.with_alternatives(&["the letters, each on its own"]),
 		);
 	}
-	w.finish(Notation::Nemeth)
+	let mut rendered = w.finish(Notation::Nemeth);
+	// Words are read as words by what is around them, so whether these will
+	// be is found by reading them. Enough letters side by side may be taken
+	// for one.
+	let words = lin.tokens.iter().any(|t| matches!(t.kind, Kind::Word { .. })) || letters_like_word(&lin.tokens);
+	if whole && words {
+		read_back(tree, &mut rendered, options, super::parser::parse);
+	}
+	rendered
+}
+
+/// True if enough letters stand side by side to be taken for a word.
+fn letters_like_word(tokens: &[Token]) -> bool {
+	let mut run = 0;
+	tokens.iter().filter(|t| !matches!(t.kind, Kind::FunctionSpace)).any(|t| {
+		let letters = match t.kind {
+			Kind::Letter { english: true, .. } => 1,
+			Kind::Function => t.cells.len(),
+			_ => 0,
+		};
+		run = if letters == 0 { 0 } else { run + letters };
+		run >= 4
+	})
 }

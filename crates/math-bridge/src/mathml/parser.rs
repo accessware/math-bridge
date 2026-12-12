@@ -27,6 +27,7 @@ use crate::{
 	symbols::{EMPTY_SET, OperatorClass, canonical_operator, is_close_delimiter, is_open_delimiter, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
+	words::tidy,
 };
 
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
@@ -73,7 +74,6 @@ enum End {
 
 /// MathML elements this crate recognises but does not handle.
 const UNSUPPORTED: &[&str] = &[
-	"mtext",
 	"mspace",
 	"ms",
 	"mglyph",
@@ -254,7 +254,7 @@ impl<'a> Parser<'a> {
 				let items = self.pair_delimiters(items, depth, local == "mrow");
 				Argument { items, span: Span::new(start.start, self.offset()) }
 			}
-			"mn" | "mi" | "mo" => self.token_element(local, name, attributes, self_closing, start, owner),
+			"mn" | "mi" | "mo" | "mtext" => self.token_element(local, name, attributes, self_closing, start, owner),
 			"mfrac" | "msqrt" | "mroot" | "msub" | "msup" | "msubsup" => {
 				if depth >= self.sink.max_depth() {
 					return self.skip_element(
@@ -502,7 +502,9 @@ impl<'a> Parser<'a> {
 					let at = core.start + offset;
 					self.sink.seg(Span::new(at, at + c.len_utf8()), id, Part::Char(i as u32), "digit");
 				}
-			} else if local == "mn" {
+			} else if local == "mtext" && simple {
+				self.sink.text_segs(core, id, 0, "text");
+			} else if local == "mn" || local == "mtext" {
 				self.sink.seg(core, id, Part::Char(0), "digits");
 			} else {
 				text_segment = Some(self.sink.mark());
@@ -539,6 +541,7 @@ impl<'a> Parser<'a> {
 					NodeKind::Identifier(content.to_string())
 				}
 			}
+			"mtext" => NodeKind::Text(tidy(content)),
 			// The empty set is an identifier, whatever element it is in.
 			_ if content == EMPTY_SET => NodeKind::Identifier(content.to_string()),
 			_ => NodeKind::Operator(canonical_operator(content).to_string()),

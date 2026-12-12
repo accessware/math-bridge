@@ -29,6 +29,7 @@ use crate::{
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
+	words::ends_in_text,
 };
 
 /// The message for a bar after an operand whose partner could still come.
@@ -124,7 +125,7 @@ pub(crate) fn could_pair_otherwise(before: &[Node]) -> bool {
 /// usually part of an expression within braces used for set notation". So
 /// the first one there is read as that, and every other as the unspaced
 /// bar. A condition follows "such that", and nearly every condition has a
-/// sign of comparison, or a bar that means "divides". If there is none in
+/// sign of comparison, a bar that means "divides", or words. If there is none in
 /// braces, or if there is one elsewhere, the bar may be of the other kind.
 ///
 /// The same rule adds "or in association with one of the quantifiers", so a
@@ -136,7 +137,8 @@ fn single_bars(items: &[Node], in_braces: bool) -> Vec<(usize, &'static str, boo
 		!is_single_bar(item)
 			&& matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::Comparison)
 	});
-	let condition = comparison.max(last(is_single_bar)).max(last(|item| matches!(item.kind, NodeKind::Unknown { .. })));
+	let other = last(|item| matches!(item.kind, NodeKind::Unknown { .. }) || ends_in_text(item));
+	let condition = comparison.max(last(is_single_bar)).max(other);
 	let mut due = in_braces;
 	for (i, _) in items.iter().enumerate().filter(|(_, item)| is_single_bar(item)) {
 		if due && ends_operand(&items[..i]) {

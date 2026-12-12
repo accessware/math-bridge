@@ -44,7 +44,7 @@ pub enum Part {
 	/// The whole text of an indivisible leaf: an identifier, an operator, or
 	/// unknown input.
 	Atom,
-	/// The `n`th character of a number (counting from 0). Numbers map
+	/// The `n`th character of a number or of text (counting from 0). Both map
 	/// character by character.
 	Char(u32),
 	/// What opens the node: `(`, `\frac`, `⠹`, `<mfrac>`.

@@ -23,7 +23,7 @@ mod code_book;
 mod ueb_book;
 
 use math_bridge::{
-	Notation, Options,
+	DiagnosticClass, Notation, Options, Translation,
 	braille::{BrailleEncoding, ascii_to_unicode, unicode_to_ascii},
 	translate,
 };
@@ -173,7 +173,8 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 	options.nemeth.output = BrailleEncoding::Ascii;
 	options.ueb.output = BrailleEncoding::Ascii;
 
-	let nemeth_book = code_book::EXAMPLES.iter().map(|&(id, latex, braille)| (id, latex, braille));
+	let nemeth_book =
+		code_book::EXAMPLES.iter().chain(code_book::DOUBTFUL_WORDS).map(|&(id, latex, braille)| (id, latex, braille));
 	// For UEB the expressions of the Nemeth code book are there too, as
 	// expressions: more of them than the UEB documents have.
 	let book: Vec<(&str, &str, Option<&str>)> = if code == Notation::Ueb {
@@ -195,7 +196,10 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 			// point that ends `3.` may be a full stop.
 			continue;
 		}
-		if !ours.is_clean() || !mathml.is_clean() {
+		// That braille or print has another reading is no reason to leave an
+		// expression out.
+		let fails = |t: &Translation| t.diagnostics().any(|d| d.class() != DiagnosticClass::Ambiguous);
+		if fails(&ours) || fails(&mathml) {
 			return Err(format!("{latex} did not translate cleanly; it does not belong in this comparison"));
 		}
 		let mathcat = mathcat_braille(mathml.text());
@@ -316,6 +320,41 @@ mod tests {
 		("26-10", FULL_STOP),
 		("26-12", FULL_STOP),
 		("26-12", FULL_STOP),
+		("3-86", WORD_COMMA),
+		("4-15", ONE_LETTER),
+		("4-16", ONE_LETTER),
+		("4-29", WORD_COMMA),
+		("6-33", SUCH_THAT),
+		("8-14", FULL_STOP),
+		("8-28", ABBREVIATION_PERIOD),
+		("8-30", WORD_COMMA),
+		("10-9", ABBREVIATION_PERIOD),
+		("10-18", UNIT_SPACE),
+		("10-25", ABBREVIATION_PERIOD),
+		("10-26", ABBREVIATION_PERIOD),
+		("10-27", ONE_LETTER),
+		("10-29", AFTER_ABBREVIATION),
+		("10-31", WORD_COMMA),
+		("10-32", ONE_LETTER),
+		("10-34", WORD_COMMA),
+		("10-37", ONE_LETTER),
+		("10-42", AFTER_ABBREVIATION),
+		("10-44", UNIT_SPACE),
+		("10-45", ABBREVIATION_PERIOD),
+		("10-46", UNIT_SPACE),
+		("10-48", UNIT_SPACE),
+		("10-54", ONE_LETTER),
+		("10-55", ONE_LETTER),
+		("10-57, the beginning", ONE_LETTER),
+		("10-57, the end", ONE_LETTER),
+		("19-3", WORD_COMMA),
+		("20-5", UNIT_SPACE),
+		("20-6", UNIT_SPACE),
+		("21-37", SUCH_THAT),
+		("8-21", FULL_STOP),
+		("8-35", WORD_COMMA),
+		("10-23", ONE_LETTER),
+		("10-56", ONE_LETTER),
 		(r"\{x\mid x>0\}", SUCH_THAT),
 		(r"\{x\in A\mid x\notin B\}", SUCH_THAT),
 		(r"\exists!x", EXACTLY_ONE),
@@ -326,6 +365,16 @@ mod tests {
 		),
 	];
 
+	const WORD_COMMA: &str = "A comma after a word or an abbreviation. The book writes the literary comma (Rule 8.3.2), \
+		 and so does math-bridge. MathCAT writes the comma of the Nemeth Code.";
+	const ONE_LETTER: &str = "An abbreviation of one letter, or a letter after an abbreviation. The book writes the \
+		 English-letter indicator (Rule 10.3), and so does math-bridge. MathCAT, given <mtext>, does not always.";
+	const ABBREVIATION_PERIOD: &str = "The period of an abbreviation of one letter or of several with periods. The \
+		 book has no punctuation indicator before it, and neither does math-bridge. MathCAT writes one.";
+	const AFTER_ABBREVIATION: &str = "A numeral in the superscript of an abbreviation with a period, or at the start \
+		 of a denominator. The book has no numeric indicator, and neither does math-bridge. MathCAT writes one.";
+	const UNIT_SPACE: &str = "The space after an abbreviation and before a sign. The book has it (Rule 10.6.1), and no \
+		 baseline indicator where there are scripts, and so does math-bridge. MathCAT leaves it out in some places.";
 	const EXACTLY_ONE: &str = "\"There exists uniquely\". The book writes the exclamation point as a vertical bar \
 	                           (Rule 23.17), and so does math-bridge. MathCAT writes a factorial sign.";
 

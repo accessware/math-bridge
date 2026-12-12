@@ -16,8 +16,7 @@ everything below.
 
 In rough order of how often the notation occurs:
 
-1. **Words and abbreviations**, with the rules for them in Nemeth, and then
-   quotation marks, the hyphen, and dashes.
+1. **Quotation marks and dashes**, and words in UEB.
 2. **More signs**: the remaining comparison signs and arrows, infinity, and
    double vertical bars.
 3. **Left scripts, and scripts above and below** (Rule 14.5 and the

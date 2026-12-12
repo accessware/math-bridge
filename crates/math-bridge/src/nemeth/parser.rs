@@ -41,12 +41,16 @@
 //!   end (Rule 18). Before anything else they are letters. The reading is
 //!   certain only once the space after the name has been seen.
 //!
+//! * Letters are also how words and abbreviations are written, which
+//!   `words` deals with.
+//!
 //! # Spaces
 //!
-//! Three kinds of space are understood: those around a comparison sign
-//! (Rule 21.13), the one after a comma (Rule 8.6.2), and the one after a
-//! function name (Rule 18.4.1). Each does something different to the level
-//! in effect (Rules 14.8.7, 14.8.2, and 14.8.4).
+//! Four kinds of space are understood: those around a comparison sign
+//! (Rule 21.13), the one after a comma (Rule 8.6.2), the one after a
+//! function name (Rule 18.4.1), and those around words (Rule 10.6). Each
+//! does something different to the level in effect (Rules 14.8.7, 14.8.2,
+//! 14.8.4, and 14.8.3).
 //!
 //! Where a choice between readings is a guess, a diagnostic of class
 //! `Ambiguous` says so.
@@ -59,6 +63,8 @@
 //! line that does not match its opening indicator. Anything still open when
 //! the input ends stays open in the tree. Cells it cannot place are kept as
 //! unknown nodes.
+
+mod words;
 
 use super::{
 	Step,
@@ -75,6 +81,7 @@ use crate::{
 	symbols::{self as sym, FUNCTION_NAMES, OperatorClass, is_primes, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
+	words::ends_in_text,
 };
 
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
@@ -97,6 +104,10 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		owed: Vec::new(),
 		finishing: false,
 		stated: None,
+		gap: None,
+		letters_until: 0,
+		mark_after_word: None,
+		seen_abbreviation: false,
 	};
 	let mut i = 0;
 	while i < parser.cells.len() {
@@ -339,6 +350,15 @@ struct Parser<'a> {
 	finishing: bool,
 	/// Where the last level indicator read ended.
 	stated: Option<usize>,
+	/// Where the last space that has a word beside it ended, and whether the
+	/// word is the one before it.
+	gap: Option<(usize, bool)>,
+	/// The letters before this cell were found not to be a word.
+	letters_until: usize,
+	/// Where the last word ended, if a literary mark of punctuation follows.
+	mark_after_word: Option<usize>,
+	/// An abbreviation has been read.
+	seen_abbreviation: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -657,8 +677,23 @@ impl<'a> Parser<'a> {
 		{
 			return self.punctuation(i, i, sign);
 		}
+		if self.mark_after_word == Some(i) {
+			// Rule 8.3.2.
+			if cell == nem::LITERARY_COMMA {
+				return self.literary_comma(i);
+			}
+			if let Some(sign) = self.sign_at(i, PUNCTUATION) {
+				return self.punctuation(i, i, sign);
+			}
+		}
 		if let Some(next) = self.diagonal_fraction_line(i) {
 			return next;
+		}
+		if i >= self.letters_until && self.context != Context::Numeric {
+			if let Some(word) = self.word_at(i) {
+				return self.word(i, word);
+			}
+			self.letters_until = self.letters_end(i);
 		}
 		if self.ascii(i) == Some('-') && self.ascii(i + 1) == Some('-') {
 			// Two minus signs in a row have a dot 5 between them (Rule
@@ -1483,17 +1518,55 @@ impl<'a> Parser<'a> {
 			return j;
 		}
 
-		// Rule 14.8.3: any other space also returns to the baseline. What it
-		// separates is beyond this crate.
-		self.sink.diag(
-			DiagnosticCode::SignificantSpace,
-			span,
-			"only the spaces around comparison signs, after punctuation, and after function names are understood; this \
-			 one was passed over",
-		);
+		// Rule 14.8.3: any other space also returns to the baseline, and there
+		// is a word on one side of it. In a superscript or subscript the level
+		// is stated again before each part of a phrase (Example 14-107).
+		let after_word = self.after_word();
+		let level = self.level();
+		let same_level = !level.is_empty() && target == level;
+		if same_level {
+			let in_script = self.top().items.last().is_some_and(ends_in_text);
+			self.gap = Some((k, in_script));
+			if in_script || self.word_at(k).is_some() {
+				self.sink.seg(self.span(j, k), owner, Part::Extra, "level indicator");
+				if target == [Step::Sub] && self.could_begin_letter(k) {
+					self.sink.diag_full(
+						Diagnostic::new(
+							DiagnosticCode::AmbiguousSymbol,
+							self.span(j, k),
+							"read as the subscript indicator",
+						)
+						.with_alternatives(&["the English-letter indicator of a letter on the baseline"]),
+					);
+				}
+				self.context = Context::Space;
+				return k;
+			}
+		}
 		self.set_level(&[], Span::empty(span.end), Why::Space, false);
 		self.context = Context::Space;
+		self.gap = Some((j, after_word));
+		if !after_word && self.word_at(j).is_none() {
+			self.sink.diag(
+				DiagnosticCode::SignificantSpace,
+				span,
+				"only the spaces around comparison signs and words, after punctuation, and after function names are \
+				 understood; this one was passed over",
+			);
+		}
 		j
+	}
+
+	/// Where the letters that begin at `i`, with their capitalization
+	/// indicators, end.
+	fn letters_end(&self, mut i: usize) -> usize {
+		loop {
+			let at = i + usize::from(self.cell(i) == Some(nem::DOT6));
+			if self.cell(at).and_then(letters::cell_letter).is_none() {
+				return i;
+			}
+			i = at + 1;
+		}
 	}
 
 	/// The first cell at or after `i` that is not a level indicator.
@@ -1659,6 +1732,7 @@ impl<'a> Parser<'a> {
 						 (Nemeth Rule 6.4.2)",
 					);
 				}
+				self.letters_until = self.letters_end(i + 1);
 				return i + 1;
 			}
 		}

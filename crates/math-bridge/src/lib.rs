@@ -53,7 +53,9 @@ pub mod ueb;
 mod analysis;
 mod bars;
 mod letters;
+mod read_back;
 mod sink;
+mod words;
 
 /// Compiles and runs the Rust example in the repository's README as a
 /// documentation test, so that it cannot go stale.

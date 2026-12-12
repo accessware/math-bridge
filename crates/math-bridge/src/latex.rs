@@ -68,6 +68,8 @@ pub(crate) enum CommandKind {
 	Bar(Side),
 	/// `\sqrt`.
 	Root,
+	/// `\text`, whose argument is words and not mathematics.
+	Text,
 	/// `\not`, which puts a stroke through the sign after it.
 	Not,
 	/// `\left` and `\right`, which size the delimiter after them, and say
@@ -83,7 +85,7 @@ pub(crate) enum CommandKind {
 ///
 /// Sources: the LaTeX2e kernel's math symbol declarations (`fontmath.ltx`)
 /// for the symbols and its "log-like" function names (`ltmath.dtx`), and
-/// `amsmath` for `\dfrac`, `\tfrac`, `\lt`-style
+/// `amsmath` for `\dfrac`, `\tfrac`, and `\text`, with the `\lt`-style
 /// aliases being MathJax and KaTeX extensions. `\epsilon` is the lunate
 /// form U+03F5 and `\varepsilon` is U+03B5; `\phi` is U+03D5 and `\varphi`
 /// is U+03C6, following the `unicode-math` symbol table. `\varnothing`,
@@ -227,6 +229,9 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("dfrac", CommandKind::Fraction),
 	("tfrac", CommandKind::Fraction),
 	("sqrt", CommandKind::Root),
+	("text", CommandKind::Text),
+	("textrm", CommandKind::Text),
+	("mbox", CommandKind::Text),
 	("left", CommandKind::Sizing(Side::Left)),
 	("right", CommandKind::Sizing(Side::Right)),
 	("vert", CommandKind::Bar(Side::Either)),

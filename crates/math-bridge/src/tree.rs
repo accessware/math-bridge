@@ -104,6 +104,12 @@ pub enum NodeKind {
 	/// Other multi-letter names from MathML (`<mi>max</mi>`) are kept
 	/// verbatim and reported by renderers that cannot express them.
 	Identifier(String),
+	/// Words or abbreviations, as printed, with one space between words and
+	/// none around them: `ft.`, `sq. ft.`, `bags of red marbles`. The marks
+	/// of punctuation that may be in it are the full stop, the hyphen, and
+	/// the apostrophe; the parsers of LaTeX and MathML also keep anything
+	/// else they find, and renderers report what they cannot express.
+	Text(String),
 	/// An operator, relation, mark of punctuation, or stray delimiter, as
 	/// its Unicode character (`+`, `−` U+2212, `×`, `≤`, `,`, ...). See
 	/// [`crate::symbols`].
@@ -208,9 +214,11 @@ impl Node {
 	pub fn children(&self) -> Vec<(Option<Slot>, &Node)> {
 		match &self.kind {
 			NodeKind::Row(items) => items.iter().map(|n| (None, n)).collect(),
-			NodeKind::Number(_) | NodeKind::Identifier(_) | NodeKind::Operator(_) | NodeKind::Unknown { .. } => {
-				Vec::new()
-			}
+			NodeKind::Number(_)
+			| NodeKind::Identifier(_)
+			| NodeKind::Text(_)
+			| NodeKind::Operator(_)
+			| NodeKind::Unknown { .. } => Vec::new(),
 			NodeKind::Group { body, .. } => vec![(Some(Slot::Body), body.as_ref())],
 			NodeKind::Fraction { numerator, denominator, .. } => {
 				let mut v = vec![(Some(Slot::Numerator), numerator.as_ref())];
@@ -271,7 +279,7 @@ impl Node {
 				open.is_some() || sup.as_ref().or(sub.as_ref()).is_some_and(|last| last.ends_open())
 			}
 			NodeKind::Unknown { text, .. } => text.ends_with('\\'),
-			NodeKind::Number(_) | NodeKind::Identifier(_) | NodeKind::Operator(_) => false,
+			NodeKind::Number(_) | NodeKind::Identifier(_) | NodeKind::Text(_) | NodeKind::Operator(_) => false,
 		}
 	}
 
@@ -291,6 +299,7 @@ impl Node {
 			}
 			(NodeKind::Number(a), NodeKind::Number(b)) => a == b,
 			(NodeKind::Identifier(a), NodeKind::Identifier(b)) => a == b,
+			(NodeKind::Text(a), NodeKind::Text(b)) => a == b,
 			(NodeKind::Operator(a), NodeKind::Operator(b)) => a == b,
 			(NodeKind::Group { open: ao, body: ab, close: ac }, NodeKind::Group { open: bo, body: bb, close: bc }) => {
 				ao == bo && ac == bc && ab.same_structure(bb)
@@ -370,7 +379,11 @@ impl Node {
 						slot_is_row("script", s)?;
 					}
 				}
-				NodeKind::Number(_) | NodeKind::Identifier(_) | NodeKind::Operator(_) | NodeKind::Unknown { .. } => {}
+				NodeKind::Number(_)
+				| NodeKind::Identifier(_)
+				| NodeKind::Text(_)
+				| NodeKind::Operator(_)
+				| NodeKind::Unknown { .. } => {}
 			}
 			for (_, c) in n.children() {
 				check(c, seen)?;
@@ -397,6 +410,7 @@ impl Node {
 				NodeKind::Row(_) => "row".to_string(),
 				NodeKind::Number(t) => format!("number {t:?}"),
 				NodeKind::Identifier(t) => format!("identifier {t:?}"),
+				NodeKind::Text(t) => format!("text {t:?}"),
 				NodeKind::Operator(t) => format!("operator {t:?}"),
 				NodeKind::Group { open, close, .. } => match close {
 					Some(c) => format!("group {open:?} {c:?}"),
@@ -470,6 +484,7 @@ impl fmt::Display for Node {
 			}
 			NodeKind::Number(t) => write!(f, "(num {t:?})"),
 			NodeKind::Identifier(t) => write!(f, "(id {t:?})"),
+			NodeKind::Text(t) => write!(f, "(text {t:?})"),
 			NodeKind::Operator(t) => write!(f, "(op {t:?})"),
 			NodeKind::Group { open, body, close } => {
 				write!(f, "(group {open:?} {body} ")?;
@@ -563,6 +578,11 @@ impl TreeBuilder {
 	/// An identifier.
 	pub fn identifier(&mut self, text: &str) -> Node {
 		self.node(NodeKind::Identifier(text.to_string()))
+	}
+
+	/// Words or abbreviations.
+	pub fn text(&mut self, text: &str) -> Node {
+		self.node(NodeKind::Text(text.to_string()))
 	}
 
 	/// An operator.

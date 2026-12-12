@@ -11,6 +11,11 @@ use math_bridge::{
 	tree::TreeBuilder,
 };
 
+/// ASCII braille as the library writes it.
+fn canonical(braille: &str) -> String {
+	math_bridge::braille::unicode_to_ascii(&math_bridge::braille::ascii_to_unicode(braille))
+}
+
 fn ascii() -> Options {
 	let mut options = Options::default();
 	options.nemeth.output = math_bridge::braille::BrailleEncoding::Ascii;
@@ -975,4 +980,51 @@ fn a_question_mark_for_an_operand() {
 	let t = translate("3+7=?", Latex, Nemeth, &ascii());
 	assert_eq!(t.text(), "#3+7 .k");
 	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Unsupported));
+}
+
+/// Text in the three notations that have it. What Nemeth needs around it,
+/// the writer supplies, and print spacing around it is not kept.
+#[test]
+fn words_in_print_and_braille() {
+	let options = ascii();
+	for (latex, braille, back) in [
+		(r"x=2\text{ or }3", "x .k #2 or #3", r"x=2\text{ or }3"),
+		(r"20\mbox{ft}", "#20 ft", r"20\text{ ft}"),
+		(r"a\text{ is prime}", ";a is prime", r"a\text{ is prime}"),
+		(r"x\text{, where }y=2", ";x, where y .k #2", r"x,\text{where }y=2"),
+	] {
+		let t = translate(latex, Notation::Latex, Notation::Nemeth, &options);
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		let read = translate(braille, Notation::Nemeth, Notation::Latex, &options);
+		assert_eq!(read.text(), back, "{braille}");
+	}
+	let t =
+		translate("<math><mn>3</mn><mtext>&#xA0;sq.  ft.</mtext></math>", Notation::MathMl, Notation::Latex, &options);
+	assert!(t.is_clean());
+	assert_eq!(t.text(), r"3\text{ sq. ft.}");
+}
+
+/// What cannot be written is reported, and never left out in silence.
+#[test]
+fn words_that_cannot_be_written() {
+	let options = ascii();
+	for (latex, to) in [(r"\text{1st}", Notation::Nemeth), (r"3\text{ ft}", Notation::Ueb)] {
+		let t = translate(latex, Notation::Latex, to, &options);
+		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Unsupported), "{latex}");
+	}
+	let parsed = math_bridge::parse(r"\text{if $x$}", Notation::Latex, &options);
+	assert!(parsed.has(DiagnosticClass::Unsupported));
+}
+
+/// Letters that spell a word may still be a product.
+#[test]
+fn a_word_or_a_product() {
+	let options = ascii();
+	let read = math_bridge::parse("rate", Notation::Nemeth, &options);
+	assert!(read.has(DiagnosticClass::Ambiguous));
+	for product in ["abcde", "xy", "ma", "a4b4c4"] {
+		let read = math_bridge::parse(product, Notation::Nemeth, &options);
+		assert!(read.diagnostics.is_empty(), "{product}: {:?}", read.diagnostics);
+		read.tree.walk(&mut |node| assert!(!matches!(node.kind, math_bridge::NodeKind::Text(_)), "{product}"));
+	}
 }

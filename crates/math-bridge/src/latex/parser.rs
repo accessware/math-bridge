@@ -26,6 +26,7 @@ use crate::{
 	symbols::{self as sym, OperatorClass, canonical_operator, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
+	words,
 };
 
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
@@ -554,6 +555,10 @@ impl<'a> Parser<'a> {
 					Some(CommandKind::Fraction) => return Piece::One(self.fraction(span, stop, depth)),
 					Some(CommandKind::Root) => return Piece::One(self.root(span, stop, depth)),
 					Some(CommandKind::Not) => return Piece::One(self.negation(span)),
+					Some(CommandKind::Text) => match self.text_command(span, owner) {
+						Some(node) => return Piece::One(node),
+						None => continue,
+					},
 					Some(CommandKind::Sizing(side)) => {
 						// `\left` and `\right` size the delimiter that
 						// follows. `\left.` is a delimiter that prints
@@ -674,13 +679,80 @@ impl<'a> Parser<'a> {
 		node
 	}
 
+	/// `\text{...}`. `None` if there is nothing in it but spaces.
+	fn text_command(&mut self, command: Span, owner: NodeId) -> Option<Node> {
+		let rest = &self.text[command.end..];
+		let start = command.end + (rest.len() - rest.trim_start().len());
+		if !self.text[start..].starts_with('{') {
+			let (code, message) = if start == self.text.len() {
+				(DiagnosticCode::PartialToken, "\\text has nothing after it yet")
+			} else {
+				(DiagnosticCode::UnsupportedConstruct, "\\text is supported only with braces after it")
+			};
+			return Some(self.unknown(command, code, message.to_string()));
+		}
+		let (end, closed) = match self.matching_brace(start) {
+			Some(end) => (end, true),
+			None => (self.text.len(), false),
+		};
+		let inside = Span::new(start + 1, if closed { end - 1 } else { end });
+		let written = &self.text[inside.start..inside.end];
+		// Where each character is, with what TeX escapes taken as itself.
+		let mut text = String::new();
+		let mut characters: Vec<(Span, char)> = Vec::new();
+		let mut chars = written.char_indices().peekable();
+		while let Some((offset, c)) = chars.next() {
+			let at = inside.start + offset;
+			let (c, len) = match (c, chars.peek()) {
+				('\\', Some(&(_, next))) if matches!(next, '{' | '}' | '$' | '%' | '#' | '&' | '_' | ' ') => {
+					chars.next();
+					(next, 2)
+				}
+				('\\' | '{' | '}' | '$' | '%' | '#' | '&' | '_' | '^', _) => {
+					let span = Span::new(command.start, end);
+					let message = "only words are supported in \\text, and not commands or mathematics".to_string();
+					return Some(self.unknown(span, DiagnosticCode::UnsupportedConstruct, message));
+				}
+				('~', _) => (' ', 1),
+				(c, _) => (c, c.len_utf8()),
+			};
+			text.push(c);
+			characters.push((Span::new(at, at + len), c));
+		}
+		if !closed {
+			let span = Span::new(start, start + 1);
+			self.sink.diag(DiagnosticCode::UnclosedDelimiter, span, "this left brace is not closed");
+		}
+		let text = words::tidy(&text);
+		let id = if text.is_empty() { owner } else { self.sink.fresh() };
+		self.sink.seg(Span::new(command.start, start), id, Part::Extra, "text command");
+		self.sink.seg(Span::new(start, start + 1), id, Part::Extra, "left brace");
+		let mut at = 0;
+		let mut spaced = true;
+		for (span, c) in characters {
+			if c.is_whitespace() {
+				self.sink.seg(span, id, Part::Extra, "space");
+				at += u32::from(!spaced);
+			} else {
+				self.sink.seg(span, id, Part::Char(at), "text");
+				at += 1;
+			}
+			spaced = c.is_whitespace();
+		}
+		if closed {
+			self.sink.seg(Span::new(end - 1, end), id, Part::Extra, "right brace");
+		}
+		self.pos = end;
+		(!text.is_empty()).then(|| self.sink.node_with(id, NodeKind::Text(text), Span::new(command.start, end)))
+	}
+
 	/// `{...}`: invisible grouping. Its items join the row they are in,
 	/// unless a script follows, in which case they are its base.
 	fn brace_group(&mut self, owner: NodeId, depth: usize) -> Piece {
 		let (_, end) = self.peek();
 		let open = Span::new(self.pos, end);
 		if depth >= self.sink.max_depth() {
-			let span = Span::new(self.pos, self.matching_brace(self.pos));
+			let span = Span::new(self.pos, self.matching_brace(self.pos).unwrap_or(self.text.len()));
 			return Piece::One(self.unknown(
 				span,
 				DiagnosticCode::NestingTooDeep,
@@ -700,9 +772,8 @@ impl<'a> Parser<'a> {
 		Piece::Many(items, Span::new(open.start, self.pos))
 	}
 
-	/// The offset just past the `}` that matches the `{` at `start`, or the
-	/// end of the input.
-	fn matching_brace(&self, start: usize) -> usize {
+	/// The offset just past the `}` that matches the `{` at `start`.
+	fn matching_brace(&self, start: usize) -> Option<usize> {
 		let mut open = 0usize;
 		let mut chars = self.text[start..].char_indices();
 		while let Some((i, c)) = chars.next() {
@@ -714,13 +785,13 @@ impl<'a> Parser<'a> {
 				'}' => {
 					open = open.saturating_sub(1);
 					if open == 0 {
-						return start + i + 1;
+						return Some(start + i + 1);
 					}
 				}
 				_ => {}
 			}
 		}
-		self.text.len()
+		None
 	}
 
 	/// A left delimiter, what it encloses, and the right delimiter if there

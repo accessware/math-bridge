@@ -142,6 +142,29 @@ impl<'a> Sink<'a> {
 		}
 	}
 
+	/// Attributes the source text at `span`, which is all or part of the
+	/// words of a [`NodeKind::Text`], to that node character by character.
+	/// `at` is where in the node's text it begins. A run of white space is
+	/// one character there, and stands for nothing. Returns where the next
+	/// character goes.
+	pub(crate) fn text_segs(&mut self, span: Span, node: NodeId, mut at: u32, label: &'static str) -> u32 {
+		let source = self.source;
+		let mut in_space = false;
+		for (offset, c) in source[span.start..span.end].char_indices() {
+			let start = span.start + offset;
+			let here = Span::new(start, start + c.len_utf8());
+			if c.is_whitespace() {
+				self.seg(here, node, Part::Extra, "space");
+				at += u32::from(!in_space);
+			} else {
+				self.seg(here, node, Part::Char(at), label);
+				at += 1;
+			}
+			in_space = c.is_whitespace();
+		}
+		at
+	}
+
 	/// How many segments have been recorded. A parser that may have to
 	/// revise what it records next notes this first; the segments it then
 	/// records are the ones from this position on.
@@ -276,6 +299,16 @@ impl Writer {
 		let mut buf = [0u8; 4];
 		for (i, ch) in text.chars().enumerate() {
 			self.push(ch.encode_utf8(&mut buf), node, Part::Char(i as u32), label);
+		}
+	}
+
+	/// Writes one character of a [`NodeKind::Text`], as `written`. The space
+	/// between two words stands for nothing that all notations write.
+	pub(crate) fn push_text_char(&mut self, index: usize, c: char, written: &str, node: NodeId) {
+		if c.is_whitespace() {
+			self.push(written, node, Part::Extra, "space");
+		} else {
+			self.push(written, node, Part::Char(index as u32), "text");
 		}
 	}
 

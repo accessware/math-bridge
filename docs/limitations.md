@@ -22,12 +22,16 @@ be used to produce braille for someone to study or work from.
 
 Not supported in any notation:
 
-- Quotation marks, the apostrophe, the hyphen, dashes, and an exclamation point
-  that is not a factorial sign.
+- Quotation marks, dashes, an apostrophe or a hyphen outside a word, and an
+  exclamation point that is not a factorial sign.
 - The general omission symbol and the long dash in Nemeth, so also a `?` that
   stands for something left out.
-- Words, abbreviations, and units. A run of letters is read as that many
-  single-letter identifiers.
+- Words in UEB. They are reported and left out. The other notations have them.
+- Text with anything in it but English letters, spaces, the marks `, ; : ?`, full
+  stops, hyphens, and apostrophes, in Nemeth: `\text{1st}` is reported and left
+  out. So are possessives of letters (`x's`) and the degree sign.
+- Upright letters as units, as in `\mathrm{cm}`. Only `\text`, `\textrm`, `\mbox`,
+  and `<mtext>` are read as words.
 - Function names other than the seventeen in `docs/coverage.md`. Names
   that take limits underneath (`lim`, `max`, `min`) are among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
@@ -106,8 +110,25 @@ spell out. Each could turn out to be wrong.
   have two of both. The library writes both forms as the one symbol and
   reads it back as the standard form, so `\varepsilon` becomes `\epsilon`
   after a round trip.
-- **The English-letter indicator.** Within the subset, a letter stands
-  alone next to punctuation or when it is the whole expression. Whether it
+- **Words or letters side by side.** `rate` is the same braille as r, a, t, and e
+  multiplied together. The reader takes letters for a word where a space shows
+  it, as in `#3 ft`. Where none does, as in `(five+seven)`, it goes by two lists
+  of words and abbreviations in `words.rs` and by whether the letters look like
+  a word, and reports the reading as `ambiguous`, unless they spell a listed word
+  of five letters or more. The lists are the library's own and come from no
+  braille code. The writer reports text that will be read as something else.
+- **A hyphen in a word** is the same cell as a minus sign. The reader takes it
+  for a hyphen between words, and reports it.
+- **An abbreviation of one letter in a script.** Rule 10.3 gives it the
+  English-letter indicator, which there would be read as a subscript indicator.
+  The library leaves it out, and reports that the letter will be read as a
+  variable.
+- **The space between a numeral and a group of units**, as in `1 (kg·m²/s²)` in
+  Example 10-57, is not written.
+- **Print spacing around words** is not kept. Each writer puts spaces where its
+  notation needs them.
+- **The English-letter indicator.** Within the subset, a letter stands alone
+  next to punctuation, next to a word, or when it is the whole expression. Whether it
   "stands alone" also depends on the text around the expression, which the
   library never sees. Inside a superscript or subscript the library never
   writes the indicator, since the contracted comma there has no space
@@ -310,8 +331,10 @@ spell out. Each could turn out to be wrong.
 - **MathML attributes.** All are ignored except the two on `<mfrac>` that
   make it something other than a fraction with a horizontal line.
   `mathvariant` is reported; the rest are not.
-- **The argument of an unsupported LaTeX command.** `\text{if}` reports
-  `\text` and then reads `if` as two letters.
+- **The argument of an unsupported LaTeX command.** `\mathrm{cm}` reports
+  `\mathrm` and then reads `cm` as two letters.
+- **A command or mathematics inside `\text`** keeps the whole of it as unknown
+  input, and reports it.
 
 ## Unfinished input
 
