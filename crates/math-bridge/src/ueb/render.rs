@@ -296,6 +296,11 @@ impl Linearizer {
 					self.push(Kind::Close, vec![ueb::RADICAL_CLOSE], node.id, Part::Close, "close radical");
 				}
 			}
+			NodeKind::Modified { .. } => {
+				let what = "something printed over or under an expression is not supported, and was left out with the \
+				            expression";
+				self.unsupported(node, what.to_string());
+			}
 			NodeKind::Scripts { base, sub, sup, open } => {
 				self.incomplete |= open.is_some();
 				let open = open.filter(|_| self.unclosed == Unclosed::AsTyped);
@@ -552,7 +557,7 @@ fn is_item(node: &Node) -> bool {
 		NodeKind::Group { open, close, .. } => {
 			matches!((open.as_str(), close.as_deref()), ("(", Some(")")) | ("[", Some("]")) | ("{", Some("}")))
 		}
-		NodeKind::Row(_) | NodeKind::Scripts { .. } | NodeKind::Unknown { .. } => false,
+		NodeKind::Row(_) | NodeKind::Scripts { .. } | NodeKind::Modified { .. } | NodeKind::Unknown { .. } => false,
 	}
 }
 

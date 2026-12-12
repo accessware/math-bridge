@@ -47,6 +47,11 @@ const LONE_SIGNS: &[(&str, &str, &str)] = &[
 	("22-19", r"\Rightarrow", "$77o"),
 	("22-20", r"\Leftarrow", "$[77"),
 	("22-21", r"\Leftrightarrow", "$[77o"),
+	("14-94", r"\int_{u=a}", "!;u ;.k a"),
+	("15-71", r"\widehat{=}", r#"".k<_<]"#),
+	("15-82", r"\mathring{=}", r#"".k<.*]"#),
+	("15-83", r"\overset{?}{=}", r#"".k<_8]"#),
+	("15-84", r"\underset{?}{=}", r#"".k%_8]"#),
 ];
 
 /// Examples with a diagonal fraction line inside fraction indicators (Rule
@@ -92,9 +97,14 @@ const LEFT_OR_DISPLACED_SCRIPTS: &[(&str, &str)] = &[
 /// for something inside it. They must be reported as unsupported and must
 /// not be reported as mistakes in the braille.
 const LOOKALIKES: &[(&str, &str, &str)] = &[
-	("14-99", r#""x~2"<:]"#, "a bar over an expression; the directly-over indicator is the index-of-radical cell"),
-	("15-79", r#""x<**]"#, "dots over a letter"),
-	("19-17", r#""x+y<.(]"#, "a brace over an expression"),
+	("15-43", "(n%k)", "a binomial coefficient"),
+	("15-44", r#"(g;j"%a;j")"#, "a binomial coefficient"),
+	("19-38", "(n+k%k)", "a binomial coefficient"),
+	("15-60", r#"",a,b<$[33*]"#, "an arrow with a dot for a right end, over letters"),
+	("15-61", r#"",a,b<$*33*]"#, "a line with a dot at each end, over letters"),
+	("15-63", r#"",a,b<$*33]"#, "a line with a dot at the left end, over letters"),
+	("15-64", r#"",a,b<$*33o]"#, "an arrow with a dot for a left end, over letters"),
+	("15-65", r#"",a,b<$33*]"#, "a line with a dot at the right end, over letters"),
 	("8-37", "#6.5--#7.5", "a dash; two minus signs would have a dot 5 between them"),
 	("24-4", "#t1e4", "a numeral with letters for digits"),
 	("21-22", "$33o$[33", "two arrows, one above the other"),

@@ -17,12 +17,12 @@ everything below.
 In rough order of how often the notation occurs:
 
 1. **Quotation marks and dashes**, and words in UEB.
-2. **More signs**: the remaining comparison signs and arrows, infinity, and
-   double vertical bars.
-3. **Left scripts, and scripts above and below** (Rule 14.5 and the
-   modifier rules). The tree needs places for them.
-4. **Modified expressions** (Rule 15): bars, hats, and limits above and
-   below large operators, and with them `lim`, `max`, and `min`.
+2. **More signs**: the remaining comparison signs, with those that have a bar,
+   an arrow, or a tilde over or under them, the remaining arrows, and double
+   vertical bars.
+3. **Left scripts** (Rule 14.5). The tree needs places for them.
+4. **Modified expressions, limits, and integrals in UEB**, which the tree has and
+   the UEB reader and writer do not.
 5. **Omission signs and the long dash**, which several of the code book's
    examples of lists use.
 6. **The style of a fraction line**: diagonal and bevelled fractions as

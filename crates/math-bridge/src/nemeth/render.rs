@@ -32,6 +32,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	letters,
 	map::Part,
+	modified::{bars, compounds, core_sign, is_accent, is_modified_numeral, layers, only_sign},
 	read_back::read_back,
 	sink::Writer,
 	symbols::{
@@ -169,6 +170,17 @@ enum Kind {
 	CloseGroup,
 	/// A fraction or radical indicator.
 	Indicator,
+	/// The multipurpose indicator that begins an expression with something
+	/// over or under it (Rule 15.2.1). `comparison` is true if the whole is
+	/// a sign of comparison (Rule 21.8).
+	Modifies {
+		comparison: bool,
+	},
+	/// The termination indicator of a modified sign of comparison.
+	EndComparison,
+	/// The bar over or under a single digit or letter (Rules 15.2.2 and
+	/// 15.2.3).
+	Bar,
 	/// Braille the parser did not understand, written back as it was.
 	Raw,
 	/// Not a sign: a script begins here, at this token's level.
@@ -186,6 +198,11 @@ impl Kind {
 			self,
 			Kind::Enter(_) | Kind::Restate | Kind::FunctionSpace | Kind::BeforeWord { .. } | Kind::AfterWord { .. }
 		)
+	}
+
+	/// True for what begins a sign of comparison.
+	fn compares(self) -> bool {
+		matches!(self, Kind::Comparison | Kind::Modifies { comparison: true })
 	}
 }
 
@@ -247,7 +264,7 @@ fn contained_order(node: &Node, budget: usize) -> Option<usize> {
 			index.iter().map(|i| i.as_ref()).chain([radicand.as_ref()]).filter_map(|n| contained_order(n, budget)).max()
 		}
 		// The scripts themselves are at another level and do not count.
-		NodeKind::Scripts { base, .. } => contained_order(base, budget),
+		NodeKind::Scripts { base, .. } | NodeKind::Modified { base, .. } => contained_order(base, budget),
 		_ => None,
 	}
 }
@@ -280,7 +297,7 @@ fn ends_in_empty_script(node: &Node, budget: usize) -> bool {
 		{
 			return true;
 		}
-		NodeKind::Scripts { .. } => true,
+		NodeKind::Scripts { .. } | NodeKind::Modified { open: Some(_), .. } => true,
 		_ => false,
 	};
 	// Past an empty radicand, to the index before it.
@@ -358,6 +375,14 @@ struct Linearizer {
 	in_function_script: bool,
 	/// Where the node flattened next stands, as far as vertical bars care.
 	place: Place,
+	/// The numeral flattened next has digits after it that have something
+	/// over or under them, so that it may be no more than a decimal point.
+	digits_follow: bool,
+	/// The sign flattened next has something over or under it that is not a
+	/// mark, such as a bar.
+	limited: bool,
+	/// Something has been written that is best checked by reading it.
+	doubtful: bool,
 }
 
 impl Linearizer {
@@ -394,6 +419,7 @@ impl Linearizer {
 			place.pass_in_braille(item);
 			let previous = i.checked_sub(1).map(|j| &items[j]);
 			self.in_list = list;
+			self.digits_follow = items.get(i + 1).is_some_and(is_modified_numeral);
 			self.node(item, previous, level, radicals, height);
 			self.settle_function_space();
 		}
@@ -510,7 +536,7 @@ impl Linearizer {
 		// nothing.
 		let encloses = match &node.kind {
 			NodeKind::Group { open, .. } => open != sym::BAR || !self.place.after_operand,
-			kind => matches!(kind, NodeKind::Fraction { .. } | NodeKind::Radical { .. }),
+			kind => matches!(kind, NodeKind::Fraction { .. } | NodeKind::Radical { .. } | NodeKind::Modified { .. }),
 		};
 		if encloses {
 			self.in_function_script = false;
@@ -529,13 +555,14 @@ impl Linearizer {
 			return;
 		}
 		let place = std::mem::take(&mut self.place);
+		let digits_follow = std::mem::take(&mut self.digits_follow);
 		match &node.kind {
 			NodeKind::Row(items) => {
 				self.place = place;
 				self.row(items, level, radicals, height + 1);
 			}
 			NodeKind::Number(text) => {
-				if is_grouped_number(text) {
+				if is_grouped_number(text) || (digits_follow && sym::is_numeral_start(text)) {
 					self.push(Kind::Number, numeral_cells(text), level, node.id, Part::Char(0), "digit");
 				} else {
 					self.unsupported(node, format!("the numeral {text:?} is not plain digits and was left out"));
@@ -560,6 +587,9 @@ impl Linearizer {
 						.with_alternatives(&["the empty set"]),
 					);
 				}
+			}
+			NodeKind::Identifier(text) if text == sym::INFINITY => {
+				self.sign(Kind::Symbol, &nem::INFINITY, level, node.id, Part::Atom);
 			}
 			NodeKind::Identifier(text) => match single_char(text).and_then(letters::letter_spelling) {
 				Some(spelling) => {
@@ -679,7 +709,8 @@ impl Linearizer {
 				let with = |cell: Cell| order.iter().copied().chain([cell]).collect::<Vec<_>>();
 				match index {
 					Some(index) => {
-						// Rule 16.2.
+						// Rule 16.2. The directly-over indicator is the same.
+						self.doubtful |= *closed;
 						let open = with(nem::RADICAL_INDEX);
 						self.push(Kind::Indicator, open, level, node.id, Part::Open, "index-of-radical indicator");
 						self.slot(index, level, radicals + 1, height + 1);
@@ -714,6 +745,7 @@ impl Linearizer {
 			NodeKind::Scripts { base, sub, sup, .. } => {
 				self.scripts(node, base, sub.as_deref(), sup.as_deref(), level, radicals, height, place)
 			}
+			NodeKind::Modified { open, .. } => self.modified(node, *open, level, radicals, height, place),
 			NodeKind::Unknown { notation: Notation::Nemeth, text } => {
 				let encoding = BrailleEncoding::detect(text);
 				let cells: Vec<Cell> = text.chars().filter_map(|c| encoding.decode(c)).collect();
@@ -780,7 +812,12 @@ impl Linearizer {
 	}
 
 	fn operator(&mut self, node: &Node, op: &str, level: LevelId, place: Place) {
-		if prime_count(op) > 0 {
+		if let Some(sign) = sign_for(nem::INTEGRALS, op) {
+			self.doubtful = true;
+			self.sign(Kind::Symbol, sign, level, node.id, Part::Atom);
+		} else if let Some((_, small)) = sym::LARGE.iter().find(|(large, _)| *large == op) {
+			self.large(node, small, level);
+		} else if prime_count(op) > 0 {
 			// A prime that does not begin a superscript keeps its place.
 			let cells = vec![nem::DOT3; prime_count(op)];
 			self.push(Kind::Prime, cells, level, node.id, Part::Atom, "prime");
@@ -839,6 +876,150 @@ impl Linearizer {
 			self.unsupported(node, message.to_string());
 		} else if operator_class(op) != OperatorClass::Invisible {
 			self.unsupported(node, format!("the sign {op:?} is not supported and was left out"));
+		}
+	}
+
+	/// A large operator, which is written as the letter or the sign of
+	/// ordinary size that it looks like (Rule 20.4 and Example 15-37).
+	/// Limits over and under it show which it is.
+	fn large(&mut self, node: &Node, small: &str, level: LevelId) {
+		self.doubtful = true;
+		if !std::mem::take(&mut self.limited) {
+			let message = format!("with nothing over or under it, \"{small}\" is the same braille as this sign");
+			self.problems.push((DiagnosticCode::AmbiguousSymbol, node.id, message));
+		}
+		if let Some(spelling) = single_char(small).and_then(letters::letter_spelling) {
+			let cells = vec![nem::DOTS46, nem::DOT6, spelling.cell];
+			let kind = Kind::Letter { english: false, list_item: self.in_list };
+			self.push(kind, cells, level, node.id, Part::Atom, "Greek letter");
+		} else if let Some(sign) = sign_for(OPERATION_SIGNS, small) {
+			self.sign(Kind::Operation, sign, level, node.id, Part::Atom);
+		}
+	}
+
+	/// Rule 15.2.1: an expression with something over or under it has five
+	/// parts: the multipurpose indicator, the expression, the directly-over
+	/// or directly-under indicator, the modifier, and the termination
+	/// indicator.
+	fn modified(
+		&mut self,
+		node: &Node,
+		open: Option<Slot>,
+		level: LevelId,
+		radicals: usize,
+		height: usize,
+		place: Place,
+	) {
+		self.doubtful = true;
+		let (base, mut unders, mut overs) = layers(node);
+		let height = height + unders.len().max(overs.len());
+		let mut sign = None;
+		// Rules 18.3 and 23.12: a bar over or under `lim` or an integral sign
+		// is part of the sign.
+		let takes_bar = match &base.kind {
+			NodeKind::Identifier(name) => name == sym::LIMIT,
+			NodeKind::Operator(op) => sym::is_integral(op),
+			_ => false,
+		};
+		let one_bar = |rows: &[&Node]| rows.first().is_some_and(|row| bars(row) == Some(1));
+		if takes_bar && open.is_none_or(|slot| slot != Slot::Base) {
+			if one_bar(&unders) {
+				sign = Some((nem::UNDER, unders.remove(0)));
+			} else if one_bar(&overs) {
+				sign = Some((nem::OVER, overs.remove(0)));
+			}
+		}
+		let contracts = match &base.kind {
+			NodeKind::Identifier(text) => single_char(text).and_then(letters::letter_spelling).is_some(),
+			NodeKind::Number(text) => text.len() == 1 && is_grouped_number(text),
+			_ => false,
+		};
+		let only = match (unders.as_slice(), overs.as_slice()) {
+			([row], []) => Some((true, *row)),
+			([], [row]) => Some((false, *row)),
+			_ => None,
+		};
+		if let Some((under, row)) = only
+			&& contracts
+			&& bars(row) == Some(1)
+			&& open.is_none()
+		{
+			// Rules 15.2.2 and 15.2.3.
+			self.node(base, None, level, radicals, height + 1);
+			if under {
+				let part = Part::Before(Slot::Under);
+				self.push(Kind::Bar, vec![nem::UNDER], level, node.id, part, "directly-under indicator");
+			}
+			let bar = row.row_items().and_then(<[Node]>::first).map_or(node.id, |bar| bar.id);
+			self.push(Kind::Bar, vec![nem::HORIZONTAL_BAR], level, bar, Part::Atom, "horizontal bar");
+			return;
+		}
+		if open == Some(Slot::Base) {
+			self.problems.push((
+				DiagnosticCode::NotRepresentable,
+				node.id,
+				"what this is over or under is not finished, which braille has no way to show".to_string(),
+			));
+		}
+		if unders.iter().chain(&overs).any(|row| compounds(base, row)) {
+			let message = "a bar, an arrow, or a tilde over or under this sign makes one sign of comparison with it \
+			               (Nemeth Rule 21.9), which is not supported; it was written as a modifier";
+			self.problems.push((DiagnosticCode::UnsupportedConstruct, node.id, message.to_string()));
+		}
+		let comparison = core_sign(base).is_some_and(|op| operator_class(op) == OperatorClass::Comparison);
+		let steps = !unders.is_empty() || !overs.is_empty();
+		if steps {
+			let label = "multipurpose indicator";
+			self.push(Kind::Modifies { comparison }, vec![nem::DOT5], level, node.id, Part::Open, label);
+		}
+		if let Some((cell, row)) = sign {
+			let bar = row.row_items().and_then(<[Node]>::first).map_or(node.id, |bar| bar.id);
+			let label = if cell == nem::UNDER { "bar under the sign" } else { "bar over the sign" };
+			self.push(Kind::Indicator, vec![cell], level, bar, Part::Atom, label);
+		} else if !steps {
+			self.place = place;
+		}
+		self.limited = unders.iter().chain(&overs).any(|row| !is_accent(row));
+		match &base.kind {
+			NodeKind::Row(items) => self.row(items, level, radicals, height + 1),
+			// Rule 22.1: an arrow that is modified is not contracted.
+			NodeKind::Operator(op) if sym::ordinary_length(op) == sym::RIGHT_ARROW => {
+				self.sign(Kind::Comparison, &nem::UNCONTRACTED_RIGHT_ARROW, level, base.id, Part::Atom);
+			}
+			_ => self.node(base, None, level, radicals, height),
+		}
+		self.limited = false;
+		let owed_space = self.owed_space.take();
+		self.settle_function_space();
+		for (rows, cell, slot, label) in [
+			(unders, nem::UNDER, Slot::Under, "directly-under indicator"),
+			(overs, nem::OVER, Slot::Over, "directly-over indicator"),
+		] {
+			for (order, row) in rows.into_iter().enumerate() {
+				let cells = vec![cell; order + 1];
+				self.push(Kind::CloseIndicator, cells, level, node.id, Part::Before(slot), label);
+				self.modifier(row, level, radicals, height);
+			}
+		}
+		if steps && (!matches!(open, Some(Slot::Under | Slot::Over)) || self.close_unclosed) {
+			let kind = if comparison { Kind::EndComparison } else { Kind::CloseIndicator };
+			self.push(kind, vec![nem::TERMINATION], level, node.id, Part::Close, "termination indicator");
+		}
+		self.owed_space = owed_space;
+	}
+
+	/// What is over or under something.
+	fn modifier(&mut self, row: &Node, level: LevelId, radicals: usize, height: usize) {
+		if bars(row).is_some() {
+			for bar in row.row_items().unwrap_or_default() {
+				self.push(Kind::Symbol, vec![nem::HORIZONTAL_BAR], level, bar.id, Part::Atom, "horizontal bar");
+			}
+		} else if let (Some(sign), Some([mark])) =
+			(only_sign(row).and_then(|op| sign_for(nem::MODIFIERS, op)), row.row_items())
+		{
+			self.sign(Kind::Symbol, sign, level, mark.id, Part::Atom);
+		} else {
+			self.slot(row, level, radicals, height + 1);
 		}
 	}
 
@@ -912,7 +1093,7 @@ impl Linearizer {
 		let base_is_letter = matches!(
 			&base.kind,
 			NodeKind::Identifier(t) if is_function_name(t) || single_char(t).and_then(letters::letter_spelling).is_some()
-		);
+		) || matches!(&base.kind, NodeKind::Operator(op) if op == sym::SUM || op == sym::PRODUCT);
 		if level == BASELINE
 			&& base_is_letter
 			&& let Some([number @ Node { kind: NodeKind::Number(text), .. }]) = sub.and_then(|s| s.row_items())
@@ -1084,10 +1265,8 @@ impl Emitter<'_> {
 fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
 	next_sign(tokens, i).is_some_and(|next| {
 		next.level == tokens[i].level
-			&& !matches!(
-				next.kind,
-				Kind::Comparison | Kind::Comma { .. } | Kind::Punctuation | Kind::CloseGroup | Kind::CloseIndicator
-			)
+			&& !next.kind.compares()
+			&& !matches!(next.kind, Kind::Comma { .. } | Kind::Punctuation | Kind::CloseGroup | Kind::CloseIndicator)
 	})
 }
 
@@ -1123,6 +1302,8 @@ fn space_before_word(before: &Token, abbreviation: bool) -> bool {
 		| Kind::Punctuation
 		| Kind::Quantifier
 		| Kind::Not
+		| Kind::Modifies { .. }
+		| Kind::EndComparison
 		| Kind::Comparison => false,
 		Kind::CloseIndicator => before.part == Part::Close,
 		_ => true,
@@ -1149,6 +1330,8 @@ fn space_after_word(tokens: &[Token], i: usize, abbreviation: bool) -> bool {
 		| Kind::Punctuation
 		| Kind::CloseGroup
 		| Kind::CloseIndicator
+		| Kind::EndComparison
+		| Kind::Modifies { comparison: true }
 		| Kind::Comparison
 		| Kind::Ellipsis { .. }
 		| Kind::Prime
@@ -1509,13 +1692,14 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				// keep the script's level.
 				let spaced = next_sign(tokens, i).is_some_and(|next| {
 					next.level == t.level
+						&& !next.kind.compares()
 						&& !matches!(
 							next.kind,
 							Kind::Comma { .. }
 								| Kind::Punctuation
 								| Kind::CloseGroup
 								| Kind::CloseIndicator
-								| Kind::Comparison
+								| Kind::EndComparison
 						)
 				});
 				if spaced {
@@ -1591,15 +1775,16 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					&& tokens[..i].last().is_some_and(|n| n.kind == Kind::Number)
 					&& tokens.get(i + 1).is_some_and(|n| n.kind == Kind::Number);
 				let spaced = next.is_some_and(|next| {
-					!matches!(
-						next.kind,
-						Kind::Comma { .. }
-							| Kind::Punctuation
-							| Kind::CloseGroup
-							| Kind::CloseIndicator
-							| Kind::Comparison
-							| Kind::Ellipsis { .. }
-					)
+					!next.kind.compares()
+						&& !matches!(
+							next.kind,
+							Kind::Comma { .. }
+								| Kind::Punctuation
+								| Kind::CloseGroup
+								| Kind::CloseIndicator
+								| Kind::EndComparison
+								| Kind::Ellipsis { .. }
+						)
 				});
 				// `f:(x, y)` (Example 8-47).
 				let unspaced = colon && next.is_some_and(|next| next.kind == Kind::OpenGroup);
@@ -1637,7 +1822,10 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				// is inside, separates nothing yet.
 				let next = next_sign(tokens, i);
 				let separates = next.is_some_and(|next| {
-					!matches!(next.kind, Kind::CloseGroup | Kind::CloseIndicator | Kind::Punctuation)
+					!matches!(
+						next.kind,
+						Kind::CloseGroup | Kind::CloseIndicator | Kind::EndComparison | Kind::Punctuation
+					)
 				});
 				// Dot 6 before a fraction line or a closing fraction
 				// indicator is how a complex fraction's are written (Rule
@@ -1668,7 +1856,13 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 			_ => {}
 		}
 
-		if t.kind == Kind::Comparison {
+		// A sign that is modified is all one sign with its indicators.
+		// And no space goes between a sign of comparison and an indicator
+		// that applies to it (Rule 21.13).
+		let in_sign = matches!(e.adjacent, Some(Kind::Modifies { .. }))
+			|| i.checked_sub(1)
+				.is_some_and(|before| matches!(tokens[before].part, Part::Before(Slot::Under | Slot::Over)));
+		if t.kind.compares() && !in_sign {
 			let side_by_side = e.adjacent == Some(Kind::Comparison)
 				&& e.pending.is_none()
 				&& e.level == BASELINE
@@ -1693,12 +1887,23 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 		// effect. This is also what puts a closing indicator back on the
 		// level of its opening one (Rule 14.9.1), and what restates the
 		// level of a comparison sign inside a script after its space.
+		let stated = e.pending.is_some() || t.level != e.level;
 		e.flush_pending();
 		if t.level != e.level {
 			e.level_indicator(t.level, t.node, Part::Extra, level_label(t.level));
 		}
 
 		match t.kind {
+			Kind::Modifies { .. } => {
+				// It keeps what follows it out of a numeral (Rule 24.1.g).
+				e.after_point = false;
+				if !stated && t.level != BASELINE {
+					// Rule 15.7: the level is stated again before the
+					// multipurpose indicator, which would otherwise return
+					// to the baseline.
+					e.level_indicator(t.level, t.node, Part::Extra, level_label(t.level));
+				}
+			}
 			Kind::Number => {
 				if t.cells.first().is_some_and(|&c| nem::cell_digit(c).is_some()) {
 					e.after_point = false;
@@ -1800,17 +2005,17 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 		e.adjacent = Some(t.kind);
 		e.after_point = matches!(t.kind, Kind::Number | Kind::NumericSubscript) && t.cells.last() == Some(&nem::DOTS46);
 
-		if t.kind == Kind::Comparison {
+		let sign_goes_on = tokens.get(i + 1).is_some_and(|n| matches!(n.part, Part::Before(Slot::Under | Slot::Over)));
+		if t.kind == Kind::EndComparison || (t.kind == Kind::Comparison && !sign_goes_on) {
 			// Rule 21.13 again: a space after the sign, except before a
 			// grouping sign. Nothing is written at the very end, and a
 			// comparison sign that follows makes its own arrangements. This
 			// space leaves the level alone (Rule 14.8.7).
 			// Nor is a space written before a comma (Example 18-22).
 			let next = next_sign(tokens, i).map(|n| n.kind);
-			if !matches!(
-				next,
-				None | Some(Kind::CloseGroup | Kind::Comparison | Kind::Comma { .. } | Kind::Punctuation)
-			) {
+			if !matches!(next, None | Some(Kind::CloseGroup | Kind::Comma { .. } | Kind::Punctuation))
+				&& !next.is_some_and(Kind::compares)
+			{
 				e.space(t.node);
 			}
 		}
@@ -1837,6 +2042,9 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		owed_word: None,
 		in_function_script: false,
 		place: Place::default(),
+		digits_follow: false,
+		limited: false,
+		doubtful: false,
 	};
 	match tree.row_items() {
 		Some(items) => lin.row(items, BASELINE, 0, 1),
@@ -1860,7 +2068,8 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	for (node, end) in std::mem::take(&mut lin.inner_bars) {
 		let next = lin.tokens[end..].iter().find(|t| !t.cells.is_empty());
 		if next.is_some_and(|t| {
-			matches!(t.kind, Kind::Comparison | Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator)
+			t.kind.compares()
+				|| matches!(t.kind, Kind::Comma { .. } | Kind::CloseGroup | Kind::CloseIndicator | Kind::EndComparison)
 		}) {
 			lin.bar_misread(node);
 		}
@@ -1868,7 +2077,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	for (node, end) in std::mem::take(&mut lin.spaced_bars) {
 		let next = lin.tokens[end..].iter().find(|t| !t.cells.is_empty());
 		if next.is_some_and(|t| {
-			matches!(t.kind, Kind::Ellipsis { .. } | Kind::Comparison | Kind::Comma { .. } | Kind::CloseGroup)
+			t.kind.compares() || matches!(t.kind, Kind::Ellipsis { .. } | Kind::Comma { .. } | Kind::CloseGroup)
 		}) {
 			lin.ambiguities.push(
 				Diagnostic::for_node(
@@ -1923,7 +2132,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	// be is found by reading them. Enough letters side by side may be taken
 	// for one.
 	let words = lin.tokens.iter().any(|t| matches!(t.kind, Kind::Word { .. })) || letters_like_word(&lin.tokens);
-	if whole && words {
+	if whole && (words || lin.doubtful) {
 		read_back(tree, &mut rendered, options, super::parser::parse);
 	}
 	rendered

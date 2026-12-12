@@ -23,6 +23,7 @@ use std::collections::HashSet;
 
 use crate::{
 	diag::{Diagnostic, DiagnosticCode},
+	modified::large_operator,
 	symbols::{
 		BAR, COLON, ELEMENT, EQUALS, EXISTS, FACTORIAL, OperatorClass, PROPORTION, RATIO, SUCH_THAT, is_arrow,
 		is_function_name, is_primes, operator_class,
@@ -91,6 +92,9 @@ pub(crate) fn such_that_is_due(items: &[Node]) -> bool {
 fn ending(node: &Node) -> Option<bool> {
 	match &node.kind {
 		NodeKind::Row(items) => items.iter().rev().find_map(ending),
+		// The limits of a sum end nothing.
+		NodeKind::Scripts { .. } | NodeKind::Modified { .. } if large_operator(node).is_some() => Some(false),
+		NodeKind::Modified { base, .. } => ending(base).or(Some(true)),
 		NodeKind::Operator(op) if op == BAR => Some(false),
 		NodeKind::Operator(op) => match operator_class(op) {
 			OperatorClass::Invisible => None,
@@ -264,6 +268,10 @@ pub(crate) fn settle(node: &mut Node, in_braces: bool, doubtful: &mut Vec<Diagno
 			settle(base, false, doubtful, span);
 			sub.iter_mut().chain(sup).for_each(|part| settle(part, false, doubtful, span));
 		}
+		NodeKind::Modified { base, under, over, .. } => {
+			settle(base, false, doubtful, span);
+			under.iter_mut().chain(over).for_each(|part| settle(part, false, doubtful, span));
+		}
 		_ => {}
 	}
 }
@@ -314,6 +322,10 @@ pub(crate) fn settle_colons(
 		NodeKind::Scripts { base, sub, sup, .. } => {
 			visit(base, false);
 			sub.iter_mut().chain(sup).for_each(|part| visit(part, false));
+		}
+		NodeKind::Modified { base, under, over, .. } => {
+			visit(base, false);
+			under.iter_mut().chain(over).for_each(|part| visit(part, false));
 		}
 		_ => {}
 	}
@@ -383,6 +395,13 @@ pub(crate) fn lost_in_print(tree: &Node) -> Vec<Diagnostic> {
 				}
 				(base.as_ref(), false)
 			}
+			NodeKind::Modified { base, under, over, .. } => {
+				for row in [under, over].into_iter().flatten() {
+					let items = row.row_items().unwrap_or_default();
+					single_bars(items, false).iter().for_each(|&(i, meant, _)| check(&items[i], meant));
+				}
+				(base.as_ref(), false)
+			}
 			NodeKind::Fraction { numerator, denominator, .. } => {
 				let items = denominator.as_deref().and_then(Node::row_items).unwrap_or_default();
 				single_bars(items, false).iter().for_each(|&(i, meant, _)| check(&items[i], meant));
@@ -402,11 +421,11 @@ pub(crate) fn lost_in_print(tree: &Node) -> Vec<Diagnostic> {
 	lost
 }
 
-/// True if `node` is a function name, or one with scripts.
+/// True if `node` is a function name, or one with scripts or limits.
 pub(crate) fn is_function_base(node: &Node) -> bool {
 	match &node.kind {
 		NodeKind::Identifier(name) => is_function_name(name),
-		NodeKind::Scripts { base, .. } => is_function_base(base),
+		NodeKind::Scripts { base, .. } | NodeKind::Modified { base, .. } => is_function_base(base),
 		_ => false,
 	}
 }

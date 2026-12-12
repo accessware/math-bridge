@@ -22,7 +22,14 @@
 //!   printed form.
 //! * The base of a [`NodeKind::Scripts`] is the single item the scripts
 //!   attach to. It is a `Row` only when that row is empty (nothing to attach
-//!   to) or has several items (an invisible group such as `{ab}^2`).
+//!   to) or has several items (an invisible group such as `{ab}^2`). The
+//!   base of a [`NodeKind::Modified`] is the same.
+//! * Things printed one farther out than another, over or under the same
+//!   expression, are nested [`NodeKind::Modified`] nodes, the nearest
+//!   innermost, with what is over and what is under at the same remove in
+//!   the same node. So unless something in it is unclosed, the base of such
+//!   a node is another one only if that has something on each side that the
+//!   outer one does.
 //!
 //! [`Node::check_invariants`] verifies these rules.
 //!
@@ -159,6 +166,25 @@ pub enum NodeKind {
 		/// notation that does not enclose its scripts, such as Nemeth.
 		open: Option<Slot>,
 	},
+	/// An expression with something printed directly under it, directly over
+	/// it, or both: a bar, a hat, an arrow, or a brace, or the limits of a
+	/// sum. A script, by contrast, is beside its base.
+	Modified {
+		/// What the modifiers are over or under.
+		base: Box<Node>,
+		/// What is under the base. Always a `Row` when present.
+		///
+		/// A bar, a dot, and the like are operators:
+		/// [`MACRON`](crate::symbols::MACRON) is a bar, whether it is over
+		/// the base or under it, and two of them are a double bar.
+		under: Option<Box<Node>>,
+		/// What is over the base. Always a `Row` when present.
+		over: Option<Box<Node>>,
+		/// The part that the input ended inside of, or that was cut off by
+		/// the end of something further out: the base, or what is under or
+		/// over it.
+		open: Option<Slot>,
+	},
 	/// Input that was not understood, kept exactly as written.
 	Unknown {
 		/// The notation the text is in.
@@ -181,12 +207,16 @@ pub enum Slot {
 	Index,
 	/// The radicand of a [`NodeKind::Radical`].
 	Radicand,
-	/// The base of a [`NodeKind::Scripts`].
+	/// The base of a [`NodeKind::Scripts`] or a [`NodeKind::Modified`].
 	Base,
 	/// The subscript of a [`NodeKind::Scripts`].
 	Subscript,
 	/// The superscript of a [`NodeKind::Scripts`].
 	Superscript,
+	/// What is under the base of a [`NodeKind::Modified`].
+	Under,
+	/// What is over the base of a [`NodeKind::Modified`].
+	Over,
 }
 
 impl Node {
@@ -210,7 +240,8 @@ impl Node {
 
 	/// The direct children, each with the slot it occupies. Row items come
 	/// back with `None`. The order is the canonical one used throughout the
-	/// crate: index before radicand, base before subscript before superscript.
+	/// crate: index before radicand, base before subscript before superscript,
+	/// and what is under before what is over.
 	pub fn children(&self) -> Vec<(Option<Slot>, &Node)> {
 		match &self.kind {
 			NodeKind::Row(items) => items.iter().map(|n| (None, n)).collect(),
@@ -243,6 +274,12 @@ impl Node {
 				if let Some(s) = sup {
 					v.push((Some(Slot::Superscript), s.as_ref()));
 				}
+				v
+			}
+			NodeKind::Modified { base, under, over, .. } => {
+				let mut v = vec![(Some(Slot::Base), base.as_ref())];
+				v.extend(under.iter().map(|n| (Some(Slot::Under), n.as_ref())));
+				v.extend(over.iter().map(|n| (Some(Slot::Over), n.as_ref())));
 				v
 			}
 		}
@@ -278,6 +315,7 @@ impl Node {
 			NodeKind::Scripts { sub, sup, open, .. } => {
 				open.is_some() || sup.as_ref().or(sub.as_ref()).is_some_and(|last| last.ends_open())
 			}
+			NodeKind::Modified { open, .. } => open.is_some(),
 			NodeKind::Unknown { text, .. } => text.ends_with('\\'),
 			NodeKind::Number(_) | NodeKind::Identifier(_) | NodeKind::Text(_) | NodeKind::Operator(_) => false,
 		}
@@ -316,6 +354,10 @@ impl Node {
 				NodeKind::Scripts { base: ab, sub: asub, sup: asup, open: aopen },
 				NodeKind::Scripts { base: bb, sub: bsub, sup: bsup, open: bopen },
 			) => aopen == bopen && ab.same_structure(bb) && opt(asub, bsub) && opt(asup, bsup),
+			(
+				NodeKind::Modified { base: ab, under: au, over: ao, open: aopen },
+				NodeKind::Modified { base: bb, under: bu, over: bo, open: bopen },
+			) => aopen == bopen && ab.same_structure(bb) && opt(au, bu) && opt(ao, bo),
 			(NodeKind::Unknown { notation: an, text: at }, NodeKind::Unknown { notation: bn, text: bt }) => {
 				an == bn && at == bt
 			}
@@ -379,6 +421,31 @@ impl Node {
 						slot_is_row("script", s)?;
 					}
 				}
+				NodeKind::Modified { base, under, over, open } => {
+					if base.row_items().is_some_and(|items| items.len() == 1) {
+						return Err(format!("base of Modified {} is a one-item Row", n.id.0));
+					}
+					if under.is_none() && over.is_none() {
+						return Err(format!("Modified {} has nothing over or under it", n.id.0));
+					}
+					let open_is_present = match open {
+						None | Some(Slot::Base) => true,
+						Some(Slot::Under) => under.is_some(),
+						Some(Slot::Over) => over.is_some(),
+						Some(_) => false,
+					};
+					if !open_is_present {
+						return Err(format!("the open part of Modified {} is not there", n.id.0));
+					}
+					if let (None, NodeKind::Modified { under: u, over: o, open: None, .. }) = (open, &base.kind)
+						&& ((under.is_some() && u.is_none()) || (over.is_some() && o.is_none()))
+					{
+						return Err(format!("Modified {} leaves a place in its base empty", n.id.0));
+					}
+					for s in [under, over].into_iter().flatten() {
+						slot_is_row("modifier", s)?;
+					}
+				}
 				NodeKind::Number(_)
 				| NodeKind::Identifier(_)
 				| NodeKind::Text(_)
@@ -435,6 +502,8 @@ impl Node {
 				}
 				NodeKind::Scripts { open: Some(slot), .. } => format!("scripts ({} unclosed)", slot.name()),
 				NodeKind::Scripts { .. } => "scripts".to_string(),
+				NodeKind::Modified { open: Some(slot), .. } => format!("modified ({} unclosed)", slot.name()),
+				NodeKind::Modified { .. } => "modified".to_string(),
 				NodeKind::Unknown { notation, text } => format!("unknown {} {text:?}", notation.name()),
 			};
 			out.push_str(&head);
@@ -461,6 +530,8 @@ impl Slot {
 			Slot::Base => "base",
 			Slot::Subscript => "subscript",
 			Slot::Superscript => "superscript",
+			Slot::Under => "under",
+			Slot::Over => "over",
 		}
 	}
 }
@@ -522,6 +593,17 @@ impl fmt::Display for Node {
 				}
 				if let Some(s) = sup {
 					write!(f, " (sup {s}{})", unclosed(Slot::Superscript))?;
+				}
+				f.write_str(")")
+			}
+			NodeKind::Modified { base, under, over, open } => {
+				let unclosed = |slot| if *open == Some(slot) { " unclosed" } else { "" };
+				write!(f, "(modified {base}{}", unclosed(Slot::Base))?;
+				if let Some(s) = under {
+					write!(f, " (under {s}{})", unclosed(Slot::Under))?;
+				}
+				if let Some(s) = over {
+					write!(f, " (over {s}{})", unclosed(Slot::Over))?;
 				}
 				f.write_str(")")
 			}
@@ -631,6 +713,23 @@ impl TreeBuilder {
 		let sub = sub.map(|s| Box::new(self.row(s)));
 		let sup = sup.map(|s| Box::new(self.row(s)));
 		self.node(NodeKind::Scripts { base: Box::new(base), sub, sup, open: None })
+	}
+
+	/// `base` with something printed under it, over it, or both. `base` is
+	/// used as is unless it is a one-item row, which is unwrapped.
+	///
+	/// # Panics
+	///
+	/// Panics if both `under` and `over` are `None`.
+	pub fn modified(&mut self, base: Node, under: Option<Vec<Node>>, over: Option<Vec<Node>>) -> Node {
+		assert!(under.is_some() || over.is_some(), "a Modified node needs something over or under its base");
+		let base = match base.kind {
+			NodeKind::Row(mut items) if items.len() == 1 => items.pop().expect("one item"),
+			kind => Node { id: base.id, kind },
+		};
+		let under = under.map(|s| Box::new(self.row(s)));
+		let over = over.map(|s| Box::new(self.row(s)));
+		self.node(NodeKind::Modified { base: Box::new(base), under, over, open: None })
 	}
 }
 

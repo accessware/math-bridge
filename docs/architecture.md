@@ -89,6 +89,7 @@ node:
 | `Fraction` | A numerator, a denominator if there is one yet, and whether it was closed. |
 | `Radical` | An optional index, a radicand, and whether it was closed. |
 | `Scripts` | A base with a subscript, a superscript, or both, and which of them is still open, if one is. |
+| `Modified` | A base with something directly under it, over it, or both, and which part of it is still open, if one is. |
 | `Unknown` | Input that was not understood, kept as its original text with the notation it came from. |
 
 Three properties matter.
@@ -118,6 +119,13 @@ The tree's invariants (`Node::check_invariants`) are checked by the tests
 after every parse: the root is a row, the parts of a fraction, radical,
 group, and script are rows, a script's base is not a one-item row, and ids
 are unique.
+
+What is over and under an expression can be said in several ways: MathML may nest
+`<mover>` in `<munder>` or use `<munderover>`, LaTeX nests commands in either order,
+and Nemeth counts layers outward. `modified.rs` gives each print one tree. The
+nearest thing over and the nearest thing under are in the same node, what is
+farther out is in a node around that one, and bars next to each other are one
+modifier. Every parser builds these nodes through it.
 
 ## Segments: the lossless layer
 
@@ -197,7 +205,7 @@ editor needs:
 |---|---|---|
 | `Incomplete` | Correct so far; something is still to come. | `\frac{1}{`, `x^`, a lone numeric indicator. |
 | `Ambiguous` | The input has more than one reading and one was chosen. | A Nemeth radical sign with no termination indicator yet. |
-| `Unsupported` | Valid notation outside the supported subset. | `<mtable>`, a Nemeth left subscript, `\sum`. |
+| `Unsupported` | Valid notation outside the supported subset. | `<mtable>`, a Nemeth left subscript, `\oint`. |
 | `Malformed` | The notation's own rules are broken. | A closing parenthesis with nothing to close, a closing indicator at the wrong level. |
 
 Diagnostics come from three places: the parser (things only it can see,
@@ -263,6 +271,14 @@ closing fraction indicator are the same cell; so are the comparison sign
 "equals" and the Greek letter kappa after its indicator), and where the
 choice is a guess the parser says so with an `Ambiguous` diagnostic.
 
+An expression with something over or under it is the one construct that is only
+known from its middle. Its first cell, dot 5, has two other uses. The parser
+notes where each dot 5 was. When a directly-over or directly-under indicator
+comes, what has been read since the right one becomes the base, and a frame is
+opened for what is over or under it (`nemeth/parser/modifiers.rs`). A bounded look
+ahead tells which dot 5 is meant and tells the directly-over indicator from the
+beginning of a radical's index, which is the same cell.
+
 `nemeth/render.rs` works in two passes. The first walks the tree and
 produces a flat list of tokens, each tagged with the level it is written
 at. The second writes the cells and decides, between each pair of
@@ -271,6 +287,9 @@ the baseline indicator, the numeric indicator, the multipurpose indicator,
 the English-letter indicator, and the spaces around comparison signs.
 Deciding these between neighbours, after the structure is flat, is what
 keeps each rule in one place.
+
+For trees with words, large operators, or anything over or under an expression,
+the Nemeth renderer also reads back what it wrote, as the UEB one does (see below).
 
 The two directions are separate programs. They share the symbol tables and
 nothing else, because the contextual rules do not reverse mechanically: the

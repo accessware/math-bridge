@@ -1028,3 +1028,150 @@ fn a_word_or_a_product() {
 		read.tree.walk(&mut |node| assert!(!matches!(node.kind, math_bridge::NodeKind::Text(_)), "{product}"));
 	}
 }
+
+/// Each kind of mistake and gap in an expression with something over or
+/// under it: the LaTeX for what is there, and what must be said of it.
+#[test]
+fn mistakes_in_modified_expressions() {
+	use DiagnosticClass::{Incomplete, Malformed};
+	let options = ascii();
+	for (braille, latex, class) in [
+		// Typed from left to right.
+		(r#"""#, "", Incomplete),
+		(r#""x+y"#, "x+y", Incomplete),
+		(r#""x+y<"#, r"\overset{}{x+y}", Incomplete),
+		(r#""x+y<:"#, r"\overline{x+y}", Incomplete),
+		(r#""lim%x $o #0"#, r"\lim_{x\to0}", Incomplete),
+		// Rule 15.2.1: the multipurpose indicator is missing, or is only the
+		// baseline indicator.
+		("x+y<:]", "x+y", Malformed),
+		(r#"x^2"y+z<:]"#, r"x^2\overline{y+z}", Malformed),
+		// Rules 15.3 and 15.4.
+		(r#""x+y<<:]"#, r"\overline{x+y}", Malformed),
+		(r#""x+y<:%a]"#, r"\overline{\underset{a}{x+y}}", Malformed),
+		// One termination indicator too many.
+		(r#""x+y<:]]"#, r"\overline{x+y}", Malformed),
+	] {
+		let t = translate(braille, Nemeth, Latex, &options);
+		assert_eq!(t.text(), latex, "{braille}");
+		assert!(t.parsed.has(class), "{braille}: {:?}", t.parsed.diagnostics);
+	}
+}
+
+/// The directly-over indicator is the index-of-radical indicator too, and
+/// both end with the termination indicator.
+#[test]
+fn over_or_the_index_of_a_radical() {
+	for (braille, latex) in [
+		(r#""x<a>2]]"#, r"\overset{a\sqrt{2}}{x}"),
+		(r#""a<3>x]<:]"#, r"\overline{a\sqrt[3]{x}}"),
+		(r#""<3>x]<:]"#, r"\overline{\sqrt[3]{x}}"),
+		(r#">"x+y<:]]"#, r"\sqrt{\overline{x+y}}"),
+		(r#"<"x+y<:]>z]"#, r"\sqrt[\overline{x+y}]{z}"),
+		(r#"@:"@:<0>0]"#, r"\sim\sim\sqrt[0]{0}"),
+	] {
+		let t = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(t.text(), latex, "{braille}");
+		assert!(t.parsed.diagnostics.is_empty(), "{braille}: {:?}", t.parsed.diagnostics);
+		assert_eq!(t.parsed.render(Nemeth, &ascii()).text, canonical(braille));
+	}
+}
+
+/// Braille writes a large operator as the letter or the sign that it looks
+/// like. Limits show which it is, and without any the writer has to say
+/// that the reader cannot know.
+#[test]
+fn a_sum_or_a_sigma() {
+	let t = translate(r"\sum_nx", Latex, Nemeth, &ascii());
+	assert!(t.is_clean());
+	for latex in [r"\sum x", r"\sum\nolimits_nx", r"\bigcup A"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous), "{latex}");
+	}
+	assert!(translate(r"\Sigma x", Latex, Nemeth, &ascii()).is_clean());
+	assert_eq!(translate(r"\bar{\Sigma}", Latex, Nemeth, &ascii()).text(), ".,s:");
+	assert_eq!(translate(".,s:", Nemeth, Latex, &ascii()).text(), r"\bar{\Sigma}");
+}
+
+/// Rule 21.9: a bar over or under a sign of comparison is a part of the
+/// sign, which is not supported.
+#[test]
+fn a_sign_compounded_vertically_is_reported() {
+	for latex in [r"a\overline{=}b", r"a\underset{\sim}{=}b", r"a\overrightarrow{=}b", r"A\underline{\cup}B"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Unsupported), "{latex}");
+	}
+}
+
+/// Examples 20-32 and 20-44, whose capital alpha LaTeX has no command for.
+#[test]
+fn modified_signs_of_operation() {
+	let set = "<mrow><mi>α</mi><mo>∈</mo><mi>Α</mi></mrow>";
+	let x = "<msub><mi>x</mi><mi>α</mi></msub>";
+	for (mathml, braille, incomplete) in [
+		(format!("<math><munder><mo>⋂</mo>{set}</munder>{x}</math>"), r#"".%%.a `e .,a]x;.a"#, false),
+		(format!("<math><munder><mo>×</mo>{set}</munder>{x}</math>"), r#""`*%.a `e .,a]x;.a"#, true),
+	] {
+		let t = translate(&mathml, MathMl, Nemeth, &ascii());
+		assert_eq!(t.text(), canonical(braille));
+		// A cross has an operand before it, other than in an example.
+		assert_eq!(!t.is_clean(), incomplete, "{:?}", t.diagnostics().collect::<Vec<_>>());
+		assert_eq!(translate(braille, Nemeth, MathMl, &ascii()).text(), mathml);
+	}
+}
+
+/// LaTeX has several ways to say what is over or under something.
+#[test]
+fn limits_and_accents_in_latex() {
+	for (latex, same) in [
+		(r"\lim\limits_{x\to0} f", r"\lim_{x\to0} f"),
+		(r"\int\nolimits_0^1x", r"\int_0^1x"),
+		(r"\stackrel{a}{\to}", r"\overset{a}{\to}"),
+		(r"\overline{\underline{x}}", r"\underline{\overline{x}}"),
+		(r"\widehat{x}", r"\hat{x}"),
+		(r"\underset{n}{\overset{m}{\sum}}a", r"\sum_n^ma"),
+		(r"\underbrace{a+b}_2", r"\underset{2}{\underbrace{a+b}}"),
+		(r"\underset{\hat{}}{x}", r"\underset{\hat{}}{x}"),
+	] {
+		let read = |latex| math_bridge::parse(latex, Latex, &ascii()).tree;
+		assert!(read(latex).same_structure(&read(same)), "{latex}: {} and {}", read(latex), read(same));
+	}
+	assert!(!translate(r"\limits x", Latex, Nemeth, &ascii()).is_clean());
+	assert!(!translate(r"\underaccent{x}{y}", Latex, Nemeth, &ascii()).is_clean());
+}
+
+/// A numeral goes on through a digit with a bar (Rule 15.13.1), and a full
+/// stop before one is not a decimal point.
+#[test]
+fn barred_digits_in_a_numeral() {
+	let options = ascii();
+	for latex in [r".\bar{3}", r"12{,}\underline{7}52", r".\underset{a}{3}", r"a.\ldots"] {
+		let t = translate(latex, Latex, Latex, &options);
+		assert_eq!(t.text(), latex);
+	}
+	let mut b = TreeBuilder::new();
+	let (a, stop, three, bar) = (b.identifier("a"), b.operator("."), b.number("3"), b.operator("¯"));
+	let three = b.modified(three, None, Some(vec![bar]));
+	let tree = b.row(vec![a, stop, three]);
+	let written = render(&tree, Latex, &options);
+	assert!(math_bridge::parse(&written.text, Latex, &options).tree.same_structure(&tree), "{}", written.text);
+}
+
+/// Found by the property tests: a modifier of a high order makes the tree
+/// as deep as its order, whatever the limit on nesting is.
+#[test]
+fn modifiers_of_high_order_are_bounded() {
+	let mut options = Options::default();
+	for depth in [1, 2, 3, 64] {
+		options.limits.max_depth = depth;
+		let mut braille = String::from(r#""x"#);
+		for order in 1..100 {
+			braille += &"%".repeat(order);
+			braille += "n";
+		}
+		check_everything(&(braille + "]"), Nemeth, &options);
+		check_everything(&(r"\overset{a}{".repeat(100) + "x"), Latex, &options);
+		check_everything(&(r"\bar".repeat(200) + "x"), Latex, &options);
+		check_everything(&(r#"""#.repeat(200) + "x" + &"<a]".repeat(200)), Nemeth, &options);
+	}
+}

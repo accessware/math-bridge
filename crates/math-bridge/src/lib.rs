@@ -53,6 +53,7 @@ pub mod ueb;
 mod analysis;
 mod bars;
 mod letters;
+mod modified;
 mod read_back;
 mod sink;
 mod words;

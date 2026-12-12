@@ -22,6 +22,7 @@ use crate::{
 	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle, settle_colons},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
+	modified::{Modifiers, large_operator, modify},
 	sink::Sink,
 	symbols::{self as sym, OperatorClass, canonical_operator, operator_class},
 	text::Span,
@@ -32,8 +33,16 @@ use crate::{
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	let mut sink = Sink::new(input, Notation::Latex, &options.limits);
 	let root_id = sink.fresh();
-	let mut parser =
-		Parser { text: input, pos: 0, sink, sized: None, single: None, after_operand: None, colons: HashSet::new() };
+	let mut parser = Parser {
+		text: input,
+		pos: 0,
+		sink,
+		sized: None,
+		single: None,
+		after_operand: None,
+		colons: HashSet::new(),
+		takes_limits: None,
+	};
 	let items = parser.row(root_id, Stop::NOTHING, 0);
 	let mut root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
 	let mut doubtful = Vec::new();
@@ -103,6 +112,15 @@ fn close_delimiter(tok: Tok) -> Option<&'static str> {
 	}
 }
 
+/// The function name `node` is, whatever is over or under it.
+fn core_name(node: &Node) -> Option<&str> {
+	match &node.kind {
+		NodeKind::Identifier(name) if sym::is_function_name(name) => Some(name),
+		NodeKind::Modified { base, .. } => core_name(base),
+		_ => None,
+	}
+}
+
 struct Parser<'a> {
 	text: &'a str,
 	pos: usize,
@@ -115,6 +133,9 @@ struct Parser<'a> {
 	after_operand: Option<usize>,
 	/// The colons written `\colon`, which are not ratio signs.
 	colons: HashSet<NodeId>,
+	/// The node just read, if it is one that TeX puts scripts over and under
+	/// in a displayed formula.
+	takes_limits: Option<NodeId>,
 }
 
 impl<'a> Parser<'a> {
@@ -252,8 +273,21 @@ impl<'a> Parser<'a> {
 
 	/// One atom with the scripts attached to it.
 	fn item(&mut self, owner: NodeId, stop: Stop, depth: usize, out: &mut Vec<Node>) {
+		self.takes_limits = None;
+		let from = self.sink.mark();
 		let piece = self.atom(owner, stop, depth, false);
 		self.skip_space(owner);
+		let mut limits = matches!(&piece, Piece::One(node) if self.takes_limits == Some(node.id));
+		while let Piece::One(node) = &piece
+			&& large_operator(node).or(core_name(node)).is_some()
+			&& let (Tok::Command(name), end) = self.peek()
+			&& let Some(CommandKind::Limits(over_and_under)) = command(name)
+		{
+			self.sink.seg(Span::new(self.pos, end), node.id, Part::Extra, "limits command");
+			self.pos = end;
+			self.skip_space(owner);
+			limits = over_and_under;
+		}
 		let (tok, end) = self.peek();
 		if !matches!(tok, Tok::Char('^' | '_' | '\'' | '\u{2032}')) {
 			match piece {
@@ -295,6 +329,27 @@ impl<'a> Parser<'a> {
 			);
 			out.push(base);
 			base = self.sink.empty_row(self.pos);
+		}
+		if limits && matches!(tok, Tok::Char('^' | '_')) {
+			base = self.limits(from, base, stop, depth);
+			let (tok, end) = self.peek();
+			if !matches!(tok, Tok::Char('^' | '_' | '\'' | '\u{2032}')) {
+				out.push(base);
+				return;
+			}
+			if matches!(tok, Tok::Char('^' | '_')) {
+				let which = if tok == Tok::Char('^') { "over" } else { "under" };
+				let mark = Span::new(self.pos, end);
+				self.sink.diag(
+					DiagnosticCode::DoubleScript,
+					mark,
+					format!("the base already has something {which} it"),
+				);
+			}
+			if !self.sink.can_wrap(&base, depth) {
+				out.push(base);
+				base = self.sink.empty_row(self.pos);
+			}
 		}
 		let mut start = self.sink.span(base.id).start;
 		let mut id = self.sink.fresh();
@@ -390,6 +445,36 @@ impl<'a> Parser<'a> {
 		out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
 	}
 
+	/// What follows `^` and `_` after an operator that has them over and
+	/// under it.
+	fn limits(&mut self, from: usize, base: Node, stop: Stop, depth: usize) -> Node {
+		let id = self.sink.fresh();
+		let start = self.sink.span(base.id).start;
+		let mut modifiers = Modifiers::default();
+		let mut end = self.pos;
+		loop {
+			self.skip_space(id);
+			let (tok, after) = self.peek();
+			let (slot, taken) = match tok {
+				Tok::Char('^') => (Slot::Over, modifiers.over.is_some()),
+				Tok::Char('_') => (Slot::Under, modifiers.under.is_some()),
+				_ => break,
+			};
+			if taken {
+				break;
+			}
+			let label = if slot == Slot::Over { "superscript mark" } else { "subscript mark" };
+			self.sink.seg(Span::new(self.pos, after), id, Part::Before(slot), label);
+			self.pos = after;
+			let (script, closed) = self.script_argument(id, slot, stop, depth);
+			modifiers.open = (!closed).then_some(slot);
+			*(if slot == Slot::Over { &mut modifiers.over } else { &mut modifiers.under }) = Some(script);
+			end = self.pos;
+		}
+		let node = modify(&mut self.sink, from, id, base, modifiers, Span::new(start, end));
+		self.sink.item(node, depth)
+	}
+
 	/// What follows `^` or `_`: a brace group or a single token. The flag is
 	/// false for a brace group that is not closed.
 	fn script_argument(&mut self, id: NodeId, slot: Slot, stop: Stop, depth: usize) -> (Node, bool) {
@@ -477,7 +562,10 @@ impl<'a> Parser<'a> {
 				Tok::Space => self.skip_space(owner),
 				Tok::Char(c) => match c {
 					'0'..='9' => return Piece::One(self.number(single)),
-					'.' if !single && self.text[end..].starts_with(|d: char| d.is_ascii_digit()) => {
+					'.' if !single
+						&& (self.text[end..].starts_with(|d: char| d.is_ascii_digit())
+							|| self.modified_digit_at(end)) =>
+					{
 						return Piece::One(self.number(false));
 					}
 					'a'..='z' | 'A'..='Z' => {
@@ -526,7 +614,7 @@ impl<'a> Parser<'a> {
 							let op = op.to_string();
 							return Piece::One(self.leaf(NodeKind::Operator(op), span, "operator"));
 						}
-						if c.is_alphabetic() || op == sym::EMPTY_SET {
+						if c.is_alphabetic() || op == sym::EMPTY_SET || op == sym::INFINITY {
 							return Piece::One(self.leaf(NodeKind::Identifier(c.to_string()), span, "letter"));
 						}
 						let message = format!("the character {c:?} is not supported");
@@ -547,10 +635,48 @@ impl<'a> Parser<'a> {
 						return Piece::One(node);
 					}
 					Some(CommandKind::Operator(c)) => {
-						return Piece::One(self.leaf(NodeKind::Operator(c.to_string()), span, "operator command"));
+						let node = self.leaf(NodeKind::Operator(c.to_string()), span, "operator command");
+						if sym::is_large_operator(c) && !sym::is_integral(c) {
+							self.takes_limits = Some(node.id);
+						}
+						return Piece::One(node);
 					}
 					Some(CommandKind::Function(name)) => {
-						return Piece::One(self.leaf(NodeKind::Identifier(name.to_string()), span, "function name"));
+						let node = self.leaf(NodeKind::Identifier(name.to_string()), span, "function name");
+						if sym::takes_limits(name) {
+							self.takes_limits = Some(node.id);
+						}
+						return Piece::One(node);
+					}
+					Some(CommandKind::Accent(place, sign)) => {
+						return Piece::One(self.accent(span, place, sign, stop, depth));
+					}
+					Some(CommandKind::UnderAccent) => {
+						let Some((end, sign)) = self.under_accent(end) else {
+							let message = "\\underaccent has to have the command for an accent in braces after it";
+							return Piece::One(self.unknown(
+								span,
+								DiagnosticCode::UnexpectedToken,
+								message.to_string(),
+							));
+						};
+						let span = Span::new(span.start, end);
+						return Piece::One(self.accent(span, Slot::Under, sign, stop, depth));
+					}
+					Some(CommandKind::Place(place)) => return Piece::One(self.placed(span, place, stop, depth)),
+					Some(CommandKind::Limit(place)) => {
+						// The one command is the name and its bar.
+						let from = self.sink.mark();
+						let name = self.leaf(NodeKind::Identifier(sym::LIMIT.to_string()), span, "function name");
+						let bar = self.sink.node(NodeKind::Operator(sym::MACRON.to_string()), span);
+						let row = self.sink.node(NodeKind::Row(vec![bar]), span);
+						let node = self.modified(from, name, place, row, None, span);
+						self.takes_limits = Some(node.id);
+						return Piece::One(self.sink.item(node, depth));
+					}
+					Some(CommandKind::Limits(_)) => {
+						let message = format!("\\{name} comes after a large operator or a function name");
+						return Piece::One(self.unknown(span, DiagnosticCode::UnexpectedToken, message));
 					}
 					Some(CommandKind::Fraction) => return Piece::One(self.fraction(span, stop, depth)),
 					Some(CommandKind::Root) => return Piece::One(self.root(span, stop, depth)),
@@ -615,6 +741,65 @@ impl<'a> Parser<'a> {
 		(1..=3).contains(&before) && !led_by_point && after == 3
 	}
 
+	/// True if a numeral with something over or under it is at `pos`, as in
+	/// `\bar{3}` and `\overline{29}`: what comes before it can be the
+	/// beginning of the same numeral.
+	fn modified_digit_at(&self, pos: usize) -> bool {
+		/// How far ahead to look.
+		const FAR: usize = 1024;
+		let Some(text) = self.text.get(pos..) else { return false };
+		let text = text.as_bytes();
+		let text = &text[..text.len().min(FAR)];
+		let mut at = 0;
+		let mut found = false;
+		let mut braced = false;
+		while text.get(at) == Some(&b'\\') {
+			let start = at + 1;
+			at = start + text[start..].iter().take_while(|b| b.is_ascii_alphabetic()).count();
+			match std::str::from_utf8(&text[start..at]).ok().and_then(command) {
+				Some(CommandKind::Accent(..)) => {}
+				Some(CommandKind::Place(_) | CommandKind::UnderAccent) if text.get(at) == Some(&b'{') => {
+					// The first argument is what goes over or under.
+					let mut open = 0usize;
+					let Some(end) = text[at..].iter().position(|b| {
+						match b {
+							b'{' => open += 1,
+							b'}' => open -= 1,
+							_ => {}
+						}
+						open == 0
+					}) else {
+						return false;
+					};
+					at += end + 1;
+				}
+				_ => return false,
+			}
+			found = true;
+			braced = text.get(at) == Some(&b'{');
+			at += usize::from(braced);
+		}
+		let digits = text[at.min(text.len())..].iter();
+		let digits = digits.take_while(|b| b.is_ascii_digit() || (braced && matches!(b, b'.' | b'{' | b',' | b'}')));
+		let digits: Vec<u8> = digits.copied().collect();
+		// All that the last command applies to is a numeral.
+		let end = digits.iter().enumerate().position(|(i, &b)| b == b'}' && !digits[..i].ends_with(b"{,"));
+		found
+			&& digits.iter().any(u8::is_ascii_digit)
+			&& (!braced || end.is_some_and(|end| end > 0 && matches!(digits[end - 1], b'0'..=b'9' | b'.')))
+	}
+
+	/// `\underaccent{\check}{x}`: where the first argument, which is the
+	/// command for an accent, ends, and the sign it is for.
+	fn under_accent(&self, pos: usize) -> Option<(usize, &'static str)> {
+		let rest = self.text[pos..].strip_prefix("{\\")?;
+		let name = &rest[..rest.find('}')?];
+		match command(name) {
+			Some(CommandKind::Accent(Slot::Over, sign)) => Some((pos + name.len() + 3, sign)),
+			_ => None,
+		}
+	}
+
 	fn number(&mut self, single: bool) -> Node {
 		let bytes = self.text.as_bytes();
 		let start = self.pos;
@@ -638,7 +823,11 @@ impl<'a> Parser<'a> {
 					}
 					// A point is part of the numeral if a digit follows it
 					// or comes before it (`3.` is written as such).
-					b'.' if !point && (end > start || bytes.get(end + 1).is_some_and(u8::is_ascii_digit)) => {
+					b'.' if !point
+						&& (end > start
+							|| bytes.get(end + 1).is_some_and(u8::is_ascii_digit)
+							|| self.modified_digit_at(end + 1)) =>
+					{
 						point = true;
 						text.push('.');
 						characters.push((Span::new(end, end + 1), "decimal point"));
@@ -651,7 +840,7 @@ impl<'a> Parser<'a> {
 						&& end > start
 						&& bytes[end - 1].is_ascii_digit()
 						&& bytes[end..].starts_with(b"{,}")
-						&& bytes.get(end + 3).is_some_and(u8::is_ascii_digit) =>
+						&& (bytes.get(end + 3).is_some_and(u8::is_ascii_digit) || self.modified_digit_at(end + 3)) =>
 					{
 						text.push(',');
 						characters.push((Span::new(end, end + 3), "comma"));
@@ -938,6 +1127,70 @@ impl<'a> Parser<'a> {
 		let kind =
 			NodeKind::Fraction { numerator: Box::new(numerator), denominator: denominator.map(Box::new), closed };
 		self.sink.node_with(id, kind, Span::new(command.start, self.pos))
+	}
+
+	fn modified(&mut self, from: usize, base: Node, place: Slot, row: Node, open: Option<Slot>, span: Span) -> Node {
+		let (under, over) = if place == Slot::Under { (Some(row), None) } else { (None, Some(row)) };
+		let id = self.sink.fresh();
+		modify(&mut self.sink, from, id, base, Modifiers { under, over, open }, span)
+	}
+
+	/// An argument that has something over or under it, as a base.
+	fn base(&mut self, argument: Option<Node>) -> Node {
+		match argument {
+			Some(Node { kind: NodeKind::Row(mut items), .. }) if items.len() == 1 => items.remove(0),
+			Some(row) => row,
+			None => self.sink.empty_row(self.pos),
+		}
+	}
+
+	/// `\bar` and its like, with the one argument that the sign goes over or
+	/// under.
+	fn accent(&mut self, command: Span, place: Slot, sign: &'static str, stop: Stop, depth: usize) -> Node {
+		if depth >= self.sink.max_depth() {
+			let message = "this is nested too deeply to be read".to_string();
+			return self.unknown(command, DiagnosticCode::NestingTooDeep, message);
+		}
+		let from = self.sink.mark();
+		let sign = self.leaf(NodeKind::Operator(sign.to_string()), command, "accent command");
+		// The braces are the sign's, since its node is sure to stay.
+		let argument = self.argument(sign.id, Part::Extra, Part::Extra, stop, depth);
+		let open = matches!(argument, Some((_, false))).then_some(Slot::Base);
+		let base = self.base(argument.map(|(row, _)| row));
+		let brace = matches!(&sign.kind, NodeKind::Operator(op) if op == sym::BRACE_OVER || op == sym::BRACE_UNDER);
+		let row = self.sink.node(NodeKind::Row(vec![sign]), command);
+		let node = self.modified(from, base, place, row, open, Span::new(command.start, self.pos));
+		self.takes_limits = brace.then_some(node.id);
+		self.sink.item(node, depth)
+	}
+
+	/// `\overset` and its like: first what goes over or under, and then what
+	/// it goes over or under.
+	fn placed(&mut self, command: Span, place: Slot, stop: Stop, depth: usize) -> Node {
+		if depth >= self.sink.max_depth() {
+			let message = "this is nested too deeply to be read".to_string();
+			return self.unknown(command, DiagnosticCode::NestingTooDeep, message);
+		}
+		let from = self.sink.mark();
+		let id = self.sink.fresh();
+		self.sink.seg(command, id, Part::Open, "command");
+		self.pos = command.end;
+		let (modifier, closed) = match self.argument(id, Part::Before(place), Part::After(place), stop, depth) {
+			Some(found) => found,
+			None => (self.sink.empty_row(self.pos), true),
+		};
+		let mut open = (!closed).then_some(place);
+		let mut argument = None;
+		if closed && let Some((row, closed)) = self.argument(id, Part::Before(Slot::Base), Part::Close, stop, depth) {
+			argument = Some(row);
+			open = (!closed).then_some(Slot::Base);
+		}
+		let base = self.base(argument);
+		let (under, over) = if place == Slot::Under { (Some(modifier), None) } else { (None, Some(modifier)) };
+		let node =
+			modify(&mut self.sink, from, id, base, Modifiers { under, over, open }, Span::new(command.start, self.pos));
+		self.takes_limits = None;
+		self.sink.item(node, depth)
 	}
 
 	fn root(&mut self, command: Span, stop: Stop, depth: usize) -> Node {

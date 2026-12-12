@@ -14,7 +14,10 @@
 mod parser;
 mod render;
 
-use crate::{Options, Parsed, Rendered, Unclosed, tree::Node};
+use crate::{
+	Options, Parsed, Rendered, Unclosed, symbols as sym,
+	tree::{Node, Slot},
+};
 
 /// Settings for reading and writing LaTeX.
 #[derive(Clone, Debug)]
@@ -68,6 +71,20 @@ pub(crate) enum CommandKind {
 	Bar(Side),
 	/// `\sqrt`.
 	Root,
+	/// A command that puts a sign over or under its one argument.
+	Accent(Slot, &'static str),
+	/// `\underaccent`, whose first argument is the command for an accent,
+	/// which goes under the second.
+	UnderAccent,
+	/// `\overset`, `\underset`, and `\stackrel`, whose first argument goes
+	/// over or under their second.
+	Place(Slot),
+	/// A function name with a bar over or under it: the bar of an upper or a
+	/// lower limit.
+	Limit(Slot),
+	/// `\limits` and `\nolimits`, which say whether the scripts of the
+	/// operator before them go over and under it.
+	Limits(bool),
 	/// `\text`, whose argument is words and not mathematics.
 	Text,
 	/// `\not`, which puts a stroke through the sign after it.
@@ -86,7 +103,9 @@ pub(crate) enum CommandKind {
 /// Sources: the LaTeX2e kernel's math symbol declarations (`fontmath.ltx`)
 /// for the symbols and its "log-like" function names (`ltmath.dtx`), and
 /// `amsmath` for `\dfrac`, `\tfrac`, and `\text`, with the `\lt`-style
-/// aliases being MathJax and KaTeX extensions. `\epsilon` is the lunate
+/// aliases being MathJax and KaTeX extensions. The commands for what goes over and
+/// under are from the kernel and `amsmath`, apart from `\overbracket` and
+/// `\underbracket`, which are from `mathtools`. `\epsilon` is the lunate
 /// form U+03F5 and `\varepsilon` is U+03B5; `\phi` is U+03D5 and `\varphi`
 /// is U+03C6, following the `unicode-math` symbol table. `\varnothing`,
 /// `\smallsetminus`, `\nsubseteq`, and `\nsupseteq` are from `amssymb`, and
@@ -196,6 +215,52 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("Longleftrightarrow", CommandKind::Operator("\u{27FA}")),
 	("longmapsto", CommandKind::Operator("\u{27FC}")),
 	("not", CommandKind::Not),
+	("sum", CommandKind::Operator("\u{2211}")),
+	("prod", CommandKind::Operator("\u{220F}")),
+	("bigcap", CommandKind::Operator("\u{22C2}")),
+	("bigcup", CommandKind::Operator("\u{22C3}")),
+	("bigwedge", CommandKind::Operator("\u{22C0}")),
+	("bigvee", CommandKind::Operator("\u{22C1}")),
+	("int", CommandKind::Operator("\u{222B}")),
+	("iint", CommandKind::Operator("\u{222C}")),
+	("iiint", CommandKind::Operator("\u{222D}")),
+	("circ", CommandKind::Operator("\u{2218}")),
+	("frown", CommandKind::Operator("\u{2312}")),
+	("smile", CommandKind::Operator("\u{2323}")),
+	("infty", CommandKind::Identifier("\u{221E}")),
+	// Where a command is for one letter and another is for something wider,
+	// the one for a letter comes first.
+	("bar", CommandKind::Accent(Slot::Over, sym::MACRON)),
+	("overline", CommandKind::Accent(Slot::Over, sym::MACRON)),
+	("underline", CommandKind::Accent(Slot::Under, sym::MACRON)),
+	("hat", CommandKind::Accent(Slot::Over, sym::HAT)),
+	("widehat", CommandKind::Accent(Slot::Over, sym::HAT)),
+	("check", CommandKind::Accent(Slot::Over, sym::CARON)),
+	("tilde", CommandKind::Accent(Slot::Over, sym::TILDE)),
+	("widetilde", CommandKind::Accent(Slot::Over, sym::TILDE)),
+	("dot", CommandKind::Accent(Slot::Over, sym::ONE_DOT)),
+	("ddot", CommandKind::Accent(Slot::Over, sym::TWO_DOTS)),
+	("dddot", CommandKind::Accent(Slot::Over, sym::THREE_DOTS)),
+	("mathring", CommandKind::Accent(Slot::Over, sym::RING)),
+	("vec", CommandKind::Accent(Slot::Over, sym::RIGHT_ARROW)),
+	("overrightarrow", CommandKind::Accent(Slot::Over, sym::RIGHT_ARROW)),
+	("overleftarrow", CommandKind::Accent(Slot::Over, sym::LEFT_ARROW)),
+	("overleftrightarrow", CommandKind::Accent(Slot::Over, sym::TWO_WAY_ARROW)),
+	("underrightarrow", CommandKind::Accent(Slot::Under, sym::RIGHT_ARROW)),
+	("underleftarrow", CommandKind::Accent(Slot::Under, sym::LEFT_ARROW)),
+	("underleftrightarrow", CommandKind::Accent(Slot::Under, sym::TWO_WAY_ARROW)),
+	("overbrace", CommandKind::Accent(Slot::Over, sym::BRACE_OVER)),
+	("underbrace", CommandKind::Accent(Slot::Under, sym::BRACE_UNDER)),
+	("overbracket", CommandKind::Accent(Slot::Over, sym::BRACKET_OVER)),
+	("underbracket", CommandKind::Accent(Slot::Under, sym::BRACKET_UNDER)),
+	("underaccent", CommandKind::UnderAccent),
+	("overset", CommandKind::Place(Slot::Over)),
+	("stackrel", CommandKind::Place(Slot::Over)),
+	("underset", CommandKind::Place(Slot::Under)),
+	("varlimsup", CommandKind::Limit(Slot::Over)),
+	("varliminf", CommandKind::Limit(Slot::Under)),
+	("limits", CommandKind::Limits(true)),
+	("nolimits", CommandKind::Limits(false)),
 	("emptyset", CommandKind::Identifier("\u{2205}")),
 	("varnothing", CommandKind::Identifier("\u{2205}")),
 	// The function names of `crate::symbols::FUNCTION_NAMES`. Each command
@@ -209,12 +274,18 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("cot", CommandKind::Function("cot")),
 	("coth", CommandKind::Function("coth")),
 	("csc", CommandKind::Function("csc")),
+	("det", CommandKind::Function("det")),
 	("exp", CommandKind::Function("exp")),
+	("inf", CommandKind::Function("inf")),
+	("lim", CommandKind::Function("lim")),
 	("ln", CommandKind::Function("ln")),
 	("log", CommandKind::Function("log")),
+	("max", CommandKind::Function("max")),
+	("min", CommandKind::Function("min")),
 	("sec", CommandKind::Function("sec")),
 	("sin", CommandKind::Function("sin")),
 	("sinh", CommandKind::Function("sinh")),
+	("sup", CommandKind::Function("sup")),
 	("tan", CommandKind::Function("tan")),
 	("tanh", CommandKind::Function("tanh")),
 	("{", CommandKind::Open("{")),
@@ -264,6 +335,17 @@ pub(crate) fn command_for_identifier(c: &str) -> Option<&'static str> {
 /// The command that writes the operator `c`, if there is one.
 pub(crate) fn command_for_operator(c: &str) -> Option<&'static str> {
 	COMMANDS.iter().find(|(_, kind)| matches!(kind, CommandKind::Operator(o) if *o == c)).map(|&(n, _)| n)
+}
+
+/// The command that puts `sign` over or under its argument. With `letter`,
+/// the argument is one letter or digit.
+pub(crate) fn command_for_accent(place: Slot, sign: &str, letter: bool) -> Option<&'static str> {
+	let mut names = COMMANDS
+		.iter()
+		.filter(|(_, kind)| matches!(kind, CommandKind::Accent(slot, s) if *slot == place && *s == sign))
+		.map(|&(name, _)| name);
+	let first = names.next();
+	if letter { first } else { names.next().or(first) }
 }
 
 #[cfg(test)]

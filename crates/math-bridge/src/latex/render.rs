@@ -7,16 +7,20 @@
 
 use std::collections::HashSet;
 
-use super::{command_for_identifier, command_for_operator};
+use super::{command_for_accent, command_for_identifier, command_for_operator};
 use crate::{
 	Notation, Options, Rendered, Unclosed,
-	bars::{Place, colons_lost_in_print, colons_to_spell_out, ends_operand, is_bar, is_bar_group, lost_in_print},
+	bars::{
+		Place, colons_lost_in_print, colons_to_spell_out, ends_operand, is_bar, is_bar_group, is_function_base,
+		lost_in_print,
+	},
 	diag::DiagnosticCode,
 	map::Part,
+	modified::{bars, is_accent, is_modified_numeral, large_operator, only_sign},
 	sink::Writer,
 	symbols::{
-		self as sym, OperatorClass, is_function_name, is_grouped_number, leading_primes, operator_class, prime_count,
-		single_char, without_negation,
+		self as sym, OperatorClass, is_function_name, is_grouped_number, is_primes, leading_primes, operator_class,
+		prime_count, single_char, without_negation,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
 	words::printed_spaces,
@@ -31,6 +35,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		after_mark: None,
 		in_braces: false,
 		text_spaces: (false, false),
+		digits_follow: false,
 		spelled_out: HashSet::new(),
 		place: Place::default(),
 		close_unclosed: options.latex.unclosed == Unclosed::Close,
@@ -65,6 +70,9 @@ struct Renderer {
 	/// Whether the item written next is text that needs a space inside its
 	/// braces, before it and after it.
 	text_spaces: (bool, bool),
+	/// The numeral written next has digits after it that have something over
+	/// or under them, so that it may be no more than a decimal point.
+	digits_follow: bool,
 	/// Colons to be written as `\colon`.
 	spelled_out: HashSet<NodeId>,
 	/// Where the node written next stands, as far as vertical bars care.
@@ -90,6 +98,45 @@ fn is_single_token(node: &Node) -> bool {
 			single_char(t).is_some_and(|c| c.is_ascii_alphabetic()) || command_for_identifier(t).is_some()
 		}
 		_ => false,
+	}
+}
+
+/// True for an operator or a function name that TeX puts scripts over and
+/// under in a displayed formula.
+fn has_limits(node: &Node) -> bool {
+	match &node.kind {
+		NodeKind::Operator(op) => sym::is_large_operator(op) && !sym::is_integral(op),
+		NodeKind::Identifier(name) => sym::takes_limits(name),
+		_ => false,
+	}
+}
+
+/// True if `node` is written as a command whose scripts TeX puts over and
+/// under what it makes: `\overbrace`, `\underbrace`, or `\varliminf`.
+fn ends_in_brace(node: &Node) -> bool {
+	let NodeKind::Modified { base, under, over, open: None } = &node.kind else { return false };
+	let outermost = over.as_deref().or(under.as_deref());
+	let lower_limit = matches!(&base.kind, NodeKind::Identifier(name) if name == sym::LIMIT)
+		&& over.is_none()
+		&& under.as_deref().and_then(bars) == Some(1);
+	lower_limit || outermost.and_then(only_sign).is_some_and(|op| matches!(op, sym::BRACE_OVER | sym::BRACE_UNDER))
+}
+
+/// True if TeX would put further scripts over and under `node`, or would
+/// join them to those it has.
+fn ends_in_limits(node: &Node) -> bool {
+	let NodeKind::Modified { base, .. } = &node.kind else { return false };
+	has_limits(base) || large_operator(base).is_some() || ends_in_brace(node) || ends_in_limits(base)
+}
+
+/// How a sign that stands alone over or under something is written there, if
+/// not as it is written elsewhere.
+fn mark_command(op: &str) -> Option<&'static str> {
+	match op {
+		sym::ONE_DOT => Some("\\cdot"),
+		sym::TWO_DOTS => Some("\\cdot\\cdot"),
+		sym::THREE_DOTS => Some("\\cdot\\cdot\\cdot"),
+		_ => None,
 	}
 }
 
@@ -147,6 +194,7 @@ impl Renderer {
 		for (i, item) in items.iter().enumerate() {
 			self.place = place;
 			self.text_spaces = printed_spaces(items, i);
+			self.digits_follow = items.get(i + 1).is_some_and(is_modified_numeral);
 			self.node(item, height);
 			place.pass(item);
 		}
@@ -161,6 +209,13 @@ impl Renderer {
 		}
 		let place = std::mem::take(&mut self.place);
 		let text_spaces = std::mem::take(&mut self.text_spaces);
+		let digits_follow = std::mem::take(&mut self.digits_follow);
+		if self.after_mark == Some('.') && is_modified_numeral(node) {
+			// Not a decimal point.
+			self.after_mark = None;
+			self.settle();
+			self.w.push(" ", node.id, Part::Extra, "space");
+		}
 		match &node.kind {
 			NodeKind::Row(_) => {
 				self.place = place;
@@ -169,7 +224,7 @@ impl Renderer {
 			NodeKind::Number(text) => {
 				self.settle();
 				let digits_and_points = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit() || b == b'.');
-				if digits_and_points || is_grouped_number(text) {
+				if digits_and_points || is_grouped_number(text) || (digits_follow && sym::is_numeral_start(text)) {
 					let joins = self.after_mark.take() == Some('.');
 					if self.after_digit || self.after_function || joins {
 						self.w.push(" ", node.id, Part::Extra, "space");
@@ -287,7 +342,7 @@ impl Renderer {
 			NodeKind::Scripts { base, sub, sup, open } => {
 				// A base that is several items, or is itself a scripted
 				// expression, needs braces to stay one base.
-				let braces = matches!(base.kind, NodeKind::Row(_) | NodeKind::Scripts { .. });
+				let braces = matches!(base.kind, NodeKind::Row(_) | NodeKind::Scripts { .. }) || ends_in_limits(base);
 				if braces {
 					self.put("{", base.id, Part::Extra, "left brace");
 				} else {
@@ -302,6 +357,9 @@ impl Renderer {
 				}
 				if braces {
 					self.put("}", base.id, Part::Extra, "right brace");
+				} else if has_limits(base) && (sub.is_some() || !sup.as_deref().is_some_and(is_primes)) {
+					// TeX would put the scripts under and over it.
+					self.put("\\nolimits", node.id, Part::Extra, "limits command");
 				}
 				// Primes that begin the superscript are written `'`, which TeX
 				// reads as `^\prime` and joins to a `^` that follows.
@@ -331,6 +389,9 @@ impl Renderer {
 				// `\sin^2 x`, not `\sin^2x`.
 				self.after_function = matches!(&base.kind, NodeKind::Identifier(t) if is_function_name(t));
 			}
+			NodeKind::Modified { base, under, over, open } => {
+				self.modified(node, base, [under, over].map(|row| row.as_deref()), *open, height);
+			}
 			NodeKind::Unknown { notation: Notation::Latex, text } => {
 				self.put(text, node.id, Part::Atom, "unrecognized")
 			}
@@ -340,9 +401,111 @@ impl Renderer {
 		}
 	}
 
+	fn modified(
+		&mut self,
+		node: &Node,
+		base: &Node,
+		[under, over]: [Option<&Node>; 2],
+		open: Option<Slot>,
+		height: usize,
+	) {
+		let open = open.filter(|_| !self.close_unclosed);
+		fn row_items(row: Option<&Node>) -> Option<&[Node]> {
+			row.and_then(Node::row_items)
+		}
+		// `\varlimsup` and `\varliminf` are the name and its bar.
+		let bar = match &base.kind {
+			NodeKind::Identifier(name) if name == sym::LIMIT => [over, under].map(|row| row.and_then(bars) == Some(1)),
+			_ => [false, false],
+		};
+		let (named, rest) = match bar {
+			[true, _] => (Some("\\varlimsup"), [under, None]),
+			[_, true] if over.is_none() => (Some("\\varliminf"), [None, None]),
+			_ => (None, [under, over]),
+		};
+		let plain = |row: &Node, slot| open == Some(slot) || !is_accent(row);
+		let plain =
+			rest[0].is_none_or(|row| plain(row, Slot::Under)) && rest[1].is_none_or(|row| plain(row, Slot::Over));
+		let integral = matches!(&base.kind, NodeKind::Operator(op) if sym::is_integral(op));
+		if (has_limits(base) || integral || ends_in_brace(base)) && open != Some(Slot::Base) && plain {
+			match named {
+				Some(command) => self.put(command, base.id, Part::Atom, "function name"),
+				None => self.node(base, height + 1),
+			}
+			if integral {
+				self.put("\\limits", node.id, Part::Extra, "limits command");
+			}
+			let under = row_items(rest[0]).map(|items| (Slot::Under, items));
+			let over = row_items(rest[1]).map(|items| (Slot::Over, items));
+			let order = if open == Some(Slot::Under) { [over, under] } else { [under, over] };
+			for (slot, items) in order.into_iter().flatten() {
+				self.script(slot, items, open != Some(slot), node.id, height);
+			}
+			self.after_function = is_function_base(base);
+			return;
+		}
+		// Otherwise each is a command around the rest, and one that is open
+		// has to be the innermost.
+		let letter = is_single_token(base);
+		let mut commands: Vec<(Slot, &Node)> = Vec::new();
+		commands.extend(over.map(|row| (Slot::Over, row)));
+		commands.extend(under.map(|row| (Slot::Under, row)));
+		let mut closing = Vec::new();
+		for (at, &(slot, row)) in commands.iter().enumerate() {
+			let inner = at + 1 == commands.len();
+			let closed = !(inner && open == Some(Slot::Base));
+			let marks = row_items(Some(row)).unwrap_or_default();
+			let accent = match (bars(row), only_sign(row)) {
+				_ if open == Some(slot) => None,
+				(Some(_), _) => command_for_accent(slot, sym::MACRON, letter && inner && marks.len() == 1),
+				(None, Some(sign)) => command_for_accent(slot, sign, letter && inner),
+				_ => None,
+			};
+			if let Some(name) = accent {
+				for mark in marks {
+					self.put(&format!("\\{name}"), mark.id, Part::Atom, "accent command");
+					self.put("{", mark.id, Part::Extra, "left brace");
+					closing.push((mark.id, Part::Extra, closed));
+				}
+				continue;
+			}
+			// The marks with no command of their own for going under.
+			let over = only_sign(row).filter(|sign| matches!(*sign, sym::HAT | sym::CARON));
+			if slot == Slot::Under
+				&& open != Some(slot)
+				&& let Some(name) = over.and_then(|sign| command_for_accent(Slot::Over, sign, true))
+				&& let [mark] = marks
+			{
+				self.put(&format!("\\underaccent{{\\{name}}}"), mark.id, Part::Atom, "accent command");
+				self.put("{", mark.id, Part::Extra, "left brace");
+				closing.push((mark.id, Part::Extra, closed));
+				continue;
+			}
+			let command = if slot == Slot::Over { "\\overset" } else { "\\underset" };
+			self.put(command, node.id, Part::Open, "command");
+			self.put("{", node.id, Part::Before(slot), "left brace");
+			match marks {
+				[Node { id, kind: NodeKind::Operator(op) }] if mark_command(op).is_some() => {
+					self.put(mark_command(op).unwrap_or_default(), *id, Part::Atom, "operator command");
+				}
+				_ => self.row(marks, height + 2),
+			}
+			self.put_if(open != Some(slot), "}", node.id, Part::After(slot), "right brace");
+			if open == Some(slot) && base.is_empty_row() {
+				continue;
+			}
+			self.put("{", node.id, Part::Before(Slot::Base), "left brace");
+			closing.push((node.id, Part::Close, closed));
+		}
+		self.items(base, height + 1);
+		for (id, part, closed) in closing.into_iter().rev() {
+			self.put_if(closed, "}", id, part, "right brace");
+		}
+	}
+
 	fn script(&mut self, slot: Slot, items: &[Node], closed: bool, id: NodeId, height: usize) {
 		let (mark, label) = match slot {
-			Slot::Subscript => ("_", "subscript mark"),
+			Slot::Subscript | Slot::Under => ("_", "subscript mark"),
 			_ => ("^", "superscript mark"),
 		};
 		self.put(mark, id, Part::Before(slot), label);

@@ -53,7 +53,14 @@ pub(crate) const DOTS456: Cell = Cell::ascii(b'_');
 pub(crate) const RADICAL: Cell = Cell::ascii(b'>');
 /// Index-of-radical indicator (Rule 16.2).
 pub(crate) const RADICAL_INDEX: Cell = Cell::ascii(b'<');
-/// Termination indicator (Rule 16.1).
+/// Directly-over indicator (Rule 15). Two of them are of the second order,
+/// and so on (15.3).
+pub(crate) const OVER: Cell = RADICAL_INDEX;
+/// Directly-under indicator (Rule 15).
+pub(crate) const UNDER: Cell = Cell::ascii(b'%');
+/// The horizontal bar as a modifier (Rule 15 list).
+pub(crate) const HORIZONTAL_BAR: Cell = Cell::ascii(b':');
+/// Termination indicator (Rules 15.2.1 and 16.1).
 pub(crate) const TERMINATION: Cell = Cell::ascii(b']');
 
 /// A printed character and the cells that stand for it.
@@ -89,6 +96,8 @@ pub(crate) static OPERATION_SIGNS: &[Sign] = &[
 	sign(sym::INTERSECTION, ".%", "intersection sign"),
 	// "Backslash" (Rule 20 list; Example 20-8).
 	sign(sym::SET_MINUS, "_*", "backslash"),
+	// "Hollow Dot" (Rule 23 list, 23.10; Examples 23-13 and 15-66).
+	sign(sym::RING, ".*", "hollow dot"),
 	// "Logical Product (and, meet)" and "Logical Sum (join, or)" (Rule 20
 	// list; Examples 20-34, 20-35).
 	sign(sym::AND, "@%", "logical product sign"),
@@ -203,6 +212,47 @@ pub(crate) static SUCH_THAT: Sign = sign(sym::SUCH_THAT, "\\", "vertical bar mea
 /// 23-8).
 pub(crate) static EMPTY_SET: Sign = sign(sym::EMPTY_SET, "_0", "empty set");
 
+/// Infinity (Rule 23 list, 23.11; Examples 23-14 and 23-15).
+pub(crate) static INFINITY: Sign = sign(sym::INFINITY, ",=", "infinity");
+
+/// The integral signs (Rule 23 list, 23.12; Examples 23-16, 23-21, and
+/// 23-22).
+pub(crate) static INTEGRALS: &[Sign] = &[
+	sign(sym::INTEGRAL, "!", "integral sign"),
+	sign(sym::DOUBLE_INTEGRAL, "!!", "double integral sign"),
+	sign(sym::TRIPLE_INTEGRAL, "!!!", "triple integral sign"),
+];
+
+/// The signs that stand alone directly over or under something: the list at
+/// the head of Rule 15, and the left and right grouping signs that 19.2 has
+/// for a brace or a bracket lying on its side. The horizontal bar is
+/// [`HORIZONTAL_BAR`], since it may be repeated (15.5).
+pub(crate) static MODIFIERS: &[Sign] = &[
+	// Examples 15-70 and 15-72.
+	sign(sym::HAT, "_<", "caret"),
+	sign(sym::CARON, "_%", "inverted caret"),
+	// Examples 15-45, 15-75, 15-79, 15-80, 15-81, and 15-82.
+	sign(sym::TILDE, "@:", "tilde"),
+	sign(sym::ONE_DOT, "*", "dot"),
+	sign(sym::TWO_DOTS, "**", "two dots"),
+	sign(sym::THREE_DOTS, "***", "three dots"),
+	sign(sym::RING, ".*", "hollow dot"),
+	// Examples 15-53 to 15-56.
+	sign(sym::ARC, "$a", "arc, concave downward"),
+	sign(sym::ARC_UP, "$'", "arc, concave upward"),
+	// Examples 15-57, 15-58, and 15-59.
+	sign(sym::RIGHT_ARROW, "$o", "right-pointing arrow"),
+	sign(sym::LEFT_ARROW, "$[33", "left-pointing arrow"),
+	sign(sym::TWO_WAY_ARROW, "$[33o", "two-way arrow"),
+	// Examples 15-83 and 15-84.
+	sign(sym::QUESTION, "_8", "question mark"),
+	// Examples 19-17 to 19-20.
+	sign(sym::BRACE_OVER, ".(", "horizontal brace"),
+	sign(sym::BRACE_UNDER, ".)", "horizontal brace"),
+	sign(sym::BRACKET_OVER, "@(", "horizontal bracket"),
+	sign(sym::BRACKET_UNDER, "@)", "horizontal bracket"),
+];
+
 /// The grouping sign, or vertical bar, for a printed delimiter.
 pub(crate) fn delimiter_for(print: &str) -> Option<&'static Sign> {
 	if print == sym::BAR { Some(&BAR) } else { sign_for(GROUPING_SIGNS, print) }
@@ -233,7 +283,7 @@ mod tests {
 
 	#[test]
 	fn tables_have_no_duplicates() {
-		for table in [OPERATION_SIGNS, PREFIX_SIGNS, COMPARISON_SIGNS, GROUPING_SIGNS] {
+		for table in [OPERATION_SIGNS, PREFIX_SIGNS, COMPARISON_SIGNS, GROUPING_SIGNS, INTEGRALS, MODIFIERS] {
 			for (i, a) in table.iter().enumerate() {
 				assert!(a.braille.bytes().all(|b| Cell::from_ascii(b as char).is_some()), "{}", a.name);
 				for b in &table[i + 1..] {

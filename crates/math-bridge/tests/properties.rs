@@ -102,6 +102,26 @@ const LATEX_PIECES: &[&str] = &[
 	"\\text{ft.}",
 	"\\text{ if }",
 	"\\text{rate",
+	"\\bar",
+	"\\overline",
+	"\\overline{x",
+	"\\underline",
+	"\\underbrace",
+	"\\overset",
+	"\\underset",
+	"\\underaccent{\\check}",
+	"\\hat",
+	"\\dot",
+	"\\lim",
+	"\\varliminf",
+	"\\sum",
+	"\\sum_",
+	"\\int",
+	"\\int\\limits",
+	"\\nolimits",
+	"\\infty",
+	"\\bigcap",
+	"\\Sigma",
 ];
 
 const NEMETH_PIECES: &[&str] = &[
@@ -110,7 +130,9 @@ const NEMETH_PIECES: &[&str] = &[
 	",#", ".k", "k", "%", "$", "=", "é", "|", "|", "|\"|", "'", "'''", "&", "sin", " | ", " | ", " @e ", " _\"k ", "/",
 	".+", ".%", "_0", "_*", "@&", "@=", "@=|", "@:", "@:", " @: ", "@+", "@%", " $o ", " $[33 ", "$[77o", "$<33o",
 	"33o", "3", "o", "_3", "_2", "_4", "_8", " \"1 ", " ;2 ", "ft", "ft4", " ft4 ", "rate", "if", " of ", ";m", ";,w ",
-	",,sd", ",mary1 ", "-plane", "4", " ;c4", "max", "_/sec4", "'s",
+	",,sd", ",mary1 ", "-plane", "4", " ;c4", "max", "_/sec4", "'s", "<:]", "%:", "\"x", "]", "<", "%", "\"", "<_<]",
+	"%%", "<<", "<*", "lim", "\"lim%", "<lim", "%lim", "!", "!!", "\"!%", "<!", ",=", ".,s", "\".,s%n", " \".k<",
+	"$33o", "x:",
 ];
 
 const UEB_PIECES: &[&str] = &[
@@ -193,6 +215,19 @@ const MATHML_PIECES: &[&str] = &[
 	"é",
 	" a='b'",
 	"<mfrac linethickness=\"0\">",
+	"<munder>",
+	"</munder>",
+	"<mover>",
+	"</mover>",
+	"<munderover>",
+	"</munderover>",
+	"<mover><mi>x</mi><mo>¯</mo></mover>",
+	"<munder><mi>lim</mi>",
+	"<mo>¯</mo>",
+	"<mo>^</mo>",
+	"<mo>∑</mo>",
+	"<mo>∫</mo>",
+	"<mi>∞</mi>",
 	"<m:mi>",
 	"</m:mi>",
 ];
@@ -269,13 +304,34 @@ enum Expr {
 	/// Signs that stand before an operand, in a row. As the base of scripts,
 	/// they are left off.
 	Prefixed(&'static [&'static str], Box<Expr>),
+	/// Something with modifiers: those under it and those over it, from the
+	/// nearest out.
+	Modified(Row, Vec<Modifier>, Vec<Modifier>),
+	/// A large operator or the name of one, with limits under it and over
+	/// it.
+	Limits(&'static str, Row, Option<Row>),
+	/// An integral sign.
+	Integral(&'static str),
+	/// A sign of comparison with something over it, and what follows it. As
+	/// the base of scripts, the sign is left off.
+	Compared(&'static str, Modifier, Box<Expr>),
+}
+
+/// What is printed over or under something.
+#[derive(Clone, Debug)]
+enum Modifier {
+	Sign(&'static str),
+	Bars(usize),
+	Row(Row),
 }
 
 /// Operands, each with the operator written before it, if any.
 type Row = Vec<(Option<&'static str>, Expr)>;
 
 const LETTERS: &[&str] =
-	&["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "κ", "ϵ", "ϕ", "Σ", "Γ", "∅"];
+	&["a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "κ", "ϵ", "ϕ", "Σ", "Γ", "∅", "∞"];
+const MARKS: &[&str] = &["^", "ˇ", "∼", "˙", "¨", "⃛", "∘", "⌒", "⌣", "→", "←", "↔"];
+const LIMIT_TAKERS: &[&str] = &["lim", "max", "sup", "∑", "∏", "⋂", "⋁", "∫", "∬"];
 const OPERATORS: &[&str] = &[
 	"+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ",", "∪", "∩", "∖", "∈", "∉", "⊂", "⊇", "|",
 	"∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼", ":", ";", ".", "?", "∶", "∷",
@@ -331,12 +387,22 @@ fn row(operand: BoxedStrategy<Expr>) -> BoxedStrategy<Row> {
 	vec((option::weighted(0.7, select(OPERATORS)), operand), 1..4).boxed()
 }
 
+fn modifier(row: BoxedStrategy<Row>) -> BoxedStrategy<Modifier> {
+	prop_oneof![
+		3 => (1usize..3).prop_map(Modifier::Bars),
+		2 => select(MARKS).prop_map(Modifier::Sign),
+		2 => row.prop_map(Modifier::Row),
+	]
+	.boxed()
+}
+
 fn expr() -> BoxedStrategy<Expr> {
 	let leaf = prop_oneof![
 		3 => number(),
 		3 => select(LETTERS).prop_map(Expr::Letter),
 		1 => select(FUNCTIONS).prop_map(Expr::Letter),
 		1 => Just(Expr::Ellipsis),
+		1 => select(&["∫", "∬", "∭"][..]).prop_map(Expr::Integral),
 		2 => select(TEXTS).prop_map(Expr::Text),
 	];
 	leaf.prop_recursive(4, 32, 3, |inner| {
@@ -346,6 +412,18 @@ fn expr() -> BoxedStrategy<Expr> {
 			(row.clone(), row.clone()).prop_map(|(n, d)| Expr::Fraction(n, d)),
 			row.clone().prop_map(Expr::Sqrt),
 			(row.clone(), row.clone()).prop_map(|(i, r)| Expr::Root(i, r)),
+			(row.clone(), vec(modifier(row.clone()), 0..3), vec(modifier(row.clone()), 0..3)).prop_map(
+				|(base, unders, mut overs)| {
+					if unders.is_empty() && overs.is_empty() {
+						overs.push(Modifier::Bars(1));
+					}
+					Expr::Modified(base, unders, overs)
+				}
+			),
+			(select(LIMIT_TAKERS), row.clone(), option::of(row.clone()))
+				.prop_map(|(name, under, over)| Expr::Limits(name, under, over)),
+			(select(&["=", "≤", "→"][..]), modifier(row.clone()), inner.clone())
+				.prop_map(|(sign, modifier, operand)| Expr::Compared(sign, modifier, Box::new(operand))),
 			(inner.clone(), option::of(row.clone()), row.clone(), primes())
 				.prop_map(|(b, sub, sup, primes)| { Expr::Scripts(Box::new(b), sub, Some(sup), primes) }),
 			(inner.clone(), row, primes()).prop_map(|(b, sub, primes)| Expr::Scripts(
@@ -369,7 +447,7 @@ fn primes() -> impl Strategy<Value = usize> {
 
 /// The expression without the signs that `into_node` leaves off.
 fn bare(mut e: &Expr) -> &Expr {
-	while let Expr::Prefixed(_, inner) | Expr::Factorial(inner) = e {
+	while let Expr::Prefixed(_, inner) | Expr::Factorial(inner) | Expr::Compared(_, _, inner) = e {
 		e = inner;
 	}
 	e
@@ -387,7 +465,7 @@ fn starts_with_digit(e: &Expr) -> bool {
 /// True if the expression's last printed thing is a numeral on the line.
 fn ends_with_number(e: &Expr) -> bool {
 	match e {
-		Expr::Prefixed(_, inner) => matches!(bare(inner), Expr::Number(_)),
+		Expr::Prefixed(_, inner) | Expr::Compared(_, _, inner) => matches!(bare(inner), Expr::Number(_)),
 		_ => matches!(e, Expr::Number(_)),
 	}
 }
@@ -416,10 +494,24 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 				items.extend(signs.iter().map(|sign| b.operator(sign)));
 				items.push(into_node(b, inner));
 			}
+			Expr::Compared(sign, modifier, inner) => {
+				let sign = b.operator(sign);
+				let over = modifier_row(b, modifier);
+				items.push(b.modified(sign, None, Some(over)));
+				items.push(into_node(b, inner));
+			}
 			_ => items.push(into_node(b, operand)),
 		}
 	}
 	items
+}
+
+fn modifier_row(b: &mut TreeBuilder, modifier: &Modifier) -> Vec<Node> {
+	match modifier {
+		Modifier::Sign(sign) => vec![b.operator(sign)],
+		Modifier::Bars(count) => (0..*count).map(|_| b.operator("¯")).collect(),
+		Modifier::Row(row) => into_row(b, row),
+	}
 }
 
 fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
@@ -428,7 +520,40 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 		Expr::Letter(text) => b.identifier(text),
 		Expr::Text(text) => b.text(text),
 		Expr::Ellipsis => b.operator("\u{2026}"),
-		Expr::Factorial(inner) | Expr::Prefixed(_, inner) => into_node(b, inner),
+		Expr::Factorial(inner) | Expr::Prefixed(_, inner) | Expr::Compared(_, _, inner) => into_node(b, inner),
+		Expr::Integral(sign) => b.operator(sign),
+		Expr::Limits(name, under, over) => {
+			let base = if name.is_ascii() { b.identifier(name) } else { b.operator(name) };
+			let under = into_row(b, under);
+			let over = over.as_ref().map(|row| into_row(b, row));
+			b.modified(base, Some(under), over)
+		}
+		Expr::Modified(base, unders, overs) => {
+			let mut items = into_row(b, base);
+			// The tree has one way to say what is over what: modifiers of a
+			// modified expression are more of the same ones, and a letter
+			// with limits that looks like a large operator is one.
+			if matches!(items.as_slice(), [Node { kind: NodeKind::Modified { .. }, .. }])
+				|| matches!(items.as_slice(), [Node { kind: NodeKind::Identifier(t), .. }] if t == "Σ")
+			{
+				items.extend([b.operator("+"), b.identifier("z")]);
+			}
+			let mut node = b.row(items);
+			let mut bars = [false; 2];
+			for i in 0..unders.len().max(overs.len()) {
+				let mut side = |b: &mut TreeBuilder, side: usize, rows: &[Modifier]| {
+					let modifier = rows.get(i)?;
+					// A bar next to a bar is a double bar.
+					let bar = matches!(modifier, Modifier::Bars(_));
+					let joins = bar && std::mem::replace(&mut bars[side], bar);
+					bars[side] = bar && !joins;
+					Some(if joins { vec![b.operator("^")] } else { modifier_row(b, modifier) })
+				};
+				let (under, over) = (side(b, 0, unders), side(b, 1, overs));
+				node = b.modified(node, under, over);
+			}
+			node
+		}
 		Expr::Group(open, body, close) => {
 			let body = into_row(b, body);
 			b.group(open, body, close)
@@ -515,6 +640,11 @@ proptest! {
 			NodeKind::Group { open, .. } => open == "|",
 			// Words are not supported in UEB.
 			NodeKind::Text(_) => true,
+			// Nor are things over and under others, large operators, and
+			// integrals.
+			NodeKind::Modified { .. } => true,
+			NodeKind::Identifier(text) if text == "∞" => true,
+			NodeKind::Operator(op) if ["∫", "∬", "∭"].contains(&op.as_str()) => true,
 			NodeKind::Operator(op) => ["|", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
 			_ => false,
 		});

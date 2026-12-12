@@ -39,14 +39,17 @@ negations and `∅`, the quantifiers `∀ ∃ ∃!`, the signs of logic `∧ ∨
 (`¬` has no symbol in Nemeth), ten arrows such as `→` and `⇔`, the
 vertical bars that mean "such that", "divides", "given", and "evaluated
 at", primes, the factorial sign, the marks of punctuation `, : ; . ?`,
-ratio and proportion `∶ ∷`, the ellipsis, seventeen function names such as
-`sin` and `log`, words and abbreviations such as units (not in UEB), parentheses, brackets, braces, absolute values, fractions,
-radicals with and without an index, superscripts and subscripts, any nesting of
-these, and unfinished forms of all of them.
+ratio and proportion `∶ ∷`, the ellipsis, twenty-three function names such as
+`sin` and `lim`, words and abbreviations such as units, parentheses, brackets,
+braces, absolute values, fractions, radicals with and without an index,
+superscripts and subscripts, bars, hats, dots, arrows, braces, and anything else
+directly over or under an expression, limits, sums, products, integrals, `∞`,
+any nesting of these, and unfinished forms of all of them.
 
-That is all. There are no quotation marks or dashes, and there are no limits,
-sums, integrals, matrices, or typefaces yet. UEB covers the same subset as
-Nemeth, except for words, which it reports and leaves out.
+That is all. There are no quotation marks or dashes, and there are no left
+superscripts or subscripts, binomial coefficients, matrices, or typefaces yet.
+UEB covers less than Nemeth: it reports and leaves out words, whatever is over
+or under something else, sums and other large operators, integrals, and `∞`.
 [`docs/coverage.md`](docs/coverage.md) is the exact statement of the
 subset, and [`docs/limitations.md`](docs/limitations.md) lists what is
 missing or uncertain.
@@ -61,6 +64,7 @@ Unicode braille and, in parentheses, as ASCII braille):
 | `\frac{1}{2}` | `⠹⠂⠌⠆⠼` (`?1/2#`) | `⠼⠁⠌⠃` (`#a/b`) | `<mfrac><mn>1</mn><mn>2</mn></mfrac>` |
 | `x^2+1` | `⠭⠘⠆⠐⠬⠂` (`x^2"+1`) | `⠭⠰⠔⠼⠃⠐⠖⠼⠁` (`x;9#b"6#a`) | `<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn>` |
 | `\sqrt[3]{x}` | `⠣⠒⠜⠭⠻` (`<3>x]`) | `⠰⠰⠩⠔⠼⠉⠭⠬` (`;;%9#cx+`) | `<mroot><mi>x</mi><mn>3</mn></mroot>` |
+| `\sum_{k=1}^nk` | `⠐⠨⠠⠎⠩⠅⠀⠨⠅⠀⠼⠂⠣⠝⠻⠅` (`".,s%k .k #1<n]k`) | not supported yet | (long) |
 | `x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}` | `⠭⠀⠨⠅⠀⠹⠤⠃⠬⠤⠜⠃⠘⠆⠐⠤⠲⠁⠉⠻⠌⠆⠁⠼` | `⠰⠭⠀⠐⠶⠀⠰⠰⠷⠐⠤⠃⠸⠖⠩⠃⠔⠼⠃⠐⠤⠼⠙⠰⠁⠉⠬⠨⠌⠼⠃⠰⠁⠾` | (long) |
 
 A fraction typed in Nemeth one cell at a time, with the LaTeX after each
@@ -89,10 +93,10 @@ $ mathbridge translate --from latex --to nemeth --ascii 'a+b)'
 a+b)
 malformed at 3..4: this ")" closes nothing
 
-$ mathbridge translate --from latex --to nemeth --ascii '\int x'
+$ mathbridge translate --from latex --to nemeth --ascii '\oint x'
 x
-unsupported at 0..4: the command \int is not supported
-unsupported at 0..4: "\\int" was not understood as latex and was left out of the braille
+unsupported at 0..5: the command \oint is not supported
+unsupported at 0..5: "\\oint" was not understood as latex and was left out of the braille
 ```
 
 ## Using the library
@@ -175,10 +179,10 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code books.** 335 examples from *The Nemeth Braille Code
+- **Against the code books.** 432 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
-  the book writes them and read back exactly, and so must eleven signs that
-  stand on their own. Another 64 that fall outside the subset or have a second
+  the book writes them and read back exactly, and so must sixteen signs that
+  stand on their own. Another 69 that fall outside the subset or have a second
   reading must be reported the intended way. The same goes for UEB and 124
   examples from ICEB's *Guidelines for Technical Material* and *The Rules of
   Unified English Braille*, and from BANA's guidance, with 4 more that have a
@@ -192,7 +196,7 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's
   braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. In Nemeth they agree on 311 of 344. Twenty-nine of the 33
+  expressions. In Nemeth they agree on 438 of 527. Eighty-five of the 89
   differences are the book's own examples, and there the book agrees with this
   library. In UEB they agree on 370 of 422, and on 105 of the 107 published
   examples compared; most of the differences are places where the rules leave a

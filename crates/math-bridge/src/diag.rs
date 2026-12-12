@@ -80,7 +80,13 @@ pub enum DiagnosticCode {
 	MissingIndex,
 	/// A subscript or superscript was announced but is empty.
 	MissingScript,
-	/// A subscript or superscript has nothing to attach to.
+	/// Something over or under an expression was enclosed, or the expression
+	/// was, and the enclosing not finished.
+	UnclosedModified,
+	/// Something over or under an expression was announced but is empty.
+	MissingModifier,
+	/// A subscript, a superscript, or something over or under an expression
+	/// has nothing to attach to.
 	MissingBase,
 	/// The input ends in the middle of a symbol, command, tag, or indicator.
 	PartialToken,
@@ -132,7 +138,7 @@ impl DiagnosticCode {
 		match self {
 			UnclosedGroup | UnclosedFraction | UnclosedRadical | UnclosedScript | UnclosedDelimiter
 			| MissingOperand | MissingNumerator | MissingDenominator | MissingRadicand | MissingIndex
-			| MissingScript | MissingBase | PartialToken => DiagnosticClass::Incomplete,
+			| MissingScript | MissingBase | UnclosedModified | MissingModifier | PartialToken => DiagnosticClass::Incomplete,
 			AmbiguousSymbol => DiagnosticClass::Ambiguous,
 			UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace | NestingTooDeep
 			| InputTooLong => DiagnosticClass::Unsupported,

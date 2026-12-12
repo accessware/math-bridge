@@ -19,6 +19,8 @@
 //! [`Sink::node`] checks the result anyway and, if a node would still be too
 //! tall, keeps its source text as an unknown node instead.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::{
 	Limits, Notation, Parsed, Rendered, analysis,
 	diag::{self, Diagnostic, DiagnosticCode},
@@ -39,6 +41,8 @@ pub(crate) struct Sink<'a> {
 	heights: Vec<u32>,
 	segments: Vec<Segment>,
 	diagnostics: Vec<Diagnostic>,
+	/// Nodes that were kept as text, with those that took their text.
+	dropped: HashMap<NodeId, NodeId>,
 }
 
 impl<'a> Sink<'a> {
@@ -53,6 +57,7 @@ impl<'a> Sink<'a> {
 			heights: Vec::new(),
 			segments: Vec::new(),
 			diagnostics: Vec::new(),
+			dropped: HashMap::new(),
 		}
 	}
 
@@ -86,29 +91,57 @@ impl<'a> Sink<'a> {
 		let mut height = 1 + node.children().iter().map(|(_, c)| self.height(c)).max().unwrap_or(0);
 		if height > self.max_height {
 			// The parser should not have let this happen; see the module docs.
-			// The text of the nodes left out now belongs to this one.
-			let mut dropped = std::collections::HashSet::new();
-			node.walk(&mut |n| {
-				dropped.insert(n.id);
-			});
-			for segment in &mut self.segments {
-				if dropped.contains(&segment.node) {
-					segment.node = id;
-					segment.part = Part::Atom;
-				}
-			}
-			for diagnostic in &mut self.diagnostics {
-				if diagnostic.node.is_some_and(|node| dropped.contains(&node)) {
-					diagnostic.node = Some(id);
-				}
-			}
-			let text = self.source.get(span.start..span.end).unwrap_or_default().to_string();
-			node.kind = NodeKind::Unknown { notation: self.notation, text };
+			self.flatten(&mut node, span);
 			height = 1;
-			self.diag(DiagnosticCode::NestingTooDeep, span, "this is nested too deeply and was kept as unparsed text");
 		}
 		self.spans[id.0 as usize] = span;
 		self.heights[id.0 as usize] = height as u32;
+		node
+	}
+
+	/// Keeps `node`, which covers `span`, as unparsed text. The text of the
+	/// nodes in it then belongs to it.
+	fn flatten(&mut self, node: &mut Node, span: Span) {
+		let mut dropped = HashSet::new();
+		node.walk(&mut |n| {
+			dropped.insert(n.id);
+		});
+		for segment in &mut self.segments {
+			if dropped.contains(&segment.node) {
+				segment.node = node.id;
+				segment.part = Part::Atom;
+			}
+		}
+		for diagnostic in &mut self.diagnostics {
+			if diagnostic.node.is_some_and(|node| dropped.contains(&node)) {
+				diagnostic.node = Some(node.id);
+			}
+		}
+		self.dropped.extend(dropped.into_iter().filter(|&id| id != node.id).map(|id| (id, node.id)));
+		let text = self.source.get(span.start..span.end).unwrap_or_default().to_string();
+		node.kind = NodeKind::Unknown { notation: self.notation, text };
+		self.diag(DiagnosticCode::NestingTooDeep, span, "this is nested too deeply and was kept as unparsed text");
+	}
+
+	/// The node that the text of `id` belongs to: that node, unless it was
+	/// dropped.
+	fn kept(&self, mut id: NodeId) -> NodeId {
+		while let Some(&other) = self.dropped.get(&id) {
+			id = other;
+		}
+		id
+	}
+
+	/// `node`, which is to be an item of a row nested `depth` constructs
+	/// deep, if the tree does not grow too tall with it, and otherwise its
+	/// text. For nodes that can be taller than the two levels a construct
+	/// is allowed.
+	pub(crate) fn item(&mut self, mut node: Node, depth: usize) -> Node {
+		if self.height(&node) + 2 * depth + 1 > self.max_height {
+			let span = self.span(node.id);
+			self.flatten(&mut node, span);
+			self.heights[node.id.0 as usize] = 1;
+		}
 		node
 	}
 
@@ -135,10 +168,24 @@ impl<'a> Sink<'a> {
 		self.height(item) + 2 * depth + 3 + usize::from(scripted) <= self.max_height
 	}
 
+	/// Whether a leaf in a row nested `depth` constructs deep can become the
+	/// base of a script.
+	pub(crate) fn can_wrap_leaf(&self, depth: usize) -> bool {
+		2 * depth + 3 <= self.max_height
+	}
+
+	/// Gives the segment at `span`, which is at `from` or after it, to
+	/// another node, and changes what it writes.
+	pub(crate) fn claim(&mut self, from: usize, span: Span, node: NodeId, part: Part, label: &'static str) {
+		if let Some(segment) = self.segments.iter_mut().skip(from).find(|segment| segment.span == span) {
+			(segment.node, segment.part, segment.label) = (node, part, label);
+		}
+	}
+
 	/// Attributes a piece of source text to a node. Empty spans are ignored.
 	pub(crate) fn seg(&mut self, span: Span, node: NodeId, part: Part, label: &'static str) {
 		if !span.is_empty() {
-			self.segments.push(Segment { span, node, part, label });
+			self.segments.push(Segment { span, node: self.kept(node), part, label });
 		}
 	}
 
@@ -207,7 +254,9 @@ impl<'a> Sink<'a> {
 		diag::push_capped(&mut self.diagnostics, Diagnostic::new(code, span, message));
 	}
 
-	pub(crate) fn diag_full(&mut self, d: Diagnostic) {
+	pub(crate) fn diag_full(&mut self, mut d: Diagnostic) {
+		// What it is about may have been kept as text since.
+		d.node = d.node.map(|id| self.kept(id));
 		diag::push_capped(&mut self.diagnostics, d);
 	}
 
