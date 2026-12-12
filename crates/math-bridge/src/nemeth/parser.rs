@@ -66,7 +66,7 @@ use super::{
 };
 use crate::{
 	Notation, Options, Parsed,
-	bars::{OTHER_MEANINGS, SINGLE_BAR, could_pair_otherwise, ends_operand, is_bar_group, is_function_base},
+	bars::{could_pair_otherwise, ends_operand, is_bar_group, is_function_base, may_open, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	letters,
@@ -276,6 +276,13 @@ impl Frame {
 		matches!(self.kind, FrameKind::Group { open } if open.print == sym::BAR)
 	}
 
+	/// True for a bar that will turn out to be a single one if what it is in
+	/// ends before a partner comes. Until then it holds what follows it, but
+	/// it does not keep anything around it from ending.
+	fn may_be_single_bar(&self) -> bool {
+		self.is_bar_group() && self.after_operand
+	}
+
 	fn is_script(&self) -> bool {
 		matches!(self.kind, FrameKind::Script { .. })
 	}
@@ -401,7 +408,7 @@ impl<'a> Parser<'a> {
 		if !context.admits_comparison() {
 			return None;
 		}
-		let sign = self.sign_at(i, COMPARISON_SIGNS)?;
+		let Some(sign) = self.sign_at(i, COMPARISON_SIGNS) else { return self.such_that_at(i, context) };
 		let end = i + sign.braille.len();
 		if sign.print == sym::EQUALS {
 			// Dots 4-6, 1-3 is also the Greek letter kappa.
@@ -436,6 +443,40 @@ impl<'a> Parser<'a> {
 			}
 		}
 		Some(sign)
+	}
+
+	/// The vertical bar at `i`, if it is the one that means "such that"
+	/// (Rule 21.7). Only the spaces show that (Rule 21.13): the other bars
+	/// have no space after them if they are left ones, and none before them
+	/// if they are right ones or stand for an operation.
+	fn such_that_at(&self, i: usize, context: Context) -> Option<&'static Sign> {
+		let top = self.stack.last()?;
+		if !self.at(i, nem::BAR.braille) {
+			return None;
+		}
+		if top.is_bar_group() {
+			// A right bar has no space before it, unless a function name or
+			// an ellipsis needs one there. With a space on each side this is
+			// "such that", and the bar before it was a single one.
+			let spaced = context == Context::Space && (self.is_blank(i + 1) || i + 1 >= self.cells.len());
+			return (spaced && top.may_be_single_bar() && such_that_is_due(&top.items)).then_some(&nem::SUCH_THAT);
+		}
+		let begins = matches!(context, Context::Start | Context::Open);
+		if self.is_blank(i + 1) || (!begins && self.spaced_after_bar(i)) {
+			return Some(&nem::SUCH_THAT);
+		}
+		let function = self.owed.last().is_some_and(|owed| self.function_space_fits(owed));
+		(i + 1 >= self.cells.len() && context == Context::Space && !function && such_that_is_due(&top.items))
+			.then_some(&nem::SUCH_THAT)
+	}
+
+	/// True if what comes after the bar at `i` is what comes after a sign of
+	/// comparison: a space, or something that takes none before it.
+	fn spaced_after_bar(&self, i: usize) -> bool {
+		self.is_blank(i + 1)
+			|| self.sign_at(i + 1, GROUPING_SIGNS).is_some_and(|s| operator_class(s.print) == OperatorClass::Close)
+			|| (self.cell(i + 1) == Some(nem::DOT6) && (i + 2 >= self.cells.len() || self.is_blank(i + 2)))
+			|| (self.cell(i + 1) == Some(nem::DOT5) && self.sign_at(i + 2, COMPARISON_SIGNS).is_some())
 	}
 
 	/// True if a comparison sign that ends before `end` and has nothing
@@ -482,6 +523,9 @@ impl<'a> Parser<'a> {
 		loop {
 			if let Some(sign) = self.sign_at(i, COMPARISON_SIGNS) {
 				return Some((i, sign));
+			}
+			if self.at(i, nem::BAR.braille) && self.spaced_after_bar(i) {
+				return Some((i, &nem::SUCH_THAT));
 			}
 			if self.level_step(i).is_none() && self.cell(i) != Some(nem::DOT5) {
 				return None;
@@ -576,6 +620,7 @@ impl<'a> Parser<'a> {
 				// Rule 13.4: the mixed-number fraction indicators.
 				Some('?') => self.open_fraction(i, i + 2, 0, true),
 				Some('#') => self.close_fraction(i, i + 2, 0, true),
+				Some('0') => self.empty_set(i),
 				_ => self.prefix_cell(i, "dots 4-5-6"),
 			},
 			'%' if self.modifier_end(i).is_some() => {
@@ -604,6 +649,25 @@ impl<'a> Parser<'a> {
 		self.sink.seg(span, node.id, Part::Atom, label);
 		self.push_item(node);
 		self.top().after_letter = true;
+		self.context = Context::Other;
+		j
+	}
+
+	/// Rule 23.7. The same cells are the punctuation indicator and a closing
+	/// quotation mark (Rule 8.3), which comes after something.
+	fn empty_set(&mut self, i: usize) -> usize {
+		let j = i + nem::EMPTY_SET.braille.len();
+		let span = self.span(i, j);
+		let node = self.sink.node(NodeKind::Identifier(sym::EMPTY_SET.to_string()), span);
+		self.sink.seg(span, node.id, Part::Atom, nem::EMPTY_SET.name);
+		if self.context != Context::FunctionSpace && ends_operand(&self.top().items) {
+			self.sink.diag_full(
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as the empty set")
+					.with_node(node.id)
+					.with_alternatives(&["a closing quotation mark, which is not supported"]),
+			);
+		}
+		self.push_item(node);
 		self.context = Context::Other;
 		j
 	}
@@ -707,7 +771,8 @@ impl<'a> Parser<'a> {
 	/// True if a space here is the one after the function name: the name is
 	/// open, and nothing but its own scripts is open after it.
 	fn function_space_fits(&self, owed: &Owed) -> bool {
-		self.function_name_is_open(owed) && self.stack[owed.depth..].iter().all(Frame::is_script)
+		self.function_name_is_open(owed)
+			&& self.stack[owed.depth..].iter().all(|f| f.is_script() || f.may_be_single_bar())
 	}
 
 	/// Called before each cell is read. If something other than a space
@@ -746,8 +811,11 @@ impl<'a> Parser<'a> {
 	fn comma(&mut self, i: usize) -> usize {
 		let span = self.span(i, i + 1);
 		// Rule 14.8.2: a comma ends the effect of any level indicator.
-		while self.top().is_script() {
-			self.pop_open(span.start);
+		let ended = self.stack.iter().rposition(|f| !f.is_script() && !f.may_be_single_bar()).map_or(0, |i| i + 1);
+		if let Some(script) = self.stack[ended..].iter().position(Frame::is_script) {
+			while self.stack.len() > ended + script {
+				self.pop_open(span.start);
+			}
 		}
 		if !self.level().is_empty() {
 			self.sink.diag(
@@ -1106,7 +1174,15 @@ impl<'a> Parser<'a> {
 			}
 		}
 		if sign.is_some() && !kappa {
+			// "Such that" shows that the bars still open were single ones.
+			let such_that = sign.is_some_and(|s| s.print == sym::SUCH_THAT);
+			while such_that && self.top().may_be_single_bar() {
+				self.pop_open(span.start);
+			}
 			self.set_level(&target, self.span(j, k), Why::BeforeComparison, false);
+			while such_that && self.top().may_be_single_bar() {
+				self.pop_open(span.start);
+			}
 			self.context = Context::Space;
 			return k;
 		}
@@ -1119,7 +1195,8 @@ impl<'a> Parser<'a> {
 		// name's (Rule 18.4.1), which ends the scripts. The name needs its
 		// space, so it is read that way, and reported.
 		let by_ellipsis = self.context == Context::Ellipsis || self.ellipsis_at(self.after_level_indicators(j));
-		if by_ellipsis && owed_fits {
+		let in_scripts = owed_fits && !self.top().is_bar_group();
+		if by_ellipsis && in_scripts {
 			self.sink.diag_full(
 				Diagnostic::new(
 					DiagnosticCode::AmbiguousSymbol,
@@ -1430,7 +1507,7 @@ impl<'a> Parser<'a> {
 		let mut left_any = false;
 		while !target.starts_with(&self.level()) {
 			let is_script = self.top().is_script();
-			if !is_script {
+			if !is_script && !self.top().may_be_single_bar() {
 				// The level of a construct is the level of its opening
 				// indicator. Leaving that level leaves the construct.
 				self.sink.diag(
@@ -1548,7 +1625,9 @@ impl<'a> Parser<'a> {
 		let after_sign = matches!(
 			self.top().items.last(),
 			Some(Node { kind: NodeKind::Operator(op), .. })
-				if matches!(operator_class(op), OperatorClass::Sign | OperatorClass::Operation | OperatorClass::Comparison)
+				// A bar with scripts is "evaluated at".
+				if op != sym::BAR
+					&& matches!(operator_class(op), OperatorClass::Sign | OperatorClass::Operation | OperatorClass::Comparison)
 		);
 		if after_sign || self.top().items.is_empty() {
 			self.sink.diag(
@@ -1650,31 +1729,32 @@ impl<'a> Parser<'a> {
 		let Some(mut frame) = self.stack.pop() else { return };
 		if frame.is_bar_group() {
 			let sign = Span::new(frame.start, frame.content_start);
-			if !self.finishing {
-				// Something around the bar ends first, so it was not one of
+			if !self.finishing || frame.after_operand {
+				// Something around the bar ends first, or the input does
+				// and the bar comes after an operand, so it was not one of
 				// a pair: it and what follows it are items of the row it is
 				// in.
 				self.sink.set_part(frame.bar_segment, Part::Atom, nem::BAR.name);
 				let bar = self.sink.node_with(frame.id, NodeKind::Operator(sym::BAR.to_string()), sign);
-				let diagnostic = Diagnostic::new(DiagnosticCode::UnsupportedConstruct, sign, SINGLE_BAR);
-				self.sink.diag_full(diagnostic.with_node(bar.id));
+				if self.finishing {
+					self.sink.diag_full(may_open(bar.id, sign));
+				}
+				if !matches!(self.top().kind, FrameKind::Group { .. }) {
+					// Its commas are not in grouping signs after all.
+					for &(span, _) in frame.item_numerals.iter().filter(|(_, indicator)| !indicator) {
+						self.sink.diag(
+							DiagnosticCode::MissingIndicator,
+							span,
+							"a numeral at the start or after a space takes the numeric indicator (Nemeth Rule 3.3.1)",
+						);
+					}
+				}
 				let outer = self.top();
 				outer.items.push(bar);
 				outer.items.append(&mut frame.items);
 				outer.item_numerals.append(&mut frame.item_numerals);
 				outer.commas += frame.commas;
 				return;
-			}
-			if frame.after_operand {
-				self.sink.diag_full(
-					Diagnostic::new(
-						DiagnosticCode::AmbiguousSymbol,
-						sign,
-						"read as a left vertical bar whose partner is still to come",
-					)
-					.with_node(frame.id)
-					.with_alternatives(&[OTHER_MEANINGS]),
-				);
 			}
 		}
 		if let FrameKind::Radical { sign, .. } = frame.kind {
@@ -1796,8 +1876,6 @@ impl<'a> Parser<'a> {
 			let span = self.span(i, i + 1);
 			let node = self.sink.node(NodeKind::Operator(sym::BAR.to_string()), span);
 			self.sink.seg(span, node.id, Part::Atom, nem::BAR.name);
-			let diagnostic = Diagnostic::new(DiagnosticCode::UnsupportedConstruct, span, SINGLE_BAR);
-			self.sink.diag_full(diagnostic.with_node(node.id));
 			self.push_item(node);
 			self.context = Context::Other;
 			return i + 1;

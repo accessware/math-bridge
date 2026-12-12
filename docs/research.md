@@ -969,7 +969,7 @@ what was not typed unless an option asks for closed output.
 
 The requirement that every implemented braille rule be tested against the
 authoritative specification cannot be met without the specification's
-examples. The tests therefore hold 244 examples from the 2022 Nemeth Code:
+examples. The tests therefore hold 260 examples from the 2022 Nemeth Code:
 for each, its example number, the print transcribed by hand into LaTeX, and
 the braille cells exactly as the book gives them, without the opening and
 closing Nemeth Code indicators that surround every example.
@@ -985,8 +985,8 @@ The project also treats them as BANA's material and not its own:
 - No rule text or prose from the book is in the repository. Rules are cited
   by number, and the symbol tables in the code state which cells stand for
   which signs in the code's own form.
-- The examples are 244 of the roughly 1,200 in the book. Five of them
-  (3-48, 8-50, 8-63, 24-11, and 26-23) are quoted in part, the mathematics
+- The examples are 260 of the roughly 1,200 in the book. Seven of them
+  (3-48, 8-50, 8-63, 21-18, 21-38, 24-11, and 26-23) are quoted in part, the mathematics
   without the words or punctuation around it, and are marked so in the
   table.
 
@@ -998,7 +998,7 @@ of the 2022 edition gives a contact for questions about the code.
 ### The UEB examples in the tests
 
 The same need applies to UEB. `crates/math-bridge/tests/support/ueb_book.rs`
-holds 139 rows: 121 from the *Guidelines for Technical Material* and its
+holds 145 rows: 127 from the *Guidelines for Technical Material* and its
 revised sections, 6 from *The Rules of Unified English Braille*, and 12 from
 BANA's guidance. Each has its section or example number, the print
 transcribed by hand into LaTeX, and the braille exactly as the document gives

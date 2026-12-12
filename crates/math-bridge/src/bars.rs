@@ -1,30 +1,49 @@
-//! Which way a vertical bar faces.
+//! What a vertical bar is, and which way it faces.
 //!
 //! The bars of an absolute value look the same on both sides, in print, in
-//! LaTeX's `|`, and in Nemeth, so a reader has to work out which are left
+//! LaTeX's `|`, and in braille, so a reader has to work out which are left
 //! bars and which are right ones. Every reader here does it the same way,
 //! from left to right: a bar closes if the nearest thing open is a pair of
 //! bars and something stands between them that can end there, and otherwise
 //! it opens. That reads `|x|+|y|`, `||x|-|y||`, and `|x||y|` as people do.
+//!
+//! A bar that comes after an operand and finds no partner is a single one.
+//! There are two kinds of those. "Such that" is a sign of comparison, and
+//! braille puts a space on each side of it; "divides" and "given" are
+//! written without spaces (Nemeth Rules 21.7 and 23.20, and *Guidelines for
+//! Technical Material* 11.5.6 for UEB). So braille shows which is which.
+//! Print does not, and its readers go by where the bar stands: see
+//! [`settle`].
 //!
 //! The writers use the same functions to foresee how what they write will be
 //! read, so that they can write something else, or say so, where it would
 //! not be read as it is in the tree.
 
 use crate::{
-	symbols::{BAR, OperatorClass, is_function_name, operator_class},
-	tree::{Node, NodeKind},
+	diag::{Diagnostic, DiagnosticCode},
+	symbols::{BAR, OperatorClass, SUCH_THAT, is_function_name, is_primes, operator_class},
+	text::Span,
+	tree::{Node, NodeId, NodeKind},
 };
 
-/// What a message offers as the other meanings of a vertical bar.
-pub(crate) const OTHER_MEANINGS: &str =
-	"a single vertical bar (\"divides\", \"such that\", \"given\", or \"evaluated at\"), which is not supported";
+/// The message for a bar after an operand whose partner could still come.
+pub(crate) const MAY_OPEN: &str = "read as a single vertical bar";
 
-/// The message for a bar that is not one of a pair.
-pub(crate) const SINGLE_BAR: &str = "a vertical bar that is not one of a pair is not supported; it was kept as a sign";
+/// Says that the bar at `span`, read as a single one because the input ends
+/// before any partner, may be the first of a pair.
+pub(crate) fn may_open(bar: NodeId, span: Span) -> Diagnostic {
+	Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, MAY_OPEN)
+		.with_node(bar)
+		.with_alternatives(&["a left vertical bar whose partner is still to come"])
+}
 
 pub(crate) fn is_bar(node: &Node) -> bool {
 	matches!(&node.kind, NodeKind::Operator(op) if op == BAR)
+}
+
+/// True for a bar of either kind that is not one of a pair.
+fn is_single_bar(node: &Node) -> bool {
+	matches!(&node.kind, NodeKind::Operator(op) if op == BAR || op == SUCH_THAT)
 }
 
 /// True for a closed pair of bars.
@@ -36,6 +55,16 @@ pub(crate) fn is_bar_group(node: &Node) -> bool {
 /// or a sign that ends one.
 pub(crate) fn ends_operand(items: &[Node]) -> bool {
 	items.iter().rev().find_map(ending).unwrap_or(false)
+}
+
+/// True if a bar after `items` and a space, with nothing after it yet, is
+/// taken to mean "such that". A left bar with the rest still to come looks
+/// the same, and one could come after a function name or an ellipsis and its
+/// space.
+pub(crate) fn such_that_is_due(items: &[Node]) -> bool {
+	let ellipsis = matches!(items.last(), Some(Node { kind: NodeKind::Operator(op), .. })
+		if operator_class(op) == OperatorClass::Ellipsis);
+	ends_operand(items) && !ellipsis && !items.last().is_some_and(is_function_base)
 }
 
 /// Whether `node` ends an operand, or nothing if it leaves no mark.
@@ -65,6 +94,148 @@ pub(crate) fn could_pair_otherwise(before: &[Node]) -> bool {
 	let mut place = Place::default();
 	before[last..].iter().for_each(|item| place.pass(item));
 	place.doubtful()
+}
+
+/// Which sign each single bar among `items` is by where it stands, and
+/// whether that is certain. `in_braces` is true for what curly brackets
+/// enclose.
+///
+/// Rule 21.7 of the Nemeth Code says that a bar that means "such that" "is
+/// usually part of an expression within braces used for set notation". So
+/// the first one there is read as that, and every other as the unspaced
+/// bar. A condition follows "such that", and nearly every condition has a
+/// sign of comparison, or a bar that means "divides". If there is none in
+/// braces, or if there is one elsewhere, the bar may be of the other kind.
+fn single_bars(items: &[Node], in_braces: bool) -> Vec<(usize, &'static str, bool)> {
+	let mut found = Vec::new();
+	let last = |test: fn(&Node) -> bool| items.iter().rposition(test);
+	let comparison = last(|item| {
+		!is_single_bar(item)
+			&& matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::Comparison)
+	});
+	let condition = comparison.max(last(is_single_bar)).max(last(|item| matches!(item.kind, NodeKind::Unknown { .. })));
+	let mut due = in_braces;
+	for (i, _) in items.iter().enumerate().filter(|(_, item)| is_single_bar(item)) {
+		if due && ends_operand(&items[..i]) {
+			due = false;
+			found.push((i, SUCH_THAT, condition > Some(i)));
+		} else {
+			found.push((i, BAR, (in_braces && !due) || comparison < Some(i)));
+		}
+	}
+	found
+}
+
+/// Makes every single bar in a tree that was read from print the sign that
+/// [`single_bars`] says it is. `doubtful` gets what is to be reported.
+pub(crate) fn settle(node: &mut Node, in_braces: bool, doubtful: &mut Vec<Diagnostic>, span: &dyn Fn(NodeId) -> Span) {
+	match &mut node.kind {
+		NodeKind::Row(items) => {
+			for (i, sign, certain) in single_bars(items, in_braces) {
+				let id = items[i].id;
+				items[i].kind = NodeKind::Operator(sign.to_string());
+				if !certain {
+					let such_that = "\"such that\", which has a space on each side in braille";
+					let other = "\"divides\" or \"given\", which has no spaces around it in braille";
+					let (read, other) = if sign == SUCH_THAT { (such_that, other) } else { (other, such_that) };
+					doubtful.push(
+						Diagnostic::new(
+							DiagnosticCode::AmbiguousSymbol,
+							span(id),
+							format!("a vertical bar, read as {read}"),
+						)
+						.with_node(id)
+						.with_alternatives(&[other]),
+					);
+				}
+			}
+			// In print `{2|x|y}` may be a set too.
+			if in_braces && !items.iter().any(is_single_bar) {
+				for i in 1..items.len().saturating_sub(1) {
+					let operand = |item: &Node| !matches!(item.kind, NodeKind::Operator(_));
+					if is_bar_group(&items[i]) && operand(&items[i - 1]) && operand(&items[i + 1]) {
+						let id = items[i].id;
+						doubtful.push(
+							Diagnostic::new(
+								DiagnosticCode::AmbiguousSymbol,
+								span(id),
+								"read as a pair of vertical bars",
+							)
+							.with_node(id)
+							.with_alternatives(&["two single bars, the first of them \"such that\""]),
+						);
+					}
+				}
+			}
+			items.iter_mut().for_each(|item| settle(item, false, doubtful, span));
+		}
+		NodeKind::Group { open, body, .. } => settle(body, open == "{", doubtful, span),
+		NodeKind::Fraction { numerator, denominator, .. } => {
+			settle(numerator, false, doubtful, span);
+			denominator.iter_mut().for_each(|part| settle(part, false, doubtful, span));
+		}
+		NodeKind::Radical { index, radicand, .. } => {
+			index.iter_mut().for_each(|part| settle(part, false, doubtful, span));
+			settle(radicand, false, doubtful, span);
+		}
+		NodeKind::Scripts { base, sub, sup, .. } => {
+			if is_single_bar(base) {
+				base.kind = NodeKind::Operator(BAR.to_string());
+			}
+			settle(base, false, doubtful, span);
+			sub.iter_mut().chain(sup).for_each(|part| settle(part, false, doubtful, span));
+		}
+		_ => {}
+	}
+}
+
+/// The single bars in `tree` that print cannot keep apart from the other
+/// kind: the ones that [`settle`] would change.
+pub(crate) fn lost_in_print(tree: &Node) -> Vec<Diagnostic> {
+	let mut lost = Vec::new();
+	let mut check = |node: &Node, meant: &str| {
+		if !matches!(&node.kind, NodeKind::Operator(op) if op == meant) {
+			lost.push(
+				Diagnostic::for_node(
+					DiagnosticCode::AmbiguousSymbol,
+					node.id,
+					"print does not show which kind of vertical bar this is, and by where it stands it will be read as the \
+					 other",
+				)
+				.with_alternatives(&["the kind of bar that was meant"]),
+			);
+		}
+	};
+	tree.walk(&mut |node| {
+		let (row, in_braces) = match &node.kind {
+			NodeKind::Group { open, body, .. } => (body.as_ref(), open == "{"),
+			NodeKind::Scripts { base, sub, sup, .. } => {
+				if is_single_bar(base) {
+					check(base, BAR);
+				}
+				for row in [sub, sup].into_iter().flatten() {
+					let items = row.row_items().unwrap_or_default();
+					single_bars(items, false).iter().for_each(|&(i, meant, _)| check(&items[i], meant));
+				}
+				(base.as_ref(), false)
+			}
+			NodeKind::Fraction { numerator, denominator, .. } => {
+				let items = denominator.as_deref().and_then(Node::row_items).unwrap_or_default();
+				single_bars(items, false).iter().for_each(|&(i, meant, _)| check(&items[i], meant));
+				(numerator.as_ref(), false)
+			}
+			NodeKind::Radical { index, radicand, .. } => {
+				let items = index.as_deref().and_then(Node::row_items).unwrap_or_default();
+				single_bars(items, false).iter().for_each(|&(i, meant, _)| check(&items[i], meant));
+				(radicand.as_ref(), false)
+			}
+			NodeKind::Row(_) if node.id == tree.id => (node, false),
+			_ => return,
+		};
+		let items = row.row_items().unwrap_or_default();
+		single_bars(items, in_braces).iter().for_each(|&(i, meant, _)| check(&items[i], meant));
+	});
+	lost
 }
 
 /// True if `node` is a function name, or one with scripts.
@@ -98,6 +269,14 @@ pub(crate) struct Place {
 	pub(crate) after_operand: bool,
 	/// After a function name, or one with scripts.
 	pub(crate) after_function: bool,
+	/// After an ellipsis.
+	pub(crate) after_ellipsis: bool,
+	/// The bar that opened what this is in is a single one, which braille
+	/// shows only once something other than a right bar ends it.
+	single_bar: bool,
+	/// The item before this one ends in a script that has such a bar in it.
+	/// True if a bar after a space would not be taken for its partner.
+	open_script: Option<bool>,
 	since_bars: SinceBars,
 }
 
@@ -111,6 +290,8 @@ impl Place {
 	pub(crate) fn pass(&mut self, item: &Node) {
 		self.after_operand = ending(item).unwrap_or(self.after_operand);
 		self.after_function = is_function_base(item);
+		self.after_ellipsis =
+			matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::Ellipsis);
 		let sign = matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) != OperatorClass::Ellipsis);
 		self.since_bars = match self.since_bars {
 			_ if is_bar_group(item) => SinceBars::Nothing,
@@ -118,6 +299,43 @@ impl Place {
 			SinceBars::Nothing => SinceBars::Apart,
 			other => other,
 		};
+	}
+
+	/// Moves on past `item` as [`Place::pass`] does, for braille, where a
+	/// single bar with no spaces is read as a left one until what it is in
+	/// ends without a partner for it.
+	pub(crate) fn pass_in_braille(&mut self, item: &Node) {
+		self.step_in_braille(item);
+		self.open_script = open_script(item);
+	}
+
+	fn step_in_braille(&mut self, item: &Node) {
+		if is_bar(item) {
+			*self = Place { single_bar: self.fits_single_bar(), ..Place::inside(BAR) };
+		} else if self.single_bar && is_single_bar(item) {
+			*self = Place::default();
+		} else {
+			self.pass(item);
+		}
+	}
+
+	/// What a "such that" here, with a space on each side of it, is in
+	/// braille: `None` if no bar is open that it could be the partner of,
+	/// and otherwise whether it will nevertheless be read as what it is.
+	/// After a function name or an ellipsis it will not, since a right bar
+	/// has a space before it there too.
+	pub(crate) fn such_that_in_open_bar(&self) -> Option<bool> {
+		let here = self.in_bars.then(|| self.single_bar && self.such_that_is_due());
+		both(here, self.open_script)
+	}
+
+	fn such_that_is_due(&self) -> bool {
+		self.after_operand && !self.after_function && !self.after_ellipsis
+	}
+
+	/// A single bar here will be read as one.
+	pub(crate) fn fits_single_bar(&self) -> bool {
+		self.after_operand && !self.in_bars
 	}
 
 	/// Directly after a closed pair of bars.
@@ -129,5 +347,31 @@ impl Place {
 	/// [`could_pair_otherwise`].
 	pub(crate) fn doubtful(&self) -> bool {
 		self.since_bars == SinceBars::Operand && self.after_operand
+	}
+}
+
+/// For [`Place::open_script`]. Goes down through the last script of the last
+/// item for as long as there is one.
+fn open_script(mut node: &Node) -> Option<bool> {
+	let mut found = None;
+	while let NodeKind::Scripts { sub, sup, .. } = &node.kind {
+		// Primes come before a subscript (Nemeth Rule 14.12.2).
+		let sup = sup.as_deref().filter(|sup| sub.is_none() || !is_primes(sup));
+		let Some(items) = sup.or(sub.as_deref()).and_then(Node::row_items) else { break };
+		let mut place = Place::default();
+		items.iter().for_each(|item| place.step_in_braille(item));
+		found = both(found, place.such_that_in_open_bar());
+		let Some(last) = items.last() else { break };
+		node = last;
+	}
+	found
+}
+
+/// What two answers about open bars, where `None` is that there is no such
+/// bar, come to together.
+fn both(a: Option<bool>, b: Option<bool>) -> Option<bool> {
+	match (a, b) {
+		(Some(a), Some(b)) => Some(a && b),
+		_ => a.or(b),
 	}
 }

@@ -31,6 +31,27 @@ use math_bridge::{
 /// Expressions with no code-book example behind them. These exercise
 /// nesting that the book's examples for a single rule do not.
 const EXTRA: &[&str] = &[
+	// Sets and single vertical bars.
+	r"x\in A",
+	r"x\notin A",
+	r"A\ni x",
+	r"A\cup B",
+	r"A\cap B=\emptyset",
+	r"A\setminus B",
+	r"A\subset B",
+	r"A\subseteq B",
+	r"A\supset B",
+	r"A\supseteq B",
+	r"A\not\subset B",
+	r"A\not\subseteq B",
+	r"A\cup(B\cap C)=(A\cup B)\cap(A\cup C)",
+	r"\{1, 2, 3\}",
+	r"\{x\mid x>0\}",
+	r"\{x\in A\mid x\notin B\}",
+	r"a\mid b",
+	r"P(A\mid B)",
+	r"f(x)|_{x=0}",
+	r"x^{a\mid b}",
 	"1+2=3",
 	r"\frac{a+b}{c}",
 	r"\sqrt[3]{x}",
@@ -253,7 +274,20 @@ mod tests {
 			 three <mo>′</mo> in the superscript, which is how math-bridge writes them, writes two dot 3s and a \
 			 dot 4-6.",
 		),
+		(
+			"24-22",
+			"An absolute value and then the bar that means \"evaluated at\". The book puts a dot 5 between the two \
+			 bars (Rule 24.1.i), and so does math-bridge. MathCAT does not.",
+		),
+		("21-19", SUCH_THAT),
+		("21-38, the set", SUCH_THAT),
+		("23-55", SUCH_THAT),
+		(r"\{x\mid x>0\}", SUCH_THAT),
+		(r"\{x\in A\mid x\notin B\}", SUCH_THAT),
 	];
+
+	const SUCH_THAT: &str = "A vertical bar that means \"such that\". The book puts a space on each side of it (Rules \
+		 21.7 and 21.13), and so does math-bridge. MathCAT, given <mo>∣</mo>, writes none.";
 
 	/// The same for UEB, with one reason for each group of expressions. No
 	/// published example is among them. Most are judgements, which
@@ -309,6 +343,22 @@ mod tests {
 			"A function name as a superscript. math-bridge writes it as several letters in grouping indicators. \
 			 MathCAT writes the contraction for `sin` with none.",
 			&[r"x^{\sin}y"],
+		),
+		(
+			"A vertical bar that means \"such that\". math-bridge puts a space on each side of it, as GTM 11.5.6 does. \
+			 MathCAT writes none.",
+			&[r"\{x\mid |x|<10\}", r"\{x\mid 0\le x\le 1\}", r"\{x\mid x>0\}", r"\{x\in A\mid x\notin B\}"],
+		),
+		(
+			"The negations of the subset signs. math-bridge writes the sign and then the indicator for a line through \
+			 the item before it (GTM 12). MathCAT 0.7.8 has no braille for these characters, and writes their code \
+			 points.",
+			&[r"A\not\subset B", r"A\not\subseteq B"],
+		),
+		(
+			"Capital letters in three sequences or more. MathCAT writes a capitals passage. math-bridge gives each \
+			 letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.",
+			&[r"A\cup(B\cap C)=(A\cup B)\cap(A\cup C)"],
 		),
 	];
 

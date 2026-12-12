@@ -117,6 +117,11 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 9.3.3", r"\sin 2\beta=2\sin\beta\cos\beta", r##"s9#b.b "7 #bsin.bcos.b"##),
 	("GTM 9.5", r"3\log x", "#clog ;x"),
 	("GTM 9.5", r"\ln e=1", r#"ln ;e "7 #a"#),
+	// GTM 10, sets.
+	("GTM 10", r"A=\{1, 2, 3, 4\}", r##",a "7 _<#a1 #b1 #c1 #d_>"##),
+	("GTM 10", r"B=\{2, 4, 5, 8\}", r##";,b "7 _<#b1 #d1 #e1 #h_>"##),
+	("GTM 10", r"3\in A\cap B", "#c ^e ,a.8,b"),
+	("GTM 10", r"A\cap B\subset A\cup B", ",a.8,B ^< ,a.6,B"),
 	// RUEB, primes as the signs for feet and inches.
 	// BANA's guidance.
 	("BANA 2-1", r"6=1\times 2\times 3=1+2+3", r##"#f "7 #a"8#b"8#c "7 #a"6#b"6#c"##),
@@ -161,6 +166,8 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("GTM 9.5", r"\log_2 8=3", r#";;log5#b#h "7 #c"#),
 	("GTM 9.5", r"\log_b x=\frac{\log_a x}{\log_a b}", r#";;;log5bx "7 (log5ax./log5ab);'"#),
 	("GTM 9.8", r"\arg(z_1z_2)=\arg z_1+\arg z_2", r#";;;arg"<z5#az5#b"> "7 arg z5#a"6arg z5#b;'"#),
+	("GTM 10", r"A'\cup B'=(A\cap B)'", r#";;;,a7.6,b7 "7 "<,a.8,b">7;'"#),
+	("GTM 11.5.6", r"\{(x,y)\mid x+y=6\}", r##";;;_<"<x1 y"> _\ x"6y "7 #f_>;'"##),
 ];
 
 /// Examples that the document prints inside a grade 1 passage whose

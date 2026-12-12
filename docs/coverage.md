@@ -16,14 +16,14 @@ own, and `docs/roadmap.md` for what might come next.
 |---|---|
 | Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`), and with commas grouping the digits before the point (`1,000`). |
 | Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; and the function names `arccos arcsin arctan arg cos cosh cot coth csc exp ln log sec sin sinh tan tanh`. |
-| Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`. |
-| Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`. |
+| Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, and the single vertical bar `\|` that means "divides" or "given". |
+| Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, and the single vertical bar `∣` that means "such that". |
 | Punctuation | The comma between items. |
-| Other signs | `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
+| Other signs | `∅`; `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
 | Groups | `( )`, `[ ]`, `{ }`, and a pair of vertical bars (an absolute value), closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
-| Scripts | A superscript, a subscript, or both, on the right of a base. |
+| Scripts | A superscript, a subscript, or both, on the right of a base. The base may be a single vertical bar, which then means "evaluated at". |
 | Primes | `′`, `″`, and `‴`. As in TeX, primes are the first items of a superscript: `x′²` is `x` with the superscript `′2`. |
 | Nesting | Any of the above inside any other, to a depth of 64. |
 | Unfinished forms | Each of the above with a part missing or not yet closed. |
@@ -41,12 +41,17 @@ own, and `docs/roadmap.md` for what might come next.
 | `'`, `\prime` | A prime. As in TeX, `'` begins the superscript, and a `^` straight after primes continues it (`x'^2`). |
 | `!`, `\ldots`, `\dots`, `\cdots` | The factorial sign; the ellipsis (`\ldots` and `\dots`) and the midline ellipsis. |
 | `\le \leq \ge \geq \ne \neq \lt \gt` | Signs of comparison. |
+| `\cup \cap \setminus \smallsetminus \backslash` | Signs of operation. |
+| `\in \notin \ni \owns \subset \supset \subseteq \supseteq \nsubseteq \nsupseteq` | Signs of comparison. |
+| `\not` | The negation of the sign after it, if that is `=`, `\in`, `\ni`, or one of the four subset and superset signs. Before anything else it is `unsupported`. |
+| `\emptyset`, `\varnothing` | The empty set. |
 | `\alpha` to `\omega`, `\varepsilon`, `\varphi`, and the capital Greek letters that have commands | Identifiers. |
 | `\sin`, `\log`, and the other function names above | Function names. |
 | `,` | A comma between items. Directly between one to three digits and exactly three digits, as in `1,000`, it is still read that way, as TeX sets it, and reported as `ambiguous`. |
 | `{,}` between two digits | A comma inside the numeral. |
 | `( ) [ ]`, `\{ \}`, `\lbrace \rbrace \lbrack \rbrack \lparen \rparen` | Delimiters, paired into groups. |
-| `\|`, `\vert` | A vertical bar. Read from left to right, it closes a pair if one is open directly around it and an operand comes before it, and opens one otherwise. Pairings that could be otherwise are reported as `ambiguous`, and a bar that is not one of a pair is kept as a sign and reported as `unsupported`. |
+| `\|`, `\vert` | A vertical bar. Read from left to right, it closes a pair if one is open directly around it and an operand comes before it, and opens one otherwise. Pairings that could be otherwise are reported as `ambiguous`. A bar after an operand that gets no partner is a single one: see below. |
+| `\mid` | A single vertical bar. |
 | `\lvert`, `\rvert` | A left and a right vertical bar. |
 | `\left`, `\right` | Passed over, except that they say which way a vertical bar faces; the delimiter after them is read as usual. `\left.` and `\right.` are null delimiters. |
 | `{ ... }` | Invisible grouping. It is kept only where it changes what a script attaches to. |
@@ -55,6 +60,13 @@ own, and `docs/roadmap.md` for what might come next.
 | `^`, `_` | Scripts. |
 | Spaces, `\,` `\:` `\;` `\!` `\ ` `\quad` `\qquad` | Passed over. |
 | `$ ... $`, `$$ ... $$` around the whole input | Passed over. |
+
+Print does not show which kind a single vertical bar is. The first one
+directly inside braces, after an operand, is read as "such that", and every
+other as the unspaced bar ("divides", "given"). The reading is reported as
+`ambiguous` if it is in doubt: in braces, if no condition seems to follow;
+elsewhere, if a sign of comparison does. A bar whose partner could still come
+is reported as `ambiguous` too. MathML is read the same way.
 
 Anything else is reported. A command that is not known is `unsupported`,
 unless the input ends with it and it is the beginning of a known command,
@@ -67,7 +79,9 @@ only when it is a single digit, letter, or Greek-letter command. `≤`, `≥`,
 and `≠` are written `\le`, `\ge`, and `\ne`. A function name is written as
 its command, followed by a space when what comes next is a letter, a digit,
 or a command (`\sin x`, `\sin^2 x`). A comma inside a numeral is written
-`{,}`. Primes that begin a superscript are written `'`.
+`{,}`. A single vertical bar of either kind is written `\mid`, and `|` where it
+has scripts; if print would be read as the other kind, that is reported. A
+negated sign is written with `\not`, except for `\ne` and `\notin`. Primes that begin a superscript are written `'`.
 Vertical bars are written `|`, or `\lvert` and `\rvert` where `|` would be
 read as facing the other way or is still without its partner. By default, braces that the
 source left open are closed (`Unclosed::Close`); parentheses never are.
@@ -166,9 +180,14 @@ wrong, the script is wrong; the example number is the reference.
 | 18 | Abbreviated function names, written as their letters, with a space after the name or after its script (18.4.1), and none before a comma, a comparison sign's own space, or a closing fraction indicator. No English-letter indicator after one (18.1). | 18-2, 18-8, 18-9, 18-10, 18-12, 18-14, 18-15, 18-17, 18-18, 18-19, 6-15, and 18-20 and 18-21 (see below) |
 | 19 | Parentheses, brackets, and braces. | 19-9, 19-10, 19-36, 19-37 |
 | 19.5.2 | Vertical bars in pairs. | 19-26 |
-| 20 | The signs of operation `+ − ± ∓ × ⋅ ÷ /`, unspaced. | 20-1, 20-10, 20-39, 20-40, 20-41, 20-42 |
+| 19.5, 24.1.i | A single vertical bar with scripts ("evaluated at"), with a dot 5 between it and an absolute value before it. | 19-28, 19-29, 24-22 |
+| 20 | The signs of operation `+ − ± ∓ × ⋅ ÷ / ∪ ∩ ∖`, unspaced. | 20-1, 20-8, 20-10, 20-31, 20-33, 20-39, 20-40, 20-41, 20-42 |
 | 20.6 | A dot 5 between a plus and a minus sign printed side by side. | 20-36, 20-37, 20-38 |
 | 21 | The signs of comparison `= ≠ < > ≤ ≥`, with a space on each side (21.13). | 21-26, 21-29, the comparison signs in 3-14, 3-24, 14-91, 14-92, and 16-16, and 21-1 (a sign on its own, tested separately) |
+| 21 | The signs of comparison `∈ ∋ ⊂ ⊃ ⊆ ⊇` and their negations, with a space on each side. | 21-3 (a sign on its own, tested separately), 21-13, 21-30, 21-33 |
+| 21.7, 21.13 | A vertical bar that means "such that": a sign of comparison, with a space on each side. | 21-18 (the mathematics; tested separately), 21-19, 21-38 (the set only), 23-55 |
+| 23.7 | The empty set. | 23-8 |
+| 23.20 | A vertical bar as a sign of operation, unspaced. | 23-56 (tested separately) |
 | 23.9 | The factorial sign, unspaced. | 23-11, 23-12 |
 | 14.12, 23.16 | Primes: dot 3 each, unspaced, never with the superscript indicator, and before any subscript of the same base. A numeral after a primed letter is its subscript. | 14-39, 14-47, 14-129 to 14-134, 23-34 to 23-40 |
 | 24.1.b | A dot 5 between a letter and a numeral on the baseline. | 24-1, 24-2, 24-3 |
@@ -188,10 +207,10 @@ Notes:
   of Rule 18 that LaTeX has a command for and sets with ordinary scripts.
   `lim`, `max`, `min`, `sup`, `inf`, and `det`, whose limits LaTeX sets
   underneath, wait for modified expressions (Rule 15).
-- **`≤` and `≥`.** The cells are taken from the symbol list of Rule 21 and
-  from Examples 21-38 and 25-82, where the signs appear inside larger
-  expressions that are outside the subset. The tests check them only in
-  round trips and in the golden tests.
+- **`≥`, `⊃`, `⊆`, `⊇`, and the negations of the set signs.** The cells are
+  from the symbol list of Rule 21 and, for the negations, Rule 21.1. No example
+  in the tests has them, so they are checked only in round trips and in
+  `tests/regressions.rs`.
 - **Rule 24.1.e** was deleted by the errata, together with Examples 24-9
   and 24-10. The dot 5 between plus and minus signs is Rule 20.6.
 
@@ -207,7 +226,8 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | Left superscripts and subscripts | 14.5 | `unsupported` | 14-23 to 14-26, 14-122, 14-126, 14-127 |
 | A script that may be a left script of what follows, or a later script of what came before | 14.5, 14.11.2, 24.1.d | `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
 | Modified expressions, a letter used as a digit, and other braille that resembles supported braille | 15, 3.6, and others | `unsupported`, and never `malformed` | 8-37, 14-99, 15-79, 19-17, 24-4 |
-| A vertical bar that is not one of a pair: "evaluated at" | 19.5, 24.1.i | `unsupported` | 19-28, 19-29, 24-22 |
+| A closing quotation mark, which is the same braille as the empty set | 8.3, 23.7 | Read as the empty set; `ambiguous` directly after anything | 6-28, 8-5, 8-17 |
+| A single vertical bar that may still become one of a pair | 23.20 | Read as a single bar; `ambiguous` | 23-56 |
 | A function name with no space after it, which is the same braille as its letters side by side | 18.1, 18.4.3 | Read as the function name; `ambiguous` | 18-20, 18-21 |
 
 ### Input that breaks the rules
@@ -259,6 +279,9 @@ exactly, unless the table says otherwise.
 | GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, and a subscript before a superscript. | 15, and 4 read only |
 | GTM 8.1, 8.2 | Square roots, and roots with an index. | 5, and 3 read only |
 | GTM 9.3 to 9.5 | Function names: contracted outside grade 1 mode and spelled out in it, and the spaces beside them. | 9, and 6 read only |
+| GTM 10 | The signs of set notation, and the empty set. | 4, and 1 read only |
+| GTM 11.5.6 | A vertical bar that means "such that", spaced like a sign of comparison. | 1 read only |
+| GTM 12 | The negation of a sign of comparison: the line through the item before it. | None for the set signs |
 | GTM 11.3, 11.5.1, RUEB 2.6.3, 3.15 | Primes. | 2, and 3 read only |
 | RUEB 8.4, GTM 16.2 | Capitals: an indicator for one letter, and a word indicator for several side by side unless a script or a lower-case letter follows. | Through others |
 | BANA | Its examples within the subset. | 12 |
@@ -281,9 +304,9 @@ is not needed is correct (RUEB 5.10) and is passed over.
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 213 examples from the code book, in both directions, and 31 more examples, outside the subset or with more than one reading, are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 104 published examples in both directions. Twenty-two more, whose grade 1 indicators are placed in some other way, are read the same, and 13 outside the subset are reported. |
-| `tests/golden.rs` | Thirty-four expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 226 examples from the code book, in both directions, and 34 more examples, outside the subset or with more than one reading, are reported the intended way. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 108 published examples in both directions. Twenty-four more, whose grade 1 indicators are placed in some other way, are read the same, and 13 outside the subset are reported. |
+| `tests/golden.rs` | Thirty-nine expressions translate exactly in every direction between the four notations; forty-nine unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
 | `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX and UEB stay unfinished. |
@@ -305,13 +328,13 @@ brailles.
 
 ### Nemeth
 
-Over the 213 code-book examples and 51 further expressions, the
-two programs write the same braille for 259 of 264. Nineteen of the
+Over the 226 code-book examples and 68 further expressions, the
+two programs write the same braille for 283 of 294. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-The five differences are all code-book examples, and in each the book
+Nine of the eleven differences are code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -327,13 +350,21 @@ agrees with this library:
   the second.
 - Example 23-36, a triple prime. The book writes three dot 3s. MathCAT,
   given three `<mo>′</mo>`, writes two dot 3s and a dot 4-6.
+- Example 24-22, an absolute value and then an "evaluated at" bar. The book
+  puts a dot 5 between them (Rule 24.1.i). MathCAT does not.
+- Examples 21-19, 21-38, and 23-55, a vertical bar that means "such that". The
+  book puts a space on each side (Rules 21.7 and 21.13). MathCAT, given
+  `<mo>∣</mo>`, writes none.
+
+The other two are further expressions with a "such that" bar, and differ in
+the same way.
 
 ### UEB
 
-Over the 94 examples from the UEB documents that are written exactly, and 246
+Over the 98 examples from the UEB documents that are written exactly, and 275
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 315 of 340. All 94 published examples are among the 315.
-The 25 differences are these:
+the same braille for 341 of 373. All 98 published examples are among the 341.
+The 32 differences are these:
 
 - **Ellipses** (5). This library puts a space on each side. MathCAT puts none.
 - **Commas in scripts** (6). This library leaves out the space after them.
@@ -353,6 +384,12 @@ The 25 differences are these:
   capitalised word indicator.
 - **A function name as a superscript** (1). This library spells it out in
   grouping indicators. MathCAT contracts `sin` and uses none.
+- **"Such that"** (4). This library puts a space on each side of the bar, as
+  GTM 11.5.6 does. MathCAT puts none.
+- **`⊄` and `⊈`** (2). MathCAT 0.7.8 has no braille for these characters, and
+  writes their code points.
+- **Many capitals** (1). MathCAT writes a capitals passage. This library gives
+  each letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.
 
 `docs/limitations.md` says which of these are judgements.
 

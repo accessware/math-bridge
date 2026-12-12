@@ -434,23 +434,115 @@ fn bars_with_two_readings() {
 	assert!(t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::AmbiguousSymbol));
 }
 
-/// A single bar means something else ("divides", "such that", and so on).
-/// It is kept and never passes for half of an absolute value unreported.
+/// Single bars in print: "such that" in braces, where a condition follows,
+/// and otherwise the unspaced bar. Where that is a guess it is reported.
 #[test]
-fn single_bars() {
-	for latex in ["(a|b)", r"\{x|x<3\}", r"\{x||x|<3\}", r"\frac{a|b}{c}"] {
-		let t = translate(latex, Latex, Latex, &ascii());
-		assert_eq!(t.text(), latex);
-		assert!(t.parsed.has(DiagnosticClass::Unsupported), "{latex}");
+fn single_bars_in_print() {
+	let mathml_bar = |latex: &str| translate(latex, Latex, MathMl, &ascii());
+	for (latex, nemeth, ueb) in [
+		(r"\{x|x<3\}", r#".(x \ x "k #3.)"#, r##"_<;x _\ ;x @< #c_>"##),
+		(r"\{x||x|<3\}", r#".(x \ \x\ "k #3.)"#, r##"_<;x _\ _\x_\ @< #c_>"##),
+		(r"\{n\mid2\mid n\}", r".(n \ #2\n.)", r"_<;n _\ #b_\n_>"),
+		(r"(a|b)", r"(a\b)", r#""<a_\b">"#),
+		(r"\frac{a|b}{c}", r"?a\b/c#", r";;(a_\b./c)"),
+		(r"2\mid|x|", r"#2\\x\", r"#b_\_\x_\"),
+	] {
+		let braille = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(braille.text(), nemeth, "{latex}");
+		assert!(braille.is_clean(), "{latex}: {:?}", codes(&braille));
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), ueb, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		for (text, notation) in [(nemeth, Nemeth), (ueb, Ueb), (mathml_bar(latex).text(), MathMl)] {
+			let back = math_bridge::parse(text, notation, &ascii());
+			assert!(back.tree.same_structure(&braille.parsed.tree), "{latex} in {notation}: {}", back.tree);
+		}
 	}
-	// With nothing to show that the partner will not come, it may be
-	// either.
-	for (input, notation) in [("a|b", Latex), (r"a\b", Nemeth), ("<mi>a</mi><mo>|</mo><mi>b</mi>", MathMl)] {
+	for (latex, read) in
+		[("P(X|Y=1)", r"P(X\mid Y=1)"), (r"\{A|B\}", r"\{A\mid B\}"), (r"\{(a,b)|a|b\}", r"\{(a,b)|a|b\}")]
+	{
+		let t = translate(latex, Latex, Latex, &ascii());
+		assert_eq!(t.text(), read);
+		assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol], "{latex}");
+	}
+}
+
+/// With nothing to show that the partner will not come, a bar may also be
+/// the first of a pair.
+#[test]
+fn a_bar_whose_partner_may_come() {
+	for (input, notation) in
+		[("a|b", Latex), (r"a\b", Nemeth), (r"a_\b", Ueb), ("<mi>a</mi><mo>|</mo><mi>b</mi>", MathMl)]
+	{
 		let t = translate(input, notation, Latex, &ascii());
-		assert_eq!(t.text(), r"a\lvert b", "{input}");
-		assert!(t.parsed.has(DiagnosticClass::Ambiguous), "{input}");
+		assert_eq!(t.text(), r"a\mid b", "{input}");
+		assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol], "{input}");
+	}
+	// Nothing comes before this one, so it can only open.
+	for (input, notation) in [("|b", Latex), (r"\b", Nemeth), (r"_\b", Ueb)] {
+		let t = translate(input, notation, Latex, &ascii());
+		assert_eq!(t.text(), r"\lvert b", "{input}");
 		assert!(t.parsed.has(DiagnosticClass::Incomplete), "{input}");
 	}
+	// With a space before it, it is "such that" already.
+	for (input, notation) in [(r".(x \", Nemeth), (r"_<;x _\", Ueb)] {
+		assert_eq!(translate(input, notation, Latex, &ascii()).text(), r"\{x\mid", "{input}");
+	}
+}
+
+/// Bars that braille would pair are reported.
+#[test]
+fn single_bars_that_braille_would_pair() {
+	for latex in [r"a\mid b\mid c", r"a\mid b|c|", r"|a\mid b|"] {
+		let print = translate(latex, Latex, Latex, &ascii());
+		assert_eq!(print.text(), latex);
+		assert!(print.is_clean(), "{latex}");
+		for to in [Nemeth, Ueb] {
+			let t = translate(latex, Latex, to, &ascii());
+			assert!(
+				t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::AmbiguousSymbol),
+				"{latex} to {to}"
+			);
+		}
+	}
+}
+
+/// The signs of set notation that no published example shows on their own:
+/// the negations follow Rule 21.1 of the Nemeth Code and section 12 of the
+/// UEB guidelines.
+#[test]
+fn set_signs() {
+	for (latex, nemeth, ueb) in [
+		(r"x\notin A", "x /@e ,a", ";x ^e@: ,a"),
+		(r"A\not\ni x", ",a /@5 x", ",a @^e@: ;x"),
+		(r"A\supset B", ",a _.1 ,b", ",a ^> ;,b"),
+		(r"A\subseteq B", r#",a _"k: ,b"#, ",a _^< ;,b"),
+		(r"A\supseteq B", ",a _.1: ,b", ",a _^> ;,b"),
+		(r"A\not\subset B", r#",a /_"k ,b"#, ",a ^<@: ;,b"),
+		(r"A\not\supset B", ",a /_.1 ,b", ",a ^>@: ;,b"),
+		(r"A\not\subseteq B", r#",a /_"k: ,b"#, ",a _^<@: ;,b"),
+		(r"A\not\supseteq B", ",a /_.1: ,b", ",a _^>@: ;,b"),
+		(r"A\cap\emptyset", ",a.%_0", ",a.8@j"),
+		(r"5\cup3", "#5.+3", "#e.6#c"),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+		}
+	}
+	for (latex, same) in [(r"A\nsubseteq B", r"A\not\subseteq B"), (r"\not=", r"\ne"), (r"\not \in", r"\notin")] {
+		assert_eq!(translate(latex, Latex, Latex, &ascii()).text(), same);
+	}
+	let t = translate(r"x\not", Latex, Latex, &ascii());
+	assert!(t.parsed.diagnostics.iter().any(|d| d.code == DiagnosticCode::PartialToken));
+	assert!(translate(r"\not x", Latex, Latex, &ascii()).parsed.has(DiagnosticClass::Unsupported));
+	for mathml in ["<mi>∅</mi>", "<mo>∅</mo>", "<mi>&#x2205;</mi>"] {
+		assert_eq!(translate(mathml, MathMl, Latex, &ascii()).text(), r"\emptyset");
+	}
+	assert_eq!(translate("<mo>∈&#x338;</mo>", MathMl, Latex, &ascii()).text(), r"\notin");
 }
 
 /// A bar after an operand that has scripts is "evaluated at". It keeps
@@ -462,11 +554,14 @@ fn evaluated_at() {
 		(r"\left. f\right|_a^b", Latex, "f|_a^b"),
 		(r"f(x)\;b^a", Nemeth, "f(x)|_b^a"),
 		("f(x)|;x ;.k #4", Nemeth, "f(x)|_{x=4}"),
+		(r#";;f"<x">_\5a9b"#, Ueb, "f(x)|_a^b"),
 		("<mi>f</mi><msub><mo>|</mo><mi>a</mi></msub>", MathMl, "f|_a"),
 	] {
-		let t = translate(input, notation, Latex, &ascii());
-		assert_eq!(t.text(), latex, "{input}");
-		assert_eq!(codes(&t), [DiagnosticCode::UnsupportedConstruct], "{input}");
+		for to in Notation::ALL {
+			let t = translate(input, notation, to, &ascii());
+			assert!(t.is_clean(), "{input} to {to}: {:?}", codes(&t));
+			assert_eq!(translate(t.text(), to, Latex, &ascii()).text(), latex, "{input} through {to}");
+		}
 	}
 	// Example 24-21: bars of different lengths.
 	let t = translate(r#"\\"\x\"\\"#, Nemeth, Latex, &ascii());
@@ -672,4 +767,74 @@ fn ueb_reading() {
 	assert!(codes("the cat").contains(&DiagnosticCode::SignificantSpace));
 	assert_eq!(codes(";;;x9a"), [DiagnosticCode::UnclosedDelimiter]);
 	assert!(codes("#").contains(&DiagnosticCode::PartialToken));
+}
+
+/// A bar that may yet open a pair does not hold in what is around it.
+#[test]
+fn a_single_bar_in_a_script() {
+	for (latex, braille) in [
+		(r"x^{a\mid b}+c", r#"x^a\b"+c"#),
+		(r"x_{a\mid b}^c", r"x;a\b^c"),
+		(r"x^{a\mid b},c", r"x^a\b, ;c"),
+		(r"x^{a\mid b}=c", r"x^a\b .k c"),
+		(r"\sin^{a\mid b} x", r"sin^a\b x"),
+		(r"\frac{x^{a\mid b}}{c}", r#"?x^a\b"/c#"#),
+		(r"a\mid b^2+1", r#"a\b^2"+1"#),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{braille}");
+		let other: Vec<_> = codes(&back).into_iter().filter(|&c| c != DiagnosticCode::AmbiguousSymbol).collect();
+		assert!(other.is_empty(), "{braille}: {other:?}");
+	}
+}
+
+/// An ellipsis has a space on each side (Nemeth Rule 8.8.1), and between two
+/// spaces a bar means "such that" (Rule 21.13).
+#[test]
+fn a_single_bar_between_ellipses() {
+	let print = translate(r"(\ldots|\ldots)", Latex, Nemeth, &ascii());
+	assert_eq!(print.text(), r"(''' \ ''')");
+	assert!(print.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous));
+	let print = translate(r"(\ldots|x)", Latex, Nemeth, &ascii());
+	assert_eq!(print.text(), r"(''' \x)");
+	assert!(print.is_clean(), "{:?}", codes(&print));
+}
+
+/// With a space on each side a bar is "such that", even while a bar before
+/// it has no partner yet.
+#[test]
+fn such_that_after_a_single_bar() {
+	for (latex, braille) in [
+		(r"\{x^{a\mid b}\mid c=1\}", r".(x^a\b \ c .k #1.)"),
+		(r"\{\sin^{a\mid b} \mid c=1\}", r".(sin^a\b \ c .k #1.)"),
+		(r"\{a^{b_{c\mid d}}\mid e=1\}", r".(a^b^;c\d \ e .k #1.)"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(!back.parsed.has(DiagnosticClass::Unsupported), "{braille}: {:?}", codes(&back));
+	}
+}
+
+#[test]
+fn such_that_after_divides() {
+	let (latex, ueb, nemeth) = (r"\{2\mid n\mid n<10\}", r##"_<#b_\n _\ ;n @< #aj_>"##, r#".(2\n \ n "k #10.)"#);
+	for (text, notation) in [(r"_<#b_\n _\", Ueb), (r".(2\n \", Nemeth)] {
+		assert_eq!(translate(text, notation, Latex, &ascii()).text(), r"\{2\mid n\mid", "{notation}");
+	}
+	// Print takes the first bar in braces for "such that", and it is not.
+	for (text, notation) in [(ueb, Ueb), (nemeth, Nemeth)] {
+		let read = math_bridge::parse(text, notation, &ascii());
+		assert!(read.diagnostics.is_empty(), "{notation}: {:?}", read.diagnostics);
+		assert_eq!(read.render(Ueb, &ascii()).text, ueb, "{notation}");
+		assert_eq!(read.render(Nemeth, &ascii()).text, nemeth, "{notation}");
+		let print = read.render(Latex, &ascii());
+		assert_eq!(print.text, latex);
+		assert!(print.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous));
+	}
 }

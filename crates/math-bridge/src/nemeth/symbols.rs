@@ -80,6 +80,11 @@ pub(crate) static OPERATION_SIGNS: &[Sign] = &[
 	sign(sym::DIVIDE, "./", "division sign"),
 	// "Slash (per, over, divided by)" (Rule 20 list; Rule 13.3.2, Example 13-10).
 	sign(sym::SLASH, "_/", "slash"),
+	// "Union (cup)" and "Intersection (cap)" (Rule 20 list; Examples 20-31, 20-33).
+	sign(sym::UNION, ".+", "union sign"),
+	sign(sym::INTERSECTION, ".%", "intersection sign"),
+	// "Backslash" (Rule 20 list; Example 20-8).
+	sign(sym::SET_MINUS, "_*", "backslash"),
 ];
 
 /// Signs of comparison: Rule 21, symbol list. A space goes on each side
@@ -94,6 +99,22 @@ pub(crate) static COMPARISON_SIGNS: &[Sign] = &[
 	// greater than (Rule 21 list; Example 21-38).
 	sign(sym::LESS_EQUAL, "\"k:", "less-than-or-equal sign"),
 	sign(sym::GREATER_EQUAL, ".1:", "greater-than-or-equal sign"),
+	// "Membership" and "Reverse Membership" (Rule 21 list; Examples 21-13,
+	// 21-33), and their negations (21.1, Example 21-3).
+	sign(sym::ELEMENT, "@e", "membership sign"),
+	sign(sym::NOT_ELEMENT, "/@e", "negated membership sign"),
+	sign(sym::CONTAINS, "@5", "reverse membership sign"),
+	sign(sym::NOT_CONTAINS, "/@5", "negated reverse membership sign"),
+	// "Inclusion" and "Reverse Inclusion" (Rule 21 list; Example 21-30), with
+	// a bar under them (Rule 21 list), and negated (21.1).
+	sign(sym::SUBSET, "_\"k", "inclusion sign"),
+	sign(sym::NOT_SUBSET, "/_\"k", "negated inclusion sign"),
+	sign(sym::SUPERSET, "_.1", "reverse inclusion sign"),
+	sign(sym::NOT_SUPERSET, "/_.1", "negated reverse inclusion sign"),
+	sign(sym::SUBSET_EQUAL, "_\"k:", "inclusion sign with a bar under it"),
+	sign(sym::NOT_SUBSET_EQUAL, "/_\"k:", "negated inclusion sign with a bar under it"),
+	sign(sym::SUPERSET_EQUAL, "_.1:", "reverse inclusion sign with a bar under it"),
+	sign(sym::NOT_SUPERSET_EQUAL, "/_.1:", "negated reverse inclusion sign with a bar under it"),
 ];
 
 /// Signs of grouping: Rule 19, symbol list (normal size).
@@ -110,6 +131,15 @@ pub(crate) static GROUPING_SIGNS: &[Sign] = &[
 /// kept out of [`GROUPING_SIGNS`] because the same cell is the left sign and
 /// the right one.
 pub(crate) static BAR: Sign = sign(sym::BAR, "\\", "vertical bar");
+
+/// The vertical bar as a sign of comparison (Rule 21 list, 21.7; Example
+/// 21-19). It is kept out of [`COMPARISON_SIGNS`] because only the spaces
+/// around it tell it from [`BAR`].
+pub(crate) static SUCH_THAT: Sign = sign(sym::SUCH_THAT, "\\", "vertical bar meaning \"such that\"");
+
+/// The empty set, as a zero with a stroke through it (Rule 23.7, Example
+/// 23-8).
+pub(crate) static EMPTY_SET: Sign = sign(sym::EMPTY_SET, "_0", "empty set");
 
 /// The grouping sign, or vertical bar, for a printed delimiter.
 pub(crate) fn delimiter_for(print: &str) -> Option<&'static Sign> {

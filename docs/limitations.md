@@ -29,9 +29,10 @@ Not supported in any notation:
   that take limits underneath (`lim`, `max`, `min`) are among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- Vertical bars other than in pairs ("divides", "such that", "given",
-  "evaluated at"), double bars as a sign of their own (`\|`), and every
-  sign of operation or comparison other than `+ − ± ∓ × ⋅ ÷ /` and `= ≠ < > ≤ ≥`.
+- Double vertical bars (`\|`), a colon (so also a colon that means "such
+  that"), the quantifiers `∃` and `∀`, the signs of logic, `⊊` and `⊋`, and
+  every other sign of operation or comparison that is not in
+  `docs/coverage.md`.
 - Large operators (sums, integrals, and products) and limits written above
   and below.
 - Modifiers: bars, hats, arrows, and anything else over or under an
@@ -158,10 +159,29 @@ spell out. Each could turn out to be wrong.
   ordinary sense. LaTeX and MathML output keep the pairing in every case.
   Nemeth cannot, and the writer reports bars that will be read another
   way.
-- **A vertical bar with no partner yet.** `a|b` may be the beginning of `a`
-  times an absolute value, or "a divides b". It is read as the first, and
-  reported as both `incomplete` and `ambiguous`. If something around the
-  bar closes first, as in `(a|b)`, it was not one of a pair.
+- **A vertical bar with no partner yet.** `a|b` may be "a divides b", or the
+  beginning of `a` times an absolute value. It is read as the first, and
+  reported as `ambiguous`. If something around the bar closes first, as in
+  `(a|b)`, it was not one of a pair, and nothing is reported.
+- **What a single vertical bar means, in print.** Nemeth and UEB put a space
+  on each side of "such that" and none around "divides" and "given". Print does
+  not show the difference. Rule 21.7 says that "such that" is usually within
+  braces, so the library takes the first single bar directly inside braces for
+  that and every other for the unspaced kind. It reports a bar in braces with
+  no condition after it, and one elsewhere with a sign of comparison after it
+  (`P(X|Y=1)`), as `ambiguous`. Both kinds are written `\mid` in LaTeX and `∣` in
+  MathML, and the writer reports one that will be read as the other kind.
+- **Single bars that braille will pair.** Two unspaced single bars in a row
+  (`a∣b∣c`) are the same braille as an absolute value. The writer reports them.
+- **A bar between spaces.** A right bar has no space before it, so after a
+  single bar, a bar with a space on each side is read as "such that"
+  (`{2∣n ∣ n<10}`). After a function name or an ellipsis, which have a space of
+  their own, it is not certain. The book has no example of either.
+- **The empty set or a closing quotation mark.** In Nemeth they are the same
+  cells (Rules 23.7 and 8.3). Quotation marks are not supported, so the library
+  reads the empty set, and reports it as `ambiguous` directly after anything.
+- **Dots 4-5-6, 1-6.** LaTeX's `\backslash` and `\setminus` print alike, and
+  both are read as the set difference.
 - **Vertical bars of different lengths.** Rule 24.1.i also puts a dot 5
   between a longer and a shorter bar (Example 24-21). The reader reports
   this as `unsupported`, and pairs the bars as if they were alike, which
@@ -194,6 +214,12 @@ spell out. Each could turn out to be wrong.
   space it where print does not settle it. The tree does not keep the
   spacing, so the library always spaces it, except beside a sign of operation
   or inside a bracket. It is read either way.
+- **Single vertical bars.** GTM 11.5.6 spaces the one that means "such that".
+  The library writes "divides" and "given" with no spaces, as a sign of
+  operation. The GTM has no example of those.
+- **Negated set signs.** They are written as the sign and then the indicator
+  for a line through it, as GTM 12 does for other signs. The GTM has no example
+  with a sign of set notation.
 - **No space after a comma in a script.** GTM 3.1.3 leaves out the spaces
   around signs of comparison there. The library treats commas the same way.
 - **Contracted function names.** GTM 9.3 writes `sin` as `s9`. The library

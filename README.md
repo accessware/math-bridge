@@ -34,7 +34,9 @@ those two things in from the start:
 ## What it handles
 
 Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and
-`= ≠ < > ≤ ≥`, primes, the factorial sign, the comma, the ellipsis,
+`= ≠ < > ≤ ≥`, the signs of set notation `∪ ∩ ∖ ∈ ∋ ⊂ ⊃ ⊆ ⊇` with their
+negations and `∅`, the vertical bars that mean "such that", "divides", "given",
+and "evaluated at", primes, the factorial sign, the comma, the ellipsis,
 seventeen function names such as `sin` and `log`, parentheses, brackets,
 braces, absolute values, fractions, radicals with and without an index,
 superscripts and subscripts, any nesting of these, and unfinished forms of
@@ -171,11 +173,11 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code books.** 213 examples from *The Nemeth Braille Code
+- **Against the code books.** 226 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
-  the book writes them and read back exactly, and 28 more that fall
+  the book writes them and read back exactly, and 34 more that fall
   outside the subset or have a second reading must be reported the
-  intended way. The same goes for UEB and 126 examples from ICEB's
+  intended way. The same goes for UEB and 132 examples from ICEB's
   *Guidelines for Technical Material* and *The Rules of Unified English
   Braille*, and from BANA's guidance, with 13 more outside the subset.
   `docs/coverage.md` lists the examples behind each rule.
@@ -187,9 +189,9 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's
   braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. In Nemeth they agree on 259 of 264, and in each difference
-  the book agrees with this library. In UEB they agree on 315 of 340, all
-  94 published examples among them; most of the differences are places
+  expressions. In Nemeth they agree on 283 of 294. Nine of the differences are
+  the book's own examples, and there the book agrees with this library. In UEB they agree on 341 of 373, all
+  98 published examples among them; most of the differences are places
   where the rules leave a choice. `docs/coverage.md` describes them all. The tool is a separate workspace so that MathCAT is
   never a dependency of the library.
 

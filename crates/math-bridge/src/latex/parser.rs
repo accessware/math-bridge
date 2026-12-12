@@ -17,7 +17,7 @@
 use super::{CommandKind, Side, command, is_command_prefix};
 use crate::{
 	Notation, Options, Parsed,
-	bars::{OTHER_MEANINGS, SINGLE_BAR, could_pair_otherwise, ends_operand},
+	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
@@ -29,9 +29,12 @@ use crate::{
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	let mut sink = Sink::new(input, Notation::Latex, &options.limits);
 	let root_id = sink.fresh();
-	let mut parser = Parser { text: input, pos: 0, sink, sized: None, single: None };
+	let mut parser = Parser { text: input, pos: 0, sink, sized: None, single: None, after_operand: None };
 	let items = parser.row(root_id, Stop::NOTHING, 0);
-	let root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
+	let mut root = parser.sink.node_with(root_id, NodeKind::Row(items), Span::new(0, input.len()));
+	let mut doubtful = Vec::new();
+	settle(&mut root, false, &mut doubtful, &|id| parser.sink.span(id));
+	doubtful.into_iter().for_each(|diagnostic| parser.sink.diag_full(diagnostic));
 	parser.sink.finish(root)
 }
 
@@ -103,6 +106,8 @@ struct Parser<'a> {
 	sized: Option<(usize, Side)>,
 	/// The vertical bar at this position is not one of a pair.
 	single: Option<usize>,
+	/// The vertical bar at this position comes after an operand.
+	after_operand: Option<usize>,
 }
 
 impl<'a> Parser<'a> {
@@ -216,18 +221,12 @@ impl<'a> Parser<'a> {
 					);
 				}
 				let before = items.len();
+				self.after_operand = after_operand.then_some(self.pos);
 				self.item(owner, stop, depth, &mut items);
-				if side == Side::Either
-					&& after_operand
-					&& let Some(Node { id, kind: NodeKind::Group { open, close: None, .. } }) = items.get(before)
-					&& open == sym::BAR
+				if self.peek().0 == Tok::End
+					&& let Some(bar) = items.get(before).filter(|item| is_bar(item))
 				{
-					let diagnostic = Diagnostic::new(
-						DiagnosticCode::AmbiguousSymbol,
-						span,
-						"read as a left vertical bar whose partner is still to come",
-					);
-					self.sink.diag_full(diagnostic.with_node(*id).with_alternatives(&[OTHER_MEANINGS]));
+					self.sink.diag_full(may_open(bar.id, span));
 				}
 				continue;
 			}
@@ -512,7 +511,7 @@ impl<'a> Parser<'a> {
 							let op = op.to_string();
 							return Piece::One(self.leaf(NodeKind::Operator(op), span, "operator"));
 						}
-						if c.is_alphabetic() {
+						if c.is_alphabetic() || op == sym::EMPTY_SET {
 							return Piece::One(self.leaf(NodeKind::Identifier(c.to_string()), span, "letter"));
 						}
 						let message = format!("the character {c:?} is not supported");
@@ -535,6 +534,7 @@ impl<'a> Parser<'a> {
 					}
 					Some(CommandKind::Fraction) => return Piece::One(self.fraction(span, stop, depth)),
 					Some(CommandKind::Root) => return Piece::One(self.root(span, stop, depth)),
+					Some(CommandKind::Not) => return Piece::One(self.negation(span)),
 					Some(CommandKind::Sizing(side)) => {
 						// `\left` and `\right` size the delimiter that
 						// follows. `\left.` is a delimiter that prints
@@ -714,9 +714,11 @@ impl<'a> Parser<'a> {
 	}
 
 	/// A left vertical bar, what comes after it, and the right bar if there
-	/// is one. If something around the bar closes first, the bar was not one
-	/// of a pair, and it and what follows it are items of the row it is in.
+	/// is one. If something around the bar closes first, or if it comes after
+	/// an operand and the input ends, the bar was not one of a pair, and it and
+	/// what follows it are items of the row it is in.
 	fn bar_group(&mut self, side: Side, open_span: Span, stop: Stop, depth: usize) -> Piece {
+		let after_operand = self.after_operand == Some(open_span.start);
 		let id = self.sink.fresh();
 		let opening = self.sink.mark();
 		self.sink.seg(open_span, id, Part::Open, "left vertical bar");
@@ -725,11 +727,9 @@ impl<'a> Parser<'a> {
 		let items = self.row(id, Stop { bar: true, ..stop }, depth + 1);
 		let (tok, end) = self.peek();
 		let closes = self.bar_side(tok).is_some();
-		if !closes && tok != Tok::End && side == Side::Either {
+		if !closes && side == Side::Either && (tok != Tok::End || after_operand) {
 			self.sink.set_part(opening, Part::Atom, "vertical bar");
 			let bar = self.sink.node_with(id, NodeKind::Operator(sym::BAR.to_string()), open_span);
-			let diagnostic = Diagnostic::new(DiagnosticCode::UnsupportedConstruct, open_span, SINGLE_BAR);
-			self.sink.diag_full(diagnostic.with_node(id));
 			let mut all = vec![bar];
 			all.extend(items);
 			return Piece::Many(all, Span::new(open_span.start, self.pos));
@@ -746,10 +746,35 @@ impl<'a> Parser<'a> {
 
 	/// A vertical bar that is not one of a pair.
 	fn single_bar(&mut self, span: Span) -> Node {
-		let node = self.leaf(NodeKind::Operator(sym::BAR.to_string()), span, "vertical bar");
-		let diagnostic = Diagnostic::new(DiagnosticCode::UnsupportedConstruct, span, SINGLE_BAR);
-		self.sink.diag_full(diagnostic.with_node(node.id));
-		node
+		self.leaf(NodeKind::Operator(sym::BAR.to_string()), span, "vertical bar")
+	}
+
+	/// `\not` and the sign after it, which are one sign.
+	fn negation(&mut self, command_span: Span) -> Node {
+		self.pos = command_span.end;
+		while let (Tok::Space, end) = self.peek() {
+			self.pos = end;
+		}
+		let (tok, end) = self.peek();
+		let sign = match tok {
+			Tok::Command(name) => match command(name) {
+				Some(CommandKind::Operator(op)) => Some(op),
+				_ => None,
+			},
+			Tok::Char('=') => Some(sym::EQUALS),
+			_ => None,
+		};
+		if let Some(negated) = sign.and_then(sym::negated) {
+			let span = Span::new(command_span.start, end);
+			return self.leaf(NodeKind::Operator(negated.to_string()), span, "negated operator");
+		}
+		self.pos = command_span.start;
+		if tok == Tok::End {
+			let message = "\\not has no sign after it yet".to_string();
+			return self.unknown(command_span, DiagnosticCode::PartialToken, message);
+		}
+		let message = "\\not is not supported before this".to_string();
+		self.unknown(command_span, DiagnosticCode::UnsupportedConstruct, message)
 	}
 
 	/// One argument of a command: a brace group or a single token. `None`

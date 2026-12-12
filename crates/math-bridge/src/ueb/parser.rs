@@ -27,10 +27,10 @@
 //! closing sign with nothing to close is kept as a sign, or as unknown
 //! braille, and reported.
 
-use super::symbols::{self as ueb, BAR, BRACKETS, Misreading, SIGNS, Sign, is_prefix, misreading};
+use super::symbols::{self as ueb, BAR, BRACKETS, EMPTY_SET, Misreading, SIGNS, Sign, is_prefix, misreading};
 use crate::{
 	Notation, Options, Parsed,
-	bars::{OTHER_MEANINGS, SINGLE_BAR, could_pair_otherwise, ends_operand, is_function_base},
+	bars::{could_pair_otherwise, ends_operand, is_function_base, may_open, settle, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	letters::{cell_greek, cell_letter},
@@ -70,6 +70,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		only_brackets: true,
 		letter_end: None,
 		sealed: None,
+		scripts: 0,
 	};
 	let items = parser.row(root, 0);
 	debug_assert!(parser.pos >= parser.cells.len(), "only the end of the input ends the outermost row");
@@ -139,6 +140,9 @@ struct Parser<'a> {
 	/// The last item read that was in grouping indicators of its own: what
 	/// follows applies to all of it.
 	sealed: Option<NodeId>,
+	/// How many scripts and indexes what is being read is in. There signs of
+	/// comparison have no spaces (GTM 3.1.3).
+	scripts: usize,
 }
 
 impl Parser<'_> {
@@ -359,6 +363,12 @@ impl Parser<'_> {
 				}
 				continue;
 			}
+			if self.such_that(&items, after_space) {
+				self.begin_symbol();
+				items.push(self.operator(2, sym::SUCH_THAT, ueb::SUCH_THAT.name));
+				(space, after_space) = (None, false);
+				continue;
+			}
 			if self.contracted_name().is_none()
 				&& let Some((close, count)) = self.close_at(self.pos)
 			{
@@ -396,6 +406,37 @@ impl Parser<'_> {
 		}
 		self.sealed = None;
 		items
+	}
+
+	/// True if a vertical bar is at `pos` that means "such that". Only the
+	/// spaces show that: the other bars have no space after them if they are
+	/// left ones, and none before them if they are right ones or stand for
+	/// an operation.
+	fn such_that(&self, items: &[Node], after_space: bool) -> bool {
+		let after_space = after_space || self.spaced_bar();
+		if !self.matches(self.pos, BAR.braille) || self.open.last() == Some(&Open::Bar) {
+			return false;
+		}
+		let end = self.pos + 2;
+		let spaced_after = self.at(end, Cell::BLANK)
+			|| self.close_at(end).is_some_and(|(close, _)| close != Close::Bar && self.ends_row(close, items));
+		let ends = self.ends_at(end);
+		(after_space && (spaced_after || (ends && such_that_is_due(items))))
+			|| (items.is_empty() && self.at(end, Cell::BLANK))
+	}
+
+	/// True if the input, or the passage it is in, ends at `i`.
+	fn ends_at(&self, i: usize) -> bool {
+		i >= self.cells.len() || (self.at(i, ueb::GRADE1) && self.at(i + 1, ueb::TERMINATOR))
+	}
+
+	/// True if a vertical bar with a space on each side is at `pos`, or one
+	/// with a space before it and nothing after it yet.
+	fn spaced_bar(&self) -> bool {
+		self.matches(self.pos, BAR.braille)
+			&& self.pos > 0
+			&& self.at(self.pos - 1, Cell::BLANK)
+			&& (self.at(self.pos + 2, Cell::BLANK) || self.ends_at(self.pos + 2))
 	}
 
 	fn stray(&mut self, close: Close, count: usize) -> Node {
@@ -476,6 +517,11 @@ impl Parser<'_> {
 			self.bar(items, depth, one);
 		} else if let Some(sign) = self.sign_at(self.pos, SIGNS) {
 			items.push(self.sign(sign));
+		} else if self.matches(self.pos, EMPTY_SET.braille) {
+			self.begin_symbol();
+			let id = self.sink.fresh();
+			let span = self.take(2, id, Part::Atom, EMPTY_SET.name);
+			items.push(self.sink.node_with(id, NodeKind::Identifier(sym::EMPTY_SET.to_string()), span));
 		} else if cell == ueb::DOTS46 {
 			items.push(self.greek(1, false));
 		} else if cell == ueb::CAPITAL {
@@ -931,11 +977,8 @@ impl Parser<'_> {
 			}
 			_ => None,
 		};
-		self.sink.node_with(
-			id,
-			NodeKind::Group { open: sign.print.to_string(), body, close },
-			Span::new(start, self.here()),
-		)
+		let kind = NodeKind::Group { open: sign.print.to_string(), body, close };
+		self.sink.node_with(id, kind, Span::new(start, self.here()))
 	}
 
 	/// Reads a vertical bar that does not close anything. See
@@ -951,9 +994,7 @@ impl Parser<'_> {
 		}
 		let scripted = self.at(next, ueb::SUBSCRIPT) || self.at(next, ueb::SUPERSCRIPT);
 		if one || (after_operand && scripted) {
-			let bar = self.operator(2, sym::BAR, BAR.name);
-			self.single_bar(&bar);
-			items.push(bar);
+			items.push(self.operator(2, sym::BAR, BAR.name));
 			return;
 		}
 		if depth >= self.sink.max_depth() {
@@ -975,36 +1016,33 @@ impl Parser<'_> {
 		self.open.push(Open::Bar);
 		let inside = self.row(row, depth + 1);
 		self.open.pop();
-		let closed = self.matches(self.pos, BAR.braille);
+		// A right bar has no space before it, unless a function name or an
+		// ellipsis has one there. With a space on each side the next bar is
+		// "such that", and this one was a single one.
+		let such_that = after_operand && self.spaced_bar() && such_that_is_due(&inside);
+		let closed = !such_that && self.matches(self.pos, BAR.braille);
 		if closed {
 			self.begin_symbol();
 			self.take(2, id, Part::Close, BAR.name);
-		} else if self.pos < self.cells.len() {
-			// Something around the bar has closed, so it was not one of a
-			// pair. What `row` claimed for itself (spaces and indicators)
+		} else if self.pos < self.cells.len() || after_operand {
+			// Something around the bar has closed, or the input ends and the
+			// bar comes after an operand, so it was not one of a pair. What
+			// `row` claimed for itself (spaces and indicators)
 			// goes to the bar.
 			self.sink.set_part(mark, Part::Atom, BAR.name);
 			self.sink.reassign(mark, row, id);
 			let bar = self.sink.node_with(id, NodeKind::Operator(sym::BAR.to_string()), bar_span);
-			self.single_bar(&bar);
+			if self.pos >= self.cells.len() {
+				self.sink.diag_full(may_open(bar.id, bar_span));
+			}
 			items.push(bar);
 			items.extend(inside);
 			return;
-		} else if after_operand {
-			let message = "read as a left vertical bar whose partner is still to come";
-			let diagnostic = Diagnostic::new(DiagnosticCode::AmbiguousSymbol, bar_span, message)
-				.with_alternatives(&[OTHER_MEANINGS]);
-			self.sink.diag_full(diagnostic);
 		}
 		let body = Box::new(self.sink.node_with(row, NodeKind::Row(inside), Span::new(content, self.here())));
 		let close = closed.then(|| sym::BAR.to_string());
 		let kind = NodeKind::Group { open: sym::BAR.to_string(), body, close };
 		items.push(self.sink.node_with(id, kind, Span::new(start, self.here())));
-	}
-
-	fn single_bar(&mut self, bar: &Node) {
-		let span = self.sink.span(bar.id);
-		self.sink.diag_full(Diagnostic::new(DiagnosticCode::UnsupportedConstruct, span, SINGLE_BAR).with_node(bar.id));
 	}
 
 	/// Reads a row in grouping indicators that no level indicator comes
@@ -1083,6 +1121,7 @@ impl Parser<'_> {
 		let (row, start) = (self.sink.fresh(), self.here());
 		let mut items = Vec::new();
 		let mut unclosed = None;
+		self.scripts += 1;
 		if self.at(self.pos, ueb::GROUPING_OPEN) {
 			let grade1 = self.begin_symbol();
 			let opening = self.take(1, owner, Part::Extra, "opening braille grouping indicator");
@@ -1104,7 +1143,15 @@ impl Parser<'_> {
 				self.symbols(&mut items, owner, depth + 1, true);
 			}
 		}
-		(self.sink.node_with(row, NodeKind::Row(items), Span::new(start, self.here())), unclosed)
+		self.scripts -= 1;
+		let mut read = self.sink.node_with(row, NodeKind::Row(items), Span::new(start, self.here()));
+		if self.scripts == 0 {
+			// Here the two kinds of single bar look the same, as in print.
+			let mut doubtful = Vec::new();
+			settle(&mut read, false, &mut doubtful, &|id| self.sink.span(id));
+			doubtful.into_iter().for_each(|diagnostic| self.sink.diag_full(diagnostic));
+		}
+		(read, unclosed)
 	}
 
 	/// Takes what a script or a prime applies to off the end of `items`:
@@ -1112,7 +1159,9 @@ impl Parser<'_> {
 	fn base(&mut self, items: &mut Vec<Node>, after_space: bool) -> Option<Node> {
 		let carries = match &items.last()?.kind {
 			NodeKind::Operator(op) => {
+				// A bar with scripts is "evaluated at".
 				self.sealed == items.last().map(|n| n.id)
+					|| op == sym::BAR
 					|| !matches!(
 						operator_class(op),
 						OperatorClass::Sign

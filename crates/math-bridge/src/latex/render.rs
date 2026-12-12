@@ -8,13 +8,13 @@
 use super::{command_for_identifier, command_for_operator};
 use crate::{
 	Notation, Options, Rendered, Unclosed,
-	bars::{Place, ends_operand, is_bar_group},
+	bars::{Place, ends_operand, is_bar, is_bar_group, lost_in_print},
 	diag::DiagnosticCode,
 	map::Part,
 	sink::Writer,
 	symbols::{
 		self as sym, OperatorClass, is_function_name, is_grouped_number, leading_primes, operator_class, prime_count,
-		single_char,
+		single_char, without_negation,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
 };
@@ -31,6 +31,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		max_height: options.limits.max_tree_height(),
 	};
 	r.node(tree, 1);
+	lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	r.w.finish(Notation::Latex)
 }
 
@@ -101,7 +102,9 @@ impl Renderer {
 			self.w.push(" ", node, Part::Extra, "space");
 		}
 		self.w.push(text, node, part, label);
-		self.after_word = is_control_word(text);
+		// `\not\in` is two.
+		let last = text.rfind('\\').map_or(text, |at| &text[at..]);
+		self.after_word = is_control_word(last);
 		self.after_digit = false;
 		self.after_function = false;
 	}
@@ -264,7 +267,12 @@ impl Renderer {
 				} else {
 					self.place = place;
 				}
-				self.node(base, height + 1);
+				if is_bar(base) && place.fits_single_bar() {
+					// "Evaluated at". `\mid` would be spaced as a relation.
+					self.put("|", base.id, Part::Atom, "operator");
+				} else {
+					self.node(base, height + 1);
+				}
 				if braces {
 					self.put("}", base.id, Part::Extra, "right brace");
 				}
@@ -327,11 +335,19 @@ impl Renderer {
 	fn operator(&mut self, node: &Node, op: &str) {
 		if op == sym::MINUS {
 			self.put("-", node.id, Part::Atom, "operator");
+		} else if op == sym::BAR {
+			// A plain `|` could be read as one of a pair.
+			self.put("\\mid", node.id, Part::Atom, "operator command");
+		} else if let Some(name) = without_negation(op)
+			.filter(|_| op != sym::NOT_EQUAL && op != sym::NOT_ELEMENT)
+			.and_then(command_for_operator)
+		{
+			self.put(&format!("\\not\\{name}"), node.id, Part::Atom, "operator command");
 		} else if let Some(name) = command_for_operator(op).filter(|_| op != "<" && op != ">") {
 			self.put(&format!("\\{name}"), node.id, Part::Atom, "operator command");
 		} else if let Some(text) = delimiter(op) {
 			self.put(text, node.id, Part::Atom, "delimiter");
-		} else if matches!(op, "+" | "=" | "<" | ">" | "/" | "!" | "," | ";" | ":" | "*" | "|" | ".") {
+		} else if matches!(op, "+" | "=" | "<" | ">" | "/" | "!" | "," | ";" | ":" | "*" | ".") {
 			self.put(op, node.id, Part::Atom, "operator");
 		} else if prime_count(op) > 1 {
 			self.put(&"\\prime".repeat(prime_count(op)), node.id, Part::Atom, "operator command");
