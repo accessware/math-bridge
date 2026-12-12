@@ -14,6 +14,7 @@
 
 use super::{Context, FrameKind, Parser};
 use crate::{
+	bars::is_function_base,
 	braille::Cell,
 	diag::{Diagnostic, DiagnosticCode},
 	letters,
@@ -211,6 +212,10 @@ impl Parser<'_> {
 				return None;
 			}
 			let odd = spelled == Spells::Nothing && !periods && !(gap.is_some() && self.after_number());
+			if odd && gap.is_none() && self.in_function_script() {
+				// The space is the one after a function name (Rule 18.2).
+				return None;
+			}
 			if odd || (gap != Some(false) && next_is_letters) {
 				word.doubt = word.doubt.or(Some(LETTERS));
 			}
@@ -465,6 +470,10 @@ impl Parser<'_> {
 		)
 	}
 
+	fn in_function_script(&self) -> bool {
+		self.stack.iter().any(|frame| matches!(&frame.kind, FrameKind::Script { base, .. } if is_function_base(base)))
+	}
+
 	fn after_number(&self) -> bool {
 		self.stack.last().and_then(|top| top.items.last()).is_some_and(|last| matches!(last.kind, NodeKind::Number(_)))
 	}
@@ -491,9 +500,12 @@ impl Parser<'_> {
 		let continues = self.gap == Some((i, true)) && self.top().items.last().is_some_and(is_text);
 		let before = if continues { self.top().items.pop() } else { None };
 		let (id, text, at, whole) = match before {
-			Some(Node { id, kind: NodeKind::Text(before) }) => {
+			Some(Node { id, kind: NodeKind::Text(mut text) }) => {
 				let whole = Span::new(self.sink.span(id).start, span.end);
-				(id, format!("{before} {}", word.text), before.chars().count() + 1, whole)
+				let at = text.len() + 1;
+				text.push(' ');
+				text.push_str(&word.text);
+				(id, text, at, whole)
 			}
 			_ => (self.sink.fresh(), word.text, 0, span),
 		};

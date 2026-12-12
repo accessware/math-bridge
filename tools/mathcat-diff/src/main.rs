@@ -645,6 +645,72 @@ mod tests {
 			 triple integral sign. It writes their code points.",
 			&[r"\dddot{x}", r"\bigcup_{A\subset F}A", r"\iint\limits_Rf(x,y)dA", r"\iiint\limits_Rf(x,y,z)dV"],
 		),
+		(
+			"Quantities with units. math-bridge spaces the signs of operation between them, as both examples in GTM 3.1.5 \
+			 (2018) do. MathCAT does not.",
+			&[
+				r"2\text{ ft}+4\text{ ft}=6\text{ ft}",
+				r"57.2\text{ mm}\div10=.572\text{ cm}",
+				r"10\text{ g}+10\text{ g}=20\text{ g}",
+				r"1\text{ c.}+1\text{ c.}=2\text{ c.}",
+				r"6\text{ yds}-2\text{ ft}",
+				r"1\text{ yd}+2\text{ yd}=3\text{ yd}",
+			],
+		),
+		(
+			"An exponent on a unit. GTM 1.7.9 and 7.2 write it straight after the unit, and so does math-bridge. MathCAT \
+			 puts grouping indicators around the unit, and the space inside them.",
+			&[
+				r"g=9.81\text{ ms}^{-2}",
+				r"v_1=x\text{ ms}^{-1}",
+				r"6\text{ m}^2",
+				r"5\text{ ft}^2",
+				r"(5\text{ m.})(5\text{ m.})=25\text{ m.}^2",
+				r"9\text{ ft.}^2",
+				r"(3\text{ yd})^2=9\text{ yd}^2",
+				r"5\text{ ft}^2+4\text{ ft}^2+2\text{ ft}^2",
+				r"3\text{ ft}^2+3\text{ ft}^2=6\text{ ft}^2",
+			],
+		),
+		(
+			"Grade 1 indicators. math-bridge spells a word out, and writes them where it could have been contracted, and \
+			 before a ratio or a shortform. MathCAT does not.",
+			&[r"3\text{ yrs}"],
+		),
+		(
+			"An ellipsis after a full stop, beside a word.",
+			&[r"13_{\text{seven}}.\ldots", r"\overline{\text{velocity}}.\ldots"],
+		),
+		(
+			"A word. math-bridge spells it out, with grade 1 indicators. MathCAT contracts it, as GTM 1.7.6 prefers.",
+			&[
+				r"1\text{ in.}",
+				r"\text{Sine }\theta=\frac{\text{opposite}}{\text{hypotenuse}}",
+				r"\text{cosine }A",
+				r"\{x\mid x\text{ has the property }R\}",
+				r"P(A\text{ or }B)=P(A)+P(B)-P(A\text{ and }B)",
+				r"2\text{ mi.}/\text{min.}",
+				r"2.5\text{ sq. inch}",
+				r"6\text{ min.}/360\text{ sec.}",
+				r"\frac{1\text{ hr}}{60\text{ min}}",
+				r"\frac{1\text{ hr.}}{60\text{ min.}}",
+				r"60\text{ s}/\text{min}",
+				r"1\text{ joule}=1\text{ J}=1\text{ N}\cdot\text{m}",
+				r"\frac{60\text{ miles}}{30\frac{\text{miles}}{\text{hour}}}=2\text{ hours}",
+				r"\text{seven}_3",
+				r"\text{sine }x",
+				r"(\text{seven})^2+1",
+				r"(\text{divisor})(\text{partial quotient})+(\text{remainder})=(\text{dividend})",
+				r"\text{miles}/\text{hour}",
+				r"\text{quotient}\times\text{divisor}+\text{remainder}=\text{dividend}",
+				r"1\text{ watt}=1\text{ joule}/\text{sec.}",
+				r"\{\text{even integers}\}\cap\{\text{odd integers}\}",
+				r"P(\text{purple}|\text{yellow})",
+				r"e\times e=e\text{-squared}",
+				r"\{\text{all }x\mid\text{each }x<6\}",
+				r"\{\text{pennies}, \text{nickels}, \text{half-dollars}\}",
+			],
+		),
 	];
 
 	#[test]

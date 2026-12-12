@@ -241,6 +241,72 @@ const SHORTFORMS: &[&str] = &[
 	"rcv", "rcvg", "rjc", "rjcg", "sd", "td", "tgr", "tm", "tn", "wd", "xf", "xs", "yr", "yrf", "yrvs",
 ];
 
+/// Words that are one wordsign (RUEB 10.1 and 10.2) or a shortform (10.9), but
+/// for those with a groupsign below in them.
+pub(crate) const WORDSIGNS: &[&str] = &[
+	"but",
+	"can",
+	"do",
+	"go",
+	"have",
+	"just",
+	"like",
+	"more",
+	"not",
+	"people",
+	"quite",
+	"so",
+	"that",
+	"us",
+	"will",
+	"it",
+	"you",
+	"as",
+	"from",
+	"about",
+	"above",
+	"again",
+	"also",
+	"almost",
+	"always",
+	"could",
+	"deceive",
+	"declare",
+	"him",
+	"immediate",
+	"its",
+	"itself",
+	"paid",
+	"receive",
+	"rejoice",
+	"said",
+	"today",
+	"tonight",
+	"would",
+	"very",
+	"your",
+	"yourself",
+	"yourselves",
+	"myself",
+];
+/// Lower wordsigns, which are not used next to other lower signs (RUEB 10.5).
+pub(crate) const LOWER_WORDSIGNS: &[&str] = &["be", "were", "his", "in", "was"];
+/// Letters that are contracted wherever they come, if the word's parts and
+/// its pronunciation allow it: RUEB 10.3, 10.4, 10.6.8, and 10.7, and the
+/// shortforms of 10.9.3.
+pub(crate) const GROUPSIGNS: &[&str] = &[
+	"and", "for", "of", "the", "with", "ch", "gh", "sh", "th", "wh", "ed", "er", "ou", "ow", "st", "ing", "ar", "en",
+	"in", "upon", "word", "cannot", "had", "many", "spirit", "world", "day", "ever", "know", "lord", "name", "one",
+	"question", "right", "some", "time", "work", "blind", "braille", "friend", "good", "great", "little", "quick",
+];
+/// Only between letters (RUEB 10.6.5).
+pub(crate) const MIDDLE_GROUPSIGNS: &[&str] = &["ea", "bb", "cc", "ff", "gg"];
+/// Only as the first syllable (RUEB 10.6.1).
+pub(crate) const FIRST_GROUPSIGNS: &[&str] = &["be", "con", "dis"];
+/// Only after a letter (RUEB 10.8).
+pub(crate) const FINAL_GROUPSIGNS: &[&str] =
+	&["ound", "ance", "sion", "less", "ount", "ence", "ong", "ful", "tion", "ness", "ment", "ity"];
+
 /// How a run of letters standing alone would be misread without a grade 1
 /// indicator.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

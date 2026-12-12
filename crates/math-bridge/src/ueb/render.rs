@@ -16,6 +16,7 @@
 //! every such case, where foreseeing them one by one would miss some.
 
 mod modifiers;
+mod words;
 
 use super::symbols::{self as ueb, BRACKETS, Misreading, PUNCTUATION, SIGNS, Sign, cells, misreading, sign_for};
 use crate::{
@@ -34,6 +35,7 @@ use crate::{
 		operator_class, prime_count, single_char,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
+	words::ends_in_text,
 };
 
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
@@ -46,6 +48,8 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		after_operand: false,
 		after_number: false,
 		digits_follow: false,
+		after_word: None,
+		after_unit: false,
 		max_height: options.limits.max_tree_height(),
 		unclosed: options.ueb.unclosed,
 	};
@@ -87,6 +91,8 @@ enum Kind {
 	Punctuation,
 	Factorial,
 	Ellipsis,
+	/// A hyphen in a word.
+	Hyphen,
 	Prime,
 	/// A round, square, or curly bracket.
 	OpenBracket,
@@ -128,6 +134,15 @@ impl Kind {
 		matches!(self, Kind::CloseBracket | Kind::CloseBar | Kind::Close | Kind::FractionLine)
 	}
 
+	/// True if a word after this token has a space before it.
+	fn is_operand(self) -> bool {
+		!(self.opens()
+			|| matches!(
+				self,
+				Kind::Operation | Kind::Comparison | Kind::Comma | Kind::Punctuation | Kind::Hyphen | Kind::Space
+			))
+	}
+
 	fn is_latin_letter(self) -> bool {
 		matches!(self, Kind::Letter { greek: false, .. })
 	}
@@ -160,6 +175,10 @@ struct Linearizer {
 	/// The item after the one written next is digits with something over or
 	/// under them.
 	digits_follow: bool,
+	/// How many tokens there were after the last word, or its scripts.
+	after_word: Option<usize>,
+	/// What is being written comes after a quantity and its unit.
+	after_unit: bool,
 	max_height: usize,
 	unclosed: Unclosed,
 }
@@ -197,6 +216,7 @@ impl Linearizer {
 					| Kind::Place
 					| Kind::Mark
 					| Kind::Prime
+					| Kind::Hyphen
 			));
 		// The last token itself, not the last one that writes something: a
 		// level indicator already separates a function name from what
@@ -217,7 +237,8 @@ impl Linearizer {
 			Kind::Ellipsis => self.last().is_some_and(|k| !(k.opens() || k == Kind::Operation)),
 			_ => false,
 		};
-		if separate || (operand && directly_after == Some(Kind::Ellipsis)) {
+		let after_word = self.after_word == Some(self.tokens.len());
+		if separate || (operand && (after_word || directly_after == Some(Kind::Ellipsis))) {
 			self.space(node);
 		}
 		self.tokens.push(Token { kind, cells, node, part, label });
@@ -262,6 +283,7 @@ impl Linearizer {
 	fn items(&mut self, items: &[Node], height: usize) {
 		for (i, item) in items.iter().enumerate() {
 			self.after_operand = ends_operand(&items[..i]);
+			self.after_unit = self.baseline && i >= 2 && words::is_unit(&items[i - 2], &items[i - 1]);
 			self.after_number = i
 				.checked_sub(1)
 				.is_some_and(|j| matches!(items[j].kind, NodeKind::Number(_)) || is_modified_numeral(&items[j]));
@@ -276,6 +298,9 @@ impl Linearizer {
 				self.problems.push((DiagnosticCode::AmbiguousSymbol, item.id, message));
 			}
 			self.followed(i + 1 < items.len(), |lin| lin.node(item, height));
+			if ends_in_text(item) {
+				self.after_word = Some(self.tokens.len());
+			}
 			let unclosed_bar = matches!(&item.kind, NodeKind::Group { open, close: None, .. } if open == sym::BAR);
 			if unclosed_bar && self.unclosed == Unclosed::AsTyped && ends_operand(&items[..i]) {
 				let message = "with no partner, this left bar will be read as a single one".to_string();
@@ -309,12 +334,7 @@ impl Linearizer {
 			NodeKind::Number(text) if digits_follow && is_numeral_start(text) => self.digits(node, text, true),
 			NodeKind::Number(text) => self.number(node, text, true),
 			NodeKind::Identifier(text) => self.identifier(node, text),
-			NodeKind::Text(text) => {
-				// Words in UEB are contracted, and this crate does not know
-				// the contractions.
-				let message = format!("words are not supported in UEB, and {text:?} was left out");
-				self.problems.push((DiagnosticCode::NotRepresentable, node.id, message));
-			}
+			NodeKind::Text(text) => self.text(node, text),
 			NodeKind::Operator(op) => self.operator(node, op),
 			NodeKind::Group { open, body, close } => self.group(node, open, body, close.as_deref(), height),
 			NodeKind::Fraction { numerator, denominator, closed } => {
@@ -443,6 +463,10 @@ impl Linearizer {
 				sym::TRIPLE_INTEGRAL => 3,
 				_ => 1,
 			};
+			if self.tokens.last().is_some_and(|t| t.kind == Kind::Integral) {
+				let message = "integral signs side by side will be read as a double or a triple one".to_string();
+				self.problems.push((DiagnosticCode::AmbiguousSymbol, id, message));
+			}
 			self.push(Kind::Integral, vec![ueb::INTEGRAL; count], id, Part::Atom, "integral sign");
 		} else if let Some(braille) = large(op) {
 			// GTM 7.9 writes a summation sign as the letter it looks like.
@@ -479,7 +503,14 @@ impl Linearizer {
 			if class == OperatorClass::Prefix || (op == sym::TILDE && !self.after_operand) {
 				self.sign(Kind::Symbol, sign, id, Part::Atom);
 			} else if class != OperatorClass::Comparison {
+				let spaced = self.after_unit && words::may_be_spaced(op);
+				if spaced {
+					self.space(id);
+				}
 				self.sign(Kind::Operation, sign, id, Part::Atom);
+				if spaced {
+					self.space(id);
+				}
 			} else if self.baseline {
 				// GTM 3.1.1.
 				self.space(id);
@@ -646,7 +677,7 @@ fn is_item(node: &Node) -> bool {
 		NodeKind::Number(text) => is_grouped_number(text),
 		// Several letters are several symbols.
 		NodeKind::Identifier(text) => !is_function_name(text),
-		NodeKind::Text(_) => false,
+		NodeKind::Text(text) => words::is_one_letter(text),
 		// These are two signs or three.
 		NodeKind::Operator(op) if matches!(op.as_str(), sym::DOUBLE_INTEGRAL | sym::TRIPLE_INTEGRAL) => false,
 		NodeKind::Operator(op) if op == sym::RING => true,
@@ -741,6 +772,8 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 				sequence += 1;
 			}
 			Kind::NumericIndicator => numeric = true,
+			// RUEB 5.6.2.
+			Kind::Hyphen => numeric = false,
 			Kind::Open if token.cells == [ueb::GROUPING_OPEN] => groupings += 1,
 			Kind::Close if token.cells == [ueb::GROUPING_CLOSE] => groupings = groupings.saturating_sub(1),
 			Kind::Letter { greek, .. } => {
@@ -913,7 +946,7 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 						.iter()
 						.map(|t| t.kind)
 						.filter(|&k| k != Kind::ItemEnd)
-						.take_while(|&k| k != Kind::Space)
+						.take_while(|&k| !matches!(k, Kind::Space | Kind::Hyphen))
 						.all(|k| {
 							matches!(
 								k,
@@ -922,7 +955,19 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 						});
 				let letters =
 					|| run.iter().flat_map(|t| &t.cells).map(|c| c.to_ascii().to_ascii_lowercase()).collect::<String>();
+				// In mathematics letters side by side are never contracted (GTM
+				// 1.6), but a word that is spelled out could have been. Letters
+				// that are pronounced one by one could not (RUEB 10.12.1).
+				let initials =
+					run.len() > 1 && run.iter().all(|t| matches!(t.kind, Kind::Letter { capital: true, .. }));
+				if matches!(token.part, Part::Char(_)) && run.len() > 1 && !initials {
+					let mark = tokens.get(in_run).is_some_and(|t| matches!(t.kind, Kind::Comma | Kind::Punctuation));
+					if words::could_be_contracted(&letters(), mark) {
+						needs[i].grade1 = 2;
+					}
+				}
 				match alone.then(|| misreading(&letters())) {
+					_ if needs[i].grade1 > 0 => 2,
 					Some(Misreading::AtStart) => 1,
 					Some(Misreading::Inside) => 2,
 					_ => 0,
@@ -939,6 +984,13 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 				continue;
 			}
 			Kind::NumericIndicator => numeric = true,
+			// RUEB 2.6.1 and 5.6.2.
+			Kind::Hyphen => {
+				previous = None;
+				numeric = false;
+				only_brackets = true;
+				continue;
+			}
 			_ => {}
 		}
 		only_brackets &= token.kind == Kind::OpenBracket;

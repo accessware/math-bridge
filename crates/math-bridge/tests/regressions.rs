@@ -769,7 +769,7 @@ fn ueb_reading() {
 	// `gg` needs a letter on both sides (RUEB 10.6.5).
 	assert_eq!(codes("x7"), []);
 	assert_eq!(codes("x7b"), [DiagnosticCode::MissingIndicator]);
-	assert!(codes("the cat").contains(&DiagnosticCode::SignificantSpace));
+	assert!(codes("xy zw").contains(&DiagnosticCode::SignificantSpace));
 	assert_eq!(codes(";;;x9a"), [DiagnosticCode::UnclosedDelimiter]);
 	assert!(codes("#").contains(&DiagnosticCode::PartialToken));
 }
@@ -1008,7 +1008,7 @@ fn words_in_print_and_braille() {
 #[test]
 fn words_that_cannot_be_written() {
 	let options = ascii();
-	for (latex, to) in [(r"\text{1st}", Notation::Nemeth), (r"3\text{ ft}", Notation::Ueb)] {
+	for (latex, to) in [(r"\text{1st}", Notation::Nemeth), (r"\text{1st}", Notation::Ueb)] {
 		let t = translate(latex, Notation::Latex, to, &options);
 		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Unsupported), "{latex}");
 	}
@@ -1330,4 +1330,65 @@ fn signs_ueb_cannot_tell_apart_are_reported() {
 	}
 	let t = translate(r#";;x9<<"6_\#j>"#, Ueb, Ueb, &ascii());
 	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
+}
+
+/// Words in UEB are spelled out, with grade 1 indicators where they could
+/// have been contracted (GTM 1.7.5), and units are spaced (GTM 3.1.5).
+#[test]
+fn words_in_ueb() {
+	for (latex, braille) in [
+		(r"x=2\text{ or }3", r#";x "7 #b or #c"#),
+		(r"x=2\text{ and }x=3", r#";;;x "7 #b and x "7 #c;'"#),
+		(r"x\text{ if }x>0", ";x if ;x @> #j"),
+		(r"P(A\text{ or }B)", r#",p"<,a or ;,b">"#),
+		(r"x,\text{where }y=2", r#";;;x1 where y "7 #b;'"#),
+		(r"60\text{ mi.}/\text{hr.}", "#fj mi4_/hr4"),
+		(r"10.5\text{ m.p.h.}", "#aj4e m4p4h4"),
+		(r"5\text{ min}", "#e ;;min"),
+		(r"3\text{ ft}-2\text{ in.}+x", r#"#c ft "- #b in4 "6 ;x"#),
+		(r"-3\text{ ft}", r#""-#c ft"#),
+		(r"6.7\times10^8\text{ mph}", r##"#f4g"8#aj9#h mph"##),
+		(r"\frac{1\text{ hr}}{60\text{ s}}", ";(#a hr./#fj s;)"),
+		(r"(3\text{ yd})^2", r#""<#c yd">;9#b"#),
+		(r"xy\text{-plane}", "xy-plane"),
+		(r"v_{\text{initial}}", ";;v5<initial>"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Ueb, Ueb, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{braille}: {}", back.parsed.tree);
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+}
+
+/// What UEB writes the same is reported: a short word or a product, a label
+/// or a function name, and initials or points.
+#[test]
+fn words_ueb_cannot_tell_apart_are_reported() {
+	for latex in [r"\text{rate}=5", r"S_{\text{max}}", r"\text{SD}=1.9", r"\text{m}=5"] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	// And letters that spell nothing are a product.
+	for braille in ["xyz", "abcd", ",,xy", "mx"] {
+		let read = math_bridge::parse(braille, Ueb, &ascii());
+		assert!(read.diagnostics.is_empty(), "{braille}: {:?}", read.diagnostics);
+		read.tree.walk(&mut |node| assert!(!matches!(node.kind, math_bridge::NodeKind::Text(_)), "{braille}"));
+	}
+	// Contracted words are not read, and not passed over.
+	for braille in [r#"spe$ "7 #e"#, "#e m9utes", r#""w "7 #e"#] {
+		assert!(!codes(&translate(braille, Ueb, Latex, &ascii())).is_empty(), "{braille}");
+	}
+}
+
+/// The space after a function name and its subscript does not make a word of
+/// the subscript.
+#[test]
+fn letters_in_the_subscript_of_a_function_name() {
+	for latex in [r"\sin_{aa}!", r"\log_{ab} \frac{1}{2}"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		let back = translate(t.text(), Nemeth, Latex, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{}: {}", t.text(), back.parsed.tree);
+	}
 }
