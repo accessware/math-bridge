@@ -4,7 +4,7 @@
 #[path = "support/checks.rs"]
 mod checks;
 
-use Notation::{Latex, MathMl, Nemeth, Ueb};
+use Notation::{AsciiMath, Latex, MathMl, Nemeth, Ueb};
 use checks::check_everything;
 use math_bridge::{
 	Affinity, DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, Unclosed, render, translate,
@@ -1390,5 +1390,96 @@ fn letters_in_the_subscript_of_a_function_name() {
 		let t = translate(latex, Latex, Nemeth, &ascii());
 		let back = translate(t.text(), Nemeth, Latex, &ascii());
 		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{}: {}", t.text(), back.parsed.tree);
+	}
+}
+
+/// What the property tests found in the AsciiMath reader and writer.
+#[test]
+fn asciimath_as_it_was_typed() {
+	let mut options = ascii();
+	options.asciimath.unclosed = Unclosed::AsTyped;
+	for input in [
+		"0/sqrt",
+		"{:0'^(",
+		"{::}_(sqrt(sin{:0/",
+		"sqrt(sin_0{:0/sqrt(0",
+		"root(0/sqrt(0",
+		"0 .bar((0))",
+		"0 .bar(6)",
+		"lim_(N -> oo)sum",
+		"frac(a)",
+		"(a:}+b",
+	] {
+		check_everything(input, AsciiMath, &options);
+		let t = translate(input, AsciiMath, AsciiMath, &options);
+		let back = math_bridge::parse(t.text(), AsciiMath, &options);
+		assert!(back.tree.same_structure(&t.parsed.tree), "{input}: {} is {}", t.text(), back.tree);
+	}
+	// A script with nothing before it, where nothing more can be nested.
+	options.limits.max_depth = 1;
+	check_everything("(0{:':}^2)/()", AsciiMath, &options);
+}
+
+/// The end of a script inside a fraction stays inside the fraction, though
+/// its markup has no counterpart.
+#[test]
+fn a_cursor_between_closing_tags() {
+	let input = "<math><mfrac><mi>b</mi><msup><mi>a</mi><mn>2</mn></msup></mfrac><mi>c</mi></math>";
+	let t = translate(input, MathMl, AsciiMath, &ascii());
+	assert_eq!(t.text(), "b/a^2 c");
+	for at in input.find("</mn>").unwrap()..input.find("</mfrac>").unwrap() {
+		assert!(t.to_target(at, Affinity::After).unwrap().offset <= 5, "{at}");
+	}
+}
+
+/// AsciiMath looks for a matrix in invisible brackets as well, so they do
+/// not keep one from being seen. An empty pair before the first row does.
+#[test]
+fn a_pair_in_brackets_is_not_written_as_a_matrix() {
+	let t = translate("((a,b))", Latex, AsciiMath, &ascii());
+	assert_eq!(t.text(), "({::}(a,b))");
+	assert!(math_bridge::parse(t.text(), AsciiMath, &ascii()).diagnostics.is_empty());
+	assert!(math_bridge::parse("({:(a,b):})", AsciiMath, &ascii()).has(DiagnosticClass::Unsupported));
+}
+
+/// Whatever ends with something unfinished is unfinished itself, so no
+/// closing indicator is written for it.
+#[test]
+fn asciimath_that_ends_in_something_unfinished() {
+	for (input, braille) in [("1/sqrt(2", "?1/>2"), ("sqrt sqrt(2", ">.>2"), ("1/x^(2", "?1/x^2"), ("1/|a", "?1/\\a")] {
+		assert_eq!(translate(input, AsciiMath, Nemeth, &ascii()).text(), canonical(braille), "{input}");
+	}
+}
+
+/// A grade 1 indicator before the sign that closes a fraction is in the
+/// fraction, though it belongs to neither the sign nor the letter before it.
+#[test]
+fn a_cursor_before_a_closing_indicator() {
+	let t = translate("⠰⠷⠼⠚⠀⠲⠲⠲⠨⠌⠁⠰⠾⠸⠱", Ueb, AsciiMath, &Options::default());
+	assert_eq!(t.text(), "tilde((0 ...)/a)");
+	assert_eq!(t.to_target(33, Affinity::After).unwrap().offset, 15);
+}
+
+/// Unfinished UEB that would be read as something else when it is written
+/// again is reported. What is merely unfinished is not.
+#[test]
+fn unfinished_ueb_that_changes_is_reported() {
+	for braille in ["⠸⠳⠰⠣⠼⠚⠸⠳⠼⠚⠜", "⠰⠰⠩⠣⠔", "⠐⠶⠰⠱⠀⠰⠰⠤⠏⠇⠁⠝⠑⠢"]
+	{
+		assert!(codes(&translate(braille, Ueb, Ueb, &ascii())).contains(&DiagnosticCode::AmbiguousSymbol), "{braille}");
+	}
+	for latex in [r"\frac{1}{", r"\sqrt{x", "x^", "(a+b", r"\overline{x+y"] {
+		assert!(!codes(&translate(latex, Latex, Ueb, &ascii())).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}");
+	}
+}
+
+/// Parentheses that are printed under a bar are no part of a numeral, so a
+/// full stop before them is not a decimal point.
+#[test]
+fn a_full_stop_before_a_bar_over_parentheses() {
+	for latex in [r"0{.}\overline{(0)}", r"0{.}\overline{\hat{(0)}}"] {
+		let t = translate(latex, Latex, AsciiMath, &ascii());
+		let back = math_bridge::parse(t.text(), AsciiMath, &ascii());
+		assert!(back.tree.same_structure(&t.parsed.tree), "{}: {}", t.text(), back.tree);
 	}
 }

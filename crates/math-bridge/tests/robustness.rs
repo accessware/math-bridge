@@ -48,6 +48,16 @@ const UEB: &[&str] = &[
 	";n",
 ];
 
+/// And in AsciiMath.
+const ASCIIMATH: &[&str] = &[
+	"x=(-b+-sqrt(b^2-4ac))/(2a)",
+	"(1/2)/(3 2/5)+x_(i_1)^(2^n)",
+	"root(3)(x^2+sqrt y)<=(a+b)[c-d]{e}",
+	r#"lim_(x->oo) sin^2 x/3 "ft" |x|"#,
+	"overset(a)(b) bar x ubrace(ab)_n {:x:}' dy/dx",
+	"x",
+];
+
 const MATHML: &[&str] = &[
 	"<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>x</mi><mo>=</mo><mfrac><mrow><mo>&minus;</mo><mi>b</mi><mo>&pm;</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>-</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math>",
 	"<math><mroot><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow><mn>3</mn></mroot><mo>&#x2264;</mo><msubsup><mi>a</mi><mi>n</mi><mn>2</mn></msubsup></math>",
@@ -62,6 +72,7 @@ fn all_inputs() -> Vec<(Notation, String)> {
 	inputs.extend(NEMETH.iter().map(|s| (Notation::Nemeth, ascii_to_unicode(s))));
 	inputs.extend(UEB.iter().map(|s| (Notation::Ueb, s.to_string())));
 	inputs.extend(UEB.iter().map(|s| (Notation::Ueb, ascii_to_unicode(s))));
+	inputs.extend(ASCIIMATH.iter().map(|s| (Notation::AsciiMath, s.to_string())));
 	inputs.extend(MATHML.iter().map(|s| (Notation::MathMl, s.to_string())));
 	inputs
 }
@@ -83,6 +94,10 @@ fn the_representative_expressions_are_complete() {
 	}
 	for input in UEB {
 		let parsed = checked_parse(input, Notation::Ueb, &options);
+		assert!(parsed.diagnostics.is_empty(), "{input}: {:?}", parsed.diagnostics);
+	}
+	for input in ASCIIMATH {
+		let parsed = checked_parse(input, Notation::AsciiMath, &options);
 		assert!(parsed.diagnostics.is_empty(), "{input}: {:?}", parsed.diagnostics);
 	}
 }
@@ -134,6 +149,10 @@ fn every_single_insertion() {
 		(
 			Notation::Ueb,
 			&["⠷", "⠨", "⠌", "⠾", "⠩", "⠬", "⠼", "⠰", "⠔", "⠢", "⠣", "⠜", "⠐", "⠸", "⠠", "⠀", "⠁", "⠶", "⠄", "x", "é"],
+		),
+		(
+			Notation::AsciiMath,
+			&["(", ")", "{:", ":}", "|", "/", "^", "_", "'", "\"", "\\", "sqrt", "sin", "n", "1", "+", " ", "é"],
 		),
 		(
 			Notation::MathMl,
@@ -249,6 +268,43 @@ fn incomplete_structures_are_incomplete_not_malformed() {
 		(Notation::Ueb, r#"x"6"#),
 		(Notation::Ueb, "_"),
 		(Notation::Ueb, ","),
+		(Notation::AsciiMath, "sqrt"),
+		(Notation::AsciiMath, "sqrt("),
+		(Notation::AsciiMath, "sqrt(x"),
+		(Notation::AsciiMath, "root"),
+		(Notation::AsciiMath, "root(3"),
+		(Notation::AsciiMath, "root(3)"),
+		(Notation::AsciiMath, "root(3)(x"),
+		(Notation::AsciiMath, "x/"),
+		(Notation::AsciiMath, "(a+b)/"),
+		(Notation::AsciiMath, "(a+b)/("),
+		(Notation::AsciiMath, "(a+b)/(c"),
+		(Notation::AsciiMath, "frac"),
+		(Notation::AsciiMath, "frac(a"),
+		(Notation::AsciiMath, "frac(a)"),
+		(Notation::AsciiMath, "frac(a)(b"),
+		(Notation::AsciiMath, "x^"),
+		(Notation::AsciiMath, "x^("),
+		(Notation::AsciiMath, "x^(2"),
+		(Notation::AsciiMath, "x_"),
+		(Notation::AsciiMath, "sum_"),
+		(Notation::AsciiMath, "sum_(i=1"),
+		(Notation::AsciiMath, "(a+b"),
+		(Notation::AsciiMath, "[a"),
+		(Notation::AsciiMath, "{:a"),
+		(Notation::AsciiMath, "|x"),
+		(Notation::AsciiMath, "abs(x"),
+		(Notation::AsciiMath, "a+"),
+		(Notation::AsciiMath, "a="),
+		(Notation::AsciiMath, "bar"),
+		(Notation::AsciiMath, "hat("),
+		(Notation::AsciiMath, "overset(a)"),
+		(Notation::AsciiMath, "ubrace(x"),
+		(Notation::AsciiMath, r#"""#),
+		(Notation::AsciiMath, r#""ab"#),
+		(Notation::AsciiMath, "text(ab"),
+		(Notation::AsciiMath, "text"),
+		(Notation::AsciiMath, r"x\"),
 		(Notation::MathMl, "<math>"),
 		(Notation::MathMl, "<math><mfrac>"),
 		(Notation::MathMl, "<math><mfrac><mn>1</mn>"),
@@ -285,6 +341,12 @@ fn nothing_is_dropped_without_a_diagnostic() {
 		(Notation::Latex, "x}", "}"),
 		(Notation::Nemeth, "x=y", "="),
 		(Notation::Nemeth, "⠭€", "€"),
+		(Notation::AsciiMath, "x ox y", "ox"),
+		(Notation::AsciiMath, "bb x", "bb"),
+		(Notation::AsciiMath, "color(red)(x)", "color(red)"),
+		(Notation::AsciiMath, "(:x:)", "(:"),
+		(Notation::AsciiMath, "x:}", ":}"),
+		(Notation::AsciiMath, "x#y", "#"),
 		(Notation::MathMl, "<math><ms>hi</ms></math>", "<ms>hi</ms>"),
 		(Notation::MathMl, "<math>loose</math>", "loose"),
 		(Notation::MathMl, "<math><mi>x</mi><bogus/></math>", "<bogus/>"),
@@ -347,6 +409,42 @@ fn deep_nesting_is_bounded() {
 		(Notation::Nemeth, "()".repeat(n)),
 		(Notation::Nemeth, r#""k""#.repeat(n)),
 		(Notation::Nemeth, "x .k ".repeat(n)),
+		(Notation::AsciiMath, "(".repeat(n)),
+		(Notation::AsciiMath, "{:".repeat(n)),
+		(Notation::AsciiMath, "(:".repeat(n)),
+		(Notation::AsciiMath, "|".repeat(n)),
+		(Notation::AsciiMath, "|(".repeat(n)),
+		(Notation::AsciiMath, "|)".repeat(n)),
+		(Notation::AsciiMath, "a|".repeat(n)),
+		(Notation::AsciiMath, "sqrt ".repeat(n)),
+		(Notation::AsciiMath, "sqrt(".repeat(n)),
+		(Notation::AsciiMath, "root(".repeat(n)),
+		(Notation::AsciiMath, "frac".repeat(n)),
+		(Notation::AsciiMath, "x/".repeat(n)),
+		(Notation::AsciiMath, "(x/".repeat(n)),
+		(Notation::AsciiMath, "x^".repeat(n)),
+		(Notation::AsciiMath, "x^(".repeat(n)),
+		(Notation::AsciiMath, "x'".repeat(n)),
+		(Notation::AsciiMath, "sin ".repeat(n)),
+		(Notation::AsciiMath, "sin^2 ".repeat(n)),
+		(Notation::AsciiMath, "bb ".repeat(n)),
+		(Notation::AsciiMath, "bar ".repeat(n)),
+		(Notation::AsciiMath, "bar(".repeat(n)),
+		(Notation::AsciiMath, "sum_".repeat(n)),
+		(Notation::AsciiMath, "\"".repeat(n)),
+		(Notation::AsciiMath, "text(".repeat(n)),
+		(Notation::AsciiMath, "color(".repeat(n)),
+		(Notation::AsciiMath, ".bar".repeat(n)),
+		(Notation::AsciiMath, ".bar(".repeat(n)),
+		(Notation::AsciiMath, ":".repeat(n)),
+		(Notation::AsciiMath, "\\".repeat(n)),
+		(Notation::AsciiMath, ")".repeat(n)),
+		(Notation::AsciiMath, "[1,2],".repeat(n)),
+		(Notation::AsciiMath, "1".repeat(n)),
+		(Notation::AsciiMath, "1,".repeat(n)),
+		(Notation::AsciiMath, "alp".repeat(n)),
+		(Notation::AsciiMath, format!("{}x{}", "(".repeat(n), ")/2".repeat(n))),
+		(Notation::AsciiMath, format!("{}x{}", "(".repeat(n), ")^2".repeat(n))),
 		(Notation::MathMl, "<mrow>".repeat(n)),
 		(Notation::MathMl, "<mfrac>".repeat(n)),
 		(Notation::MathMl, "<msup>".repeat(n)),
@@ -425,6 +523,11 @@ fn large_flat_input_is_linear_enough() {
 	within(20, "250 kB of Nemeth", || {
 		let t = translate(&nemeth, Notation::Nemeth, Notation::MathMl, &options);
 		assert!(t.text().len() > nemeth.len());
+	});
+	let asciimath = "x^2+alpha/b ".repeat(20_000);
+	within(20, "240 kB of AsciiMath", || {
+		let t = translate(&asciimath, Notation::AsciiMath, Notation::AsciiMath, &options);
+		assert!(t.text().len() >= asciimath.len() - 1);
 	});
 	let mathml = "<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo>".repeat(20_000);
 	within(20, "860 kB of MathML", || {

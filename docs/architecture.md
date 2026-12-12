@@ -233,6 +233,18 @@ of unfinished structures, so its output is always loadable LaTeX
 
 The command table is data (`latex.rs`).
 
+### AsciiMath
+
+`asciimath/lexer.rs` takes the longest name in the table (`asciimath.rs`) that fits.
+`asciimath/parser.rs` follows the published grammar: simple expressions, those with scripts,
+and fractions of those. Brackets are read as a `Group` first, and the group is undone
+if it turns out to be an argument or a part of a fraction, since the line in
+`(a+b)/c` comes after what is over it. Its segments are then given to the fraction.
+
+`asciimath/render.rs` is a tree walk with one addition. AsciiMath has no mark for the
+end of a name, so the writer reads its last few symbols again with the lexer,
+and puts a space where they would be cut differently.
+
 ### Presentation MathML
 
 `mathml/xml.rs` is a small tokenizer for XML that never fails: markup cut
@@ -327,7 +339,7 @@ else, and reports where an indicator is missing.
 
 ## Adding a notation
 
-A new notation (ASCIIMath, another national braille code) needs:
+A new notation (another national braille code, for instance) needs:
 
 1. A module with `parse` and `render`, its options struct, and its symbol
    tables.
@@ -424,6 +436,12 @@ space, as the Nemeth reader does, with a rule that is shorter because UEB puts f
 spaces in mathematics. The two share the lists and not the code, since what explains a
 space differs. The tree keeps letters and never contractions, so contracted words,
 when they come, will concern only the UEB reader and writer.
+
+**AsciiMath, later.** The tree did not change. The reader can tell what is over a fraction line only afterwards, which the segments had to allow for:
+a bracket is first the group's and then the fraction's. One fault came to light in
+the source map, which took the nearest mapped text as the edge of a node, even where
+more of the node followed; so a cursor between two closing tags could leave a fraction
+that it was in.
 
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:

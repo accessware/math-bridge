@@ -16,20 +16,18 @@ everything below.
 
 In rough order of how often the notation occurs:
 
-1. **AsciiMath**, read and written. It is typed in a line, so it suits a braille
-   display and a screen reader, and the tree has nearly all that it can say.
-2. **Contracted words in UEB**, from a list in which each word has been checked, since
+1. **Contracted words in UEB**, from a list in which each word has been checked, since
    no rule for the letters alone gives them all. Reading them too.
-3. **Quotation marks and dashes.**
-4. **More signs**: the remaining comparison signs, with those that have a bar,
+2. **Quotation marks and dashes.**
+3. **More signs**: the remaining comparison signs, with those that have a bar,
    an arrow, or a tilde over or under them, the remaining arrows, and double
    vertical bars.
-5. **Omission signs and the long dash**, which several of the code book's
+4. **Omission signs and the long dash**, which several of the code book's
    examples of lists use.
-6. **The style of a fraction line**: diagonal and bevelled fractions as
+5. **The style of a fraction line**: diagonal and bevelled fractions as
    something the tree keeps, not only reads.
-7. **Typefaces.**
-8. **Spatial arrangements**: matrices, aligned work. These need a
+6. **Typefaces.**
+7. **Spatial arrangements**: matrices, aligned work. These need a
    two-dimensional braille layout and are a large step.
 
 Each addition should come with its code-book examples in the tests before
@@ -65,6 +63,8 @@ it is called supported.
 - Bindings (C, WebAssembly, Python, Swift, Kotlin), once the API has
   settled enough to be worth binding.
 - A larger comparison corpus for the MathCAT tool, and a second oracle.
+- The comparison with the AsciiMath reference implementation as a tool that can
+  be run again, as the one for MathCAT can.
 - Benchmarks, before any optimization.
 
 ## Not planned

@@ -1,8 +1,8 @@
 # MathBridge
 
 MathBridge (`math-bridge`) is a Rust library that translates mathematical
-notation between Nemeth braille, Unified English Braille (UEB), LaTeX, and
-Presentation MathML, in every direction, and keeps translating while an
+notation between Nemeth braille, Unified English Braille (UEB), LaTeX,
+AsciiMath, and Presentation MathML, in every direction, and keeps translating while an
 expression is still being typed.
 
 > **Experimental.** This is a proof of concept. It handles a small,
@@ -57,16 +57,16 @@ missing or uncertain.
 
 ## Examples
 
-The same expression in the four notations (the braille is shown as
+The same expression in the five notations (the braille is shown as
 Unicode braille and, in parentheses, as ASCII braille):
 
-| LaTeX | Nemeth | UEB | MathML |
-|---|---|---|---|
-| `\frac{1}{2}` | `⠹⠂⠌⠆⠼` (`?1/2#`) | `⠼⠁⠌⠃` (`#a/b`) | `<mfrac><mn>1</mn><mn>2</mn></mfrac>` |
-| `x^2+1` | `⠭⠘⠆⠐⠬⠂` (`x^2"+1`) | `⠭⠰⠔⠼⠃⠐⠖⠼⠁` (`x;9#b"6#a`) | `<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn>` |
-| `\sqrt[3]{x}` | `⠣⠒⠜⠭⠻` (`<3>x]`) | `⠰⠰⠩⠔⠼⠉⠭⠬` (`;;%9#cx+`) | `<mroot><mi>x</mi><mn>3</mn></mroot>` |
-| `\sum_{k=1}^nk` | `⠐⠨⠠⠎⠩⠅⠀⠨⠅⠀⠼⠂⠣⠝⠻⠅` (`".,s%k .k #1<n]k`) | not supported yet | (long) |
-| `x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}` | `⠭⠀⠨⠅⠀⠹⠤⠃⠬⠤⠜⠃⠘⠆⠐⠤⠲⠁⠉⠻⠌⠆⠁⠼` | `⠰⠭⠀⠐⠶⠀⠰⠰⠷⠐⠤⠃⠸⠖⠩⠃⠔⠼⠃⠐⠤⠼⠙⠰⠁⠉⠬⠨⠌⠼⠃⠰⠁⠾` | (long) |
+| LaTeX | AsciiMath | Nemeth | UEB | MathML |
+|---|---|---|---|---|
+| `\frac{1}{2}` | `1/2` | `⠹⠂⠌⠆⠼` (`?1/2#`) | `⠼⠁⠌⠃` (`#a/b`) | `<mfrac><mn>1</mn><mn>2</mn></mfrac>` |
+| `x^2+1` | `x^2+1` | `⠭⠘⠆⠐⠬⠂` (`x^2"+1`) | `⠭⠰⠔⠼⠃⠐⠖⠼⠁` (`x;9#b"6#a`) | `<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mn>1</mn>` |
+| `\sqrt[3]{x}` | `root(3)(x)` | `⠣⠒⠜⠭⠻` (`<3>x]`) | `⠰⠰⠩⠔⠼⠉⠭⠬` (`;;%9#cx+`) | `<mroot><mi>x</mi><mn>3</mn></mroot>` |
+| `\sum_{k=1}^nk` | `sum_(k=1)^n k` | `⠐⠨⠠⠎⠩⠅⠀⠨⠅⠀⠼⠂⠣⠝⠻⠅` (`".,s%k .k #1<n]k`) | `⠠⠨⠎⠨⠢⠰⠣⠅⠐⠶⠼⠁⠜⠨⠔⠝⠅` (`,.s.5;<k"7#a>.9nk`) | (long) |
+| `x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}` | `x=(-b+-sqrt(b^2-4ac))/(2a)` | `⠭⠀⠨⠅⠀⠹⠤⠃⠬⠤⠜⠃⠘⠆⠐⠤⠲⠁⠉⠻⠌⠆⠁⠼` | `⠰⠭⠀⠐⠶⠀⠰⠰⠷⠐⠤⠃⠸⠖⠩⠃⠔⠼⠃⠐⠤⠼⠙⠰⠁⠉⠬⠨⠌⠼⠃⠰⠁⠾` | (long) |
 
 A fraction typed in Nemeth one cell at a time, with the LaTeX after each
 cell (the output of `mathbridge prefixes`):
@@ -189,6 +189,10 @@ cargo test
   Unified English Braille*, and from BANA's guidance, with 4 more that have a
   second reading and 19 outside the subset. `docs/coverage.md` lists the
   examples behind each rule.
+- **Against AsciiMath's own documentation.** The tables, special cases, and
+  grammar of <https://asciimath.org> are tests, with what they leave open settled by
+  reading the reference implementation. Its output was then compared with this
+  library's reading of some 20,000 expressions; `docs/coverage.md` gives the result.
 - **Unfinished and damaged input.** Every prefix, every suffix, every
   single deletion, and every single insertion of representative
   expressions in each notation, plus generated and arbitrary text, must

@@ -6,7 +6,7 @@
 //! byte offsets the API uses.
 
 use Affinity::{After, Before};
-use Notation::{Latex, MathMl, Nemeth};
+use Notation::{AsciiMath, Latex, MathMl, Nemeth};
 use math_bridge::{
 	Affinity, Edit, MapKind, Notation, OffsetUnit, Options, Part, Session, Slot, Span, Translation,
 	text::convert_offset, translate,
@@ -210,6 +210,36 @@ fn an_unfinished_fraction() {
 	assert_eq!(t.text(), "⠹⠂⠌");
 	assert_eq!(forward(&t, 9, Before), (3, MapKind::Exact));
 	assert_eq!(backward(&t, 3, Before), (9, MapKind::Exact));
+}
+
+/// In AsciiMath the brackets around the parts of a fraction are its own,
+/// and the line is between the parts and not before them.
+#[test]
+fn a_fraction_in_a_line() {
+	let t = translate("(a+b)/c", AsciiMath, Nemeth, &options());
+	assert_eq!(t.text(), "⠹⠁⠬⠃⠌⠉⠼");
+	assert_eq!(
+		pairs(&t),
+		[
+			pair("(", "⠹"),
+			pair("a", "⠁"),
+			pair("+", "⠬"),
+			pair("b", "⠃"),
+			pair(")", "-"),
+			pair("/", "⠌"),
+			pair("c", "⠉")
+		]
+	);
+	// After the bracket: still over the line in braille.
+	assert_eq!(forward(&t, 5, After).0, 4);
+	// After the line, on both sides.
+	assert_eq!(forward(&t, 6, Before).0, 5);
+	assert_eq!(backward(&t, 5, After).0, 6);
+
+	// With nothing under the line yet, the cursor goes where it will be.
+	let t = translate("x/", AsciiMath, Latex, &options());
+	assert_eq!(t.text(), r"\frac{x}{}");
+	assert_eq!(forward(&t, 2, Before).0, 9);
 }
 
 #[test]

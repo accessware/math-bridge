@@ -57,7 +57,9 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	let Linearizer { tokens, problems, incomplete, .. } = lin;
 	let mut writer = Writer::new();
 	emit(tokens, tree.id, options, &mut writer);
-	let lossless = problems.is_empty() && !incomplete;
+	// What was closed for the sake of the display is not the tree that was
+	// given, so there is nothing to compare.
+	let lossless = problems.is_empty() && (!incomplete || options.ueb.unclosed == Unclosed::AsTyped);
 	for (code, node, message) in problems {
 		writer.diag(code, node, message);
 	}

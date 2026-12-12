@@ -12,7 +12,7 @@
 //! namespace attribute, to keep the tables readable.
 
 use DiagnosticClass::{Ambiguous, Incomplete, Malformed, Unsupported};
-use Notation::{Latex, MathMl, Nemeth, Ueb};
+use Notation::{AsciiMath, Latex, MathMl, Nemeth, Ueb};
 use math_bridge::{DiagnosticClass, Notation, Options, Unclosed, braille::BrailleEncoding, translate};
 
 fn options() -> Options {
@@ -267,6 +267,65 @@ const COMPLETE_UEB: &[&str] = &[
 	r##";;!5#j9#=e9<"-x>dx "7 #a"##,
 ];
 
+/// The AsciiMath for each row of [`COMPLETE`], in the same order.
+const COMPLETE_ASCIIMATH: &[&str] = &[
+	"1+2=3",
+	"3.14",
+	"-5",
+	"2 xx 3 -: 4",
+	"alpha+beta<=gamma",
+	"x!=y",
+	"a<b",
+	"a>=b",
+	"A=pi r^2",
+	"(a+b)(a-b)",
+	"{x}",
+	"1/2",
+	"(a+b)/c",
+	"sqrt(2)",
+	"root(3)(x)",
+	"x^2+y^2=z^2",
+	"x_1+x_2",
+	"x_i^2",
+	"a_(n+1)",
+	"sin^2 x+cos^2 x=1",
+	r#"log_10"1,000"=3"#,
+	"(x,y)=(1,2)",
+	"f(x_1,x_2)",
+	"a_(i,j)",
+	"(1/2)/3",
+	"1/(1+1/x)",
+	"sqrt(sqrt(x))",
+	"x^(y^z)",
+	"e^(x^2)+1",
+	"x^2/sqrt(y)",
+	"x^(1/2)",
+	"root(n)(a^n)",
+	"(x_1^2+1)^3",
+	"x=(-b+-sqrt(b^2-4ac))/(2a)",
+	"x in A uu B",
+	"A nn B=O/",
+	"{x :|: |x|<10}",
+	"P(A | B)",
+	"f(x)|_(x=4)",
+	"AA x in A",
+	"EE!x",
+	"p ^^ ~q => r",
+	"x |-> x^2",
+	"p <=> q",
+	"a;b?",
+	"f:X -> Y",
+	"a:b::c:d",
+	"{::}_92^238 U",
+	"x+{::}_n y_1",
+	"bar(x+y)",
+	"vec(v)=hat(x)",
+	"0.1 bar(6)",
+	"f'(x)=lim_(h -> 0) (f(x+h)-f(x))/h",
+	"sum_(k=1)^n k=(n(n+1))/2",
+	"int_0^oo e^(-x) dx=1",
+];
+
 #[test]
 fn complete_expressions_translate_in_all_six_directions() {
 	let options = options();
@@ -301,6 +360,22 @@ fn complete_expressions_translate_to_and_from_ueb() {
 			let back = translate(ueb, Ueb, notation, &options);
 			assert_eq!(back.text(), text, "ueb to {notation}: {ueb}");
 			assert!(back.is_clean(), "ueb to {notation}: {ueb}");
+		}
+	}
+}
+
+#[test]
+fn complete_expressions_translate_to_and_from_asciimath() {
+	let options = options();
+	assert_eq!(COMPLETE.len(), COMPLETE_ASCIIMATH.len());
+	for ((&(latex, nemeth, mathml), &ueb), &asciimath) in COMPLETE.iter().zip(COMPLETE_UEB).zip(COMPLETE_ASCIIMATH) {
+		for (notation, text) in [(Latex, latex), (Nemeth, nemeth), (MathMl, mathml), (Ueb, ueb)] {
+			let there = translate(text, notation, AsciiMath, &options);
+			assert_eq!(there.text(), asciimath, "{notation} to asciimath: {text}");
+			assert!(there.is_clean(), "{notation} to asciimath: {text}");
+			let back = translate(asciimath, AsciiMath, notation, &options);
+			assert_eq!(back.text(), text, "asciimath to {notation}: {asciimath}");
+			assert!(back.is_clean(), "asciimath to {notation}: {asciimath}");
 		}
 	}
 }
@@ -352,6 +427,15 @@ const fn mathml(
 	classes: &'static [DiagnosticClass],
 ) -> Partial {
 	Partial { from: MathMl, input, outputs: [(Latex, latex), (Nemeth, nemeth)], classes }
+}
+
+const fn asciimath(
+	input: &'static str,
+	latex: &'static str,
+	nemeth: &'static str,
+	classes: &'static [DiagnosticClass],
+) -> Partial {
+	Partial { from: AsciiMath, input, outputs: [(Latex, latex), (Nemeth, nemeth)], classes }
 }
 
 /// With the default settings: braille is left as far as it was typed,
@@ -437,6 +521,21 @@ const PARTIAL: &[Partial] = &[
 	mathml("<mn>1</mn><mo>)</mo>", "1)", "#1)", &[Malformed]),
 	mathml("<ms>if</ms>", "", "", &[Unsupported]),
 	mathml("<mtext>marbles", r"\text{marbles}", "marbles", &[Incomplete]),
+	// AsciiMath being typed.
+	asciimath("x/", r"\frac{x}{}", "?x/", &[Incomplete]),
+	asciimath("(a+b", "(a+b", "(a+b", &[Incomplete]),
+	asciimath("(a+b)/(", r"\frac{a+b}{}", "?a+b/", &[Incomplete]),
+	asciimath("(a+b)/(c", r"\frac{a+b}{c}", "?a+b/c", &[Incomplete]),
+	asciimath("sqrt", r"\sqrt{}", ">", &[Incomplete]),
+	asciimath("sqrt(x", r"\sqrt{x}", ">x", &[Incomplete]),
+	asciimath("root(3)", r"\sqrt[3]{}", "<3>", &[Incomplete]),
+	asciimath("x^", "x^{}", "x^", &[Incomplete]),
+	asciimath("x^(2", "x^2", "x^2", &[Incomplete]),
+	asciimath("x+", "x+", "x+", &[Incomplete]),
+	asciimath("\"marbles", r"\text{marbles}", "marbles", &[Incomplete]),
+	asciimath("sqr", "sqr", "sqr", &[Ambiguous]),
+	asciimath("a+b)", "a+b)", "a+b)", &[Malformed]),
+	asciimath("a ox b", "ab", "ab", &[Unsupported]),
 ];
 
 #[test]
@@ -493,9 +592,11 @@ fn unclosed_constructs_as_typed_or_closed() {
 	let mut as_typed = options();
 	as_typed.latex.unclosed = Unclosed::AsTyped;
 	as_typed.nemeth.unclosed = Unclosed::AsTyped;
+	as_typed.asciimath.unclosed = Unclosed::AsTyped;
 	let mut closed = options();
 	closed.latex.unclosed = Unclosed::Close;
 	closed.nemeth.unclosed = Unclosed::Close;
+	closed.asciimath.unclosed = Unclosed::Close;
 
 	// (from, input, to, as typed, closed)
 	let cases = [
@@ -508,6 +609,11 @@ fn unclosed_constructs_as_typed_or_closed() {
 		(Latex, r"\frac{1}{2", Nemeth, "?1/2", "?1/2#"),
 		(Latex, r"\sqrt{x", Nemeth, ">x", ">x]"),
 		(Latex, r"\frac{1}{\sqrt{x", Nemeth, "?1/>x", "?1/>x]#"),
+		(Nemeth, "?1", AsciiMath, "frac(1)", "1/()"),
+		(Nemeth, "?1/", AsciiMath, "1/", "1/()"),
+		(Latex, r"\frac{a+b}{c+d", AsciiMath, "(a+b)/(c+d", "(a+b)/(c+d)"),
+		(Latex, r"\sqrt{x", AsciiMath, "sqrt(x", "sqrt(x)"),
+		(Latex, r"\sqrt", AsciiMath, "sqrt", "sqrt()"),
 	];
 	for (from, input, to, typed, complete) in cases {
 		assert_eq!(translate(input, from, to, &as_typed).text(), typed, "{from} to {to}, as typed: {input}");
