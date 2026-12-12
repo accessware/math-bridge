@@ -54,7 +54,7 @@ Four requirements decided most of the architecture.
                          write the same part of the same node
 ```
 
-Each notation is a module with two entry points: `parse(&str, &Options) ->
+Each notation is a module in `notations/` with two entry points: `parse(&str, &Options) ->
 Parsed` and `render(&Node, &Options) -> Rendered`. The notation modules do
 not refer to each other. The only things they share are the tree
 (`tree.rs`), the segment and source-map types (`map.rs`), the diagnostic
@@ -219,6 +219,9 @@ hostile input cannot make the list grow with the input.
 
 ## The notations
 
+The files named here are in `src/notations/`. The modules that the notations share are in
+`src/` itself, except `read_back.rs`, which only the braille writers use.
+
 ### LaTeX
 
 `latex/parser.rs` is a recursive-descent parser that reads tokens as it
@@ -341,7 +344,7 @@ else, and reports where an indicator is missing.
 
 A new notation (another national braille code, for instance) needs:
 
-1. A module with `parse` and `render`, its options struct, and its symbol
+1. A module in `notations/` with `parse` and `render`, its options struct, and its symbol
    tables.
 2. A variant of `Notation`, and its lines in `lib.rs`: its name, its place in
    `Notation::ALL`, its options, and the two `match` expressions that

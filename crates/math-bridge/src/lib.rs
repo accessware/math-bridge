@@ -38,25 +38,20 @@
 //! for conversion to UTF-16 units and braille cells, and [`map`] for how a
 //! position in one notation relates to a position in another.
 
-pub mod asciimath;
 pub mod braille;
 pub mod diag;
-pub mod latex;
 pub mod map;
-pub mod mathml;
-pub mod nemeth;
+pub mod notations;
 pub mod session;
 pub mod symbols;
 pub mod text;
 pub mod tree;
-pub mod ueb;
 
 mod analysis;
 mod bars;
 mod left;
 mod letters;
 mod modified;
-mod read_back;
 mod sink;
 mod words;
 
@@ -68,6 +63,7 @@ struct ReadmeExamples;
 
 pub use diag::{Diagnostic, DiagnosticClass, DiagnosticCode};
 pub use map::{MapKind, MappedOffset, OffsetOutOfRange, Part, Segment, SourceMap};
+use notations::{asciimath, latex, mathml, nemeth, ueb};
 pub use session::{Edit, EditError, Session};
 pub use text::{Affinity, OffsetUnit, Span};
 pub use tree::{Node, NodeId, NodeKind, Slot};
