@@ -208,6 +208,8 @@ cargo test
   single deletion, and every single insertion of representative
   expressions in each notation, plus generated and arbitrary text, must
   parse without a panic, lose nothing, and produce valid trees and maps.
+- **Fuzzing.** The targets in `fuzz/` check the same things, for text that changes
+  with an eye to what code it reaches. See [`fuzz/README.md`](fuzz/README.md).
 - **Round trips, golden translations, and source mapping**, each stating
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's

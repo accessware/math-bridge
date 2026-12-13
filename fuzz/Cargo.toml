@@ -1,0 +1,36 @@
+[package]
+name = "math-bridge-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Fuzz targets for math-bridge. Development only."
+
+# Its own workspace: it needs nightly Rust and libFuzzer, and the library
+# must need neither.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+math-bridge = { path = "../crates/math-bridge" }
+
+[profile.release]
+debug = 1
+debug-assertions = true
+
+[[bin]]
+name = "text"
+path = "fuzz_targets/text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "round_trip"
+path = "fuzz_targets/round_trip.rs"
+test = false
+doc = false
+bench = false

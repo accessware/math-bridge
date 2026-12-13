@@ -1117,10 +1117,13 @@ impl<'a> Parser<'a> {
 			let Token { kind, span } = self.peek();
 			let slot = match kind {
 				Kind::Symbol(Symbol::Prime) => {
-					self.skip_space(owner);
 					primed = true;
-					let prime = self.operator(sym::PRIME, span, "prime");
-					sup = Some(self.join(sup.take(), vec![prime], span.start));
+					let mut primes = Vec::new();
+					while let Token { kind: Kind::Symbol(Symbol::Prime), span } = self.peek() {
+						self.skip_space(owner);
+						primes.push(self.operator(sym::PRIME, span, "prime"));
+					}
+					sup = Some(self.join(sup.take(), primes, span.start));
 					after_prime = true;
 					continue;
 				}

@@ -89,7 +89,9 @@ impl Parser<'_> {
 		// end of, or the closing mark still to come.
 		let begins = i == 0
 			|| self.is_blank(i - 1)
-			|| matches!(self.ascii(i - 1), Some('(' | '?'))
+			|| self.ascii(i - 1) == Some('(')
+			// After dots 4-6 this is the end of a theta.
+			|| (self.ascii(i - 1) == Some('?') && !(i > 1 && self.ascii(i - 2) == Some('.')))
 			|| (self.ascii(i - 1) == Some('/') && !(i > 1 && self.ascii(i - 2) == Some('_')))
 			|| self.quotes.open.last().is_some_and(|quote| quote.end == i);
 		(!begins && !self.at(i + 2, nem::EMPTY_SET.braille)).then_some(sign)

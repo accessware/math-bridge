@@ -15,7 +15,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	sink::Sink,
-	symbols::{self as sym, closing_quote, is_dash, is_grouped_number},
+	symbols::{self as sym, closing_quote, is_dash, is_grouped_number, single_char},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
 };
@@ -71,6 +71,17 @@ impl Quotes<'_, '_> {
 				}
 			}
 			node.kind = NodeKind::Operator(sym::BLANK.to_string());
+		} else if let NodeKind::Text(text) = &node.kind
+			&& single_char(text).is_some_and(is_mark)
+		{
+			// The same goes for a quotation mark or a dash on its own.
+			let (id, pieces) = (node.id, self.pieces(text));
+			let mut alone = Vec::new();
+			self.take_apart(id, pieces, &mut alone);
+			if let Some(mark) = alone.pop() {
+				*node = mark;
+			}
+			return;
 		}
 		match &mut node.kind {
 			NodeKind::Row(items) => {

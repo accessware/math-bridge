@@ -312,15 +312,21 @@ pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 /// This never fails and never panics. Whatever the target notation cannot
 /// express (or this crate cannot yet write) is left out of the text and
 /// listed in [`Rendered::diagnostics`].
+///
+/// What was written is also read again, and anything that would be read as
+/// something different is reported.
 pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
-	match notation {
-		Notation::Latex => latex::render(tree, options),
-		Notation::MathMl => mathml::render(tree, options),
-		Notation::Nemeth => nemeth::render(tree, options),
-		Notation::Ueb => ueb::render(tree, options),
-		Notation::AsciiMath => asciimath::render(tree, options),
-		Notation::Omml => omml::render(tree, options),
-	}
+	let (mut rendered, read): (Rendered, fn(&str, &Options) -> Parsed) = match notation {
+		// These two compare what they wrote themselves.
+		Notation::Nemeth => return nemeth::render(tree, options),
+		Notation::Ueb => return ueb::render(tree, options),
+		Notation::Latex => (latex::render(tree, options), latex::parse),
+		Notation::MathMl => (mathml::render(tree, options), mathml::parse),
+		Notation::AsciiMath => (asciimath::render(tree, options), asciimath::parse),
+		Notation::Omml => (omml::render(tree, options), omml::parse),
+	};
+	notations::read_back::read_back_print(tree, &mut rendered, options, read);
+	rendered
 }
 
 /// Parses `input` as `from` and writes it as `to`.

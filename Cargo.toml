@@ -2,8 +2,9 @@
 resolver = "2"
 members = ["crates/math-bridge", "crates/math-bridge-cli"]
 # `tools/mathcat-diff` is its own workspace: it pulls in MathCAT and its
-# dependency tree, which the library itself must never need.
-exclude = ["tools/mathcat-diff"]
+# dependency tree, which the library itself must never need. `fuzz` is one
+# too, since it is built by `cargo fuzz` with nightly Rust.
+exclude = ["tools/mathcat-diff", "fuzz"]
 
 [workspace.package]
 version = "0.0.0"

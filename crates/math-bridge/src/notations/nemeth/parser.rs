@@ -919,7 +919,12 @@ impl<'a> Parser<'a> {
 		let sign = self.sign_at(i, nem::SHAPES)?;
 		let j = i + sign.braille.len();
 		// An arrow with one barb, or whose shaft is still to come.
+		// But a bar that closes, or a factorial sign that something ends
+		// after, is no part of one.
+		let ends = self.sign_ends_at(j + 1) || self.cell(j + 1) == Some(nem::TERMINATION);
+		let other = self.close_sign_at(j) || (self.ascii(j) == Some('&') && ends);
 		let arrow = sign.print == sym::ANGLE
+			&& !other
 			&& matches!(self.ascii(j), Some('3' | '1' | '7' | '9' | '5' | '*' | '$' | '\\' | '&' | 'O'));
 		// A regular polygon is written with its number of sides (Rule 17.1).
 		let polygon = self.cell(j - 1).and_then(nem::cell_digit).is_some() && self.is_digit(j);

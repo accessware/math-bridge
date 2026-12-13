@@ -13,4 +13,4 @@ pub mod nemeth;
 pub mod omml;
 pub mod ueb;
 
-mod read_back;
+pub(crate) mod read_back;

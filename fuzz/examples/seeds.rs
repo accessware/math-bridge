@@ -1,0 +1,52 @@
+//! Writes the inputs that fuzzing starts from to the directories named:
+//! a few expressions in every notation.
+//!
+//! ```text
+//! cargo run --example seeds corpus/text corpus/round_trip
+//! ```
+
+use std::{fs, path::Path};
+
+use math_bridge::{Notation, Options, translate};
+use math_bridge_fuzz::letter;
+
+const EXPRESSIONS: &[&str] = &[
+	"1,000-3.5",
+	r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}",
+	r"\frac{\frac{1}{2}}{3\frac{2}{5}}",
+	r"\sqrt[3]{x^2+\sqrt{y}}",
+	"x_{i_1}^{2^n}+f'(x)",
+	r"{}_1^2A{}^{14}C",
+	r"\sin^2x+\log_{10}x",
+	r"\lim_{x\to0}\frac{\sin x}{x}",
+	r"\sum_{k=1}^nk+1",
+	r"\int_0^1xdx",
+	r"\overline{x+y}\underline{z}\hat{x}\vec{v}",
+	r"\overbrace{a+b}^n\underset{n}{=}",
+	r"|x|+\|v\|=\{x\mid x>0\}",
+	r"[a,b)\cup(c",
+	r"5\text{ ft}--“a”",
+	r"2+\_\_\_=?",
+	r"\triangle ABC\not<\angle\%",
+	r"\alpha\le\Beta\Rightarrow\forall\exists\in",
+	r"\frac{1}{",
+];
+
+fn main() -> std::io::Result<()> {
+	// XML without its namespace, which would be most of the text.
+	let mut options = Options::default();
+	options.mathml.xmlns = false;
+	options.omml.xmlns = false;
+	for directory in std::env::args().skip(1) {
+		let directory = Path::new(&directory);
+		fs::create_dir_all(directory)?;
+		for (i, latex) in EXPRESSIONS.iter().enumerate() {
+			for to in Notation::ALL {
+				let text = translate(latex, Notation::Latex, to, &options).rendered.text;
+				// `@` is for the default options.
+				fs::write(directory.join(format!("seed-{to}-{i:02}")), format!("{}@{text}", letter(to)))?;
+			}
+		}
+	}
+	Ok(())
+}

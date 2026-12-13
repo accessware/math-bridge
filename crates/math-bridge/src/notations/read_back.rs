@@ -5,13 +5,21 @@
 //! by case, so a renderer can have its output read and compared instead.
 
 use crate::{
-	Limits, Options, Parsed, Rendered,
+	Limits, Notation, Options, Parsed, Rendered,
 	bars::MAY_OPEN,
 	diag::{Diagnostic, DiagnosticClass, DiagnosticCode},
 	letters,
 	symbols::{self as sym, OperatorClass, operator_class, prime_count, single_char},
 	tree::{Node, NodeId, NodeKind},
 };
+
+/// What to do where the braille is read as it was meant, but with a notice
+/// that it has another reading.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Notices {
+	Report,
+	Ignore,
+}
 
 /// Reads what was written with `parse`, and reports it if that does not
 /// give `tree` again for certain. What is reported already is not reported
@@ -20,19 +28,31 @@ pub(crate) fn read_back(
 	tree: &Node,
 	rendered: &mut Rendered,
 	options: &Options,
+	notices: Notices,
 	parse: impl Fn(&str, &Options) -> Parsed,
 ) {
-	// What was written nests a little deeper than the tree: a base in
-	// grouping indicators is one more thing to read.
-	let depth = options.limits.max_depth.saturating_mul(2).saturating_add(2);
+	// What was written in UEB nests a little deeper than the tree: a base in
+	// grouping indicators is one more thing to read. Nemeth has none.
+	let depth = match rendered.notation {
+		Notation::Ueb => options.limits.max_depth.saturating_mul(2).saturating_add(2),
+		_ => options.limits.max_depth,
+	};
 	let mut options = options.clone();
 	options.limits = Limits { max_depth: depth, max_input_bytes: usize::MAX };
 	options.ueb.input = Some(options.ueb.output);
 	options.nemeth.input = Some(options.nemeth.output);
 	let read = parse(&rendered.text, &options);
+	if rendered.notation == Notation::Nemeth && is_too_deep(&read) {
+		return;
+	}
 	let (mut wanted, mut got) = (Vec::new(), Vec::new());
-	outline(tree, &mut wanted);
-	outline(&read.tree, &mut got);
+	if rendered.notation == Notation::Nemeth {
+		outline(&as_printed(tree), rendered.notation, &mut wanted);
+		outline(&as_printed(&read.tree), rendered.notation, &mut got);
+	} else {
+		outline(tree, rendered.notation, &mut wanted);
+		outline(&read.tree, rendered.notation, &mut got);
+	}
 	if let Some(at) =
 		(0..wanted.len().max(got.len())).find(|&i| wanted.get(i).map(|w| &w.0) != got.get(i).map(|g| &g.0))
 	{
@@ -40,10 +60,12 @@ pub(crate) fn read_back(
 			return;
 		}
 		let node = wanted.get(at).map_or(tree.id, |w| w.1);
-		let diagnostic =
-			Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, "this braille will be read as something else")
-				.with_alternatives(&["what was meant"]);
+		let diagnostic = Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, READ_OTHERWISE)
+			.with_alternatives(&["what was meant"]);
 		rendered.diagnostics.push(diagnostic);
+		return;
+	}
+	if notices == Notices::Ignore {
 		return;
 	}
 	// That a bar's partner may still come concerns only what is being typed.
@@ -60,9 +82,128 @@ pub(crate) fn read_back(
 	}
 }
 
+/// `tree` without what print does not show either, which Nemeth then has no
+/// way to write and no need to: that a script is on several items and not on
+/// the last of them (`{ab}^2`), and that a numeral is two side by side.
+fn as_printed(tree: &Node) -> Node {
+	let mut tree = tree.clone();
+	settle_as_printed(&mut tree);
+	tree
+}
+
+fn settle_as_printed(node: &mut Node) {
+	match &mut node.kind {
+		NodeKind::Row(items) => {
+			let mut out: Vec<Node> = Vec::with_capacity(items.len());
+			for mut item in items.drain(..) {
+				settle_as_printed(&mut item);
+				if let NodeKind::Scripts { base, .. } = &mut item.kind
+					&& let NodeKind::Row(inner) = &mut base.kind
+					&& let Some(last) = inner.pop()
+				{
+					let before = std::mem::take(inner);
+					**base = last;
+					before.into_iter().for_each(|item| push_as_printed(&mut out, item));
+				}
+				push_as_printed(&mut out, item);
+			}
+			*items = out;
+		}
+		NodeKind::Group { body, .. } => settle_as_printed(body),
+		NodeKind::Fraction { numerator, denominator, .. } => {
+			settle_as_printed(numerator);
+			denominator.iter_mut().for_each(|part| settle_as_printed(part));
+		}
+		NodeKind::Radical { index, radicand, .. } => {
+			index.iter_mut().for_each(|part| settle_as_printed(part));
+			settle_as_printed(radicand);
+		}
+		NodeKind::Scripts { base, sub, sup, .. } => {
+			settle_as_printed(base);
+			sub.iter_mut().chain(sup).for_each(|part| settle_as_printed(part));
+		}
+		NodeKind::Modified { base, under, over, .. } => {
+			settle_as_printed(base);
+			under.iter_mut().chain(over).for_each(|part| settle_as_printed(part));
+		}
+		_ => {}
+	}
+}
+
+/// Adds `item`, which a numeral before it joins if it begins with one.
+fn push_as_printed(out: &mut Vec<Node>, mut item: Node) {
+	let numeral = match &mut item.kind {
+		NodeKind::Scripts { base, .. } => &mut base.kind,
+		kind => kind,
+	};
+	if let NodeKind::Number(text) = numeral
+		&& let Some(Node { kind: NodeKind::Number(before), .. }) = out.last()
+	{
+		text.insert_str(0, before);
+		out.pop();
+	}
+	out.push(item);
+}
+
+/// Does the same for what was written in print, where a finished tree has to
+/// come back as it was. One with something still open does not, since most
+/// print is closed for the reader's sake.
+pub(crate) fn read_back_print(
+	tree: &Node,
+	rendered: &mut Rendered,
+	options: &Options,
+	parse: impl Fn(&str, &Options) -> Parsed,
+) {
+	if !rendered.diagnostics.is_empty() || !is_finished(tree) {
+		return;
+	}
+	let mut options = options.clone();
+	options.limits.max_input_bytes = usize::MAX;
+	let read = parse(&rendered.text, &options);
+	if is_too_deep(&read) || read.tree.same_structure(tree) {
+		return;
+	}
+	let (mut wanted, mut got) = (Vec::new(), Vec::new());
+	outline(tree, rendered.notation, &mut wanted);
+	outline(&read.tree, rendered.notation, &mut got);
+	let at = (0..wanted.len()).find(|&i| got.get(i).map(|g| &g.0) != Some(&wanted[i].0));
+	let node = at.map_or(tree.id, |at| wanted[at].1);
+	rendered.diagnostics.push(
+		Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, READ_OTHERWISE)
+			.with_alternatives(&["what was meant"]),
+	);
+}
+
+/// True if what was written nests too deeply to be read at the caller's own
+/// limit, so that there is nothing to compare. Reading it at a higher one
+/// could take more of the stack than the caller allowed for.
+fn is_too_deep(read: &Parsed) -> bool {
+	read.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep)
+}
+
+/// What is said where what was written will not be read as it was meant.
+const READ_OTHERWISE: &str = "as written here, this will be read as something else";
+
+/// True if nothing in `tree` is still to be completed or was not understood.
+fn is_finished(tree: &Node) -> bool {
+	let mut finished = true;
+	tree.walk(&mut |node| {
+		finished &= match &node.kind {
+			NodeKind::Group { close, .. } => close.is_some(),
+			NodeKind::Fraction { denominator, closed, .. } => *closed && denominator.is_some(),
+			NodeKind::Radical { closed, .. } => *closed,
+			NodeKind::Scripts { open, .. } => open.is_none(),
+			NodeKind::Modified { open, .. } => open.is_none(),
+			NodeKind::Unknown { .. } => false,
+			_ => true,
+		};
+	});
+	finished
+}
+
 /// A tree as a list of what is in it, leaving out the differences that
 /// braille does not write and other diagnostics or the documentation cover.
-fn outline(node: &Node, out: &mut Vec<(String, NodeId)>) {
+fn outline(node: &Node, notation: Notation, out: &mut Vec<(String, NodeId)>) {
 	let head = match &node.kind {
 		NodeKind::Row(_) => "row".to_string(),
 		NodeKind::Number(text) => text.clone(),
@@ -108,12 +249,16 @@ fn outline(node: &Node, out: &mut Vec<(String, NodeId)>) {
 		NodeKind::Group { open, close, .. } => format!("group {open}{}", close.as_deref().unwrap_or("?")),
 		NodeKind::Fraction { denominator, closed, .. } => format!("fraction {} {closed}", denominator.is_some()),
 		NodeKind::Radical { index, closed, .. } => format!("radical {} {closed}", index.is_some()),
+		// Nor has Nemeth a sign that closes a script.
+		NodeKind::Scripts { sub, sup, .. } if notation == Notation::Nemeth => {
+			format!("scripts {} {}", sub.is_some(), sup.is_some())
+		}
 		NodeKind::Scripts { sub, sup, open, .. } => format!("scripts {} {} {open:?}", sub.is_some(), sup.is_some()),
 		// Braille has no closing sign for one of these that could be missing.
 		NodeKind::Modified { under, over, .. } => format!("modified {} {}", under.is_some(), over.is_some()),
 		NodeKind::Unknown { text, .. } => format!("unknown {text}"),
 	};
 	out.push((head, node.id));
-	node.children().iter().for_each(|(_, child)| outline(child, out));
+	node.children().iter().for_each(|(_, child)| outline(child, notation, out));
 	out.push(("end".to_string(), node.id));
 }

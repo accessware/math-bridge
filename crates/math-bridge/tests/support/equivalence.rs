@@ -1,0 +1,148 @@
+//! What has to survive being written and read again. Included with `#[path]`
+//! by the property tests and by the fuzz targets in `fuzz/`.
+//!
+//! `docs/architecture.md` ("Equivalence") says what is and is not kept.
+
+use math_bridge::{DiagnosticClass, Node, NodeKind, Notation, Options, parse, render, translate};
+
+/// True if `read`, which was read from braille, is `tree`. Braille has one
+/// dash for both lengths, and Nemeth one pair of double quotation marks.
+pub fn same_but_for_dashes(read: &Node, tree: &Node) -> bool {
+	let plain = |node: &Node| node.to_string().replace('—', "–").replace('«', "“").replace('»', "”");
+	read.same_structure(tree) || plain(read) == plain(tree)
+}
+
+/// Braille does not show whether a full stop or the like beside a word is in
+/// the tree as part of the text or on its own, and a space before one that is
+/// in a text is not kept.
+fn mark_beside_word(tree: &Node) -> bool {
+	let marks = [".", ",", ";", ":", "?"];
+	let mut found = false;
+	tree.walk(&mut |node| {
+		found |= matches!(&node.kind, NodeKind::Text(text)
+			if marks.iter().any(|mark| text.starts_with(mark) || text.contains(&format!(" {mark}"))));
+		found |= node.row_items().is_some_and(|items| {
+			items.windows(2).any(|pair| {
+				matches!((&pair[0].kind, &pair[1].kind),
+					(NodeKind::Text(_), NodeKind::Operator(op)) if marks.contains(&op.as_str()))
+			})
+		});
+	});
+	found
+}
+
+/// True if `tree` has what neither print nor Nemeth shows: scripts on several
+/// items at once, or numerals side by side.
+fn not_seen_in_nemeth(tree: &Node) -> bool {
+	let numeral = |node: &Node| match &node.kind {
+		NodeKind::Number(_) => true,
+		NodeKind::Scripts { base, .. } => matches!(base.kind, NodeKind::Number(_)),
+		_ => false,
+	};
+	let mut found = false;
+	tree.walk(&mut |node| {
+		found |= match &node.kind {
+			NodeKind::Row(items) => {
+				items.windows(2).any(|pair| matches!(pair[0].kind, NodeKind::Number(_)) && numeral(&pair[1]))
+			}
+			NodeKind::Scripts { base, .. } => base.row_items().is_some_and(|items| !items.is_empty()),
+			_ => false,
+		};
+	});
+	found
+}
+
+/// True if the braille for `tree` can come back as another tree with nothing
+/// said, because the two print the same.
+fn prints_as_another(notation: Notation, tree: &Node) -> bool {
+	match notation {
+		Notation::Nemeth => mark_beside_word(tree) || not_seen_in_nemeth(tree),
+		Notation::Ueb => mark_beside_word(tree),
+		_ => false,
+	}
+}
+
+/// A tree that a notation can write without any complaint is read back from
+/// that notation as the same tree, and writing it again gives the same text.
+///
+/// A writer reads what it wrote, and reports it if it is not what was meant.
+/// So this fails only where that does not see a difference. See also
+/// [`read_otherwise`].
+pub fn check_read_back(tree: &Node, options: &Options) {
+	if let Err(problem) = tree.check_invariants() {
+		panic!("{problem}\n{}", tree.pretty());
+	}
+	for notation in Notation::ALL {
+		let written = render(tree, notation, options);
+		if !written.diagnostics.is_empty() {
+			continue;
+		}
+		if prints_as_another(notation, tree) {
+			continue;
+		}
+		let read = parse(&written.text, notation, options);
+		assert!(
+			read.tree.same_structure(tree)
+				|| (matches!(notation, Notation::Nemeth | Notation::Ueb) && same_but_for_dashes(&read.tree, tree)),
+			"{notation}: {:?}\n  was written from {tree}\n  and read back as {}",
+			written.text,
+			read.tree
+		);
+		let again = read.render(notation, options);
+		assert_eq!(again.text, written.text, "{notation}: not stable");
+		// Mere brackets and commas are not written as a matrix.
+		assert!(
+			notation != Notation::AsciiMath || !read.has(DiagnosticClass::Unsupported),
+			"{:?} from {tree}: {:?}",
+			written.text,
+			read.diagnostics
+		);
+	}
+}
+
+/// The notations in which `tree` was written as something that is read as
+/// something else, going by what the writer reports, with what it wrote.
+#[allow(dead_code, reason = "not every file that includes this needs it")]
+pub fn read_otherwise(tree: &Node, options: &Options) -> Vec<(Notation, String)> {
+	let mut found = Vec::new();
+	for notation in Notation::ALL {
+		let written = render(tree, notation, options);
+		if written.diagnostics.iter().any(|d| d.message.contains("will be read as something else")) {
+			found.push((notation, written.text));
+		}
+	}
+	found
+}
+
+/// Going through a second notation changes nothing either: A to B to A is A,
+/// when A and B can both write the tree without complaint.
+pub fn check_through_others(tree: &Node, options: &Options) {
+	for a in Notation::ALL {
+		let first = render(tree, a, options);
+		if !first.diagnostics.is_empty() {
+			continue;
+		}
+		if prints_as_another(a, tree) {
+			continue;
+		}
+		for b in Notation::ALL {
+			let there = translate(&first.text, a, b, options);
+			if !there.rendered.diagnostics.is_empty() {
+				continue;
+			}
+			if prints_as_another(b, &there.parsed.tree) {
+				continue;
+			}
+			let kept = match b {
+				Notation::Nemeth => ["—", "«", "»"].iter().all(|sign| !there.parsed.tree.to_string().contains(sign)),
+				Notation::Ueb => !there.parsed.tree.to_string().contains('—'),
+				_ => true,
+			};
+			if !kept {
+				continue;
+			}
+			let back = translate(there.text(), b, a, options);
+			assert_eq!(back.text(), first.text, "{a} through {b}, which was {:?}", there.text());
+		}
+	}
+}

@@ -84,8 +84,10 @@ fn a_delimiter_paired_across_an_mrow() {
 	check_everything(input, MathMl, &shallow);
 	let t = translate(input, MathMl, Latex, &shallow);
 	assert_eq!(t.text(), "(((x)))");
-	let codes: Vec<DiagnosticCode> = t.diagnostics().map(|d| d.code).collect();
+	let codes: Vec<DiagnosticCode> = t.parsed.diagnostics.iter().map(|d| d.code).collect();
 	assert_eq!(codes, [DiagnosticCode::NestingTooDeep, DiagnosticCode::UnmatchedClose]);
+	// And what was not paired here would be when it is read again.
+	assert!(t.rendered.diagnostics.iter().all(|d| d.code == DiagnosticCode::AmbiguousSymbol));
 }
 
 /// An empty token element, and a right delimiter taken into a group,
@@ -1927,4 +1929,104 @@ fn office_math_and_back() {
 	let tree = b.row(items);
 	let written = render(&tree, Omml, &ascii());
 	assert!(written.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous), "{}", written.text);
+}
+
+/// What fuzzing found: things that were written as something else, with
+/// nothing said.
+#[test]
+fn written_as_something_else() {
+	// `<` and the signs that contain it have a dot 5 of their own.
+	for (latex, braille) in [
+		(r"a\hat{<}b", "a \"\"k<_<] b"),
+		(r"a\hat{\le}b", "a \"\"k:<_<] b"),
+		(r"a\overset{n}{\subset}b", "a \"_\"k<n] b"),
+		// An angle before a factorial sign or a closing bar.
+		(r"\angle!", "$[&"),
+		(r"|\angle|", "\\$[\\"),
+		// The end of a theta is no beginning of a fraction.
+		(r"\text{``}\theta\text{''}", "8.?_0"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let back = translate(braille, Nemeth, Nemeth, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{braille}: {}", back.parsed.tree);
+	}
+	// Where there is no way to write it, that has to be said.
+	for (input, from, to) in [
+		// The script would belong to what follows it.
+		("t-^x y", AsciiMath, Nemeth),
+		// LaTeX makes a dash and a quotation mark of these.
+		("\"--\"", AsciiMath, Latex),
+		("\"a`b\"", AsciiMath, Latex),
+		// A brace that is not one of a pair looks like the first of one.
+		("a+\"{\"b", AsciiMath, Latex),
+	] {
+		let t = translate(input, from, to, &ascii());
+		let reported = t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous);
+		assert!(reported, "{input} in {to}: {}", t.text());
+	}
+	// These print the same as what will be read, so there is nothing to say.
+	for (latex, braille) in [("{ab}^2", "ab^2"), ("{x+1}^2", "x+1^2"), ("12{3}", "#123"), ("1{2}^2", "#12^2")] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+	// A quotation mark with a script is still one.
+	let t = translate(r"\text{``}^2", Latex, Latex, &ascii());
+	assert!(t.parsed.tree.to_string().contains("(op \"“\")"), "{}", t.parsed.tree);
+	// Typed or pasted, a prime is a prime.
+	let (typed, pasted) = (translate("A'", AsciiMath, Latex, &ascii()), translate("A′", AsciiMath, Latex, &ascii()));
+	assert!(typed.parsed.tree.same_structure(&pasted.parsed.tree));
+	// Digits that are text in Word are text here.
+	let run = "<m:r><m:rPr><m:nor/></m:rPr><m:t>4.5</m:t></m:r>";
+	assert!(translate(run, Omml, Latex, &ascii()).parsed.tree.to_string().contains("text"));
+}
+
+/// A sign of several characters that Word's runs, or markup that does not
+/// belong there, divide.
+#[test]
+fn a_sign_in_several_runs() {
+	for input in [
+		"<m:oMath><m:r><m:t>_</m:t></m:r><m:r><m:t>__</m:t></m:r></m:oMath>",
+		"<m:oMath><m:r><m:t>_</m:num>__</m:t></m:r></m:oMath>",
+		"<m:oMath><m:r><m:t>=</m:t></m:r><m:r><m:t>\u{338}</m:t></m:r></m:oMath>",
+	] {
+		check_everything(input, Omml, &ascii());
+	}
+	let t = translate("<m:r><m:t>_</m:t></m:r><m:r><m:t>__</m:t></m:r>", Omml, Latex, &ascii());
+	assert_eq!(t.text(), r"\_\_\_");
+}
+
+/// `<mprescripts>` is always empty. What is in one that was left open, or
+/// that has something in it, is kept, and that is reported.
+#[test]
+fn something_in_mprescripts() {
+	let right = "<math><mmultiscripts><mi>A</mi><mprescripts/><mn>1</mn><mn>2</mn></mmultiscripts></math>";
+	let right = translate(right, MathMl, Latex, &ascii());
+	for inside in [
+		"<mprescripts><mn>1</mn><mn>2</mn>",
+		"<mprescripts/2><mn>1</mn><mn>2</mn>",
+		"<mprescripts><mn>1</mn><mn>2</mn></mprescripts>",
+		"<mprescripts><mn>1</mn></mprescripts><mn>2</mn>",
+	] {
+		let input = format!("<math><mmultiscripts><mi>A</mi>{inside}</mmultiscripts></math>");
+		check_everything(&input, MathMl, &ascii());
+		let t = translate(&input, MathMl, Latex, &ascii());
+		assert!(t.parsed.tree.same_structure(&right.parsed.tree), "{input}: {}", t.parsed.tree);
+		assert!(t.parsed.has(DiagnosticClass::Malformed), "{input}");
+	}
+	let input = "<math><mmultiscripts><mi>A</mi><mprescripts/2><mn>0</mn>\u{2}\0\0<mn>2</mn></mmultiwcripts>\
+		<mmultiscrmpts><mi>C</mi><mprescripts/><none/><mn>56</mn></mmultiscriptsgt/math>";
+	check_everything(input, MathMl, &ascii());
+}
+
+/// A space before a mark of punctuation in a text does not come back from
+/// UEB. Everything else does.
+#[test]
+fn a_space_before_a_full_stop_in_text() {
+	let there = translate("p text(if .)", AsciiMath, Ueb, &ascii());
+	let back = translate(there.text(), Ueb, Latex, &ascii());
+	assert!(there.parsed.tree.to_string().contains("(text \"if .\")"), "{}", there.parsed.tree);
+	assert!(back.parsed.tree.to_string().contains("(text \"if.\")"), "{}", back.parsed.tree);
 }

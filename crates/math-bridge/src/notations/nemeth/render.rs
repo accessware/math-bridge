@@ -33,7 +33,7 @@ use crate::{
 	double_bars, letters,
 	map::Part,
 	modified::{bars, compounds, core_sign, is_accent, is_modified_numeral, layers, only_sign},
-	notations::read_back::read_back,
+	notations::read_back::{Notices, read_back},
 	sink::Writer,
 	symbols::{
 		self as sym, OperatorClass, is_function_name, is_grouped_number, is_primes, leading_primes, operator_class,
@@ -2440,9 +2440,11 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	// Words are read as words by what is around them, so whether these will
 	// be is found by reading them. Enough letters side by side may be taken
 	// for one.
+	// Anything else is reported only if it is read as something different.
 	let words = lin.tokens.iter().any(|t| matches!(t.kind, Kind::Word { .. })) || letters_like_word(&lin.tokens);
-	if whole && (words || lin.doubtful) {
-		read_back(tree, &mut rendered, options, super::parser::parse);
+	let notices = if words || lin.doubtful { Notices::Report } else { Notices::Ignore };
+	if whole {
+		read_back(tree, &mut rendered, options, notices, super::parser::parse);
 	}
 	rendered
 }
