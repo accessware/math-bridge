@@ -37,6 +37,10 @@ pub(crate) static QUOTES: &[Sign] = &[
 	sign(sym::OPEN_QUOTE, "^8", "two-cell opening quotation mark"),
 	sign(sym::CLOSE_QUOTE, "^0", "two-cell closing quotation mark"),
 ];
+/// A low line, "regardless of its length" in print (RUEB 7.2.3), for a blank
+/// (GTM 3.6).
+pub(crate) static BLANK_LINE: Sign = sign(sym::BLANK, ".-", "low line");
+
 /// The dash, and the long dash, which is used only where print has both
 /// (RUEB 7.2).
 pub(crate) static DASHES: &[Sign] = &[sign(sym::DASH, ",-", "dash"), sign(sym::EM_DASH, "\",-", "long dash")];

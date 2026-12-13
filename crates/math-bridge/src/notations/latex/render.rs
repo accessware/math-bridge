@@ -561,6 +561,12 @@ impl Renderer {
 		} else if op == sym::BAR {
 			// A plain `|` could be read as one of a pair.
 			self.put("\\mid", node.id, Part::Atom, "operator command");
+		} else if op == sym::BLANK {
+			if self.w.text.ends_with("\\_") {
+				// Two blanks, and not a longer one.
+				self.put(" ", node.id, Part::Extra, "space");
+			}
+			self.put("\\_\\_\\_", node.id, Part::Atom, "blank");
 		} else if op == sym::DOUBLE_BAR {
 			self.put("\\|", node.id, Part::Atom, "operator command");
 		} else if op == sym::COLON && self.spelled_out.contains(&node.id) {

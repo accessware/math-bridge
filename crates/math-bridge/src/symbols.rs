@@ -198,6 +198,9 @@ pub const RIGHT_OVER_LEFT_ARROW: &str = "\u{21C4}";
 /// `⇌` RIGHTWARDS HARPOON OVER LEFTWARDS HARPOON, U+21CC: a reaction that
 /// goes both ways.
 pub const HARPOONS: &str = "\u{21CC}";
+/// `_` LOW LINE: a blank to be filled in, however long print draws it. A run
+/// of them is normalised to one.
+pub const BLANK: &str = "_";
 /// `‖` DOUBLE VERTICAL LINE, U+2016: the bars of a norm, or a sign between
 /// two things. [`PARALLEL`] is another sign.
 pub const DOUBLE_BAR: &str = "\u{2016}";
@@ -370,7 +373,7 @@ pub enum OperatorClass {
 	CloseQuote,
 	/// `!`: written after an operand, and ending one.
 	Postfix,
-	/// `…` and `⋯`: terms left out. It takes the place of an operand.
+	/// `…` and `⋯`, terms left out, and `_`, a blank. It takes the place of an operand.
 	Ellipsis,
 	/// `′`, `″`, and `‴`: primes, which mark what they follow.
 	Prime,
@@ -406,7 +409,7 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		CLOSE_QUOTE | CLOSE_SINGLE_QUOTE | CLOSE_ANGLE_QUOTE => OperatorClass::CloseQuote,
 		RATIO | PROPORTION => OperatorClass::Comparison,
 		FACTORIAL => OperatorClass::Postfix,
-		ELLIPSIS | MIDLINE_ELLIPSIS => OperatorClass::Ellipsis,
+		ELLIPSIS | MIDLINE_ELLIPSIS | BLANK => OperatorClass::Ellipsis,
 		PRIME | DOUBLE_PRIME | TRIPLE_PRIME => OperatorClass::Prime,
 		_ => OperatorClass::Other,
 	}
@@ -508,9 +511,15 @@ pub fn canonical_operator(op: &str) -> &str {
 		"~" => TILDE,
 		"*" => ASTERISK,
 		"\u{22A5}" => PERPENDICULAR,
+		_ if is_blank_line(op) => BLANK,
 		// A sign and U+0338, the long solidus over it.
 		other => other.strip_suffix('\u{338}').and_then(negated).unwrap_or(other),
 	}
+}
+
+/// True for a run of low lines.
+pub(crate) fn is_blank_line(text: &str) -> bool {
+	!text.is_empty() && text.bytes().all(|b| b == b'_')
 }
 
 /// Signs, and the same signs with a stroke through them.

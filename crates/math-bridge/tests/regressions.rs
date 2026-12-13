@@ -1100,12 +1100,103 @@ fn a_full_stop_after_a_numeral() {
 }
 
 /// Where an operand would be, a question mark is the general omission symbol
-/// in Nemeth, which is not supported. It must not become a digit.
+/// in Nemeth (Rule 11.1.1). After an operand it is punctuation, and between
+/// two it could be either. The UEB is from section 3.6 of the guidelines.
 #[test]
 fn a_question_mark_for_an_operand() {
-	let t = translate("3+7=?", Latex, Nemeth, &ascii());
-	assert_eq!(t.text(), "#3+7 .k");
-	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Unsupported));
+	for (latex, nemeth, ueb) in [
+		("3+7=?", "#3+7 .k =", r#"#c"6#g "7 ;8"#),
+		("7-?=5", "#7-= .k #5", r##"#g"-8 "7 #e"##),
+		("x^{?}=8", "x^= .k #8", r##";;x9<8> "7 #h"##),
+		("?+?=10", "=+= .k #10", r##";8"68 "7 #aj"##),
+		("(5,?)", "(5, =)", r##""<#e1 ;8">"##),
+		("(?,5)", "(=, 5)", r##""<;81 #e">"##),
+		("3+7=10?", "#3+7 .k #10_8", r##"#c"6#g "7 #aj8"##),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+			for between in [MathMl, AsciiMath] {
+				let there = translate(text, notation, between, &ascii());
+				assert_eq!(translate(there.text(), between, Latex, &ascii()).text(), latex, "{text} through {between}");
+			}
+		}
+	}
+	for (text, notation) in [
+		(r"7\times2?14", Latex),
+		("<mn>7</mn><mo>?</mo><mn>14</mn>", MathMl),
+		("7?14", AsciiMath),
+		// Example 11-16, and part of Example 11-25.
+		("#16./4 = #4", Nemeth),
+		("#7+1==", Nemeth),
+	] {
+		let read = math_bridge::parse(text, notation, &ascii());
+		assert!(read.has(DiagnosticClass::Ambiguous) || read.has(DiagnosticClass::Unsupported), "{text}");
+	}
+	assert_eq!(translate("<mn>3</mn><mo>=</mo><mi>?</mi>", MathMl, Nemeth, &ascii()).text(), "#3 .k =");
+}
+
+/// Blanks: the long dash of Nemeth Rule 11.1.2, and the low line of section
+/// 3.6 of the UEB guidelines.
+#[test]
+fn blanks() {
+	for (latex, nemeth, ueb) in [
+		(r"3+7=\_\_\_", "#3+7 .k ----", r#"#c"6#g "7 .-"#),
+		(r"3+\_\_\_=7", "#3+ ---- .k #7", r##"#c"6.- "7 #g"##),
+		(r"\_\_\_-5=3", "---- -#5 .k #3", r#".-"-#e "7 #c"#),
+		(r"\frac{\_\_\_}{4}=3", "?----/4# .k #3", r##";(.-./#d) "7 #c"##),
+		(r"10^{3+\_\_\_}=10^5", "#10^3+ ---- .k #10^5", r##"#aj9<#c"6.-> "7 #aj9#e"##),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+			for between in [MathMl, AsciiMath] {
+				let there = translate(text, notation, between, &ascii());
+				let back = translate(there.text(), between, Latex, &ascii());
+				assert_eq!(back.text(), latex, "{text} through {between}");
+				assert!(there.is_clean() && back.is_clean(), "{text} through {between}");
+			}
+		}
+	}
+	for (text, notation) in [
+		(r"3+\_", Latex),
+		(r"3+\underline{\quad}", Latex),
+		(r"3+\underline{\hspace{1.5cm}}", Latex),
+		(r"3+\underline{~~ \,}", Latex),
+		(r"3+\text{\_\_\_\_}", Latex),
+		("<mn>3</mn><mo>+</mo><mi>_</mi>", MathMl),
+		("<mn>3</mn><mo>+</mo><mo>__</mo>", MathMl),
+		("<mn>3</mn><mo>+</mo><mtext>____</mtext>", MathMl),
+		(r#"3+"__""#, AsciiMath),
+	] {
+		let t = translate(text, notation, Nemeth, &ascii());
+		assert_eq!(t.text(), "#3+ ----", "{text}");
+		assert!(t.is_clean(), "{text}: {:?}", codes(&t));
+	}
+	// Over or under something, a line is not a blank.
+	assert_eq!(translate("<munder><mi>x</mi><mo>_</mo></munder>", MathMl, Latex, &ascii()).text(), r"\underline{x}");
+	for between in [MathMl, AsciiMath, Nemeth, Ueb] {
+		let there = translate(r"\sum_{n=1}^{\_\_\_}n", Latex, between, &ascii());
+		let back = translate(there.text(), between, Latex, &ascii());
+		assert_eq!(back.text(), r"\sum_{n=1}^{\_\_\_}n", "{between}");
+	}
+	// These have something in them.
+	for latex in [r"\underline{x}", r"\underline{\quad x}", r"\underline{}", r"\underline{\quadx}", r"\underline{\quad"]
+	{
+		let tree = math_bridge::parse(latex, Latex, &ascii()).tree.to_string();
+		assert!(!tree.contains(r#"(op "_")"#), "{latex} is {tree}");
+	}
+	assert_eq!(translate(r"\text{a\_b}", Latex, Latex, &ascii()).text(), r"\text{a\_b}");
+	// Without its space.
+	let t = translate("#7+----", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"7+\_\_\_");
+	assert!(codes(&t).contains(&DiagnosticCode::MissingSpace));
 }
 
 /// Text in the three notations that have it. What Nemeth needs around it,
@@ -1686,8 +1777,9 @@ fn quotation_marks_and_dashes_in_nemeth() {
 	// Nothing closes it, so it may be something else.
 	assert!(math_bridge::parse("8x+3", Nemeth, &ascii()).has(DiagnosticClass::Ambiguous));
 	assert!(math_bridge::parse("#5---#3", Nemeth, &ascii()).has(DiagnosticClass::Ambiguous));
-	// Four cells stand for something left out (Rule 8 list), which is not a dash.
-	assert!(math_bridge::parse("x ---- y", Nemeth, &ascii()).has(DiagnosticClass::Unsupported));
+	// Four cells stand for something left out (Rule 11.1.2), which is not a dash.
+	assert_eq!(translate("x+ ---- .k y", Nemeth, Latex, &ascii()).text(), r"x+\_\_\_=y");
+	assert!(math_bridge::parse("x ----- y", Nemeth, &ascii()).has(DiagnosticClass::Unsupported));
 }
 
 /// Rule 8.3.2: with no punctuation indicator after a word, whatever comes

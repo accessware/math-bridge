@@ -342,7 +342,7 @@ fn nothing_is_dropped_without_a_diagnostic() {
 		(Notation::Latex, r"x+\foo", r"\foo"),
 		(Notation::Latex, "x#y", "#"),
 		(Notation::Latex, "x}", "}"),
-		(Notation::Nemeth, "x=y", "="),
+		(Notation::Nemeth, "x.=y", "."),
 		(Notation::Nemeth, "⠭€", "€"),
 		(Notation::AsciiMath, "x ox y", "ox"),
 		(Notation::AsciiMath, "bb x", "bb"),

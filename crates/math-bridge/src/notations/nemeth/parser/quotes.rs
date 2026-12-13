@@ -197,7 +197,7 @@ impl Parser<'_> {
 	}
 
 	/// How many hyphens there are at `i`, up to `most`.
-	fn hyphens_at(&self, i: usize, most: usize) -> usize {
+	pub(super) fn hyphens_at(&self, i: usize, most: usize) -> usize {
 		(i..self.cells.len()).take(most).take_while(|&j| self.ascii(j) == Some('-')).count()
 	}
 
@@ -207,8 +207,11 @@ impl Parser<'_> {
 		if hyphens < 2 {
 			return None;
 		}
-		if hyphens > 3 {
-			let message = "a long dash, which stands for something left out, is not supported".to_string();
+		if hyphens == 4 {
+			return Some(self.left_out(i, i + hyphens, sym::BLANK, nem::LONG_DASH.name));
+		}
+		if hyphens > 4 {
+			let message = "more than four hyphens side by side are not a sign of the code".to_string();
 			return Some(self.unknown(i, i + hyphens, DiagnosticCode::UnsupportedConstruct, message));
 		}
 		let j = i + nem::DASH.braille.len();

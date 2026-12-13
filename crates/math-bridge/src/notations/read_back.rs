@@ -94,7 +94,7 @@ fn outline(node: &Node, out: &mut Vec<(String, NodeId)>) {
 		}
 		NodeKind::Operator(op) => match operator_class(op) {
 			OperatorClass::Invisible => return,
-			OperatorClass::Ellipsis => sym::ELLIPSIS.to_string(),
+			OperatorClass::Ellipsis if op != sym::BLANK => sym::ELLIPSIS.to_string(),
 			OperatorClass::Prime => {
 				out.extend((0..prime_count(op)).map(|_| (sym::PRIME.to_string(), node.id)));
 				return;

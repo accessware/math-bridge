@@ -42,7 +42,7 @@ pub(crate) fn settle_quotes(root: &mut Node, sink: &mut Sink) {
 
 /// True for a character in text that is, or could be, one of these marks.
 fn is_mark(c: char) -> bool {
-	matches!(c, '"' | '\'' | '“' | '”' | '‘' | '’' | '«' | '»' | '–' | '—')
+	matches!(c, '"' | '\'' | '“' | '”' | '‘' | '’' | '«' | '»' | '–' | '—' | '_')
 }
 
 /// Part of a text: a run of words or a numeral, or one mark.
@@ -63,6 +63,15 @@ struct Quotes<'a, 'b> {
 
 impl Quotes<'_, '_> {
 	fn visit(&mut self, node: &mut Node) {
+		if matches!(&node.kind, NodeKind::Text(text) if sym::is_blank_line(text)) {
+			// One that is not in a row, as a base is not.
+			for segment in self.segments.remove(&node.id).unwrap_or_default() {
+				if matches!(self.sink.segment(segment).1, Part::Char(_)) {
+					self.sink.set_part(segment, Part::Atom, "blank");
+				}
+			}
+			node.kind = NodeKind::Operator(sym::BLANK.to_string());
+		}
 		match &mut node.kind {
 			NodeKind::Row(items) => {
 				for item in std::mem::take(items) {
@@ -170,7 +179,19 @@ impl Quotes<'_, '_> {
 		let mut from = 0;
 		for (i, &c) in chars.iter().enumerate() {
 			let (before, after) = (letter(i.checked_sub(1)), letter(Some(i + 1)));
+			let low_line = |i: Option<usize>| i.and_then(|i| chars.get(i)) == Some(&'_');
 			let sign = match c {
+				// One in a name is not a blank.
+				'_' if before && after => None,
+				'_' if low_line(i.checked_sub(1)) && words.is_empty() => {
+					if let Some(blank) = pieces.last_mut() {
+						blank.to = i + 1;
+						from = i + 1;
+						continue;
+					}
+					Some(sym::BLANK)
+				}
+				'_' => Some(sym::BLANK),
 				'\'' | '’' if before && after => None,
 				'\'' | '’' if chars.len() == 1 => self.face(sym::CLOSE_SINGLE_QUOTE),
 				'\'' | '’' if self.open.contains(&sym::OPEN_SINGLE_QUOTE) => self.face(sym::CLOSE_SINGLE_QUOTE),
@@ -227,7 +248,14 @@ impl Quotes<'_, '_> {
 				let (part, label) = match (part, &kind) {
 					(Part::Char(k), _) if !(from..to).contains(&(k as usize)) => (Part::Extra, "text"),
 					(Part::Char(_), NodeKind::Operator(op)) => {
-						(Part::Atom, if is_dash(op) { "dash" } else { "quotation mark" })
+						let label = if op == sym::BLANK {
+							"blank"
+						} else if is_dash(op) {
+							"dash"
+						} else {
+							"quotation mark"
+						};
+						(Part::Atom, label)
 					}
 					(Part::Char(k), _) => (Part::Char(k - from as u32), "text"),
 					(part, _) => {
@@ -239,7 +267,7 @@ impl Quotes<'_, '_> {
 				self.sink.hand_over(segment, id);
 				self.sink.set_part(segment, part, label);
 			}
-			debug_assert!(!sign || to == from + 1);
+			debug_assert!(!sign || to > from);
 			out.push(self.sink.node_with(id, kind, Span::new(starts[i], starts[i + 1])));
 		}
 	}

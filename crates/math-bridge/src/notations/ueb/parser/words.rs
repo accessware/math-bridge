@@ -159,8 +159,13 @@ impl Parser<'_> {
 
 		let last = items.last();
 		let after_text = last.is_some_and(|last| ends_in_text(last) || super::closes_quotation(last));
-		let after_quantity =
-			gap && last.is_some_and(|last| matches!(last.kind, NodeKind::Number(_) | NodeKind::Fraction { .. }));
+		let after_quantity = gap
+			&& last.is_some_and(|last| match &last.kind {
+				NodeKind::Number(_) | NodeKind::Fraction { .. } => true,
+				// One that was left out.
+				NodeKind::Operator(op) => op == sym::BLANK,
+				_ => false,
+			});
 		let after_unit = !gap && after_unit(items);
 		let next = self.after_plain_space(word.end);
 		let next_run = next.and_then(|j| self.run_at(j));

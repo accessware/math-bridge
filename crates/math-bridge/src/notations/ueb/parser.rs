@@ -581,6 +581,9 @@ impl Parser<'_> {
 			let id = self.sink.fresh();
 			let span = self.take(2, id, Part::Atom, EMPTY_SET.name);
 			items.push(self.sink.node_with(id, NodeKind::Identifier(sym::EMPTY_SET.to_string()), span));
+		} else if self.matches(self.pos, ueb::BLANK_LINE.braille) {
+			self.begin_symbol();
+			items.push(self.operator(2, sym::BLANK, ueb::BLANK_LINE.name));
 		} else if cell == ueb::DOTS46 {
 			items.push(self.greek(1, false));
 		} else if let Some(mark) = self.quotation_mark() {

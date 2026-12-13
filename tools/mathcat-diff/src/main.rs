@@ -320,9 +320,27 @@ mod tests {
 			"An absolute value and then the bar that means \"evaluated at\". The book puts a dot 5 between the two \
 			 bars (Rule 24.1.i), and so does math-bridge. MathCAT does not.",
 		),
+		(
+			"17-58",
+			"A negated parallel sign. The book has a space on each side of it (Rule 21.13), and so does \
+			 math-bridge. MathCAT has none.",
+		),
 		("21-19", SUCH_THAT),
 		("21-20", EXACTLY_ONE),
 		("21-38, the set", SUCH_THAT),
+		("8-55", BLANK),
+		("8-56", BLANK),
+		("8-62", BLANK),
+		(
+			"11-8",
+			"A question mark after an equals sign. The book writes the general omission symbol (Rule 11.1.1), and so \
+			 does math-bridge. MathCAT does where something comes after the question mark, and here writes the mark \
+			 of punctuation.",
+		),
+		("14-89", BLANK),
+		("20-4", BLANK),
+		("23-49", THEREFORE),
+		("23-50", THEREFORE),
 		("23-55", SUCH_THAT),
 		("23-45", EXACTLY_ONE),
 		("8-4", FULL_STOP),
@@ -510,6 +528,13 @@ mod tests {
 	const FULL_STOP: &str = "A full stop, as <mo>.</mo>. math-bridge writes the punctuation indicator and the period, \
 	                        as the book does. MathCAT writes a decimal point.";
 
+	const BLANK: &str = "A blank to be filled in. The book writes the long dash for it (Rule 11.1.2), and so does \
+	                     math-bridge. MathCAT, given <mtext>___</mtext>, which is how math-bridge writes it, leaves it \
+	                     out.";
+
+	const THEREFORE: &str = "A sign for \"since\" or \"therefore\". The book has a space after it (Rule 23.18), and so \
+	                         does math-bridge. MathCAT has none.";
+
 	const SUCH_THAT: &str = "A vertical bar that means \"such that\". The book puts a space on each side of it (Rules \
 		 21.7 and 21.13), and so does math-bridge. MathCAT, given <mo>∣</mo>, writes none.";
 
@@ -596,6 +621,25 @@ mod tests {
 			"A function name as a superscript. math-bridge writes it as several letters in grouping indicators. \
 			 MathCAT writes the contraction for `sin` with none.",
 			&[r"x^{\sin}y"],
+		),
+		(
+			"A blank to be filled in. math-bridge writes one low line, whatever its length in print (RUEB 7.2.3). MathCAT, \
+			 given <mtext>___</mtext>, writes three.",
+			&[r"3+7=\_\_\_", r"\_\_\_-5=3", r"(\_,4,6,8,\_)", r"12'=\_\_''", r"10^{3+\_}=10^5", r"10-\_\_=8"],
+		),
+		(
+			"A question mark for something left out, at the beginning. math-bridge writes one grade 1 indicator, as RUEB \
+			 7.5.3 does, and MathCAT two.",
+			&["?+?=10"],
+		),
+		(
+			"A negated parallel sign. math-bridge puts a space on each side of it, as of every sign of comparison (GTM \
+			 3.1.3). MathCAT writes none.",
+			&[r"AB\not\parallel CD"],
+		),
+		(
+			"Double vertical bars. math-bridge writes both lines, as RUEB 15.1 does. MathCAT writes one.",
+			&[r"\|x\|\|y\|"],
 		),
 		(
 			"A vertical bar that means \"such that\". math-bridge puts a space on each side of it, as GTM 11.5.6 does. \

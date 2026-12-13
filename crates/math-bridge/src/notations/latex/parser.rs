@@ -114,6 +114,12 @@ fn close_delimiter(tok: Tok) -> Option<&'static str> {
 	}
 }
 
+/// True if `text` begins with a command for a space that is not a word, so
+/// that a letter may follow it.
+fn space_symbol(text: &str) -> bool {
+	!text.strip_prefix('\\').is_some_and(|name| name.starts_with(|c: char| c.is_ascii_alphabetic()))
+}
+
 /// The function name `node` is, whatever is over or under it.
 fn core_name(node: &Node) -> Option<&str> {
 	match &node.kind {
@@ -162,9 +168,8 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// If `tok`, the token at the current position, is a vertical bar, which
-	/// way it is known to face.
-	/// Which vertical bar `tok` is, and which way it faces.
+	/// If `tok`, the token at the current position, is a single or a double
+	/// vertical bar, which of them it is and which way it is known to face.
 	fn bar_side(&self, tok: Tok) -> Option<(&'static str, Side)> {
 		let (sign, side) = match tok {
 			Tok::Char('|') => (sym::BAR, Side::Either),
@@ -560,6 +565,10 @@ impl<'a> Parser<'a> {
 			}
 			if close_delimiter(tok).is_some() {
 				return Piece::Nothing;
+			}
+			if let Some(end) = self.blank_line(tok) {
+				let span = Span::new(span.start, end);
+				return Piece::One(self.leaf(NodeKind::Operator(sym::BLANK.to_string()), span, "blank"));
 			}
 			match tok {
 				Tok::End => return Piece::Nothing,
@@ -1064,6 +1073,48 @@ impl<'a> Parser<'a> {
 		});
 		let kind = NodeKind::Group { open: sign.to_string(), body: Box::new(body), close };
 		Piece::One(self.sink.node_with(id, kind, Span::new(open_span.start, self.pos)))
+	}
+
+	/// Where the blank that begins with `tok` ends: underscores, or spaces
+	/// and nothing else with a line under them.
+	fn blank_line(&self, tok: Tok) -> Option<usize> {
+		let rest = &self.text[self.pos..];
+		match tok {
+			Tok::Command("_") => {
+				let count = rest.as_bytes().as_chunks::<2>().0.iter().take_while(|pair| *pair == br"\_").count();
+				Some(self.pos + 2 * count)
+			}
+			Tok::Command("underline") => {
+				let mut inside = rest.strip_prefix("\\underline")?.trim_start().strip_prefix('{')?;
+				let mut any = false;
+				loop {
+					let spaces = ["\\quad", "\\qquad", "\\,", "\\:", "\\;", "\\ ", "~", "\\hspace*", "\\hspace"];
+					let found =
+						spaces.iter().find_map(|space| Some((inside.strip_prefix(space)?, space.contains("hspace"))));
+					match found {
+						Some((after, true)) => {
+							let length = after.trim_start().strip_prefix('{')?;
+							let (length, after) = length.split_once('}')?;
+							let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '\\' | ' ');
+							inside = length.chars().all(plain).then_some(after)?;
+						}
+						Some((after, false)) => {
+							inside = (!after.starts_with(|c: char| c.is_ascii_alphabetic()) || space_symbol(inside))
+								.then_some(after)?;
+						}
+						None if inside.starts_with(char::is_whitespace) => {
+							inside = inside.trim_start();
+							continue;
+						}
+						None => break,
+					}
+					any = true;
+				}
+				let after = inside.strip_prefix('}').filter(|_| any)?;
+				Some(self.text.len() - after.len())
+			}
+			_ => None,
+		}
 	}
 
 	/// A vertical bar that is not one of a pair.

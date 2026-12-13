@@ -852,6 +852,7 @@ impl Renderer {
 		let id = node.id;
 		match op {
 			sym::MINUS => self.put("-", id, Part::Atom, "operator"),
+			sym::BLANK => self.quote(id, "___"),
 			// A plain `|` could be read as one of a pair.
 			sym::BAR | sym::SUCH_THAT if lone_bar => self.put_spaced("|", id, "vertical bar"),
 			sym::BAR | sym::SUCH_THAT => self.put_spaced(":|:", id, "vertical bar"),

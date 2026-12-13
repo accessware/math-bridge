@@ -68,7 +68,7 @@ pub(super) fn is_unit(quantity: &Node, unit: &Node) -> bool {
 	let NodeKind::Text(text) = text else { return false };
 	match &quantity.kind {
 		NodeKind::Number(_) | NodeKind::Fraction { .. } => true,
-		NodeKind::Operator(_) => false,
+		NodeKind::Operator(op) if op != sym::BLANK && op != sym::QUESTION => false,
 		_ => !ends_in_text(quantity) && is_abbreviation(text.trim_end_matches([',', ';', ':', '?'])),
 	}
 }

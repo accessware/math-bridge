@@ -8,16 +8,16 @@
 //! Characters are written as themselves (`−`, not `&minus;`), apart from
 //! the three that XML reserves.
 
-use super::{NAMESPACE, escape, xml};
+use super::{NAMESPACE, escape, parser::parallels_around, xml};
 use crate::{
 	Notation, Options, Rendered,
 	bars::{colons_lost_in_print, double_bars_lost_in_print, is_bar, lost_in_print},
-	diag::DiagnosticCode,
+	diag::{Diagnostic, DiagnosticCode},
 	left::carriers,
 	map::Part,
 	modified::bars,
 	sink::Writer,
-	symbols::{BAR, RATIO, SUCH_THAT, is_dash},
+	symbols::{BAR, BLANK, RATIO, SUCH_THAT, is_dash},
 	tree::{Node, NodeId, NodeKind},
 	words::printed_spaces,
 };
@@ -41,6 +41,16 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	colons_lost_in_print(tree, RATIO).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	double_bars_lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
+	tree.walk(&mut |node| {
+		for at in parallels_around(node.row_items().unwrap_or_default()) {
+			let id = node.row_items().unwrap_or_default()[at].id;
+			let message = "by where they stand, these signs for \"parallel to\" will be read as double vertical bars";
+			r.w.diag_full(
+				Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, id, message)
+					.with_alternatives(&["the sign that was meant"]),
+			);
+		}
+	});
 	r.w.finish(Notation::MathMl)
 }
 
@@ -162,6 +172,7 @@ impl Renderer {
 			NodeKind::Operator(text) if text == BAR => {
 				self.token("mo", SUCH_THAT, node.id, Part::Atom, "operator");
 			}
+			NodeKind::Operator(text) if text == BLANK => self.token("mtext", "___", node.id, Part::Atom, "blank"),
 			// An operator would have a space on each side of it.
 			NodeKind::Operator(text) if is_dash(text) => self.token("mtext", text, node.id, Part::Atom, "dash"),
 			NodeKind::Operator(text) => self.token("mo", text, node.id, Part::Atom, "operator"),

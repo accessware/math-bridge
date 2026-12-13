@@ -429,6 +429,13 @@ The reader keeps a list of the marks that are open and uses it, with the rules f
 two indicators, to tell them apart (`nemeth/parser/quotes.rs`). One that nothing closes
 is reported.
 
+**Double bars and blanks, later.** Double vertical bars are a group with another sign. Braille
+spells each as two single ones, so the braille readers pair single bars as always, and
+`double_bars.rs` joins what is nested, and takes it apart again for the writers. A blank is an
+operator, `_`, in the class of the ellipsis, which also stands where an operand would. A question
+mark has no second form in the tree: where it stands says whether it is punctuation, as it does
+for the tilde.
+
 **Left scripts, later.** These needed no node. A script on the left is printed
 before what it belongs to, with nothing on its own left, and that is what the
 tree has: `Scripts` with an empty base, and then the next item. TeX writes it so
