@@ -133,6 +133,71 @@ pub const LEFT_DOUBLE_ARROW: &str = "\u{21D0}";
 pub const TWO_WAY_DOUBLE_ARROW: &str = "\u{21D4}";
 /// `↦` RIGHTWARDS ARROW FROM BAR, U+21A6.
 pub const MAPS_TO: &str = "\u{21A6}";
+/// `≡` IDENTICAL TO, U+2261: three bars, "is identical to" or "is congruent to".
+pub const IDENTICAL: &str = "\u{2261}";
+/// `≢` NOT IDENTICAL TO, U+2262.
+pub const NOT_IDENTICAL: &str = "\u{2262}";
+/// `≈` ALMOST EQUAL TO, U+2248: a tilde over a tilde.
+pub const APPROXIMATE: &str = "\u{2248}";
+/// `≉` NOT ALMOST EQUAL TO, U+2249.
+pub const NOT_APPROXIMATE: &str = "\u{2249}";
+/// `≅` APPROXIMATELY EQUAL TO, U+2245: a tilde over an equals sign,
+/// which geometry reads as "is congruent to".
+pub const CONGRUENT: &str = "\u{2245}";
+/// `≇` NEITHER APPROXIMATELY NOR ACTUALLY EQUAL TO, U+2247.
+pub const NOT_CONGRUENT: &str = "\u{2247}";
+/// `≃` ASYMPTOTICALLY EQUAL TO, U+2243: a tilde over a bar.
+pub const ASYMPTOTIC: &str = "\u{2243}";
+/// `≄` NOT ASYMPTOTICALLY EQUAL TO, U+2244.
+pub const NOT_ASYMPTOTIC: &str = "\u{2244}";
+/// `≁` NOT TILDE, U+2241.
+pub const NOT_TILDE: &str = "\u{2241}";
+/// `∝` PROPORTIONAL TO, U+221D: "varies as".
+pub const PROPORTIONAL: &str = "\u{221D}";
+/// `∥` PARALLEL TO, U+2225.
+pub const PARALLEL: &str = "\u{2225}";
+/// `∦` NOT PARALLEL TO, U+2226.
+pub const NOT_PARALLEL: &str = "\u{2226}";
+/// `⟂` PERPENDICULAR, U+27C2. U+22A5 UP TACK, which print draws alike, is
+/// normalised to this.
+pub const PERPENDICULAR: &str = "\u{27C2}";
+/// `≮` NOT LESS-THAN, U+226E.
+pub const NOT_LESS: &str = "\u{226E}";
+/// `≯` NOT GREATER-THAN, U+226F.
+pub const NOT_GREATER: &str = "\u{226F}";
+/// `≰` NEITHER LESS-THAN NOR EQUAL TO, U+2270.
+pub const NOT_LESS_EQUAL: &str = "\u{2270}";
+/// `≱` NEITHER GREATER-THAN NOR EQUAL TO, U+2271.
+pub const NOT_GREATER_EQUAL: &str = "\u{2271}";
+/// `≪` MUCH LESS-THAN, U+226A.
+pub const MUCH_LESS: &str = "\u{226A}";
+/// `≫` MUCH GREATER-THAN, U+226B.
+pub const MUCH_GREATER: &str = "\u{226B}";
+/// `∴` THEREFORE, U+2234. It needs nothing before it.
+pub const THEREFORE: &str = "\u{2234}";
+/// `∵` BECAUSE, U+2235.
+pub const BECAUSE: &str = "\u{2235}";
+/// `∗` ASTERISK OPERATOR, U+2217. ASCII `*` is normalised to this.
+pub const ASTERISK: &str = "\u{2217}";
+/// `⇑` UPWARDS DOUBLE ARROW, U+21D1.
+pub const UP_DOUBLE_ARROW: &str = "\u{21D1}";
+/// `⇓` DOWNWARDS DOUBLE ARROW, U+21D3.
+pub const DOWN_DOUBLE_ARROW: &str = "\u{21D3}";
+/// `⇕` UP DOWN DOUBLE ARROW, U+21D5.
+pub const VERTICAL_DOUBLE_ARROW: &str = "\u{21D5}";
+/// `↗` NORTH EAST ARROW, U+2197.
+pub const NORTH_EAST_ARROW: &str = "\u{2197}";
+/// `↘` SOUTH EAST ARROW, U+2198.
+pub const SOUTH_EAST_ARROW: &str = "\u{2198}";
+/// `↖` NORTH WEST ARROW, U+2196.
+pub const NORTH_WEST_ARROW: &str = "\u{2196}";
+/// `↙` SOUTH WEST ARROW, U+2199.
+pub const SOUTH_WEST_ARROW: &str = "\u{2199}";
+/// `⇄` RIGHTWARDS ARROW OVER LEFTWARDS ARROW, U+21C4.
+pub const RIGHT_OVER_LEFT_ARROW: &str = "\u{21C4}";
+/// `⇌` RIGHTWARDS HARPOON OVER LEFTWARDS HARPOON, U+21CC: a reaction that
+/// goes both ways.
+pub const HARPOONS: &str = "\u{21CC}";
 /// `,` used as a mark of punctuation between items. A comma inside a
 /// numeral (`1,000`) is part of the numeral, not an operator.
 pub const COMMA: &str = ",";
@@ -281,7 +346,8 @@ pub enum OperatorClass {
 	/// operands.
 	Operation,
 	/// `= < > ≤ ≥ ≠ ∼`, the signs of membership and inclusion, arrows, and
-	/// the bar that means "such that": stands between two expressions.
+	/// the bar that means "such that": stands between two expressions. So do
+	/// `∴` and `∵`, which may also come first.
 	Comparison,
 	/// `∀ ∃ ¬ ∑ ∏ ∫ ⋂ ⋃`: stands before what it applies to. So does `∼`
 	/// where it means "not", which its class does not show.
@@ -315,7 +381,7 @@ pub fn operator_class(op: &str) -> OperatorClass {
 	match op {
 		PLUS | MINUS | PLUS_MINUS | MINUS_PLUS => OperatorClass::Sign,
 		TIMES | DOT | DIVIDE | SLASH | UNION | INTERSECTION | SET_MINUS | BAR => OperatorClass::Operation,
-		AND | OR => OperatorClass::Operation,
+		AND | OR | ASTERISK => OperatorClass::Operation,
 		FOR_ALL | EXISTS | NOT => OperatorClass::Prefix,
 		_ if is_large_operator(op) => OperatorClass::Prefix,
 		TILDE => OperatorClass::Comparison,
@@ -323,6 +389,11 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		ELEMENT | NOT_ELEMENT | CONTAINS | NOT_CONTAINS => OperatorClass::Comparison,
 		SUBSET | SUPERSET | SUBSET_EQUAL | SUPERSET_EQUAL => OperatorClass::Comparison,
 		NOT_SUBSET | NOT_SUPERSET | NOT_SUBSET_EQUAL | NOT_SUPERSET_EQUAL => OperatorClass::Comparison,
+		IDENTICAL | NOT_IDENTICAL | APPROXIMATE | NOT_APPROXIMATE | CONGRUENT | NOT_CONGRUENT | ASYMPTOTIC
+		| NOT_ASYMPTOTIC | NOT_TILDE | PROPORTIONAL | PARALLEL | NOT_PARALLEL | PERPENDICULAR | NOT_LESS
+		| NOT_GREATER | NOT_LESS_EQUAL | NOT_GREATER_EQUAL | MUCH_LESS | MUCH_GREATER | THEREFORE | BECAUSE => {
+			OperatorClass::Comparison
+		}
 		_ if is_arrow(op) => OperatorClass::Comparison,
 		"(" | "[" | "{" => OperatorClass::Open,
 		")" | "]" | "}" => OperatorClass::Close,
@@ -389,6 +460,15 @@ pub fn is_arrow(op: &str) -> bool {
 		LEFT_DOUBLE_ARROW,
 		TWO_WAY_DOUBLE_ARROW,
 		MAPS_TO,
+		UP_DOUBLE_ARROW,
+		DOWN_DOUBLE_ARROW,
+		VERTICAL_DOUBLE_ARROW,
+		NORTH_EAST_ARROW,
+		SOUTH_EAST_ARROW,
+		NORTH_WEST_ARROW,
+		SOUTH_WEST_ARROW,
+		RIGHT_OVER_LEFT_ARROW,
+		HARPOONS,
 	];
 	ordinary.contains(&ordinary_length(op))
 }
@@ -423,6 +503,8 @@ pub fn canonical_operator(op: &str) -> &str {
 		"\u{220A}" => ELEMENT,
 		"\u{220D}" => CONTAINS,
 		"~" => TILDE,
+		"*" => ASTERISK,
+		"\u{22A5}" => PERPENDICULAR,
 		// A sign and U+0338, the long solidus over it.
 		other => other.strip_suffix('\u{338}').and_then(negated).unwrap_or(other),
 	}
@@ -437,6 +519,16 @@ const NEGATIONS: &[(&str, &str)] = &[
 	(SUPERSET, NOT_SUPERSET),
 	(SUBSET_EQUAL, NOT_SUBSET_EQUAL),
 	(SUPERSET_EQUAL, NOT_SUPERSET_EQUAL),
+	(IDENTICAL, NOT_IDENTICAL),
+	(APPROXIMATE, NOT_APPROXIMATE),
+	(CONGRUENT, NOT_CONGRUENT),
+	(ASYMPTOTIC, NOT_ASYMPTOTIC),
+	(TILDE, NOT_TILDE),
+	(PARALLEL, NOT_PARALLEL),
+	(LESS, NOT_LESS),
+	(GREATER, NOT_GREATER),
+	(LESS_EQUAL, NOT_LESS_EQUAL),
+	(GREATER_EQUAL, NOT_GREATER_EQUAL),
 ];
 
 /// The sign that is `op` with a stroke through it.

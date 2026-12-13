@@ -70,6 +70,15 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 3.1.1", "4^2>4+4", r#"#d9#b @> #d"6#d"#),
 	("GTM 3.1.1", r"0\le\theta\le\pi", "#j _@< .? _@< .p"),
 	("GTM 3.1.1", r"-a\ge -b", r#""-a _@> "-b"#),
+	("GTM 3.1.1", r"1\ll 1000000", "#a .@< #ajjjjjj"),
+	("GTM 3.1.1", r"1\gg 0.0000001", "#a .@> #j4jjjjjja"),
+	("GTM 3.1.1", r"1\equiv 5(\text{mod }4)", r##"#a _= #e"<mod #d">"##),
+	("GTM 3.1.1", r"x\sim y", ";x @9 ;y"),
+	("GTM 3.1.1", r"3.9\times 4.1\simeq 16", r##"#c4i"8#d4a _9 #af"##),
+	("GTM 3.1.1", r"ABC\cong XYZ", r#",,abc "_9 ,,xyz"#),
+	("GTM 3.1.1", r"y\propto x", r#";y _"7 ;x"#),
+	("GTM 3.1.1", r"PQ\parallel KL", ",,pq #l ,,kl"),
+	("GTM 3.1.1", r"PQ\perp XY", ",,pq #- ,,xy"),
 	("GTM 3.1.1", r"5\cdot 3=15", r#"#e"4#c "7 #ae"#),
 	// GTM 5, grouping devices.
 	("GTM 5", r"[2(x+y)]\div 4<10", r#".<#b"<x"6y">.>"/#d @< #aj"#),
@@ -277,6 +286,10 @@ pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
 	("GTM 13.3", r"\mapsto", r";\\ro"),
 	("RUEB 3.2", r"\leftarrow", r";\["),
 	("RUEB 3.2", r"\uparrow", r";\+"),
+	("GTM 13.1", r"\nearrow", r";\s"),
+	("GTM 13.1", r"\searrow", r";\<"),
+	("GTM 13.1", r"\nwarrow", r";\:"),
+	("GTM 13.1", r"\swarrow", r";\>"),
 ];
 
 /// Examples of constructs outside the subset. They must be reported as
@@ -284,7 +297,6 @@ pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
 /// subset, as ambiguous or incomplete.
 pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
 	("GTM 1.7.5 (a)", "spe$ \"7 ;(di/.e./\"t;)", "contracted words"),
-	("GTM 3.1.1", "#a _= #e", "a congruence sign"),
 	("GTM 5", "@<,t;5n@>", "angle brackets"),
 	("GTM 8.3", "\"% sign", "a radical sign on its own"),
 	("GTM 11.5.1", ";;(@dy./@dx)", "partial derivatives"),

@@ -1040,6 +1040,8 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 			Kind::Mark => usize::from(ueb::is_contraction(&token.cells)),
 			// GTM 13.1.
 			Kind::Comparison if token.cells.first() == Some(&ueb::ARROW) => 1,
+			// GTM 11.3.
+			Kind::Comparison if token.cells == cells(ueb::THEREFORE) => 1,
 			// GTM 11.3. A double prime is one symbol (RUEB 3.15), and a
 			// triple prime is written as a double and a single one.
 			Kind::Prime if before != Some(Kind::Prime) => {

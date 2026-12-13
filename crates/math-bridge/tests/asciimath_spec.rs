@@ -35,7 +35,7 @@ const SYMBOLS: &[(&str, &str, &str)] = &[
 	("+", "", "+"),
 	("-", "", "−"),
 	("*", "cdot", "⋅"),
-	("**", "ast", "*"),
+	("**", "ast", "∗"),
 	("//", "", "/"),
 	(r"\\", "backslash", "∖"),
 	(r"\\", "setminus", "∖"),
@@ -73,7 +73,16 @@ const SYMBOLS: &[(&str, &str, &str)] = &[
 	("sup", "supset", "⊃"),
 	("sube", "subseteq", "⊆"),
 	("supe", "supseteq", "⊇"),
+	("mlt", "ll", "≪"),
+	("mgt", "gg", "≫"),
+	("-=", "equiv", "≡"),
+	("~=", "cong", "≅"),
+	("~~", "approx", "≈"),
+	("prop", "propto", "∝"),
 	// Logical symbols.
+	(":.", "therefore", "∴"),
+	(":'", "because", "∵"),
+	("_|_", "bot", "⟂"),
 	("not", "neg", "¬"),
 	("=>", "implies", "⇒"),
 	("<=>", "iff", "⇔"),
@@ -152,11 +161,11 @@ fn the_symbols_of_the_site() {
 #[test]
 fn the_symbols_that_are_not_supported() {
 	let options = Options::default();
-	let names = "*** star |>< ltimes ><| rtimes |><| bowtie o+ oplus ox otimes o. odot oint del partial grad nabla aleph \
-	             :. therefore :' because vdots ddots /_ angle /_\\ triangle diamond square |__ lfloor __| rfloor |~ \
-	             lceiling ~| rceiling CC NN QQ RR ZZ mlt ll mgt gg -< prec -<= preceq >- succ >-= succeq -= equiv ~= cong \
-	             ~~ approx prop propto _|_ bot TT top |-- vdash |== models >-> rightarrowtail ->> twoheadrightarrow \
-	             >->> twoheadrightarrowtail sech csch dim mod gcd lcm lub glb";
+	let names = "*** star |>< ltimes ><| rtimes |><| bowtie o+ oplus ox otimes o. odot oint del partial \
+	             grad nabla aleph vdots ddots /_ angle /_\\ triangle diamond square |__ lfloor __| rfloor \
+	             |~ lceiling ~| rceiling CC NN QQ RR ZZ -< prec -<= preceq >- succ >-= succeq TT top |-- \
+	             vdash |== models >-> rightarrowtail ->> twoheadrightarrow >->> twoheadrightarrowtail \
+	             sech csch dim mod gcd lcm lub glb";
 	for name in names.split_whitespace() {
 		let parsed = parse(name, AsciiMath, &options);
 		let items = parsed.tree.row_items().unwrap_or_default();

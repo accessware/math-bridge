@@ -15,7 +15,7 @@ use crate::{
 	diag::{self, Diagnostic, DiagnosticCode},
 	left::{carriers, is_left_script},
 	modified::{bars, core_sign, large_operator, only_sign},
-	symbols::{COLON, EQUALS, EXISTS, OperatorClass, TILDE, operator_class, tilde_means_not},
+	symbols::{BECAUSE, COLON, EQUALS, EXISTS, OperatorClass, THEREFORE, TILDE, operator_class, tilde_means_not},
 	text::Span,
 	tree::{Node, NodeKind, Slot},
 };
@@ -226,7 +226,9 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 		let has_left = has_left || defines || (class == OperatorClass::Comparison && prev == comparison);
 		let has_right = has_right || (class == OperatorClass::Comparison && next == comparison);
 		let span = span_of(node);
-		if needs_left && !has_left {
+		// `∴` and `∵` may begin a statement.
+		let begins = matches!(op, THEREFORE | BECAUSE);
+		if needs_left && !has_left && !begins {
 			let msg = format!("{op:?} has nothing before it");
 			push(out, DiagnosticCode::MissingOperand, Span::empty(span.start), node, msg);
 		}
