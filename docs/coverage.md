@@ -501,9 +501,8 @@ repository holds no copy of the reference implementation.
 
 `tools/mathcat-diff` writes each expression as braille and as MathML with
 this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles. MathCAT's braille has changed since that release: its `beta-0.7.9` branch has
-fixes to the spacing of Nemeth abbreviations and to arrows, among others. So some of the
-differences below may be gone in its next one.
+brailles. [The next version](#mathcats-next-version) has since been compared too. The
+differences listed here are those of the release.
 
 ### Nemeth
 
@@ -642,6 +641,76 @@ The 131 differences are these:
   code point.
 
 `docs/limitations.md` says which of these are judgements.
+
+### MathCAT's next version
+
+On 2026-12-12 the comparison was run against commit `25ee42e2` of MathCAT's public
+`braille-parser` branch, which calls itself 0.7.9-beta.1. It is not a release, and
+these figures will go out of date. `tools/mathcat-diff` stays on 0.7.8 until there is one.
+
+**Braille it writes**, from the same MathML as above:
+
+| | 0.7.8 | `25ee42e2` |
+| --- | --- | --- |
+| Nemeth, all expressions | 465 of 565 | 472 of 565 |
+| Nemeth, published examples | 389 of 485 | 396 of 485 |
+| UEB, all expressions | 506 of 637 | 488 of 637 |
+| UEB, published examples | 138 of 152 | 136 of 152 |
+
+- Eight Nemeth differences are gone: the spacing of abbreviations in Examples 10-29,
+  10-42, 10-46, 10-48, 20-5, and 20-6, and both expressions in Example 8-22.
+- One is new, Example 10-11. The book has no space before the hyphen of `ft.-lbs.`, and
+  this version writes one. It does the same in `watt-hour` (Example 10-56), which differed
+  before for another reason.
+- Examples 8-20 and 8-26 differed before. They now also lack the numeric indicator after
+  the opening quotation mark.
+- Five UEB differences are gone: double arrows, and capitals before a subscript, as in
+  `Na₂CO₃`.
+- Twenty-three in UEB are new, all for one reason: function names are no longer contracted.
+  The commit that changed this (`927bccbc`) cites the note in the 2025 edition of GTM 1.7.5
+  that they are not words. This library reads that note as being about where grade 1
+  indicators go, since GTM 9.3 still writes `sin θ` as `s9.?`. That is a judgement.
+
+**Braille it reads.** That branch also reads Nemeth and UEB. It was given the code-book
+examples and 187 examples from the UEB documents, then every beginning of each, as
+someone would type it: 8,054 beginnings. What was compared is what is printed and how it
+is arranged. Differences in how MathML is written were not counted: an
+`<mi>` for an `<mtext>`, a bar character for another, or an equivalent nesting.
+
+| | Nemeth | UEB |
+| --- | --- | --- |
+| Finished examples read as published | 457 of 485 | 181 of 187 |
+| Beginnings of those that the two programs read alike | 4,482 of 4,741 | 2,776 of 2,777 |
+
+This library reads all of the finished examples as published, but that is no fair contest: it was
+developed with these examples as its tests, and MathCAT has its own. The expressions are also all
+within this library's subset.
+
+- There was no panic and no error on any beginning. The first read of each code loads its
+  tables. After that the slowest took under half a millisecond, and half of them
+  took 12 microseconds or less.
+- The 28 Nemeth examples read otherwise are nearly all of four kinds. A comma or period
+  after a word or abbreviation is read as a subscript (Examples 3-28, 3-86, 4-29, 8-30, 10-31,
+  10-34, 10-45, 19-3, and 20-46: `#3.5 ft41 #4 ft4` has `ft` with a subscript 41). Some modifiers
+  are not read as such: second-order ones, several bars, and bars on `lim` and the integral sign
+  (15-35, 15-38, 15-40 to 15-42, 15-72, 18-4, 18-5, 23-18, and 23-19). Scripts end early
+  at a space (10-37, 14-81, 14-82, and 14-114), or on the left are not nested (14-31 and 14-33).
+  And a quoted sign is read otherwise (8-18 and 8-19). The last is 14-54, a decimal subscript.
+- The six in UEB are one-cell quotation marks around letters, as in `8;g0` (four), and
+  `s9` with a numeral straight after it, which GTM 9.3.3 has for `sin` (two).
+- Of the 259 Nemeth beginnings read differently, 172 differ only in the last cell, where a
+  sign has begun and is not finished. MathCAT shows the cell as a sign of its own or as
+  braille, and this library reports it as incomplete. Most of the others are left scripts with
+  nothing after them yet. Eleven are of Example 16-15, where a nested radical with an index
+  takes the index as part of the radicand until it is closed.
+- MathCAT marks a missing item with U+FFFD and keeps cells it cannot place as text. It does not mark
+  a fraction, a radical, or a UEB group that has not been closed: in Nemeth, `?3/x` and `?3/x#`
+  give the same MathML. The MathML this library writes is the same for both too. Its tree and its
+  diagnostics say which it was.
+- The comparison found one mistake in this library, now corrected: with nothing after it, the
+  equals sign in `8;x_0 .k` was read as kappa.
+
+The program that did the reading part is not in this repository.
 
 ### What it shows
 

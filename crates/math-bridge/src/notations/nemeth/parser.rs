@@ -568,7 +568,11 @@ impl<'a> Parser<'a> {
 		}
 		if sign.print == sym::EQUALS {
 			// Dots 4-6, 1-3 is also the Greek letter kappa.
+			let quoted = || self.stack.last().and_then(|top| top.items.last()).is_some_and(closes_quotation);
 			let kappa = match context {
+				// A quotation that has closed is an operand, and the sign is
+				// an equals sign before anything is typed after it.
+				Context::PunctuationSpace if quoted() => false,
 				// An operand is due after a comparison sign and its space;
 				// two comparison signs in a row are joined by a dot 5
 				// instead (Rule 24.1.f).
