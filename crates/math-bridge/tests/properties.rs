@@ -386,6 +386,124 @@ const MATHML_PIECES: &[&str] = &[
 	"</m:mi>",
 ];
 
+const OMML_PIECES: &[&str] = &[
+	"<m:oMath>",
+	"</m:oMath>",
+	"<m:r>",
+	"</m:r>",
+	"<m:rPr>",
+	"</m:rPr>",
+	"<m:t>",
+	"</m:t>",
+	"<m:f>",
+	"</m:f>",
+	"<m:num>",
+	"</m:num>",
+	"<m:den>",
+	"</m:den>",
+	"<m:rad>",
+	"</m:rad>",
+	"<m:deg>",
+	"</m:deg>",
+	"<m:e>",
+	"</m:e>",
+	"<m:sSup>",
+	"</m:sSup>",
+	"<m:sup>",
+	"</m:sup>",
+	"<m:sSub>",
+	"</m:sSub>",
+	"<m:sub>",
+	"</m:sub>",
+	"<m:sSubSup>",
+	"</m:sSubSup>",
+	"<m:sPre>",
+	"</m:sPre>",
+	"<m:nary>",
+	"</m:nary>",
+	"<m:func>",
+	"</m:func>",
+	"<m:fName>",
+	"</m:fName>",
+	"<m:d>",
+	"</m:d>",
+	"<m:acc>",
+	"</m:acc>",
+	"<m:bar>",
+	"</m:bar>",
+	"<m:groupChr>",
+	"</m:groupChr>",
+	"<m:limLow>",
+	"</m:limLow>",
+	"<m:limUpp>",
+	"</m:limUpp>",
+	"<m:lim>",
+	"</m:lim>",
+	"<m:box>",
+	"</m:box>",
+	"<m:nor/>",
+	"<m:lit/>",
+	"<m:sty m:val=\"p\"/>",
+	"<m:r><m:t>",
+	"</m:t></m:r>",
+	"</m:t></m:r>",
+	"<m:r><m:rPr><m:nor/></m:rPr><m:t>",
+	"<m:naryPr><m:chr m:val=\"∑\"/><m:subHide m:val=\"1\"/></m:naryPr>",
+	"<m:naryPr><m:chr m:val=\"\"/></m:naryPr>",
+	"<m:dPr><m:begChr m:val=\"|\"/><m:endChr m:val=\"\"/><m:sepChr m:val=\",\"/></m:dPr>",
+	"<m:dPr><m:begChr m:val=\"\"/></m:dPr>",
+	"<m:accPr><m:chr m:val=\"&#831;\"/></m:accPr>",
+	"<m:barPr><m:pos m:val=\"top\"/></m:barPr>",
+	"<m:fPr><m:type m:val=\"lin\"/></m:fPr>",
+	"<m:fPr><m:type m:val=\"noBar\"/></m:fPr>",
+	"<m:radPr><m:degHide/></m:radPr>",
+	"<m:e/>",
+	"<m:sub/>",
+	"<m:m>",
+	"</m:m>",
+	"<w:r>",
+	"</w:r>",
+	"<w:del>",
+	"</w:del>",
+	"<w:ins>",
+	"</w:ins>",
+	"<w:br/>",
+	"<w:proofErr/>",
+	"x",
+	"lim",
+	"sin",
+	"1",
+	"2",
+	"3,456",
+	".",
+	",",
+	"+",
+	"∫",
+	"∑",
+	"(",
+	")",
+	"|",
+	"‖",
+	"'",
+	"′",
+	"_",
+	"___",
+	"“",
+	"”",
+	"—",
+	"ˇ",
+	"\u{200B}",
+	" ",
+	"&lt;",
+	"&",
+	"&#x41;",
+	"<!--",
+	"-->",
+	"<",
+	">",
+	"é",
+];
+
 fn pieces(of: &'static [&'static str]) -> impl Strategy<Value = String> {
 	vec(select(of), 0..24).prop_map(|parts| parts.concat())
 }
@@ -420,6 +538,11 @@ proptest! {
 	#[test]
 	fn mathml_made_of_mathml_pieces(input in pieces(MATHML_PIECES)) {
 		check_everything(&input, Notation::MathMl, &Options::default());
+	}
+
+	#[test]
+	fn omml_made_of_omml_pieces(input in pieces(OMML_PIECES)) {
+		check_everything(&input, Notation::Omml, &Options::default());
 	}
 
 	#[test]
@@ -854,7 +977,7 @@ proptest! {
 		// sign as an index (GTM 8.2).
 		let left = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if base.is_empty_row());
 		let carries = |node: &Node| match &node.kind {
-			NodeKind::Operator(op) => ["!", "?", "…", "_", "∀", "∃", "∼", "¬", "∫", "∬", "∭", "”", "’", "»"].contains(&op.as_str()),
+			NodeKind::Operator(op) => ["!", "%", "?", "…", "_", "∀", "∃", "∼", "¬", "∫", "∬", "∭", "”", "’", "»"].contains(&op.as_str()),
 			_ => true,
 		};
 		// Integral signs side by side read as a double or a triple one.
@@ -1075,4 +1198,29 @@ proptest! {
 			}
 		}
 	}
+}
+
+/// Writes formulas for `tools/omml-check` to the file that
+/// `MATHBRIDGE_OMML_OUT` names, one on each line.
+#[test]
+#[ignore = "writes a file for another tool"]
+fn formulas_for_the_office_math_checker() {
+	use proptest::{strategy::ValueTree, test_runner::TestRunner};
+	let path = std::env::var("MATHBRIDGE_OMML_OUT").expect("MATHBRIDGE_OMML_OUT names the file to write");
+	let mut runner = TestRunner::deterministic();
+	let (trees, text) = (tree(), pieces(LATEX_PIECES));
+	let options = Options::default();
+	let mut lines = String::new();
+	for _ in 0..2000 {
+		let tree = trees.new_tree(&mut runner).expect("a tree").current();
+		let text = text.new_tree(&mut runner).expect("text").current();
+		for written in [
+			render(&tree, Notation::Omml, &options),
+			translate(&text, Notation::Latex, Notation::Omml, &options).rendered,
+		] {
+			lines.push_str(&written.text.replace(['\n', '\r'], " "));
+			lines.push('\n');
+		}
+	}
+	std::fs::write(path, lines).expect("the file can be written");
 }

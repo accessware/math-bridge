@@ -1,6 +1,7 @@
 //! MathBridge translates mathematical notation between Nemeth braille, Unified
-//! English Braille (UEB), LaTeX, AsciiMath, and Presentation MathML, and keeps
-//! doing so while the expression is still being typed.
+//! English Braille (UEB), LaTeX, AsciiMath, Presentation MathML, and Office
+//! Math, the XML of equations in Word, and keeps doing so while the expression
+//! is still being typed.
 //!
 //! **Experimental.** The supported subset is small and documented in
 //! `docs/coverage.md`. The API will change.
@@ -39,6 +40,7 @@
 //! position in one notation relates to a position in another.
 
 pub mod braille;
+mod delimiters;
 pub mod diag;
 pub mod map;
 pub mod notations;
@@ -56,6 +58,7 @@ mod modified;
 mod quotes;
 mod sink;
 mod words;
+mod xml;
 
 /// Compiles and runs the Rust example in the repository's README as a
 /// documentation test, so that it cannot go stale.
@@ -65,7 +68,7 @@ struct ReadmeExamples;
 
 pub use diag::{Diagnostic, DiagnosticClass, DiagnosticCode};
 pub use map::{MapKind, MappedOffset, OffsetOutOfRange, Part, Segment, SourceMap};
-use notations::{asciimath, latex, mathml, nemeth, ueb};
+use notations::{asciimath, latex, mathml, nemeth, omml, ueb};
 pub use session::{Edit, EditError, Session};
 pub use text::{Affinity, OffsetUnit, Span};
 pub use tree::{Node, NodeId, NodeKind, Slot};
@@ -85,14 +88,17 @@ pub enum Notation {
 	Ueb,
 	/// AsciiMath, the notation of <https://asciimath.org>.
 	AsciiMath,
+	/// Office Math, the XML in which Word keeps an equation.
+	Omml,
 }
 
 impl Notation {
 	/// Every notation, in a fixed order.
-	pub const ALL: [Notation; 5] =
-		[Notation::Latex, Notation::MathMl, Notation::Nemeth, Notation::Ueb, Notation::AsciiMath];
+	pub const ALL: [Notation; 6] =
+		[Notation::Latex, Notation::MathMl, Notation::Nemeth, Notation::Ueb, Notation::AsciiMath, Notation::Omml];
 
-	/// A lower-case name: `latex`, `mathml`, `nemeth`, `ueb`, or `asciimath`.
+	/// A lower-case name: `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, or
+	/// `omml`.
 	pub fn name(self) -> &'static str {
 		match self {
 			Notation::Latex => "latex",
@@ -100,6 +106,7 @@ impl Notation {
 			Notation::Nemeth => "nemeth",
 			Notation::Ueb => "ueb",
 			Notation::AsciiMath => "asciimath",
+			Notation::Omml => "omml",
 		}
 	}
 
@@ -169,6 +176,8 @@ pub struct Options {
 	pub ueb: ueb::UebOptions,
 	/// AsciiMath settings.
 	pub asciimath: asciimath::AsciiMathOptions,
+	/// Office Math settings.
+	pub omml: omml::OmmlOptions,
 }
 
 /// The result of parsing: the tree, plus everything needed to relate it back
@@ -294,6 +303,7 @@ pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 		Notation::Nemeth => nemeth::parse(input, options),
 		Notation::Ueb => ueb::parse(input, options),
 		Notation::AsciiMath => asciimath::parse(input, options),
+		Notation::Omml => omml::parse(input, options),
 	}
 }
 
@@ -309,6 +319,7 @@ pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
 		Notation::Nemeth => nemeth::render(tree, options),
 		Notation::Ueb => ueb::render(tree, options),
 		Notation::AsciiMath => asciimath::render(tree, options),
+		Notation::Omml => omml::render(tree, options),
 	}
 }
 

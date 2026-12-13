@@ -1,6 +1,6 @@
 [package]
 name = "math-bridge"
-description = "Experimental bidirectional translation between mathematical notations (Nemeth braille, UEB, LaTeX, AsciiMath, Presentation MathML) that keeps working on incomplete input"
+description = "Experimental bidirectional translation between mathematical notations (Nemeth braille, UEB, LaTeX, AsciiMath, Presentation MathML, and the Office Math of Word) that keeps working on incomplete input"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

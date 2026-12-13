@@ -2,8 +2,9 @@
 
 MathBridge (`math-bridge`) is a Rust library that translates mathematical
 notation between Nemeth braille, Unified English Braille (UEB), LaTeX,
-AsciiMath, and Presentation MathML, in every direction, and keeps translating while an
-expression is still being typed.
+AsciiMath, Presentation MathML, and Office Math (the XML of an equation in
+Microsoft Word), in every direction, and keeps translating while an expression is
+still being typed.
 
 > **Experimental.** This is a proof of concept. It handles a small,
 > documented subset of each notation, its API will change, and its braille
@@ -60,7 +61,7 @@ missing or uncertain.
 
 ## Examples
 
-The same expression in the five notations (the braille is shown as
+The same expression in five of the six notations (the braille is shown as
 Unicode braille and, in parentheses, as ASCII braille):
 
 | LaTeX | AsciiMath | Nemeth | UEB | MathML |
@@ -160,6 +161,9 @@ Braille is read as Unicode braille or ASCII braille, whichever the text
 is, and `--ascii` writes ASCII braille. `--grade1` says that the UEB is in
 grade 1 mode already, so that it needs no grade 1 indicators of its own.
 
+`omml` is Office Math: the `<m:oMath>` element that Word keeps an equation
+in. The library reads and writes that element, and not `.docx` files.
+
 ## How it is built
 
 Each notation has its own parser and its own renderer, and they meet in a
@@ -196,6 +200,10 @@ cargo test
   grammar of <https://asciimath.org> are tests, with what they leave open settled by
   reading the reference implementation. Its output was then compared with this
   library's reading of some 20,000 expressions; `docs/coverage.md` gives the result.
+- **Against the standard for Office Math.** Examples from section 22.1 of
+  ECMA-376 are tests, and what the library writes is checked with the validator in
+  Microsoft's Open XML SDK (`tools/omml-check`). That shows that the XML is well
+  made. Nobody has yet looked at it in Word.
 - **Unfinished and damaged input.** Every prefix, every suffix, every
   single deletion, and every single insertion of representative
   expressions in each notation, plus generated and arbitrary text, must
@@ -251,4 +259,4 @@ AU) and from BANA's 2026 guidance on UEB mathematics. Those are theirs and
 are not covered by the MIT licence either.
 
 MathBridge is not affiliated with or endorsed by the Braille Authority of
-North America, the International Council on English Braille, the MathCAT project, or Desmos.
+North America, the International Council on English Braille, the MathCAT project, Desmos, or Microsoft.

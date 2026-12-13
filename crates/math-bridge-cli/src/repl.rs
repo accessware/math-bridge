@@ -108,9 +108,11 @@ fn command(session: &mut Session, to: &mut Notation, line: &str, out: &mut impl 
 					*to = notation;
 					show(session, *to, None, out)?;
 				}
-				None => {
-					writeln!(out, "{:?} is not a notation; use latex, mathml, asciimath, nemeth, or ueb", rest.trim())?
-				}
+				None => writeln!(
+					out,
+					"{:?} is not a notation; use latex, mathml, asciimath, nemeth, ueb, or omml",
+					rest.trim()
+				)?,
 			}
 			return Ok(Outcome::Continue);
 		}

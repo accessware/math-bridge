@@ -6,7 +6,7 @@
 //! byte offsets the API uses.
 
 use Affinity::{After, Before};
-use Notation::{AsciiMath, Latex, MathMl, Nemeth};
+use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml};
 use math_bridge::{
 	Affinity, Edit, MapKind, Notation, OffsetUnit, Options, Part, Session, Slot, Span, Translation,
 	text::convert_offset, translate,
@@ -377,4 +377,25 @@ fn a_cursor_followed_through_edits() {
 	// nothing changes.
 	assert!(session.insert(1, "⠂").is_err());
 	assert_eq!(session.text(), "⠹⠌⠆⠼");
+}
+
+/// In Office Math nearly all of the text is markup, which the cursor has to
+/// pass over.
+#[test]
+fn a_cursor_in_office_math() {
+	let mut options = options();
+	options.omml.xmlns = false;
+	let t = translate(r"\frac{a}{b}", Latex, Omml, &options);
+	for (at, letter) in [(6, "a"), (9, "b")] {
+		let letter = format!("<m:t>{letter}");
+		let start = chars(t.text(), t.text().find(&letter).expect("the letter is there")) + "<m:t>".len();
+		assert_eq!(forward(&t, at, After).0, start, "{letter}");
+		assert_eq!(backward(&t, start, After).0, at, "{letter}");
+		assert_eq!(forward(&t, at + 1, Before).0, start + 1, "{letter}");
+	}
+	// A numeral that Word has divided into two runs is one numeral.
+	let omml = "<m:oMath><m:r><m:t>1</m:t></m:r><m:r><m:t>2</m:t></m:r></m:oMath>";
+	let t = translate(omml, Omml, Nemeth, &options);
+	assert_eq!(t.text(), "⠼⠂⠆");
+	assert_eq!(forward(&t, omml.find('2').expect("a digit"), After).0, 2);
 }

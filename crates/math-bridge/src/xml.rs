@@ -1,9 +1,12 @@
-//! A tolerant XML tokenizer.
+//! A tolerant XML tokenizer, and the escaping of text in XML.
 //!
 //! It cuts text into tags and the text between them and never fails. Markup
 //! that the end of the input cuts short is a [`Token::Partial`]; a `<` that
 //! begins nothing is a [`Token::Stray`]. Every byte of the input belongs to
 //! exactly one token.
+//!
+//! It is not a conforming XML parser and does not try to be: no DTDs, no
+//! namespaces beyond ignoring prefixes, and no validation.
 //!
 //! All the delimiters it looks for are ASCII, so slicing at the positions it
 //! finds is always on a character boundary.
@@ -11,7 +14,7 @@
 use crate::text::Span;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Token<'a> {
+pub(crate) enum Token<'a> {
 	/// `<name ...>` or `<name .../>`.
 	Start {
 		/// The name as written, with any namespace prefix.
@@ -43,7 +46,7 @@ fn is_name_byte(b: u8) -> bool {
 	is_name_start(b) || b.is_ascii_digit() || b == b'-' || b == b'.'
 }
 
-pub(super) fn tokenize(text: &str) -> Vec<(Token<'_>, Span)> {
+pub(crate) fn tokenize(text: &str) -> Vec<(Token<'_>, Span)> {
 	let bytes = text.as_bytes();
 	let mut tokens = Vec::new();
 	let mut i = 0;
@@ -124,13 +127,13 @@ fn tag(rest: &str) -> (Token<'_>, usize) {
 }
 
 /// The name without its namespace prefix.
-pub(super) fn local_name(name: &str) -> &str {
+pub(crate) fn local_name(name: &str) -> &str {
 	name.rsplit(':').next().unwrap_or(name)
 }
 
 /// The value of attribute `wanted` in the attribute text of a start tag,
 /// with character references not decoded.
-pub(super) fn attribute<'a>(attributes: &'a str, wanted: &str) -> Option<&'a str> {
+pub(crate) fn attribute<'a>(attributes: &'a str, wanted: &str) -> Option<&'a str> {
 	let mut rest = attributes;
 	loop {
 		rest = rest.trim_start();
@@ -154,7 +157,7 @@ pub(super) fn attribute<'a>(attributes: &'a str, wanted: &str) -> Option<&'a str
 
 /// True if `text` is exactly one well-formed element: its tags balance by
 /// name and nothing is cut off or stray.
-pub(super) fn is_one_element(text: &str) -> bool {
+pub(crate) fn is_one_element(text: &str) -> bool {
 	let tokens = tokenize(text);
 	let mut open: Vec<&str> = Vec::new();
 	for (i, (token, _)) in tokens.iter().enumerate() {
@@ -186,6 +189,59 @@ pub(super) fn is_one_element(text: &str) -> bool {
 		}
 	}
 	open.is_empty() && !tokens.is_empty()
+}
+
+/// The named character references that XML itself has.
+pub(crate) const XML_ENTITIES: &[(&str, &str)] =
+	&[("amp", "&"), ("lt", "<"), ("gt", ">"), ("quot", "\""), ("apos", "'")];
+
+/// Replaces character references in `raw` with the characters they stand
+/// for. `names` are those with names, and what they stand for. A reference that is unknown, malformed, or cut off is left as
+/// written and listed in the second result.
+pub(crate) fn decode<'a>(raw: &'a str, names: &[(&str, &str)]) -> (String, Vec<&'a str>) {
+	let mut out = String::with_capacity(raw.len());
+	let mut unknown = Vec::new();
+	let mut rest = raw;
+	while let Some(amp) = rest.find('&') {
+		out.push_str(&rest[..amp]);
+		let tail = &rest[amp..];
+		// A reference is `&`, a short run of name characters, and `;`.
+		let body_len = tail[1..].bytes().take(40).take_while(|b| b.is_ascii_alphanumeric() || *b == b'#').count();
+		let body = &tail[1..1 + body_len];
+		let terminated = tail[1 + body_len..].starts_with(';');
+		let decoded = if !terminated {
+			None
+		} else if let Some(hex) = body.strip_prefix("#x").or_else(|| body.strip_prefix("#X")) {
+			u32::from_str_radix(hex, 16).ok().and_then(char::from_u32).filter(|c| *c != '\0').map(String::from)
+		} else if let Some(decimal) = body.strip_prefix('#') {
+			decimal.parse::<u32>().ok().and_then(char::from_u32).filter(|c| *c != '\0').map(String::from)
+		} else {
+			names.iter().find(|(name, _)| *name == body).map(|(_, value)| value.to_string())
+		};
+		let len = 1 + body_len + usize::from(terminated);
+		match decoded {
+			Some(text) => out.push_str(&text),
+			None => {
+				out.push_str(&tail[..len]);
+				unknown.push(&tail[..len]);
+			}
+		}
+		rest = &tail[len..];
+	}
+	out.push_str(rest);
+	(out, unknown)
+}
+
+/// Appends `text` to `out` with the characters XML reserves escaped.
+pub(crate) fn escape(text: &str, out: &mut String) {
+	for c in text.chars() {
+		match c {
+			'&' => out.push_str("&amp;"),
+			'<' => out.push_str("&lt;"),
+			'>' => out.push_str("&gt;"),
+			c => out.push(c),
+		}
+	}
 }
 
 #[cfg(test)]
@@ -263,5 +319,27 @@ mod tests {
 		assert!(!is_one_element("<a/><b/>"));
 		assert!(!is_one_element("<a></a>x"));
 		assert!(!is_one_element("<a"));
+	}
+
+	#[test]
+	fn decoding() {
+		let names = &[("amp", "&"), ("lt", "<"), ("minus", "\u{2212}"), ("InvisibleTimes", "\u{2062}")];
+		let decode = |raw| decode(raw, names);
+		assert_eq!(decode("a &lt; b"), ("a < b".to_string(), vec![]));
+		assert_eq!(decode("&#x2212;&#8722;&minus;"), ("\u{2212}\u{2212}\u{2212}".to_string(), vec![]));
+		assert_eq!(decode("&InvisibleTimes;"), ("\u{2062}".to_string(), vec![]));
+		assert_eq!(decode("&nosuch;x"), ("&nosuch;x".to_string(), vec!["&nosuch;"]));
+		assert_eq!(decode("&alph"), ("&alph".to_string(), vec!["&alph"]));
+		assert_eq!(decode("&#xD800;"), ("&#xD800;".to_string(), vec!["&#xD800;"]), "a surrogate is not a character");
+		assert_eq!(decode("&#0;"), ("&#0;".to_string(), vec!["&#0;"]));
+		assert_eq!(decode("& &"), ("& &".to_string(), vec!["&", "&"]));
+		assert_eq!(decode("é&"), ("é&".to_string(), vec!["&"]));
+	}
+
+	#[test]
+	fn escaping() {
+		let mut out = String::new();
+		escape("a<b&c>d−", &mut out);
+		assert_eq!(out, "a&lt;b&amp;c&gt;d−");
 	}
 }

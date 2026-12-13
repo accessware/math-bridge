@@ -6,17 +6,13 @@
 //! is kept whole as an unknown node and reported. `docs/coverage.md` has the
 //! details.
 //!
-//! * This file: the options, the entity table, and text escaping.
-//! * `xml`: a small tokenizer for XML that tolerates markup cut off or
-//!   broken in the middle. It is not a conforming XML parser and does not
-//!   try to be: no DTDs, no namespaces beyond ignoring prefixes, no
-//!   validation.
-//! * `parser`: recursive descent over the tokens.
+//! * This file: the options and the entity table.
+//! * `parser`: recursive descent over the tokens of the crate's XML
+//!   tokenizer.
 //! * `render`: a tree walk.
 
 mod parser;
 mod render;
-mod xml;
 
 use crate::{Options, Parsed, Rendered, tree::Node};
 
@@ -340,78 +336,9 @@ static ENTITIES: &[(&str, &str)] = &[
 	("Omega", "\u{03A9}"),
 ];
 
-/// Replaces character references in `raw` with the characters they stand
-/// for. A reference that is unknown, malformed, or cut off is left as
-/// written and listed in the second result.
-pub(crate) fn decode(raw: &str) -> (String, Vec<&str>) {
-	let mut out = String::with_capacity(raw.len());
-	let mut unknown = Vec::new();
-	let mut rest = raw;
-	while let Some(amp) = rest.find('&') {
-		out.push_str(&rest[..amp]);
-		let tail = &rest[amp..];
-		// A reference is `&`, a short run of name characters, and `;`.
-		let body_len = tail[1..].bytes().take(40).take_while(|b| b.is_ascii_alphanumeric() || *b == b'#').count();
-		let body = &tail[1..1 + body_len];
-		let terminated = tail[1 + body_len..].starts_with(';');
-		let decoded = if !terminated {
-			None
-		} else if let Some(hex) = body.strip_prefix("#x").or_else(|| body.strip_prefix("#X")) {
-			u32::from_str_radix(hex, 16).ok().and_then(char::from_u32).filter(|c| *c != '\0').map(String::from)
-		} else if let Some(decimal) = body.strip_prefix('#') {
-			decimal.parse::<u32>().ok().and_then(char::from_u32).filter(|c| *c != '\0').map(String::from)
-		} else {
-			ENTITIES.iter().find(|(name, _)| *name == body).map(|(_, value)| value.to_string())
-		};
-		let len = 1 + body_len + usize::from(terminated);
-		match decoded {
-			Some(text) => out.push_str(&text),
-			None => {
-				out.push_str(&tail[..len]);
-				unknown.push(&tail[..len]);
-			}
-		}
-		rest = &tail[len..];
-	}
-	out.push_str(rest);
-	(out, unknown)
-}
-
-/// Appends `text` to `out` with the characters XML reserves escaped.
-pub(crate) fn escape(text: &str, out: &mut String) {
-	for c in text.chars() {
-		match c {
-			'&' => out.push_str("&amp;"),
-			'<' => out.push_str("&lt;"),
-			'>' => out.push_str("&gt;"),
-			c => out.push(c),
-		}
-	}
-}
-
 #[cfg(test)]
 mod tests {
 	use super::*;
-
-	#[test]
-	fn decoding() {
-		assert_eq!(decode("a &lt; b"), ("a < b".to_string(), vec![]));
-		assert_eq!(decode("&#x2212;&#8722;&minus;"), ("\u{2212}\u{2212}\u{2212}".to_string(), vec![]));
-		assert_eq!(decode("&InvisibleTimes;"), ("\u{2062}".to_string(), vec![]));
-		assert_eq!(decode("&nosuch;x"), ("&nosuch;x".to_string(), vec!["&nosuch;"]));
-		assert_eq!(decode("&alph"), ("&alph".to_string(), vec!["&alph"]));
-		assert_eq!(decode("&#xD800;"), ("&#xD800;".to_string(), vec!["&#xD800;"]), "a surrogate is not a character");
-		assert_eq!(decode("&#0;"), ("&#0;".to_string(), vec!["&#0;"]));
-		assert_eq!(decode("& &"), ("& &".to_string(), vec!["&", "&"]));
-		assert_eq!(decode("é&"), ("é&".to_string(), vec!["&"]));
-	}
-
-	#[test]
-	fn escaping() {
-		let mut out = String::new();
-		escape("a<b&c>d−", &mut out);
-		assert_eq!(out, "a&lt;b&amp;c&gt;d−");
-	}
 
 	#[test]
 	fn entity_names_are_unique() {

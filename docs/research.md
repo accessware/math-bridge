@@ -255,6 +255,19 @@ was found.
 | Cross-national reference | "World Braille Usage, Third Edition", 2013, 226 PDF pages. Each country entry names its mathematics code. | Perkins, ICEB, and NLS. "Copyright © 1954, 1990 by UNESCO. Used by permission 2013." | <https://www.govinfo.gov/content/pkg/GOVPUB-LC19-PURL-gpo38772/pdf/GOVPUB-LC19-PURL-gpo38772.pdf>. The data predates the 2022 Nemeth edition, the 2015 German code, and the 2024 CIB code. |
 | Collection | liblouis "braille-specs", a collection of standards documents | liblouis project | <https://liblouis.io/braille-specs/> and <https://github.com/liblouis/braille-specs> |
 
+### Office Math
+
+Office Math (OMML) is specified in section 22.1 of ECMA-376 Part 1, 5th edition, which is
+free to download (<https://ecma-international.org/publications-and-standards/standards/ecma-376/>)
+and the same as ISO/IEC 29500-1. Some of its printed examples have misprints, such as
+`</r>` for `</m:r>` and `&#22EF;`. The tests use them corrected.
+
+Microsoft's Open XML SDK has a validator for the schema of Word's files
+(<https://learn.microsoft.com/en-us/office/open-xml/word/how-to-validate-a-word-processing-document>).
+`tools/omml-check` uses it. It reads a file and does not show one. Pandoc, whose library
+`texmath` (<https://github.com/jgm/texmath>) reads and writes Office Math, could be a
+second opinion, run as a separate program. It has not been used.
+
 ## MathCAT
 
 MathCAT ("Math Capable Assistive Technology") is a Rust library that
@@ -882,6 +895,8 @@ record yet, and the survey advises looking at them again in six months.
 | LaTeX2e sources, amsmath, unicode-math, and the Comprehensive LaTeX Symbol List | LPPL 1.3c | They can be read in order to write a parser. Data derived from them is an LPPL-derived work and would need a separately licensed file with attribution. |
 | LaTeX2e unofficial reference manual | Its own permission notice (verbatim copies, and modified versions under an identical notice) | It can be read and cited. |
 | The TeXbook | All rights reserved | It can be cited only. |
+| ECMA-376 (Ecma International) | Free to download. Its terms were not examined. | It can be read and cited. Short fragments of XML from its examples are in the tests. |
+| Open XML SDK (Microsoft) | MIT | It is used by a development tool, and is no part of the library. |
 | AsciiMath (`ASCIIMathML.js`) | MIT | It can be read, cited, and run for comparison, which is all that was done. Reuse would need the copyright notice. |
 | Unicode code charts | Unicode terms of use, which forbid redistribution and incorporation | They can be cited only. |
 | Unicode Character Database files | Unicode License V3 | The data can be used, with the copyright and permission notice. |

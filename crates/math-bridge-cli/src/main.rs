@@ -30,9 +30,10 @@ Usage:
       Edit interactively, starting from TEXT if it is given.
   mathbridge help
 
-NOTATION is latex, mathml, asciimath, nemeth, or ueb. Braille is read as
-Unicode braille or ASCII braille, whichever the text is. If TEXT is left out
-(or is -), it is read from standard input. Put -- before a TEXT that begins
+NOTATION is latex, mathml, asciimath, nemeth, ueb, or omml, which is Office
+Math, the XML of an equation in Word. Braille is read as Unicode braille or
+ASCII braille, whichever the text is. If TEXT is left out (or is -), it is
+read from standard input. Put -- before a TEXT that begins
 with a hyphen.
 
 Options:
@@ -45,7 +46,8 @@ Options:
                         or radical that was not closed: as-typed leaves it
                         open, close writes the closing. Braille leaves it
                         open by default, and the others close it.
-  --no-xmlns            write <math> without the namespace declaration
+  --no-xmlns            write <math> and <m:oMath> without the namespace
+                        declaration
   --max-depth N         the deepest nesting that is read (default 64)
 
 Positions in reports count characters, which for braille are cells.
@@ -62,7 +64,7 @@ struct Args {
 fn notation(value: Option<String>, flag: &str) -> Result<Notation, String> {
 	let value = value.ok_or_else(|| format!("{flag} needs a notation"))?;
 	Notation::from_name(&value)
-		.ok_or_else(|| format!("{value:?} is not a notation; use latex, mathml, asciimath, nemeth, or ueb"))
+		.ok_or_else(|| format!("{value:?} is not a notation; use latex, mathml, asciimath, nemeth, ueb, or omml"))
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -84,7 +86,10 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
 				parsed.options.ueb.output = BrailleEncoding::Ascii;
 			}
 			"--grade1" => parsed.options.ueb.grade1 = true,
-			"--no-xmlns" => parsed.options.mathml.xmlns = false,
+			"--no-xmlns" => {
+				parsed.options.mathml.xmlns = false;
+				parsed.options.omml.xmlns = false;
+			}
 			"--unclosed" => {
 				let mode = match args.next().as_deref() {
 					Some("as-typed") => Unclosed::AsTyped,

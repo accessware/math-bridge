@@ -184,6 +184,46 @@ pair goes before brackets within brackets that would be printed as a matrix
 (`({::}(a,b))`). A sign with no name is written as the character itself. What the source left open is
 closed by default; `Unclosed::AsTyped` leaves it open.
 
+## Office Math
+
+Office Math, or OMML, is the XML in which Word keeps an equation: section 22.1 of
+ECMA-376 Part 1 (ISO/IEC 29500-1). One `<m:oMath>` is read and written. Files are not.
+
+### Read
+
+| Element | Read as |
+|---|---|
+| `<m:oMath>`, `<m:oMathPara>` | The formula. A second one is kept and reported. |
+| `<m:r>`, `<m:t>` | Text, divided into numerals, letters, and signs. Runs that follow one another are one text. Delimiters, bars, and primes in it are read as in LaTeX. |
+| `<m:sty m:val="p"/>` | Upright. A function name is one identifier, and other letters side by side are words if they can be. |
+| `<m:nor/>` | Words. |
+| `<m:lit/>` | The characters do not join a numeral or a name. |
+| `<m:f>` | A fraction, and with the type `lin` two things with a solidus between them. |
+| `<m:rad>` | A radical. It is a square root if the degree is hidden or not there. |
+| `<m:sSup>`, `<m:sSub>`, `<m:sSubSup>`, `<m:sPre>` | Scripts, on the right and on the left. |
+| `<m:nary>` | A large operator with its scripts or limits, and then what it applies to. Where the limits go, if it is not said, is beside an integral and over and under the rest. |
+| `<m:func>` | The name, and then what it applies to. |
+| `<m:d>` | A group. Several parts have the separator between them, a vertical bar if none is named. With no right delimiter the group is not closed. |
+| `<m:acc>`, `<m:bar>`, `<m:groupChr>`, `<m:limLow>`, `<m:limUpp>` | Something over or under an expression. |
+| `<m:box>` | What is in it. |
+
+An element of Word's own in a formula is passed over if it marks a place (a bookmark or
+a comment). An insertion that is being tracked is read, and a deletion is left
+out and reported. Properties that only concern looks, such as fonts and alignment, are
+passed over silently.
+
+Kept and reported as unsupported: matrices, arrays of equations, boxes with lines,
+phantoms, and fractions with a slanted line or no line. Letters in bold, script,
+Fraktur, and the other typefaces are read as plain letters, and reported.
+
+### Written
+
+The structures above, with nothing about fonts. A part that is missing is an empty
+element, which the standard calls an empty argument. An unclosed group is an
+`<m:d>` with an empty right delimiter. Marks other than accents, bars, braces,
+and arrows are written with `<m:limLow>` and `<m:limUpp>`. How far a sum, an integral, or a
+function goes is decided by the rule in `docs/architecture.md`.
+
 ## Presentation MathML
 
 ### Read
@@ -479,12 +519,14 @@ the first, as in `x9y:`, and as `malformed` if not.
 | `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 448 examples from the code book, in both directions. Sixteen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
 | `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 160 published examples in both directions. Four more do too, and are reported as having a second reading. Thirty-four, whose grade 1 indicators are placed in some other way, are read the same, and 19 outside the subset are reported. |
 | `tests/asciimath_spec.rs` | The tables, examples, special cases, and grammar of the AsciiMath site are read as they say, and so are the rules found by reading the reference implementation. The comparison with that program's output, described below, is not among the tests. |
-| `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the five notations; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
+| `tests/omml_spec.rs` | Examples from ECMA-376, section 22.1, and its defaults, are read as they say; what is outside the subset is kept and reported; and the XML written for each structure is the intended one. |
+| `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the first five notations, and through Office Math and back; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
 | `tests/mapping.rs` | Which text corresponds to which, and where a cursor goes, for chosen cases in every direction. |
 | `tests/robustness.rs` | For every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation: no panic, nothing lost, well-formed trees, valid segments and maps. Deep nesting and long input are bounded. |
 | `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX, UEB, and AsciiMath stay unfinished. |
 | `tests/regressions.rs` | Each fault those tests found, as a fixed case. |
 | Unit tests in `src/` | The pieces: offsets, the tree, the source map, the XML tokenizer, and each parser and renderer. |
+| `tools/omml-check` | The validator of Microsoft's Open XML SDK accepts the Office Math written for 36 sample formulas and 4,000 generated ones. It checks the structure against the schema, not what Word shows. |
 | `tools/mathcat-diff` | Agreement with MathCAT; see below. |
 
 Round-trip tests state which equivalence they check; the levels are

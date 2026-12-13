@@ -10,6 +10,7 @@ pub mod asciimath;
 pub mod latex;
 pub mod mathml;
 pub mod nemeth;
+pub mod omml;
 pub mod ueb;
 
 mod read_back;
