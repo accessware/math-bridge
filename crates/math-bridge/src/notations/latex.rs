@@ -68,7 +68,7 @@ pub(crate) enum CommandKind {
 	/// `\frac` and its size variants.
 	Fraction,
 	/// `\vert`, `\lvert`, and `\rvert`.
-	Bar(Side),
+	Bar(&'static str, Side),
 	/// `\sqrt`.
 	Root,
 	/// A command that puts a sign over or under its one argument.
@@ -335,9 +335,13 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("mbox", CommandKind::Text),
 	("left", CommandKind::Sizing(Side::Left)),
 	("right", CommandKind::Sizing(Side::Right)),
-	("vert", CommandKind::Bar(Side::Either)),
-	("lvert", CommandKind::Bar(Side::Left)),
-	("rvert", CommandKind::Bar(Side::Right)),
+	("vert", CommandKind::Bar(crate::symbols::BAR, Side::Either)),
+	("|", CommandKind::Bar(crate::symbols::DOUBLE_BAR, Side::Either)),
+	("Vert", CommandKind::Bar(crate::symbols::DOUBLE_BAR, Side::Either)),
+	("lVert", CommandKind::Bar(crate::symbols::DOUBLE_BAR, Side::Left)),
+	("rVert", CommandKind::Bar(crate::symbols::DOUBLE_BAR, Side::Right)),
+	("lvert", CommandKind::Bar(crate::symbols::BAR, Side::Left)),
+	("rvert", CommandKind::Bar(crate::symbols::BAR, Side::Right)),
 	(",", CommandKind::Spacing),
 	(":", CommandKind::Spacing),
 	(";", CommandKind::Spacing),

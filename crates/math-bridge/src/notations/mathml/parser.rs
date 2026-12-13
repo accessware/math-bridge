@@ -20,15 +20,15 @@ use std::collections::{HashMap, HashSet};
 use super::xml::{self, Token};
 use crate::{
 	Notation, Options, Parsed,
-	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle, settle_colons},
+	bars::{bar_sign, could_pair_otherwise, ends_operand, may_open, settle, settle_colons},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	modified::{Modifiers, modify},
 	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{
-		EMPTY_SET, INFINITY, OperatorClass, canonical_operator, is_close_delimiter, is_function_name,
-		is_open_delimiter, operator_class,
+		DOUBLE_BAR, EMPTY_SET, INFINITY, OperatorClass, PARALLEL, canonical_operator, is_close_delimiter,
+		is_function_name, is_open_delimiter, operator_class,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -714,10 +714,11 @@ impl<'a> Parser<'a> {
 	/// the end of a row closes whatever it can. One that is left over in an
 	/// `<mrow>` (`in_mrow`) may belong with one in the row around it, so it
 	/// stays an operator unless it begins the `<mrow>`.
-	fn pair_delimiters(&mut self, items: Vec<Node>, depth: usize, in_mrow: bool) -> Vec<Node> {
+	fn pair_delimiters(&mut self, mut items: Vec<Node>, depth: usize, in_mrow: bool) -> Vec<Node> {
+		parallels_as_bars(&mut items);
 		let is_open = |n: &Node| matches!(&n.kind, NodeKind::Operator(op) if is_open_delimiter(op));
 		let is_close = |n: &Node| matches!(&n.kind, NodeKind::Operator(op) if is_close_delimiter(op));
-		if !items.iter().any(|n| is_open(n) || is_bar(n)) {
+		if !items.iter().any(|n| is_open(n) || bar_sign(n).is_some()) {
 			return items;
 		}
 
@@ -735,18 +736,19 @@ impl<'a> Parser<'a> {
 					if operator_class(op) == OperatorClass::Invisible);
 				!invisible && ends_operand(&out[from..])
 			};
-			let closes = if is_bar(sign) {
+			let bar = bar_sign(sign);
+			let closes = if bar.is_some() {
 				// Only a bar opened directly around this one can be its
 				// partner.
-				opens.last().is_some_and(|&at| is_bar(&out[at]) && (i + 1 == count || after_operand(at + 1)))
+				opens.last().is_some_and(|&at| bar_sign(&out[at]) == bar && (i + 1 == count || after_operand(at + 1)))
 			} else {
 				is_close(sign)
 			};
 			if closes {
-				if !is_bar(sign) {
+				if bar.is_none() {
 					// Bars that were opened inside and not closed are not
 					// pairs. They are already items of this row.
-					while opens.last().is_some_and(|&at| is_bar(&out[at])) {
+					while opens.last().is_some_and(|&at| bar_sign(&out[at]).is_some()) {
 						opens.pop();
 					}
 				}
@@ -774,8 +776,8 @@ impl<'a> Parser<'a> {
 						out.push(group);
 					}
 				}
-			} else if is_open(&item) || is_bar(&item) {
-				if is_bar(&item) && could_pair_otherwise(&out[opens.last().map_or(0, |at| at + 1)..]) {
+			} else if is_open(&item) || bar_sign(&item).is_some() {
+				if bar_sign(&item).is_some() && could_pair_otherwise(&out[opens.last().map_or(0, |at| at + 1)..]) {
 					self.sink.diag_full(
 						Diagnostic::new(
 							DiagnosticCode::AmbiguousSymbol,
@@ -794,7 +796,7 @@ impl<'a> Parser<'a> {
 			}
 		}
 		while let Some(open_at) = opens.pop() {
-			let bar = is_bar(&out[open_at]);
+			let bar = bar_sign(&out[open_at]).is_some();
 			if bar && in_mrow && (open_at > 0 || out.len() == 1) {
 				self.single_bars.push(out[open_at].id);
 				continue;
@@ -830,7 +832,7 @@ impl<'a> Parser<'a> {
 	fn report_unpaired(&mut self, root: &Node) {
 		// Nothing has closed around the bars in the outermost row, so their
 		// partners could still come.
-		for item in root.row_items().unwrap_or_default().iter().filter(|item| is_bar(item)) {
+		for item in root.row_items().unwrap_or_default().iter().filter(|item| bar_sign(item).is_some()) {
 			if self.single_bars.contains(&item.id) {
 				self.sink.diag_full(may_open(item.id, self.sink.span(item.id)));
 			}
@@ -888,6 +890,38 @@ impl<'a> Parser<'a> {
 		let body = self.sink.node(NodeKind::Row(body), Span::new(open_span.end, body_end.max(open_span.end)));
 		let kind = NodeKind::Group { open: open_text, body: Box::new(body), close: close_text };
 		self.sink.node_with(open.id, kind, Span::new(open_span.start, end.max(open_span.start)))
+	}
+}
+
+/// Makes double bars of the parallel signs in `items` that stand on either
+/// side of something, with nothing before the first for it to relate. MathJax
+/// and other converters write `∥` for both.
+fn parallels_as_bars(items: &mut [Node]) {
+	fn sign(node: &mut Node) -> Option<&mut String> {
+		match &mut node.kind {
+			NodeKind::Operator(op) if op == PARALLEL => Some(op),
+			NodeKind::Scripts { base, .. } => sign(base),
+			_ => None,
+		}
+	}
+	let mut opens = Vec::new();
+	// The last right bar.
+	let mut closed = None;
+	for i in 0..items.len() {
+		if sign(&mut items[i]).is_none() {
+			continue;
+		}
+		let after_operand = (i > 0 && closed == Some(i - 1)) || ends_operand(&items[..i]);
+		if !after_operand {
+			opens.push(i);
+		} else if let Some(open) = opens.pop() {
+			for at in [open, i] {
+				if let Some(op) = sign(&mut items[at]) {
+					*op = DOUBLE_BAR.to_string();
+				}
+			}
+			closed = Some(i);
+		}
 	}
 }
 

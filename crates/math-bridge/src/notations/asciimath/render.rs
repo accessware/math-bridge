@@ -603,6 +603,16 @@ impl Renderer {
 			}
 			return;
 		}
+		if open == sym::DOUBLE_BAR && close.is_none_or(|close| close == open) {
+			self.put("norm", node.id, Part::Open, "norm symbol");
+			self.open("(", node.id, Part::Extra, "left bracket");
+			self.inside(body, ")", height + 1);
+			match close {
+				Some(_) => self.close(")", node.id, Part::Close, "right bracket"),
+				None => self.owed.push((":}", node.id, Part::Extra, "invisible bracket")),
+			}
+			return;
+		}
 		match open {
 			sym::BAR => self.open("|:", node.id, Part::Open, "left bracket"),
 			_ if is_bracket(open) => self.open(open, node.id, Part::Open, "left bracket"),

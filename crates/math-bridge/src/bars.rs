@@ -26,8 +26,8 @@ use crate::{
 	left::is_left_script,
 	modified::large_operator,
 	symbols::{
-		BAR, COLON, ELEMENT, EQUALS, EXISTS, FACTORIAL, OperatorClass, PROPORTION, RATIO, SUCH_THAT, is_arrow,
-		is_function_name, is_primes, operator_class,
+		BAR, COLON, DOUBLE_BAR, ELEMENT, EQUALS, EXISTS, FACTORIAL, OperatorClass, PROPORTION, RATIO, SUCH_THAT,
+		is_arrow, is_function_name, is_primes, operator_class,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -49,6 +49,14 @@ pub(crate) fn is_bar(node: &Node) -> bool {
 	matches!(&node.kind, NodeKind::Operator(op) if op == BAR)
 }
 
+/// The sign that `node` is, if it is a single or a double vertical bar.
+pub(crate) fn bar_sign(node: &Node) -> Option<&'static str> {
+	match &node.kind {
+		NodeKind::Operator(op) => [BAR, DOUBLE_BAR].into_iter().find(|bar| op == bar),
+		_ => None,
+	}
+}
+
 fn is_operator(node: &Node, meant: &str) -> bool {
 	matches!(&node.kind, NodeKind::Operator(op) if op == meant)
 }
@@ -65,6 +73,12 @@ fn is_single_bar(node: &Node) -> bool {
 /// True for a closed pair of bars.
 pub(crate) fn is_bar_group(node: &Node) -> bool {
 	matches!(&node.kind, NodeKind::Group { open, close: Some(close), .. } if open == BAR && close == BAR)
+}
+
+/// True for a closed pair of single or double bars.
+pub(crate) fn is_any_bar_group(node: &Node) -> bool {
+	matches!(&node.kind, NodeKind::Group { open, close: Some(close), .. }
+		if open == close && (open == BAR || open == DOUBLE_BAR))
 }
 
 /// True if `items` end in something a right bar could follow: an operand,
@@ -121,7 +135,7 @@ fn ending(node: &Node) -> Option<bool> {
 /// and `|c|`, or the absolute value of `a|b|c`. That needs an operand
 /// standing directly against the bars on both of its sides.
 pub(crate) fn could_pair_otherwise(before: &[Node]) -> bool {
-	let Some(last) = before.iter().rposition(is_bar_group) else { return false };
+	let Some(last) = before.iter().rposition(is_any_bar_group) else { return false };
 	let mut place = Place::default();
 	before[last..].iter().for_each(|item| place.pass(item));
 	place.doubtful()
@@ -427,6 +441,48 @@ pub(crate) fn lost_in_print(tree: &Node) -> Vec<Diagnostic> {
 	lost
 }
 
+/// The double bars in `tree` that are not one of a pair and that print may
+/// seem to pair.
+pub(crate) fn double_bars_lost_in_print(tree: &Node) -> Vec<Diagnostic> {
+	let mut signs = 0usize;
+	let mut single = Vec::new();
+	tree.walk(&mut |node| {
+		signs += usize::from(matches!(&node.kind, NodeKind::Group { open, .. } if open == DOUBLE_BAR));
+		if is_operator(node, DOUBLE_BAR) {
+			single.push(node.id);
+		}
+	});
+	if single.is_empty() {
+		return Vec::new();
+	}
+	let mut certain = None;
+	let mut in_bars = None;
+	if signs + single.len() == 1 {
+		tree.walk(&mut |node| {
+			// The right one of two single bars around it would not be seen.
+			if let NodeKind::Group { open, body, .. } = &node.kind
+				&& open == BAR
+			{
+				in_bars = Some(body.id);
+			}
+			let items = node.row_items().unwrap_or_default();
+			if let Some(at) = items.iter().position(|item| is_operator(item, DOUBLE_BAR))
+				&& in_bars != Some(node.id)
+				&& ends_operand(&items[..at])
+			{
+				certain = Some(items[at].id);
+			}
+		});
+	}
+	let lost = single.into_iter().filter(|&id| certain != Some(id));
+	let message = "print does not show that this double vertical bar is not one of a pair";
+	lost.map(|id| {
+		Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, id, message)
+			.with_alternatives(&["the single sign that was meant"])
+	})
+	.collect()
+}
+
 /// True if `node` is a function name, or one with scripts or limits.
 pub(crate) fn is_function_base(node: &Node) -> bool {
 	match &node.kind {
@@ -474,7 +530,7 @@ pub(crate) struct Place {
 impl Place {
 	/// The beginning of what a group opened by `open` holds.
 	pub(crate) fn inside(open: &str) -> Place {
-		Place { in_bars: open == BAR, ..Place::default() }
+		Place { in_bars: open == BAR || open == DOUBLE_BAR, ..Place::default() }
 	}
 
 	/// Moves on past `item`.
@@ -488,7 +544,7 @@ impl Place {
 		self.after_exists = is_exists(item);
 		let sign = matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) != OperatorClass::Ellipsis);
 		self.since_bars = match self.since_bars {
-			_ if is_bar_group(item) => SinceBars::Nothing,
+			_ if is_any_bar_group(item) => SinceBars::Nothing,
 			SinceBars::Nothing if !sign => SinceBars::Operand,
 			SinceBars::Nothing => SinceBars::Apart,
 			other => other,

@@ -24,6 +24,7 @@ use crate::{
 	bars::{ends_operand, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::DiagnosticCode,
+	double_bars,
 	left::is_left_script,
 	letters,
 	map::Part,
@@ -39,6 +40,7 @@ use crate::{
 };
 
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
+	let split = double_bars::split(tree);
 	let mut lin = Linearizer {
 		tokens: Vec::new(),
 		problems: Vec::new(),
@@ -50,11 +52,12 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		digits_follow: false,
 		after_word: None,
 		after_unit: false,
-		max_height: options.limits.max_tree_height(),
+		// Splitting double bars makes the tree taller.
+		max_height: options.limits.max_tree_height() + (split.depth() - tree.depth()),
 		unclosed: options.ueb.unclosed,
 		two_dashes: has(tree, sym::DASH) && has(tree, sym::EM_DASH),
 	};
-	lin.node(tree, 1);
+	lin.node(&split, 1);
 	let Linearizer { tokens, problems, incomplete, .. } = lin;
 	let mut writer = Writer::new();
 	emit(tokens, tree.id, options, &mut writer);
@@ -343,7 +346,9 @@ impl Linearizer {
 			// Nothing will be written that shows it is not the first of a
 			// pair.
 			let single = matches!(&item.kind, NodeKind::Operator(op) if op == sym::BAR);
-			if single && self.tail && !self.after_operand && i + 1 < items.len() {
+			// The second half of a double bar is the first one's concern.
+			let half = i > 0 && items[i - 1].id == item.id;
+			if single && !half && self.tail && !self.after_operand && i + 1 < items.len() {
 				let message = "with nothing before it, this bar will be read as the first of a pair".to_string();
 				self.problems.push((DiagnosticCode::AmbiguousSymbol, item.id, message));
 			}

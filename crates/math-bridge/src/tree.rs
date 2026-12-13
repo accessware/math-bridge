@@ -288,6 +288,31 @@ impl Node {
 		}
 	}
 
+	/// The nodes directly inside this one, in reading order.
+	pub(crate) fn children_mut(&mut self) -> Vec<&mut Node> {
+		match &mut self.kind {
+			NodeKind::Row(items) => items.iter_mut().collect(),
+			NodeKind::Number(_)
+			| NodeKind::Identifier(_)
+			| NodeKind::Text(_)
+			| NodeKind::Operator(_)
+			| NodeKind::Unknown { .. } => Vec::new(),
+			NodeKind::Group { body, .. } => vec![body],
+			NodeKind::Fraction { numerator, denominator, .. } => {
+				[Some(numerator), denominator.as_mut()].into_iter().flatten().map(Box::as_mut).collect()
+			}
+			NodeKind::Radical { index, radicand, .. } => {
+				[index.as_mut(), Some(radicand)].into_iter().flatten().map(Box::as_mut).collect()
+			}
+			NodeKind::Scripts { base, sub, sup, .. } => {
+				[Some(base), sub.as_mut(), sup.as_mut()].into_iter().flatten().map(Box::as_mut).collect()
+			}
+			NodeKind::Modified { base, under, over, .. } => {
+				[Some(base), under.as_mut(), over.as_mut()].into_iter().flatten().map(Box::as_mut).collect()
+			}
+		}
+	}
+
 	/// Calls `f` on this node and then on every descendant, parents first.
 	pub fn walk<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
 		f(self);

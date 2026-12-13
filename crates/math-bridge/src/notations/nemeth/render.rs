@@ -30,7 +30,7 @@ use crate::{
 	bars::{Place, ends_operand, is_bar_group},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
-	letters,
+	double_bars, letters,
 	map::Part,
 	modified::{bars, compounds, core_sign, is_accent, is_modified_numeral, layers, only_sign},
 	notations::read_back::read_back,
@@ -623,9 +623,12 @@ impl Linearizer {
 				),
 			},
 			NodeKind::Operator(op) if op == sym::BAR => {
+				// Both halves of a double bar have the same id. How those are
+				// read is found by reading them.
+				let half = self.tokens.last().is_some_and(|before| before.node == node.id);
 				self.sign(Kind::Operation, &nem::BAR, level, node.id, Part::Atom);
 				// After a function name and its space a bar is a left one.
-				if !place.fits_single_bar() || place.after_function {
+				if !half && (!place.fits_single_bar() || place.after_function) {
 					self.bar_misread(node.id);
 				} else if place.after_ellipsis {
 					self.spaced_bars.push((node.id, self.tokens.len()));
@@ -2192,6 +2195,7 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 }
 
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
+	let split = double_bars::split(tree);
 	let mut lin = Linearizer {
 		tokens: Vec::new(),
 		levels: Levels::new(),
@@ -2202,7 +2206,8 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		inner_bars: Vec::new(),
 		spaced_bars: Vec::new(),
 		close_unclosed: options.nemeth.unclosed == Unclosed::Close,
-		max_height: options.limits.max_tree_height(),
+		// Splitting double bars makes the tree taller.
+		max_height: options.limits.max_tree_height() + (split.depth() - tree.depth()),
 		list_row: false,
 		in_list: false,
 		owed_space: None,
@@ -2212,12 +2217,12 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		digits_follow: false,
 		after_scripts: false,
 		limited: false,
-		doubtful: false,
+		doubtful: double_bars::doubtful(tree),
 	};
-	match tree.row_items() {
+	match split.row_items() {
 		Some(items) => lin.row(items, BASELINE, 0, 1),
 		None => {
-			lin.node(tree, None, BASELINE, 0, 1);
+			lin.node(&split, None, BASELINE, 0, 1);
 			lin.settle_function_space();
 		}
 	}

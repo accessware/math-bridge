@@ -79,6 +79,7 @@ use crate::{
 	bars::{could_pair_otherwise, ends_operand, is_bar_group, is_function_base, may_open, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
+	double_bars::join,
 	left::is_left_script,
 	letters,
 	map::Part,
@@ -2330,13 +2331,14 @@ impl<'a> Parser<'a> {
 		while self.stack.len() > 1 {
 			self.pop_open(end);
 		}
-		let root = match self.stack.pop() {
+		let mut root = match self.stack.pop() {
 			Some(frame) => {
 				let id = frame.id;
 				self.sink.node_with(id, NodeKind::Row(frame.items), Span::new(0, end))
 			}
 			None => self.sink.node(NodeKind::Row(Vec::new()), Span::new(0, end)),
 		};
+		join(&mut root, &mut self.sink, 1);
 		self.sink.finish(root)
 	}
 

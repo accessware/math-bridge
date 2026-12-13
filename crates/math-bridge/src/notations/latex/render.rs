@@ -11,8 +11,8 @@ use super::{command_for_accent, command_for_identifier, command_for_operator};
 use crate::{
 	Notation, Options, Rendered, Unclosed,
 	bars::{
-		Place, colons_lost_in_print, colons_to_spell_out, ends_operand, is_bar, is_bar_group, is_function_base,
-		lost_in_print,
+		Place, colons_lost_in_print, colons_to_spell_out, double_bars_lost_in_print, ends_operand, is_any_bar_group,
+		is_bar, is_function_base, lost_in_print,
 	},
 	diag::DiagnosticCode,
 	map::Part,
@@ -45,6 +45,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	r.node(tree, 1);
 	colons_lost_in_print(tree, sym::COLON).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
+	double_bars_lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	r.w.finish(Notation::Latex)
 }
 
@@ -278,16 +279,21 @@ impl Renderer {
 			NodeKind::Group { open, body, close } => {
 				// `|` serves if it will be read as it is meant: see `bars`.
 				// Otherwise `\lvert` and `\rvert` say which way it faces.
-				let plain_bars = is_bar_group(node)
+				let plain_bars = is_any_bar_group(node)
 					&& body.row_items().is_some_and(ends_operand)
 					&& !place.doubtful()
 					&& !(place.in_bars && place.after_operand);
 				let delimiter = |print: &str, sided: &'static str| match print {
 					sym::BAR if plain_bars => Some("|"),
 					sym::BAR => Some(sided),
+					sym::DOUBLE_BAR if plain_bars => Some("\\|"),
+					sym::DOUBLE_BAR if sided == "\\lvert" => Some("\\lVert"),
+					sym::DOUBLE_BAR => Some("\\rVert"),
 					_ => delimiter(print),
 				};
-				if close.as_ref().is_some_and(|close| (close == sym::BAR) != (open == sym::BAR)) {
+				if close.as_ref().is_some_and(|close| {
+					close != open && [open, close].iter().any(|sign| *sign == sym::BAR || *sign == sym::DOUBLE_BAR)
+				}) {
 					self.problem(
 						node,
 						"a vertical bar paired with another delimiter will not be read as a pair".into(),
@@ -555,6 +561,8 @@ impl Renderer {
 		} else if op == sym::BAR {
 			// A plain `|` could be read as one of a pair.
 			self.put("\\mid", node.id, Part::Atom, "operator command");
+		} else if op == sym::DOUBLE_BAR {
+			self.put("\\|", node.id, Part::Atom, "operator command");
 		} else if op == sym::COLON && self.spelled_out.contains(&node.id) {
 			self.put("\\colon", node.id, Part::Atom, "operator command");
 		} else if op == sym::COLON || op == sym::RATIO || op == sym::PROPORTION {

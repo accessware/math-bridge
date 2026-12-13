@@ -74,6 +74,13 @@ const LATEX_PIECES: &[&str] = &[
 	"−",
 	"|",
 	"|",
+	"\\|",
+	"\\|",
+	"\\lVert",
+	"\\rVert",
+	"\\parallel",
+	"\\therefore",
+	"\\not",
 	"\\lvert",
 	"\\rvert",
 	"\\vert",
@@ -175,6 +182,8 @@ const ASCIIMATH_PIECES: &[&str] = &[
 	":}",
 	"|",
 	"|",
+	"norm",
+	"‖",
 	"|:",
 	":|",
 	":|:",
@@ -472,8 +481,8 @@ const MARKS: &[&str] = &["^", "ˇ", "∼", "˙", "¨", "⃛", "∘", "⌒", "⌣
 const LIMIT_TAKERS: &[&str] = &["lim", "max", "sup", "∑", "∏", "⋂", "⋁", "∫", "∬"];
 const OPERATORS: &[&str] = &[
 	"+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ",", "∪", "∩", "∖", "∈", "∉", "⊂", "⊇", "|",
-	"∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼", ":", ";", ".", "?", "∶", "∷", "–", "—", "≡", "≢", "≈", "≅", "≃", "≁", "∝",
-	"∥", "∦", "⟂", "≮", "≯", "≰", "≪", "≫", "∴", "∵", "∗", "⇑", "⇓", "⇕", "↗", "↘", "↖", "↙", "⇄", "⇌",
+	"‖", "∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼", ":", ";", ".", "?", "∶", "∷", "–", "—", "≡", "≢", "≈", "≅", "≃", "≁",
+	"∝", "∥", "∦", "⟂", "≮", "≯", "≰", "≪", "≫", "∴", "∵", "∗", "⇑", "⇓", "⇕", "↗", "↘", "↖", "↙", "⇄", "⇌",
 ];
 const QUOTES: &[(&str, &str)] = &[("“", "”"), ("“", "”"), ("‘", "’"), ("«", "»")];
 /// Signs that come before an operand. `¬` has no Nemeth symbol, so it only
@@ -511,7 +520,7 @@ const TEXTS: &[&str] = &[
 ];
 /// None of the letters above spells part of one of these.
 const FUNCTIONS: &[&str] = &["sin", "cos", "log", "ln", "arctan"];
-const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")"), ("|", "|")];
+const DELIMITERS: &[(&str, &str)] = &[("(", ")"), ("[", "]"), ("{", "}"), ("[", ")"), ("|", "|"), ("‖", "‖")];
 
 fn number() -> impl Strategy<Value = Expr> {
 	prop_oneof![
@@ -834,7 +843,7 @@ proptest! {
 				(left(&pair[1]) && carries(&pair[0]))
 					|| (matches!(pair[0].kind, NodeKind::Operator(_)) && integral(&pair[0]) && integral(&pair[1]))
 			}),
-			NodeKind::Group { open, .. } => open == "|",
+			NodeKind::Group { open, .. } => open == "|" || open == "‖",
 			NodeKind::Radical { radicand, index: None, .. } => {
 				radicand.row_items().is_some_and(|items| items.first().is_some_and(left))
 			}
@@ -850,7 +859,7 @@ proptest! {
 				};
 				only(under, &["ˇ", "⌒", "⌣", "…"]) || only(over, &["ˇ", "⌣", "…"])
 			}
-			NodeKind::Operator(op) => ["|", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
+			NodeKind::Operator(op) => ["|", "‖", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
 			_ => false,
 		});
 		if !doubtful {

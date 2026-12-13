@@ -19,7 +19,7 @@ use std::collections::HashSet;
 use super::{CommandKind, Side, command, is_command_prefix};
 use crate::{
 	Notation, Options, Parsed,
-	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle, settle_colons},
+	bars::{bar_sign, could_pair_otherwise, ends_operand, may_open, settle, settle_colons},
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	modified::{Modifiers, large_operator, modify},
@@ -73,13 +73,13 @@ struct Stop {
 	close: bool,
 	/// A `]`: the row is the optional argument of `\sqrt`.
 	bracket: bool,
-	/// A right vertical bar: the row is directly between bars.
-	bar: bool,
+	/// A right vertical bar of this kind: the row is directly between bars.
+	bar: Option<&'static str>,
 }
 
 impl Stop {
-	const NOTHING: Stop = Stop { brace: false, close: false, bracket: false, bar: false };
-	const BRACE: Stop = Stop { brace: true, close: false, bracket: false, bar: false };
+	const NOTHING: Stop = Stop { brace: false, close: false, bracket: false, bar: None };
+	const BRACE: Stop = Stop { brace: true, close: false, bracket: false, bar: None };
 }
 
 /// What [`Parser::atom`] found.
@@ -164,18 +164,20 @@ impl<'a> Parser<'a> {
 
 	/// If `tok`, the token at the current position, is a vertical bar, which
 	/// way it is known to face.
-	fn bar_side(&self, tok: Tok) -> Option<Side> {
-		let side = match tok {
-			Tok::Char('|') => Side::Either,
+	/// Which vertical bar `tok` is, and which way it faces.
+	fn bar_side(&self, tok: Tok) -> Option<(&'static str, Side)> {
+		let (sign, side) = match tok {
+			Tok::Char('|') => (sym::BAR, Side::Either),
+			Tok::Char('‖') => (sym::DOUBLE_BAR, Side::Either),
 			Tok::Command(name) => match command(name) {
-				Some(CommandKind::Bar(side)) => side,
+				Some(CommandKind::Bar(sign, side)) => (sign, side),
 				_ => return None,
 			},
 			_ => return None,
 		};
 		match self.sized {
-			Some((at, sized)) if at == self.pos => Some(sized),
-			_ => Some(side),
+			Some((at, sized)) if at == self.pos => Some((sign, sized)),
+			_ => Some((sign, side)),
 		}
 	}
 
@@ -230,10 +232,10 @@ impl<'a> Parser<'a> {
 				items.push(node);
 				continue;
 			}
-			if let Some(side) = self.bar_side(tok) {
+			if let Some((sign, side)) = self.bar_side(tok) {
 				let after_operand = ends_operand(&items);
 				let right = side == Side::Right || (side == Side::Either && after_operand);
-				if stop.bar && right {
+				if stop.bar == Some(sign) && right {
 					break;
 				}
 				// What is between two bars does not begin with a script, so
@@ -254,7 +256,7 @@ impl<'a> Parser<'a> {
 				self.after_operand = after_operand.then_some(self.pos);
 				self.item(owner, stop, depth, &mut items);
 				if self.peek().0 == Tok::End
-					&& let Some(bar) = items.get(before).filter(|item| is_bar(item))
+					&& let Some(bar) = items.get(before).filter(|item| bar_sign(item).is_some())
 				{
 					self.sink.diag_full(may_open(bar.id, span));
 				}
@@ -522,9 +524,9 @@ impl<'a> Parser<'a> {
 		loop {
 			let (tok, end) = self.peek();
 			let span = Span::new(self.pos, end);
-			if let Some(side) = self.bar_side(tok) {
+			if let Some((sign, side)) = self.bar_side(tok) {
 				if single || self.single == Some(self.pos) {
-					return Piece::One(self.single_bar(span));
+					return Piece::One(self.single_bar(sign, span));
 				}
 				if self.pos != start || side == Side::Right {
 					// Which way it faces depends on the items before it,
@@ -532,7 +534,7 @@ impl<'a> Parser<'a> {
 					return Piece::Nothing;
 				}
 				if depth >= self.sink.max_depth() {
-					let node = self.leaf(NodeKind::Operator(sym::BAR.to_string()), span, "vertical bar");
+					let node = self.single_bar(sign, span);
 					self.sink.diag(
 						DiagnosticCode::NestingTooDeep,
 						span,
@@ -540,7 +542,7 @@ impl<'a> Parser<'a> {
 					);
 					return Piece::One(node);
 				}
-				return self.bar_group(side, span, stop, depth);
+				return self.bar_group(sign, side, span, stop, depth);
 			}
 			if let Some(open) = open_delimiter(tok) {
 				if single || depth >= self.sink.max_depth() {
@@ -711,7 +713,7 @@ impl<'a> Parser<'a> {
 						self.pos = end;
 					}
 					// Delimiters were dealt with above.
-					Some(CommandKind::Open(_) | CommandKind::Close(_) | CommandKind::Bar(_)) => return Piece::Nothing,
+					Some(CommandKind::Open(_) | CommandKind::Close(_) | CommandKind::Bar(..)) => return Piece::Nothing,
 					None => {
 						let at_end = end == self.text.len();
 						let (code, message) = if name.is_empty() {
@@ -1021,7 +1023,7 @@ impl<'a> Parser<'a> {
 		self.sink.seg(open_span, id, Part::Open, "left delimiter");
 		self.pos = open_span.end;
 		let start = self.pos;
-		let items = self.row(id, Stop { close: true, bar: false, ..stop }, depth + 1);
+		let items = self.row(id, Stop { close: true, bar: None, ..stop }, depth + 1);
 		let body = self.sink.node(NodeKind::Row(items), Span::new(start, self.pos));
 		let (tok, end) = self.peek();
 		let close = close_delimiter(tok).map(|close| {
@@ -1037,19 +1039,19 @@ impl<'a> Parser<'a> {
 	/// is one. If something around the bar closes first, or if it comes after
 	/// an operand and the input ends, the bar was not one of a pair, and it and
 	/// what follows it are items of the row it is in.
-	fn bar_group(&mut self, side: Side, open_span: Span, stop: Stop, depth: usize) -> Piece {
+	fn bar_group(&mut self, sign: &'static str, side: Side, open_span: Span, stop: Stop, depth: usize) -> Piece {
 		let after_operand = self.after_operand == Some(open_span.start);
 		let id = self.sink.fresh();
 		let opening = self.sink.mark();
 		self.sink.seg(open_span, id, Part::Open, "left vertical bar");
 		self.pos = open_span.end;
 		let start = self.pos;
-		let items = self.row(id, Stop { bar: true, ..stop }, depth + 1);
+		let items = self.row(id, Stop { bar: Some(sign), ..stop }, depth + 1);
 		let (tok, end) = self.peek();
-		let closes = self.bar_side(tok).is_some();
+		let closes = self.bar_side(tok).is_some_and(|(close, _)| close == sign);
 		if !closes && side == Side::Either && (tok != Tok::End || after_operand) {
 			self.sink.set_part(opening, Part::Atom, "vertical bar");
-			let bar = self.sink.node_with(id, NodeKind::Operator(sym::BAR.to_string()), open_span);
+			let bar = self.sink.node_with(id, NodeKind::Operator(sign.to_string()), open_span);
 			let mut all = vec![bar];
 			all.extend(items);
 			return Piece::Many(all, Span::new(open_span.start, self.pos));
@@ -1058,15 +1060,15 @@ impl<'a> Parser<'a> {
 		let close = closes.then(|| {
 			self.sink.seg(Span::new(self.pos, end), id, Part::Close, "right vertical bar");
 			self.pos = end;
-			sym::BAR.to_string()
+			sign.to_string()
 		});
-		let kind = NodeKind::Group { open: sym::BAR.to_string(), body: Box::new(body), close };
+		let kind = NodeKind::Group { open: sign.to_string(), body: Box::new(body), close };
 		Piece::One(self.sink.node_with(id, kind, Span::new(open_span.start, self.pos)))
 	}
 
 	/// A vertical bar that is not one of a pair.
-	fn single_bar(&mut self, span: Span) -> Node {
-		self.leaf(NodeKind::Operator(sym::BAR.to_string()), span, "vertical bar")
+	fn single_bar(&mut self, sign: &str, span: Span) -> Node {
+		self.leaf(NodeKind::Operator(sign.to_string()), span, "vertical bar")
 	}
 
 	/// `\not` and the sign after it, which are one sign.
@@ -1244,7 +1246,7 @@ impl<'a> Parser<'a> {
 			self.sink.seg(Span::new(self.pos, end), id, Part::Before(Slot::Index), "left bracket");
 			self.pos = end;
 			let start = self.pos;
-			let items = self.row(id, Stop { brace: stop.brace, close: false, bracket: true, bar: false }, depth + 1);
+			let items = self.row(id, Stop { brace: stop.brace, close: false, bracket: true, bar: None }, depth + 1);
 			index = Some(self.sink.node(NodeKind::Row(items), Span::new(start, self.pos)));
 			match self.peek() {
 				(Tok::Char(']'), end) => {

@@ -622,6 +622,60 @@ fn comparison_signs_and_arrows() {
 	}
 }
 
+/// Double vertical bars. Nemeth Example 24-20 has them as two single bars on
+/// each side, and section 15.1 of the UEB rules has the sign the same way.
+#[test]
+fn double_bars() {
+	for (latex, nemeth, ueb) in [
+		(r"\|x\|=3", r"\\x\\ .k #3", r#"_\_\x_\_\ "7 #c"#),
+		(r"\|x\|_2", r"\\x\\;2", r"_\_\x_\_\;5#b"),
+		(r"\|x+\|y\|\|", r"\\x+\\y\\\\", r#"_\_\x"6_\_\y_\_\_\_\"#),
+		(r"||x|-|y||", r"\\x\-\y\\", r#"_\_\x_\"-_\y_\_\"#),
+		(r"D(P\|Q)", r",d(,p\\,q)", r#",d"<,p_\_\,q">"#),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+			for between in [MathMl, AsciiMath] {
+				let there = translate(text, notation, between, &ascii());
+				let back = translate(there.text(), between, Latex, &ascii());
+				assert_eq!(back.text(), latex, "{text} through {between}");
+			}
+		}
+	}
+	// The same cells could be a pair of bars in another pair.
+	for latex in ["||x||", r"|\|x\||", r"\||x|\|"] {
+		for to in [Nemeth, Ueb] {
+			let t = translate(latex, Latex, to, &ascii());
+			assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex} to {to}");
+			assert!(translate(latex, Latex, AsciiMath, &ascii()).is_clean());
+		}
+	}
+	for (braille, notation) in [(r"\\x", Nemeth), (r"_\_\x", Ueb)] {
+		let t = translate(braille, notation, Latex, &ascii());
+		assert_eq!(t.text(), r"\lVert x");
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{notation}");
+		assert!(t.parsed.has(DiagnosticClass::Incomplete), "{notation}");
+	}
+	for (text, notation) in [
+		(r"\lVert x\rVert", Latex),
+		(r"\left\Vert x\right\Vert", Latex),
+		("‖x‖", Latex),
+		("<mo>‖</mo><mi>x</mi><mo>‖</mo>", MathMl),
+		// Converters from TeX write the sign for "parallel to".
+		("<mo>∥</mo><mi>x</mi><mo>∥</mo>", MathMl),
+		("norm(x)", AsciiMath),
+	] {
+		let t = translate(text, notation, Latex, &ascii());
+		assert_eq!(t.text(), r"\|x\|", "{text}");
+		assert!(t.is_clean(), "{text}: {:?}", codes(&t));
+	}
+	assert_eq!(translate("<mi>l</mi><mo>∥</mo><mi>m</mi>", MathMl, Latex, &ascii()).text(), r"l\parallel m");
+}
+
 /// A bar after an operand that has scripts is "evaluated at". It keeps
 /// them, and nothing about it is unfinished.
 #[test]

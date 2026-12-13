@@ -271,6 +271,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("21-38, the set", r"\{x\mid 0\le x\le 1\}", r#".(x | #0 "k: x "k: #1.)"#),
 	// Rule 23: the empty set, and the vertical bar again.
 	("23-8", r"A\cup\emptyset=A", ",a.+_0 .k ,a"),
+	("24-20", r"\|x\|\|y\|", r#"||x||"||y||"#),
 	("23-49", r"\because AB=AC", "`/ ,a,b .k ,a,c"),
 	("23-50", r"\therefore AB=AC", ",* ,a,b .k ,a,c"),
 	("23-55", r"\{x\mid |x|<10\}", r#".(x | |x| "k #10.)"#),

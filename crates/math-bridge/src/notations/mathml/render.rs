@@ -11,7 +11,7 @@
 use super::{NAMESPACE, escape, xml};
 use crate::{
 	Notation, Options, Rendered,
-	bars::{colons_lost_in_print, is_bar, lost_in_print},
+	bars::{colons_lost_in_print, double_bars_lost_in_print, is_bar, lost_in_print},
 	diag::DiagnosticCode,
 	left::carriers,
 	map::Part,
@@ -40,6 +40,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	r.w.push("</math>", tree.id, Part::Close, "end tag");
 	colons_lost_in_print(tree, RATIO).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
+	double_bars_lost_in_print(tree).into_iter().for_each(|diagnostic| r.w.diag_full(diagnostic));
 	r.w.finish(Notation::MathMl)
 }
 
