@@ -68,6 +68,14 @@ const MATHML: &[&str] = &[
 	"<math> <!-- c --> <mfrac linethickness='1'> <mn> 1 </mn> <mtext>two</mtext> </mfrac> <mo>[</mo><mi>x</mi> </math>",
 ];
 
+/// And in Office Math.
+const OMML: &[&str] = &[
+	"<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:r><m:t>x=</m:t></m:r><m:f><m:fPr><m:ctrlPr/></m:fPr><m:num><m:r><m:t>-b±</m:t></m:r><m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/><m:e><m:sSup><m:e><m:r><m:t>b</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:e></m:rad></m:num><m:den><m:r><m:t>2a</m:t></m:r></m:den></m:f></m:oMath>",
+	"<m:oMath><m:nary><m:naryPr><m:chr m:val=\"∑\"/></m:naryPr><m:sub><m:r><m:t>k=1</m:t></m:r></m:sub><m:sup><m:r><m:t>n</m:t></m:r></m:sup><m:e><m:r><m:t>k</m:t></m:r></m:e></m:nary><m:d><m:dPr><m:begChr m:val=\"[\"/><m:endChr m:val=\"]\"/></m:dPr><m:e><m:r><m:t>x</m:t></m:r></m:e><m:e><m:r><m:t>y</m:t></m:r></m:e></m:d></m:oMath>",
+	"<m:oMath><m:func><m:fName><m:limLow><m:e><m:r><m:t>lim</m:t></m:r></m:e><m:lim><m:r><m:t>x→0</m:t></m:r></m:lim></m:limLow></m:fName><m:e><m:acc><m:e><m:r><m:t>x</m:t></m:r></m:e></m:acc></m:e></m:func><m:r><m:rPr><m:nor/></m:rPr><m:t xml:space=\"preserve\"> ft</m:t></m:r></m:oMath>",
+	"<m:oMath><m:sPre><m:sub><m:r><m:t>1</m:t></m:r></m:sub><m:sup><m:r><m:t>2</m:t></m:r></m:sup><m:e><m:r><m:t>A&lt;(3)|x|</m:t></m:r></m:e></m:sPre><!-- c --></m:oMath>",
+];
+
 fn all_inputs() -> Vec<(Notation, String)> {
 	let mut inputs = Vec::new();
 	inputs.extend(LATEX.iter().map(|s| (Notation::Latex, s.to_string())));
@@ -77,6 +85,7 @@ fn all_inputs() -> Vec<(Notation, String)> {
 	inputs.extend(UEB.iter().map(|s| (Notation::Ueb, ascii_to_unicode(s))));
 	inputs.extend(ASCIIMATH.iter().map(|s| (Notation::AsciiMath, s.to_string())));
 	inputs.extend(MATHML.iter().map(|s| (Notation::MathMl, s.to_string())));
+	inputs.extend(OMML.iter().map(|s| (Notation::Omml, s.to_string())));
 	inputs
 }
 
@@ -160,6 +169,10 @@ fn every_single_insertion() {
 		(
 			Notation::MathMl,
 			&["<", ">", "</", "<mfrac>", "</mfrac>", "<mo>(</mo>", "<mo>)</mo>", "&", "&amp;", "x", "<!--", "é"],
+		),
+		(
+			Notation::Omml,
+			&["<", ">", "<m:f>", "</m:f>", "<m:e>", "</m:e>", "<m:r><m:t>(</m:t></m:r>", "</m:t>", "&", "x", "é"],
 		),
 	];
 	for (notation, input) in all_inputs() {
@@ -318,6 +331,14 @@ fn incomplete_structures_are_incomplete_not_malformed() {
 		(Notation::MathMl, "<math><mo>(</mo><mi>a</mi>"),
 		(Notation::MathMl, "<math><mfr"),
 		(Notation::MathMl, "<"),
+		(Notation::Omml, "<m:oMath>"),
+		(Notation::Omml, "<m:oMath><m:f>"),
+		(Notation::Omml, "<m:oMath><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num>"),
+		(Notation::Omml, "<m:oMath><m:r><m:t>x"),
+		(Notation::Omml, "<m:oMath><m:nary><m:sub>"),
+		(Notation::Omml, "<m:oMath><m:d><m:e>"),
+		(Notation::Omml, "<m:oMath><m:r><m:t>(a</m:t></m:r></m:oMath>"),
+		(Notation::Omml, "<m:oMath><m:sS"),
 	];
 	let options = Options::default();
 	for &(notation, input) in cases {
@@ -353,6 +374,9 @@ fn nothing_is_dropped_without_a_diagnostic() {
 		(Notation::MathMl, "<math><ms>hi</ms></math>", "<ms>hi</ms>"),
 		(Notation::MathMl, "<math>loose</math>", "loose"),
 		(Notation::MathMl, "<math><mi>x</mi><bogus/></math>", "<bogus/>"),
+		(Notation::Omml, "<m:oMath>loose</m:oMath>", "loose"),
+		(Notation::Omml, "<m:oMath><m:bogus/></m:oMath>", "<m:bogus/>"),
+		(Notation::Omml, "<m:oMath><m:f><m:num/><m:den/><m:num/></m:f></m:oMath>", "<m:num/>"),
 	];
 	let options = Options::default();
 	for &(notation, input, kept) in cases {
@@ -461,6 +485,19 @@ fn deep_nesting_is_bounded() {
 		(Notation::MathMl, "</mrow>".repeat(n)),
 		(Notation::MathMl, "<".repeat(n)),
 		(Notation::MathMl, "&".repeat(n)),
+		(Notation::Omml, "<m:f>".repeat(n)),
+		(Notation::Omml, "<m:f><m:num>".repeat(n)),
+		(Notation::Omml, "<m:box><m:e>".repeat(n)),
+		(Notation::Omml, "<w:ins>".repeat(n)),
+		(Notation::Omml, "<m:nary><m:e>".repeat(n)),
+		(Notation::Omml, "<m:nary/>".repeat(n)),
+		(Notation::Omml, "<m:d><m:e/><m:e/></m:d>".repeat(n)),
+		(Notation::Omml, "<m:sPre><m:e>".repeat(n)),
+		(Notation::Omml, format!("<m:r><m:t>{}", "(".repeat(n))),
+		(Notation::Omml, format!("<m:r><m:t>{}", "1,".repeat(n))),
+		(Notation::Omml, format!("<m:r><m:t>{}", "'".repeat(n))),
+		(Notation::Omml, "<m:r><m:t>1</m:t></m:r>".repeat(n)),
+		(Notation::Omml, "</m:f>".repeat(n)),
 	];
 	for (notation, input) in cases {
 		let label = format!("{notation} input beginning {:?}", &input[..input.len().min(24)]);

@@ -12,7 +12,7 @@
 //! namespace attribute, to keep the tables readable.
 
 use DiagnosticClass::{Ambiguous, Incomplete, Malformed, Unsupported};
-use Notation::{AsciiMath, Latex, MathMl, Nemeth, Ueb};
+use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml, Ueb};
 use math_bridge::{DiagnosticClass, Notation, Options, Unclosed, braille::BrailleEncoding, translate};
 
 fn options() -> Options {
@@ -383,6 +383,25 @@ fn complete_expressions_translate_to_and_from_asciimath() {
 			let back = translate(asciimath, AsciiMath, notation, &options);
 			assert_eq!(back.text(), text, "asciimath to {notation}: {asciimath}");
 			assert!(back.is_clean(), "asciimath to {notation}: {asciimath}");
+		}
+	}
+}
+
+/// And through Office Math and back, which must change nothing. What is
+/// written there is in `omml_spec.rs`.
+#[test]
+fn complete_expressions_translate_to_and_from_office_math() {
+	let options = options();
+	for ((&(latex, nemeth, mathml), &ueb), &asciimath) in COMPLETE.iter().zip(COMPLETE_UEB).zip(COMPLETE_ASCIIMATH) {
+		let written = translate(latex, Latex, Omml, &options);
+		for (notation, text) in [(Latex, latex), (Nemeth, nemeth), (MathMl, mathml), (Ueb, ueb), (AsciiMath, asciimath)]
+		{
+			let there = translate(text, notation, Omml, &options);
+			assert_eq!(there.text(), written.text(), "{notation} to omml: {text}");
+			assert!(there.is_clean(), "{notation} to omml: {text}: {:?}", there.diagnostics().collect::<Vec<_>>());
+			let back = translate(written.text(), Omml, notation, &options);
+			assert_eq!(back.text(), text, "omml to {notation}: {}", written.text());
+			assert!(back.is_clean(), "omml to {notation}: {text}");
 		}
 	}
 }

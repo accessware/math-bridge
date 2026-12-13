@@ -75,6 +75,32 @@ jobs:
       - name: Build the library
         run: cargo build -p math-bridge --lib --locked --target ${{ matrix.target }}
 
+  # What is written for Word, by the validator of Microsoft's Open XML SDK.
+  # It knows the schema of Word's files, and not what Word shows.
+  omml-check:
+    name: Validate Office Math
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build the validator
+        run: dotnet build tools/omml-check -p:RestoreLockedMode=true
+      - name: Sample formulas
+        shell: bash
+        run: cargo run --locked -p math-bridge --example word_samples | dotnet run --no-build --project tools/omml-check
+      - name: Generated formulas
+        run: |
+          cargo test --locked -p math-bridge --test properties -- --ignored --exact formulas_for_the_office_math_checker
+          dotnet run --no-build --project tools/omml-check < "$MATHBRIDGE_OMML_OUT"
+        env:
+          MATHBRIDGE_OMML_OUT: ${{ runner.temp }}/formulas.txt
+
   # The comparison with MathCAT is a separate workspace, so that MathCAT
   # is never a dependency of the library.
   mathcat-diff:

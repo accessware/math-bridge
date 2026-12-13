@@ -250,7 +250,7 @@ and puts a space where they would be cut differently.
 
 ### Presentation MathML
 
-`mathml/xml.rs` is a small tokenizer for XML that never fails: markup cut
+`xml.rs` is a small tokenizer for XML that never fails: markup cut
 off by the end of the input is a `Partial` token, and a `<` that begins
 nothing is a `Stray` one. It is not a conforming XML parser and does not
 try to be one.
@@ -339,6 +339,19 @@ the one thing UEB really has two readings for: vertical bars.
 
 The reader always takes the mathematical meaning, since it reads nothing
 else, and reports where an indicator is missing.
+
+### Office Math
+
+`omml/parser.rs` is recursive descent over the same XML tokens. The structures of Word
+are elements whose parts have names, so most of it is a table of names. The rest is the
+text: Word divides it into runs by formatting and history, so the runs that follow one
+another are read as one text, which is then divided into numerals, letters, and signs.
+
+`omml/render.rs` is a tree walk. Word's sum, integral, and function hold what they apply
+to, which neither print nor the tree shows. The writer ends a function's argument at the
+next sign, a sum's at the next plus, minus, or comparison, and an integral's at
+the next comparison (`argument_end`). A large operator with nothing after it is
+written as an ordinary sign, since Word's structure would ask for something to go there.
 
 ## Adding a notation
 
@@ -462,6 +475,12 @@ a bracket is first the group's and then the fraction's. One fault came to light 
 the source map, which took the nearest mapped text as the edge of a node, even where
 more of the node followed; so a cursor between two closing tags could leave a fraction
 that it was in.
+
+**Office Math, later.** The tree did not change here either. Three parts of it say more
+than print does, and what they say is not kept: how far a sum or a function goes, that
+something is a box, and that the separators between one pair of delimiters divide
+what is there into parts. They are kept as signs like any others. The XML tokenizer and the pairing of delimiters, which had been the MathML
+reader's, moved out of it to be shared.
 
 **What is still missing.** These are outside the subset in every notation, or
 are told only by a diagnostic:

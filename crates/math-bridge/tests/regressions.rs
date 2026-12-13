@@ -4,7 +4,7 @@
 #[path = "support/checks.rs"]
 mod checks;
 
-use Notation::{AsciiMath, Latex, MathMl, Nemeth, Ueb};
+use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml, Ueb};
 use checks::check_everything;
 use math_bridge::{
 	Affinity, DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, Unclosed, render, translate,
@@ -1896,4 +1896,35 @@ fn shapes_in_ueb() {
 	// UEB has no diamond.
 	let t = translate("2+\\lozenge", Latex, Ueb, &ascii());
 	assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Unsupported));
+}
+
+/// What the property tests found in the Office Math reader and writer.
+#[test]
+fn office_math_and_back() {
+	for latex in [
+		// One mark inside another: each is on an element of its own.
+		r"\overline{\overline{x}}",
+		r"\overline{\underline{0}}",
+		// Two blanks side by side are not one long one, and one after words
+		// is not among them.
+		r"\_\_\_\,\_\_\_",
+		r"\text{ft }\_\_\_",
+		// Nor is a dash part of the words around it.
+		r"\overline{\text{ft}\text{--}\text{ft}}",
+		// Unicode has the caron among the letters.
+		r"\underaccent{\check}{0}+z",
+	] {
+		let first = translate(latex, Latex, Latex, &ascii());
+		let there = translate(latex, Latex, Omml, &ascii());
+		assert!(there.rendered.diagnostics.is_empty(), "{latex}: {:?}", there.rendered.diagnostics);
+		let back = translate(there.text(), Omml, Latex, &ascii());
+		assert_eq!(back.text(), first.text(), "{latex} through {}", there.text());
+		assert!(back.parsed.tree.same_structure(&first.parsed.tree), "{latex}: {}", back.parsed.tree);
+	}
+	// A double bar that is not one of a pair looks like the first of one.
+	let mut b = TreeBuilder::new();
+	let items = vec![b.operator("∫"), b.operator("‖"), b.number("0")];
+	let tree = b.row(items);
+	let written = render(&tree, Omml, &ascii());
+	assert!(written.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous), "{}", written.text);
 }

@@ -532,6 +532,24 @@ spell out. Each could turn out to be wrong.
 - Line breaks, backquotes around mathematics in a page, and options that a page can
   set, such as a comma for the decimal point, are not known to the reader.
 
+## Office Math
+
+- **Nothing here has been opened in Word.** The reader and the writer follow the
+  standard, and the validator in Microsoft's Open XML SDK accepts what is written. That
+  does not show how Word displays it, or that Word writes everything as the standard
+  says.
+- Only the element `<m:oMath>` is read and written, not `.docx` files or the linear
+  format that can be typed in Word.
+- How far a sum, an integral, or a function goes is not seen in print, and the
+  library chooses by a rule of its own. In Word this can change which characters
+  are selected together or the space around a sign. It is not reported, since the
+  characters are the same.
+- Where the limits of a sum go if the formula does not say is a setting of the
+  document. The reader takes the usual one.
+- Boxes, spacing, alignment, breaks, sizes, and fonts are not kept.
+- The prefix `m` is written, with `w` for anything kept from Word's own elements. A
+  reader of the output that looks only for other prefixes would not find it.
+
 ## Robustness and resources
 
 - Parsers bound nesting depth (64 by default), tree height, input length

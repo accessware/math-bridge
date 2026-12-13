@@ -33,6 +33,10 @@ it is called supported.
 
 ## Other notations
 
+- **Word documents**: a separate tool that takes the equations out of a `.docx` file and
+  puts them in, so that the library keeps to the equations themselves. Before it, someone
+  with Word should look at what the library writes.
+- **UnicodeMath**, the linear format that can be typed in Word.
 - **Other national braille codes** (French, Spanish, and others), each
   from its own authority's specification. UEB was the test of whether a
   second code fits; `docs/architecture.md` says what it showed.
@@ -57,7 +61,8 @@ it is called supported.
 
 - Run the tests on WebAssembly, Android, and iOS, where the library is so
   far only compiled.
-- Fuzzing with coverage guidance, beyond the property tests.
+- Fuzzing with coverage guidance in all six notations, beyond the property tests: text that
+  no list of pieces contains, round trips, and each notation through each of the others.
 - Bindings (C, WebAssembly, Python, Swift, Kotlin), once the API has
   settled enough to be worth binding.
 - A larger comparison corpus for the MathCAT tool, and a second oracle.

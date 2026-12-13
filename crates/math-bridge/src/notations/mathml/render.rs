@@ -8,7 +8,7 @@
 //! Characters are written as themselves (`−`, not `&minus;`), apart from
 //! the three that XML reserves.
 
-use super::{NAMESPACE, escape, parser::parallels_around, xml};
+use super::{NAMESPACE, parser::parallels_around};
 use crate::{
 	Notation, Options, Rendered,
 	bars::{colons_lost_in_print, double_bars_lost_in_print, is_bar, lost_in_print},
@@ -20,6 +20,7 @@ use crate::{
 	symbols::{BAR, BLANK, RATIO, SUCH_THAT, is_dash},
 	tree::{Node, NodeId, NodeKind},
 	words::printed_spaces,
+	xml::{self, escape},
 };
 
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
