@@ -18,11 +18,10 @@ In rough order of how often the notation occurs:
 
 1. **Contracted words in UEB**, from a list in which each word has been checked, since
    no rule for the letters alone gives them all. Reading them too.
-2. **More signs**: the remaining comparison signs, with those that have a bar,
-   an arrow, or a tilde over or under them, the remaining arrows, and double
-   vertical bars.
-3. **Omission signs and the long dash**, which several of the code book's
-   examples of lists use.
+2. **More signs**: comparison signs with a bar, an arrow, or a tilde over or
+   under them, the remaining arrows, `∂`, `∇`, `∠`, `%`, and shapes.
+3. **The rest of the omission signs**: omitted signs and digits, and shapes that
+   stand for something left out.
 4. **The style of a fraction line**: diagonal and bevelled fractions as
    something the tree keeps, not only reads.
 5. **Typefaces.**

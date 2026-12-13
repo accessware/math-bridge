@@ -515,7 +515,12 @@ impl Parser<'_> {
 	}
 
 	fn after_number(&self) -> bool {
-		self.stack.last().and_then(|top| top.items.last()).is_some_and(|last| matches!(last.kind, NodeKind::Number(_)))
+		self.stack.last().and_then(|top| top.items.last()).is_some_and(|last| match &last.kind {
+			NodeKind::Number(_) => true,
+			// One that was left out.
+			NodeKind::Operator(op) => op == sym::BLANK || op == sym::QUESTION,
+			_ => false,
+		})
 	}
 
 	/// True if dots 5-6 before `k` could be the English-letter indicator of a

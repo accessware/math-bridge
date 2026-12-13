@@ -72,7 +72,9 @@ use quotes::{Quotes, closes_quotation};
 
 use super::{
 	Step,
-	symbols::{self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, PREFIX_SIGNS, PUNCTUATION, Sign},
+	symbols::{
+		self as nem, COMPARISON_SIGNS, GROUPING_SIGNS, OPERATION_SIGNS, PREFIX_SIGNS, PUNCTUATION, Sign, sign_for,
+	},
 };
 use crate::{
 	Notation, Options, Parsed,
@@ -786,8 +788,11 @@ impl<'a> Parser<'a> {
 			}
 			self.letters_until = self.letters_end(i);
 		}
+		// `+----` is a plus sign and a long dash that lacks its space.
+		let long_dash = cell == Cell::ascii(b'+') && self.ellipsis_at(i + 1);
 		if let Some(sign) = self.sign_at(i, OPERATION_SIGNS) {
-			return self.operation(i, sign);
+			let plus = sign_for(OPERATION_SIGNS, sym::PLUS).filter(|_| long_dash);
+			return self.operation(i, plus.unwrap_or(sign));
 		}
 		if let Some(sign) = self.sign_at(i, PREFIX_SIGNS) {
 			return self.prefix_sign(i, sign);
@@ -832,6 +837,7 @@ impl<'a> Parser<'a> {
 				None => self.prefix_cell(i, "dots 2-3-4-6"),
 			},
 			']' => self.terminate_radical(i, i + 1, 0),
+			'=' => self.omission(i),
 			'_' => match self.ascii(i + 1) {
 				// Rule 13.4: the mixed-number fraction indicators.
 				Some('?') => self.open_fraction(i, i + 2, 0, true),
@@ -1609,6 +1615,10 @@ impl<'a> Parser<'a> {
 				]),
 			);
 		} else if by_ellipsis {
+			// A unit may come after a blank, as it may after a numeral.
+			if matches!(self.top().items.last(), Some(Node { kind: NodeKind::Operator(op), .. }) if op == sym::BLANK) {
+				self.gap = Some((j, false));
+			}
 			self.context = if kappa { Context::KappaSpace } else { Context::Space };
 			return j;
 		}
@@ -1706,9 +1716,12 @@ impl<'a> Parser<'a> {
 		i
 	}
 
-	/// True if exactly three dot 3s begin at `i`.
+	/// True if exactly three dot 3s begin at `i`, or a long dash, which is
+	/// spaced alike.
 	fn ellipsis_at(&self, i: usize) -> bool {
-		(i..i + 3).all(|k| self.cell(k) == Some(nem::DOT3)) && self.cell(i + 3) != Some(nem::DOT3)
+		let long_dash = nem::LONG_DASH.braille.len();
+		self.hyphens_at(i, long_dash + 1) == long_dash
+			|| (i..i + 3).all(|k| self.cell(k) == Some(nem::DOT3)) && self.cell(i + 3) != Some(nem::DOT3)
 	}
 
 	fn factorial(&mut self, i: usize) -> usize {
@@ -1737,6 +1750,10 @@ impl<'a> Parser<'a> {
 			&& !self.is_blank(k - 1)
 			&& self.context == Context::Other
 			&& self.top().items.last().is_some_and(|last| !matches!(last.kind, NodeKind::Operator(_)));
+		// A blank may have primes too, with no space (Example 8-62).
+		let follows_blank = self.context == Context::Ellipsis
+			&& matches!(self.top().items.last(), Some(Node { kind: NodeKind::Operator(op), .. }) if op == sym::BLANK);
+		let follows_operand = follows_operand || follows_blank;
 		if follows_operand {
 			return self.primes(i, j);
 		}
@@ -1751,10 +1768,36 @@ impl<'a> Parser<'a> {
 			self.context = Context::Other;
 			return j;
 		}
+		self.left_out(i, j, sym::ELLIPSIS, "ellipsis")
+	}
+
+	/// The general omission symbol. It is spaced as what it replaces is, so
+	/// after an operand it would be a sign of operation or comparison.
+	fn omission(&mut self, i: usize) -> usize {
+		let j = i + nem::OMISSION.braille.len();
 		let span = self.span(i, j);
-		let node = self.sink.node(NodeKind::Operator(sym::ELLIPSIS.to_string()), span);
+		let node = self.sink.node(NodeKind::Operator(nem::OMISSION.print.to_string()), span);
+		self.sink.seg(span, node.id, Part::Atom, nem::OMISSION.name);
+		if ends_operand(&self.top().items) {
+			let message = "read as a question mark after an operand, where it looks like punctuation";
+			self.sink.diag_full(
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, message)
+					.with_node(node.id)
+					.with_alternatives(&["a sign, or part of a numeral, that was left out (Nemeth Rule 11.1)"]),
+			);
+			self.stack.iter_mut().for_each(|frame| frame.rules_out_list = true);
+		}
+		self.push_item(node);
+		self.context = Context::Other;
+		j
+	}
+
+	/// An ellipsis or a long dash.
+	fn left_out(&mut self, i: usize, j: usize, sign: &str, label: &'static str) -> usize {
+		let span = self.span(i, j);
+		let node = self.sink.node(NodeKind::Operator(sign.to_string()), span);
 		let id = node.id;
-		self.sink.seg(span, id, Part::Atom, "ellipsis");
+		self.sink.seg(span, id, Part::Atom, label);
 		// Rule 8.8.1: an ellipsis is spaced, except from a sign that applies
 		// to it, which here is an opening grouping sign or indicator, a
 		// comma, or a level indicator (Rule 8.8.2).
@@ -1775,7 +1818,7 @@ impl<'a> Parser<'a> {
 				Diagnostic::new(
 					DiagnosticCode::MissingSpace,
 					Span::empty(span.start),
-					"a space is left before an ellipsis (Nemeth Rule 8.8.1)",
+					format!("a space is left before this {label} (Nemeth Rules 8.8.1 and 11.1.4)"),
 				)
 				.with_node(id),
 			);

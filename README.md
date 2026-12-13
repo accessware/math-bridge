@@ -36,18 +36,19 @@ those two things in from the start:
 Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and `= ≠
 < > ≤ ≥`, the signs of set notation `∪ ∩ ∖ ∈ ∋ ⊂ ⊃ ⊆ ⊇` with their
 negations and `∅`, the quantifiers `∀ ∃ ∃!`, the signs of logic `∧ ∨ ∼ ¬`
-(`¬` has no symbol in Nemeth), ten arrows such as `→` and `⇔`, the
-vertical bars that mean "such that", "divides", "given", and "evaluated
+(`¬` has no symbol in Nemeth), `≡ ≈ ≅ ≃ ∝ ∥ ⟂ ≪ ≫ ∴ ∵` and most of their
+negations, arrows such as `→`, `⇔`, `↗`, and `⇌`, the vertical bars that mean "such that", "divides", "given", and "evaluated
 at", primes, the factorial sign, the marks of punctuation `, : ; . ?`,
 quotation marks `“ ” ‘ ’ « »`, the dashes `– —`,
 ratio and proportion `∶ ∷`, the ellipsis, twenty-three function names such as
 `sin` and `lim`, words and abbreviations such as units, parentheses, brackets,
-braces, absolute values, fractions, radicals with and without an index,
+braces, absolute values, double vertical bars, blanks and question marks that
+stand for something left out (`3+?=7`), fractions, radicals with and without an index,
 superscripts and subscripts on either side, bars, hats, dots, arrows, braces, and anything else
 directly over or under an expression, limits, sums, products, integrals, `∞`,
 any nesting of these, and unfinished forms of all of them.
 
-That is all. There are no binomial coefficients, matrices, omission signs, or
+That is all. There are no binomial coefficients, matrices, shapes, or
 typefaces yet.
 UEB covers a little less than Nemeth: it spells words out and does not read
 contracted ones, and it reports and leaves out the few marks it has no sign for, such
@@ -181,14 +182,14 @@ alternatives that were considered.
 cargo test
 ```
 
-- **Against the code books.** 460 examples from *The Nemeth Braille Code
+- **Against the code books.** 478 examples from *The Nemeth Braille Code
   for Mathematics and Science Notation 2022* must be written exactly as
   the book writes them and read back exactly, and so must sixteen signs that
-  stand on their own. Another 63 that fall outside the subset or have a second
-  reading must be reported the intended way. The same goes for UEB and 169
+  stand on their own. Another 60 that fall outside the subset or have a second
+  reading must be reported the intended way. The same goes for UEB and 182
   examples from ICEB's *Guidelines for Technical Material* and *The Rules of
   Unified English Braille*, and from BANA's guidance, with 4 more that have a
-  second reading and 19 outside the subset. `docs/coverage.md` lists the
+  second reading and 18 outside the subset. `docs/coverage.md` lists the
   examples behind each rule.
 - **Against AsciiMath's own documentation.** The tables, special cases, and
   grammar of <https://asciimath.org> are tests, with what they leave open settled by
@@ -202,9 +203,9 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's
   braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. In Nemeth they agree on 465 of 565. Ninety-six of the 100
-  differences are the book's own examples, and there the book agrees with this
-  library. In UEB they agree on 506 of 637, and on 138 of the 152 published
+  expressions. In Nemeth they agree on 474 of 583. Of the 109
+  differences, 105 are the book's own examples, and there the book agrees with this
+  library. In UEB they agree on 523 of 663, and on 146 of the 161 published
   examples compared; most of the differences are places where the rules leave a
   choice. `docs/coverage.md` describes them all. The tool is a separate
   workspace so that MathCAT is never a dependency of the library.

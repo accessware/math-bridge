@@ -25,8 +25,6 @@ Not supported in any notation:
 - An apostrophe or a hyphen outside a word, quotation marks of other shapes (`„`,
   `‹`, and ones that do not say which way they face, where braille has a sign for
   that), and an exclamation point that is not a factorial sign.
-- The general omission symbol and the long dash in Nemeth, so also a `?` that
-  stands for something left out.
 - Contracted words in UEB. Words are written spelled out (see the judgements below),
   and contracted ones in the input are reported and kept as unknown braille.
 - Text with anything in it but English letters, spaces, the marks `, ; : ?`, full
@@ -38,10 +36,11 @@ Not supported in any notation:
   `\limsup` and `\liminf` among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- Double vertical bars (`\|`), `∴` and `∵`, `⊢` and `⊨`, `⊊` and `⊋`, and every other sign of
+- `⊢` and `⊨`, `⊊` and `⊋`, `≺` and `≻`, `≦` and `≧`, `⊕` and `⊗`, and every other sign of
   operation or comparison that is not in `docs/coverage.md`.
-- Every negated quantifier or arrow (`∄`, `↛`, `⇏`), and arrows other than the
-  ten in `docs/coverage.md`: diagonal, curved, bold, and vertical double ones,
+- The signs `∂`, `∇`, `∠`, `%`, and `$`.
+- Every negated quantifier or arrow (`∄`, `↛`, `⇏`), and arrows other than those
+  in `docs/coverage.md`: curved and bold ones, slanting ones that point both ways,
   and ones with other heads.
 - `¬` in Nemeth. The Nemeth Code has no symbol for it, so it is left out and
   reported. The sign the code gives for "not" is the tilde (Rule 20.9). The
@@ -60,7 +59,11 @@ Not supported in any notation:
   `{}_a^b x`.
 - Matrices, tables, aligned equations, and every spatial arrangement.
 - Typefaces: bold, italic, script, blackboard bold, and so on.
-- Omission signs, the long dash, and shapes.
+- Shapes, also where one stands for something left out (`□`).
+- An omitted sign of comparison or operation (`16 ? 4`), an omitted digit inside a numeral,
+  a gap in print, which UEB has the visible space for, and omission signs in spatial arrangements.
+  A `?` between two operands is read as punctuation and reported as `ambiguous`. A dash is always
+  read as a dash, also where it stands for something left out; a blank has to be written with low lines.
 - Numbers other than ASCII digits with at most one decimal point and
   commas grouping the whole part.
 - More than one expression, and any surrounding text. Switching between
@@ -75,6 +78,11 @@ Not supported in any notation:
 These are the places where the library does something the book does not
 spell out. Each could turn out to be wrong.
 
+- **A question mark, by where it stands.** Where an operand is due it is taken to stand
+  for something left out, and after an operand it is punctuation. Nemeth writes the first as
+  `=` and the second as `_8`.
+- **The length of a blank.** Both codes write one sign for a blank of any length (Rule 11.1.2,
+  RUEB 7.2.3), so the tree does not keep the length, and print always gets three low lines.
 - **A dot 5 between any two of `+ − ± ∓` side by side.** Rule 20.6 and its
   examples put a dot 5 between plus and minus signs printed side by side.
   The library also puts one between `±` or `∓` and a plus or minus sign next

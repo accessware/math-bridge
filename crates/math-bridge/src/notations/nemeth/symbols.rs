@@ -242,6 +242,14 @@ pub(crate) static CLOSE_QUOTES: &[Sign] = &[
 /// The short dash (Rule 8 list, 8.7; Examples 8-26 and 8-37).
 pub(crate) static DASH: Sign = sign(sym::DASH, "--", "dash");
 
+/// The long dash (Rule 11.1.2), for a dash or an underscore where something
+/// is left out.
+pub(crate) static LONG_DASH: Sign = sign(sym::BLANK, "----", "long dash");
+
+/// The general omission symbol (Rule 11.1.1), for a question mark where
+/// something is left out.
+pub(crate) static OMISSION: Sign = sign(sym::QUESTION, "=", "general omission symbol");
+
 /// The right-pointing arrow in its uncontracted form, which is used where
 /// the arrow is modified or part of something larger (Rule 22.1; Example
 /// 22-5).

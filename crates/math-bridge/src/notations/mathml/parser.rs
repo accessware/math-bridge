@@ -27,8 +27,8 @@ use crate::{
 	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{
-		DOUBLE_BAR, EMPTY_SET, INFINITY, OperatorClass, PARALLEL, canonical_operator, is_close_delimiter,
-		is_function_name, is_open_delimiter, operator_class,
+		BLANK, DOUBLE_BAR, EMPTY_SET, INFINITY, MACRON, OperatorClass, PARALLEL, QUESTION, canonical_operator,
+		is_close_delimiter, is_function_name, is_open_delimiter, operator_class,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -495,11 +495,11 @@ impl<'a> Parser<'a> {
 				};
 				let (sub, sup) = match local {
 					"munder" | "mover" | "munderover" => {
-						let second = Some(script(second, &mut self.sink));
+						let second = Some(line(script(second, &mut self.sink)));
 						let (under, over) = match local {
 							"munder" => (second, None),
 							"mover" => (None, second),
-							_ => (second, Some(script(third, &mut self.sink))),
+							_ => (second, Some(line(script(third, &mut self.sink)))),
 						};
 						return modify(&mut self.sink, from, id, base, Modifiers { under, over, open: None }, span);
 					}
@@ -654,7 +654,8 @@ impl<'a> Parser<'a> {
 				}
 				// MathJax writes `∀`, `∃`, and `¬` as identifiers.
 				let sign = canonical_operator(content);
-				if operator_class(sign) == OperatorClass::Prefix {
+				let left_out = sign == BLANK || sign == QUESTION;
+				if operator_class(sign) == OperatorClass::Prefix || left_out {
 					NodeKind::Operator(sign.to_string())
 				} else {
 					NodeKind::Identifier(content.to_string())
@@ -893,36 +894,58 @@ impl<'a> Parser<'a> {
 	}
 }
 
-/// Makes double bars of the parallel signs in `items` that stand on either
-/// side of something, with nothing before the first for it to relate. MathJax
-/// and other converters write `∥` for both.
+/// Makes double bars of the parallel signs that [`parallels_around`] finds in
+/// `items`.
 fn parallels_as_bars(items: &mut [Node]) {
 	fn sign(node: &mut Node) -> Option<&mut String> {
 		match &mut node.kind {
-			NodeKind::Operator(op) if op == PARALLEL => Some(op),
+			NodeKind::Operator(op) => Some(op),
 			NodeKind::Scripts { base, .. } => sign(base),
 			_ => None,
 		}
 	}
-	let mut opens = Vec::new();
+	for at in parallels_around(items) {
+		if let Some(op) = sign(&mut items[at]) {
+			*op = DOUBLE_BAR.to_string();
+		}
+	}
+}
+
+/// Where the parallel signs in `items` are that stand on either side of
+/// something, with nothing before the first for it to relate. MathJax and
+/// other converters write `∥` for double bars too.
+pub(super) fn parallels_around(items: &[Node]) -> Vec<usize> {
+	fn is_parallel(node: &Node) -> bool {
+		match &node.kind {
+			NodeKind::Operator(op) => op == PARALLEL,
+			NodeKind::Scripts { base, .. } => is_parallel(base),
+			_ => false,
+		}
+	}
+	let (mut opens, mut found) = (Vec::new(), Vec::new());
 	// The last right bar.
 	let mut closed = None;
-	for i in 0..items.len() {
-		if sign(&mut items[i]).is_none() {
-			continue;
-		}
+	for i in (0..items.len()).filter(|&i| is_parallel(&items[i])) {
 		let after_operand = (i > 0 && closed == Some(i - 1)) || ends_operand(&items[..i]);
 		if !after_operand {
 			opens.push(i);
 		} else if let Some(open) = opens.pop() {
-			for at in [open, i] {
-				if let Some(op) = sign(&mut items[at]) {
-					*op = DOUBLE_BAR.to_string();
-				}
-			}
+			found.extend([open, i]);
 			closed = Some(i);
 		}
 	}
+	found
+}
+
+/// Over or under something, `<mo>_</mo>` is a line, and not a blank.
+fn line(mut row: Node) -> Node {
+	if let NodeKind::Row(items) = &mut row.kind
+		&& let [Node { kind: NodeKind::Operator(op), .. }] = items.as_mut_slice()
+		&& op == BLANK
+	{
+		*op = MACRON.to_string();
+	}
+	row
 }
 
 /// True for a length attribute value that is zero, such as `0` or `0px`.

@@ -439,6 +439,7 @@ enum Expr {
 	Scripts(Box<Expr>, Option<Row>, Option<Row>, usize),
 	/// An ellipsis, standing for terms left out.
 	Ellipsis,
+	Blank,
 	/// An operand followed by the factorial sign, in a row. As the base of
 	/// scripts, the sign is left off.
 	Factorial(Box<Expr>),
@@ -551,6 +552,7 @@ fn expr() -> BoxedStrategy<Expr> {
 		3 => select(LETTERS).prop_map(Expr::Letter),
 		1 => select(FUNCTIONS).prop_map(Expr::Letter),
 		1 => Just(Expr::Ellipsis),
+		1 => Just(Expr::Blank),
 		1 => select(&["∫", "∬", "∭"][..]).prop_map(Expr::Integral),
 		2 => select(TEXTS).prop_map(Expr::Text),
 	];
@@ -689,6 +691,7 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 		Expr::Letter(text) => b.identifier(text),
 		Expr::Text(text) => b.text(text),
 		Expr::Ellipsis => b.operator("\u{2026}"),
+		Expr::Blank => b.operator("_"),
 		Expr::Factorial(inner) | Expr::Prefixed(_, inner) | Expr::Compared(_, _, inner) | Expr::Left(_, _, inner) => {
 			into_node(b, inner)
 		}
@@ -828,7 +831,7 @@ proptest! {
 		// sign as an index (GTM 8.2).
 		let left = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if base.is_empty_row());
 		let carries = |node: &Node| match &node.kind {
-			NodeKind::Operator(op) => ["!", "?", "…", "∀", "∃", "∼", "¬", "∫", "∬", "∭", "”", "’", "»"].contains(&op.as_str()),
+			NodeKind::Operator(op) => ["!", "?", "…", "_", "∀", "∃", "∼", "¬", "∫", "∬", "∭", "”", "’", "»"].contains(&op.as_str()),
 			_ => true,
 		};
 		// Integral signs side by side read as a double or a triple one.
@@ -859,7 +862,7 @@ proptest! {
 				};
 				only(under, &["ˇ", "⌒", "⌣", "…"]) || only(over, &["ˇ", "⌣", "…"])
 			}
-			NodeKind::Operator(op) => ["|", "‖", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
+			NodeKind::Operator(op) => ["?", "|", "‖", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
 			_ => false,
 		});
 		if !doubtful {

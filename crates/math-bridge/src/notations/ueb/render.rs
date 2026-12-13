@@ -494,6 +494,12 @@ impl Linearizer {
 			self.push(Kind::Prime, vec![ueb::PRIME; prime_count(op)], id, Part::Atom, "prime");
 		} else if class == OperatorClass::Postfix {
 			self.push(Kind::Factorial, vec![ueb::FACTORIAL], id, Part::Atom, "factorial sign");
+		} else if op == sym::BLANK {
+			self.sign(Kind::Symbol, &ueb::BLANK_LINE, id, Part::Atom);
+		} else if let Some(sign) = sign_for(PUNCTUATION, op).filter(|_| op == sym::QUESTION && !self.after_operand) {
+			// GTM 3.6. It stands for something left out, and is spaced as
+			// that would be.
+			self.sign(Kind::Symbol, sign, id, Part::Atom);
 		} else if class == OperatorClass::Ellipsis {
 			self.push(Kind::Ellipsis, vec![ueb::POINT; 3], id, Part::Atom, "ellipsis");
 		} else if sym::is_integral(op) {
@@ -1057,6 +1063,8 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 				usize::from(after_letter && token.cells.first().is_some_and(|&c| ueb::is_final_groupsign(c)))
 			}
 			Kind::Factorial | Kind::Comma => usize::from(between_letters()),
+			// RUEB 7.5.2 to 7.5.4: a question mark for something left out.
+			Kind::Symbol if token.cells == cells("8") => usize::from(only_brackets),
 			// RUEB 7.1.3 and 7.5.
 			Kind::Punctuation => {
 				let cell = token.cells.first().map(|c| c.to_ascii());

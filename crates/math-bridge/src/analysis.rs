@@ -15,7 +15,9 @@ use crate::{
 	diag::{self, Diagnostic, DiagnosticCode},
 	left::{carriers, is_left_script},
 	modified::{bars, core_sign, large_operator, only_sign},
-	symbols::{BECAUSE, COLON, EQUALS, EXISTS, OperatorClass, THEREFORE, TILDE, operator_class, tilde_means_not},
+	symbols::{
+		BECAUSE, COLON, EQUALS, EXISTS, OperatorClass, QUESTION, THEREFORE, TILDE, operator_class, tilde_means_not,
+	},
 	text::Span,
 	tree::{Node, NodeKind, Slot},
 };
@@ -178,6 +180,25 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 			&& role_at(Some(i + 1)) == Some(&Role::Operator(OperatorClass::CloseQuote))
 		{
 			continue;
+		}
+		let ends = |role: &Role| {
+			matches!(
+				role,
+				Role::Operand | Role::Operator(OperatorClass::Close | OperatorClass::Postfix | OperatorClass::Prime)
+			)
+		};
+		// `7×2 ? 14` may lack a sign, and `3 ft. ? in.` a quantity.
+		if op == QUESTION
+			&& role_at(i.checked_sub(1)).is_some_and(ends)
+			&& role_at(Some(i + 1)) == Some(&Role::Operand)
+			&& out.iter().all(|found| found.node != Some(node.id))
+		{
+			let message = "a question mark between two things, read as punctuation";
+			out.push(
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span_of(node), message)
+					.with_node(node.id)
+					.with_alternatives(&["something that was left out"]),
+			);
 		}
 		let (needs_left, needs_right) = match class {
 			OperatorClass::Sign | OperatorClass::Prefix => (false, true),

@@ -23,7 +23,6 @@ const SPELLINGS: &[(&str, &str)] = &[
 	("\u{0332}", sym::MACRON),
 	("\u{02C9}", sym::MACRON),
 	("\u{2015}", sym::MACRON),
-	("_", sym::MACRON),
 	("\u{02C6}", sym::HAT),
 	("\u{0302}", sym::HAT),
 	("\u{030C}", sym::CARON),

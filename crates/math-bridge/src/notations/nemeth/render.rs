@@ -321,6 +321,11 @@ fn rules_out_list(node: &Node, budget: usize) -> bool {
 	let Some(budget) = budget.checked_sub(1) else { return false };
 	match &node.kind {
 		NodeKind::Operator(op) => operator_class(op) == OperatorClass::Comparison || sym::is_punctuation(op),
+		// A question mark that stands for an operand is not punctuation.
+		NodeKind::Row(items) => items.iter().enumerate().any(|(i, item)| {
+			let omission = matches!(&item.kind, NodeKind::Operator(op) if op == sym::QUESTION);
+			!(omission && !ends_operand(&items[..i])) && rules_out_list(item, budget)
+		}),
 		_ => node.children().into_iter().any(|(_, child)| rules_out_list(child, budget)),
 	}
 }
@@ -844,6 +849,10 @@ impl Linearizer {
 			// printed", and wherever they are printed.
 			let kind = Kind::Ellipsis { in_function_script: self.in_function_script };
 			self.push(kind, vec![nem::DOT3; 3], level, node.id, Part::Atom, "ellipsis");
+		} else if op == sym::BLANK {
+			// Rule 11.1.2. It is spaced as an ellipsis is.
+			let kind = Kind::Ellipsis { in_function_script: self.in_function_script };
+			self.sign(kind, &nem::LONG_DASH, level, node.id, Part::Atom);
 		} else if op == sym::COMMA {
 			let kind = Kind::Comma { list: self.in_list };
 			if level == BASELINE {
@@ -853,10 +862,13 @@ impl Linearizer {
 				// Rule 14.7.
 				self.push(kind, vec![nem::CONTRACTED_COMMA], level, node.id, Part::Atom, "contracted comma");
 			}
-		} else if op == sym::QUESTION && !place.after_operand {
-			let message = "a question mark where an operand would be stands for something left out, and the sign for \
-			               that (Nemeth Rule 8.2.6) is not supported; it was left out";
-			self.unsupported(node, message.to_string());
+		} else if op == sym::QUESTION
+			&& !place.after_operand
+			&& self.tokens.last().is_none_or(|before| before.kind != Kind::OpenQuote)
+		{
+			// Rule 11.1.1: where an operand would be, it stands for one.
+			self.doubtful = true;
+			self.sign(Kind::Symbol, &nem::OMISSION, level, node.id, Part::Atom);
 		} else if let Some(sign) = sign_for(PUNCTUATION, op) {
 			self.sign(Kind::Punctuation, sign, level, node.id, Part::Atom);
 		} else if sym::is_quote(op) || sym::is_dash(op) {
@@ -1103,7 +1115,7 @@ impl Linearizer {
 		);
 		let first_script = if primes > 0 { sup_items.first() } else { sub.or(sup) };
 		if let Some(first) = first_script
-			&& (base_ends_in_primes || (primes > 0 && matches!(base.kind, NodeKind::Operator(_))))
+			&& (base_ends_in_primes || (primes > 0 && matches!(&base.kind, NodeKind::Operator(op) if op != sym::BLANK)))
 		{
 			self.ambiguities.push(
 				Diagnostic::for_node(
@@ -1496,10 +1508,11 @@ fn tildes_like_compounds(tokens: &[Token]) -> Vec<NodeId> {
 	let written = signs_and_spaces(tokens);
 	let begins = |before: Option<&&Token>| {
 		before.is_none_or(|t| {
-			// A single bar may be a left one.
+			// A single bar may be a left one. Another tilde has a dot 5 after it.
 			matches!(
 				t.kind,
 				Kind::Comparison
+					| Kind::Not
 					| Kind::Comma { .. }
 					| Kind::Punctuation
 					| Kind::OpenGroup
@@ -1813,9 +1826,12 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				// its own. Where the script the ellipsis is in ends, the
 				// level indicator follows it directly: a space there would
 				// keep the script's level.
+				let blank = t.cells == cells(nem::LONG_DASH.braille);
 				let spaced = next_sign(tokens, i).is_some_and(|next| {
 					next.level == t.level
 						&& !next.kind.compares()
+						// Example 8-62.
+						&& !(blank && next.kind == Kind::Prime)
 						&& !matches!(
 							next.kind,
 							Kind::Comma { .. }

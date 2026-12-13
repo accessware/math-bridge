@@ -26,8 +26,8 @@ use crate::{
 	left::is_left_script,
 	modified::large_operator,
 	symbols::{
-		BAR, COLON, DOUBLE_BAR, ELEMENT, EQUALS, EXISTS, FACTORIAL, OperatorClass, PROPORTION, RATIO, SUCH_THAT,
-		is_arrow, is_function_name, is_primes, operator_class,
+		BAR, BLANK, COLON, DOUBLE_BAR, ELEMENT, EQUALS, EXISTS, FACTORIAL, OperatorClass, PROPORTION, QUESTION, RATIO,
+		SUCH_THAT, is_arrow, is_function_name, is_primes, operator_class,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -177,12 +177,18 @@ fn single_bars(items: &[Node], in_braces: bool) -> Vec<(usize, &'static str, boo
 	found
 }
 
+/// True for an operator that stands for an operand that was left out. A
+/// question mark does where an operand is looked for.
+fn is_left_out(node: &Node) -> bool {
+	is_operator(node, BLANK) || is_operator(node, QUESTION)
+}
+
 /// True if `before` ends in `∃` and what it introduces, and nothing more:
 /// `∃x`, `∃!x`, `∃x∈A`, or a quantifier that carries its variable as a
 /// subscript.
 fn follows_exists(before: &[Node]) -> bool {
 	let scripted = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if is_exists(base));
-	let operand = |node: &Node| !matches!(node.kind, NodeKind::Operator(_));
+	let operand = |node: &Node| !matches!(node.kind, NodeKind::Operator(_)) || is_left_out(node);
 	// What can come between is short, so there is no need to look far.
 	for (i, node) in before.iter().enumerate().rev().take(5) {
 		if scripted(node) && i + 1 == before.len() {
@@ -255,7 +261,7 @@ pub(crate) fn settle(node: &mut Node, in_braces: bool, doubtful: &mut Vec<Diagno
 			// In print `{2|x|y}` may be a set too.
 			if in_braces && !items.iter().any(is_single_bar) {
 				for i in 1..items.len().saturating_sub(1) {
-					let operand = |item: &Node| !matches!(item.kind, NodeKind::Operator(_));
+					let operand = |item: &Node| !matches!(item.kind, NodeKind::Operator(_)) || is_left_out(item);
 					if is_bar_group(&items[i]) && operand(&items[i - 1]) && operand(&items[i + 1]) {
 						let id = items[i].id;
 						doubtful.push(

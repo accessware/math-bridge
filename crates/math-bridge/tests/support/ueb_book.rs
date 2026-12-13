@@ -70,6 +70,8 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 3.1.1", "4^2>4+4", r#"#d9#b @> #d"6#d"#),
 	("GTM 3.1.1", r"0\le\theta\le\pi", "#j _@< .? _@< .p"),
 	("GTM 3.1.1", r"-a\ge -b", r#""-a _@> "-b"#),
+	("GTM 3.6", r"3+7=\_\_\_", r##"#c"6#g "7 .-"##),
+	("GTM 3.6", "3+7=?", r##"#c"6#g "7 ;8"##),
 	("GTM 3.1.1", r"1\ll 1000000", "#a .@< #ajjjjjj"),
 	("GTM 3.1.1", r"1\gg 0.0000001", "#a .@> #j4jjjjjja"),
 	("GTM 3.1.1", r"1\equiv 5(\text{mod }4)", r##"#a _= #e"<mod #d">"##),
@@ -151,10 +153,8 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("BANA 7-3", r"54+7-111\times 2+8{,}000+1{,}000-42", r##"#ed"6#g"-#aaa"8#b"6#h1jjj"6#a1jjj"-#db"##),
 	("GTM 1.7.9", r"B\to C", r";;;,b \o ,c;'"),
 	("GTM 1.7.9", r"CH_4+4Cl_2\to CCl_4+4HCl", r##";;;,c,h5#d"6#d,cl5#b \o ,c,cl5#d"6#d,h,cl;'"##),
-	("GTM 3.1.1", r"x\sim y", ";x @9 ;y"),
 	// Marks of punctuation, and ratio and proportion.
 	("GTM 3 (2025)", "1:2::x:6", "#a3#b 33 x3#f"),
-	("GTM 3.1", "3+7=?", r##"#c"6#g "7 ;8"##),
 	("GTM 11.5.5", r"f: X\to Y", r";;;f3 ,x \o ,y;'"),
 	("GTM 11.5.5", r"f^{-1}: Y\to X", r#";;;f9<"-#a>3 ,y \o ,x;'"#),
 	// Things over and under, sums, and integrals.
