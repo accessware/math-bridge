@@ -392,7 +392,10 @@ impl Parser<'_> {
 				| Context::OpenQuote
 				| Context::Dash
 		);
-		if after_sign || self.after_unit() || self.begins_fraction_part(i) || (at_start && before_sign) {
+		// Rule 6.4.3: a letter that identifies a shape has no indicator.
+		let after_shape = self.context == Context::FunctionSpace
+			&& self.stack.last().and_then(|top| top.items.last()).is_some_and(sym::may_be_omission);
+		if after_shape || after_sign || self.after_unit() || self.begins_fraction_part(i) || (at_start && before_sign) {
 			// Nothing here could have a subscript, and a letter that stands
 			// for a quantity takes no indicator here.
 			return Some(word);
@@ -519,8 +522,15 @@ impl Parser<'_> {
 			NodeKind::Number(_) => true,
 			// One that was left out.
 			NodeKind::Operator(op) => op == sym::BLANK || op == sym::QUESTION,
-			_ => false,
+			_ => sym::may_be_omission(last),
 		})
+	}
+
+	/// True if an abbreviation of more than one letter that this crate knows
+	/// begins at `i`.
+	pub(super) fn unit_at(&self, i: usize) -> bool {
+		self.run_at(i)
+			.is_some_and(|run| run.letters.len() > 1 && !run.all_capital && spells(&run.letters) == Spells::Known)
 	}
 
 	/// True if dots 5-6 before `k` could be the English-letter indicator of a

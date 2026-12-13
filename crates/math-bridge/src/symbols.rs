@@ -271,6 +271,40 @@ pub const BRACKET_UNDER: &str = "\u{23B5}";
 /// `∞` INFINITY, U+221E. Like [`EMPTY_SET`], it is an identifier in the
 /// tree.
 pub const INFINITY: &str = "\u{221E}";
+/// `∂` PARTIAL DIFFERENTIAL, U+2202. An identifier, like [`INFINITY`].
+pub const PARTIAL: &str = "\u{2202}";
+/// `∇` NABLA, U+2207, also called del. An identifier, like [`INFINITY`].
+pub const NABLA: &str = "\u{2207}";
+/// `%` PERCENT SIGN, written after what it applies to.
+pub const PERCENT: &str = "%";
+/// `∠` ANGLE, U+2220. This and the shapes after it are identifiers in the
+/// tree: each names something (`△ABC`), or stands for something left out
+/// (`2+□=5`).
+pub const ANGLE: &str = "\u{2220}";
+/// `△` WHITE UP-POINTING TRIANGLE, U+25B3.
+pub const TRIANGLE: &str = "\u{25B3}";
+/// `□` WHITE SQUARE, U+25A1. MathJax writes U+25FB.
+pub const SQUARE: &str = "\u{25A1}";
+/// `○` WHITE CIRCLE, U+25CB. MathJax writes U+25EF.
+pub const CIRCLE: &str = "\u{25CB}";
+/// `⬠` WHITE PENTAGON, U+2B20.
+pub const PENTAGON: &str = "\u{2B20}";
+/// `⬡` WHITE HEXAGON, U+2B21.
+pub const HEXAGON: &str = "\u{2B21}";
+/// `▭` WHITE RECTANGLE, U+25AD.
+pub const RECTANGLE: &str = "\u{25AD}";
+/// `▱` WHITE PARALLELOGRAM, U+25B1.
+pub const PARALLELOGRAM: &str = "\u{25B1}";
+/// `◊` LOZENGE, U+25CA, for a diamond.
+pub const DIAMOND: &str = "\u{25CA}";
+/// `☆` WHITE STAR, U+2606.
+pub const STAR: &str = "\u{2606}";
+/// `▲` BLACK UP-POINTING TRIANGLE, U+25B2.
+pub const SOLID_TRIANGLE: &str = "\u{25B2}";
+/// `■` BLACK SQUARE, U+25A0.
+pub const SOLID_SQUARE: &str = "\u{25A0}";
+/// `●` BLACK CIRCLE, U+25CF.
+pub const SOLID_CIRCLE: &str = "\u{25CF}";
 /// `∑` N-ARY SUMMATION, U+2211.
 pub const SUM: &str = "\u{2211}";
 /// `∏` N-ARY PRODUCT, U+220F.
@@ -371,7 +405,7 @@ pub enum OperatorClass {
 	OpenQuote,
 	/// `”`, `’`, and `»`: stand after it.
 	CloseQuote,
-	/// `!`: written after an operand, and ending one.
+	/// `!` and `%`: written after an operand, and ending one.
 	Postfix,
 	/// `…` and `⋯`, terms left out, and `_`, a blank. It takes the place of an operand.
 	Ellipsis,
@@ -408,7 +442,7 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		OPEN_QUOTE | OPEN_SINGLE_QUOTE | OPEN_ANGLE_QUOTE => OperatorClass::OpenQuote,
 		CLOSE_QUOTE | CLOSE_SINGLE_QUOTE | CLOSE_ANGLE_QUOTE => OperatorClass::CloseQuote,
 		RATIO | PROPORTION => OperatorClass::Comparison,
-		FACTORIAL => OperatorClass::Postfix,
+		FACTORIAL | PERCENT => OperatorClass::Postfix,
 		ELLIPSIS | MIDLINE_ELLIPSIS | BLANK => OperatorClass::Ellipsis,
 		PRIME | DOUBLE_PRIME | TRIPLE_PRIME => OperatorClass::Prime,
 		_ => OperatorClass::Other,
@@ -419,6 +453,43 @@ pub fn operator_class(op: &str) -> OperatorClass {
 /// of its own.
 pub(crate) fn is_punctuation(op: &str) -> bool {
 	matches!(op, COLON | SEMICOLON | PERIOD | QUESTION) || is_dash(op) || is_quote(op)
+}
+
+/// True for `∠` and the shapes.
+pub fn is_shape(text: &str) -> bool {
+	matches!(
+		text,
+		ANGLE
+			| TRIANGLE
+			| SQUARE
+			| CIRCLE
+			| PENTAGON
+			| HEXAGON
+			| RECTANGLE
+			| PARALLELOGRAM
+			| DIAMOND
+			| STAR
+			| SOLID_TRIANGLE
+			| SOLID_SQUARE
+			| SOLID_CIRCLE
+	)
+}
+
+/// True if `node` is a shape other than an angle sign, or one with scripts:
+/// something that may stand for a number that was left out, and have a unit
+/// after it.
+pub(crate) fn may_be_omission(node: &crate::Node) -> bool {
+	match &node.kind {
+		crate::NodeKind::Identifier(text) => is_shape(text) && text != ANGLE,
+		crate::NodeKind::Scripts { base, .. } => may_be_omission(base),
+		_ => false,
+	}
+}
+
+/// True for the signs that are identifiers in the tree though they are not
+/// letters: `∅ ∞ ∂ ∇`, and the shapes.
+pub fn is_sign_identifier(text: &str) -> bool {
+	matches!(text, EMPTY_SET | INFINITY | PARTIAL | NABLA) || is_shape(text)
 }
 
 /// True for `–` and `—`.
@@ -511,6 +582,12 @@ pub fn canonical_operator(op: &str) -> &str {
 		"~" => TILDE,
 		"*" => ASTERISK,
 		"\u{22A5}" => PERPENDICULAR,
+		"\u{25FB}" => SQUARE,
+		"\u{25EF}" => CIRCLE,
+		"\u{25B5}" => TRIANGLE,
+		"\u{25C7}" => DIAMOND,
+		"\u{25B4}" => SOLID_TRIANGLE,
+		"\u{25FC}" => SOLID_SQUARE,
 		_ if is_blank_line(op) => BLANK,
 		// A sign and U+0338, the long solidus over it.
 		other => other.strip_suffix('\u{338}').and_then(negated).unwrap_or(other),

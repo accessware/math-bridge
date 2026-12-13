@@ -15,7 +15,8 @@ own, and `docs/roadmap.md` for what might come next.
 | Construct | Notes |
 |---|---|
 | Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`), and with commas grouping the digits before the point (`1,000`). |
-| Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; `∞`; and the function names `arccos arcsin arctan arg cos cosh cot coth csc det exp inf lim ln log max min sec sin sinh sup tan tanh`. |
+| Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; `∞`, `∂`, and `∇`; and the function names `arccos arcsin arctan arg cos cosh cot coth csc det exp inf lim ln log max min sec sin sinh sup tan tanh`. |
+| Shapes | `∠`, `△`, `□`, `○`, `⬠`, `⬡`, `▭`, `▱`, `◊`, `☆`, and the filled `▲`, `■`, and `●`. They are identifiers in the tree, whether they name something (`△ABC`) or stand for something left out (`2+□=5`). UEB has no sign for `▭`, `◊`, or `☆`. |
 | Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, `∗`, and the single vertical bar `\|` that means "divides" or "given". |
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, `≡`, `≈`, `≅`, `≃`, `∝`, `∥`, `⟂`, `≪`, `≫`, the negations `≢ ≉ ≇ ≄ ≁ ∦ ≮ ≯ ≰ ≱`, `∴` and `∵`, which need nothing before them, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ⇑ ⇓ ⇕ ↗ ↘ ↖ ↙ ⇄ ⇌ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
 | Signs before an operand | `∀`, `∃`, `¬`, `∼` with no operand before it (it means "not"), and the `!` of `∃!`. |
@@ -23,7 +24,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Something left out | A blank to be filled in, `_` in the tree, whatever its length in print, and a `?` where an operand would be. |
 | Quotation marks and dashes | `“ ”`, `‘ ’`, `« »`, `–`, and `—`, each a sign of its own. Two marks that go together are not a group. |
 | Words | Words and abbreviations: English letters, with single spaces, full stops, hyphens, and apostrophes. Spelled out in UEB. |
-| Other signs | `∅`; `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
+| Other signs | `∅`; `!` (factorial) and `%` after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
 | Groups | `( )`, `[ ]`, `{ }`, a pair of vertical bars (an absolute value), and a pair of double ones `‖ ‖`, closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
@@ -85,6 +86,8 @@ own, and `docs/roadmap.md` for what might come next.
 | `\sum \prod \bigcap \bigcup \bigwedge \bigvee`, `\lim \max \min \sup \inf \det`, `\varlimsup \varliminf` | `^` and `_` after these are limits over and under them, as in a displayed formula; `\nolimits` puts them at the side. |
 | `\int \iint \iiint` | Integral signs. `^` and `_` after these are scripts, unless `\limits` comes between. |
 | `\infty`, `\circ`, `\frown`, `\smile` | `∞`, `∘`, and the arcs `⌢` and `⌣`. |
+| `\partial`, `\nabla`, `\%` | `∂`, `∇`, and `%`. A `%` with no backslash begins a comment in TeX, and is reported. |
+| `\angle`, `\triangle`, `\square \Box`, `\bigcirc`, `\lozenge \Diamond`, `\blacktriangle`, `\blacksquare` | Shapes. The others have no command, and are read and written as characters, which is reported when they are written. |
 | `\text{}`, `\textrm{}`, `\mbox{}` | Words. Spaces at either end are passed over. With a command or mathematics inside, the whole is `unsupported`. Quotation marks and dashes inside, with the ligatures ``` `` '' ` ' -- --- ```, are operators as they are outside, and an apostrophe in a word is part of it. |
 | Spaces, `\,` `\:` `\;` `\!` `\ ` `\quad` `\qquad` | Passed over. |
 | `$ ... $`, `$$ ... $$` around the whole input | Passed over. |
@@ -148,6 +151,7 @@ the two agree.
 | `a/b`, `frac(a)(b)` | A fraction. |
 | `sqrt x`, `root(3)(x)` | Radicals. |
 | `^`, `_`, `'` | Scripts and primes. A minus sign straight after `^`, `_`, or `/` goes with what follows it (`x^-1`). |
+| `del`, `grad`, `/_`, `/_\`, `square`, `%` | `∂`, `∇`, `∠`, `△`, `□`, and the percent sign. The other shapes have no name, and are read and written as characters. |
 | `sum prod nnn uuu ^^^ vvv lim min max` | `_` and `^` after these are limits under and over them. |
 | `int` | `_` and `^` after it are scripts. |
 | `hat bar ul vec tilde dot ddot overarc ubrace obrace` | A mark over or under the argument. |
@@ -293,6 +297,8 @@ wrong, the script is wrong; the example number is the reference.
 | 16.1 | The radical sign and the termination indicator. | 16-1 to 16-7 |
 | 16.2 | The index of a radical. | 16-10, 16-11, 16-12, 16-13 |
 | 16.3 | Radicals inside radicals: the order-of-radical indicator. | 16-14, 16-15, 16-16, 16-17, 19-39 |
+| 17, 17.10.1, 14.8.4, 6.4.3 | Shapes. What names a shape has a space before it, which keeps the level, and takes no English-letter indicator. Anything else is unspaced. | 3-23, 5-4, 6-18, 8-13, 8-17, 8-31, 10-20, 10-22, 10-43, 11-12, 11-15, 14-75 to 14-77, 14-107, 17-1 to 17-5, 17-7, 17-8, 17-36 to 17-38, 17-43 to 17-45, 17-48, 17-62, 20-14 |
+| 24.1.j | A dot 5 between a shape that is a regular polygon and a numeral. | 24-23, 24-24 (tested separately) |
 | 18 | Abbreviated function names, written as their letters, with a space after the name or after its script (18.4.1), and none before a comma, a comparison sign's own space, or a closing fraction indicator. No English-letter indicator after one (18.1). | 18-2, 18-8, 18-9, 18-10, 18-12, 18-14, 18-15, 18-17, 18-18, 18-19, 6-15, and 18-20 and 18-21 (see below) |
 | 19 | Parentheses, brackets, and braces. | 19-9, 19-10, 19-36, 19-37 |
 | 19.2 | A brace or a bracket on its side, over or under an expression. | 19-18, 19-19, 19-20 |
@@ -309,6 +315,7 @@ wrong, the script is wrong; the example number is the reference.
 | 21.7, 21.13 | A vertical bar that means "such that": a sign of comparison, with a space on each side. | 21-18 (the mathematics; tested separately), 21-19, 21-38 (the set only), 23-55 |
 | 21 | Ratio and proportion, as signs of comparison. | 21-34, 21-35 |
 | 21 | `≡ ≈ ≅ ≃ ∝ ∥ ⟂ ≪ ≫` and the negations of these and of `∼ < > ≤ ≥`. | 17-57, 17-58, 21-11, 21-36 |
+| 23.5, 23.14, 23.15 | Del, the partial derivative, and the percent sign, unspaced. | 8-23, 8-59, 23-6, 23-30, 23-31, 23-32 |
 | 23.18 | `∴` and `∵`, with a space after them. | 23-49, 23-50 |
 | 21.6 | A tilde as a sign of comparison, spaced. | 21-16 |
 | 21, 22 | Arrows, as signs of comparison: `→` in its contracted form, `← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔`, and `↦`, which the book has no example of. Also `⇑ ⇓ ⇕ ↗ ↘ ↖ ↙ ⇄ ⇌`, which are tested in `tests/regressions.rs`; of these the book shows 21-22, 22-11, and 22-14 on their own. The uncontracted `→` is read too. | 21-7, 21-8, 21-9, and on their own (tested separately) 22-4, 22-6 to 22-10, 22-19, 22-20, 22-21 |
@@ -363,7 +370,10 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | Other arrows: curved, bold, short, long, or with other heads | 22 | `unsupported` | 22-1, 22-2, 22-3, 22-17, 22-18, 22-22, 22-24 to 22-28, 22-31, 22-45, 22-50 |
 | Words with nothing but their spelling, or a hyphen, to show what they are | 4.6.8, 10.6 | Read as words; `ambiguous` | 6-39, 8-21, 8-32, 8-33, 8-35, 8-36, 10-11, 10-23, 10-38, 10-56, 13-5, 19-5, 19-6, 20-15, 20-47 |
 | Quotation marks around a function name or an equals sign, which have another reading there | 8.2 | Read as what the book has; `ambiguous` | 8-19, 8-22 |
-| A radical sign or shapes in quotation marks | 8.2 | The quotation marks are read; the rest is reported | 8-16, 8-17 |
+| A radical sign in quotation marks | 8.2 | The quotation marks are read; the rest is reported | 8-16 |
+| A shape that stands for a sign of operation, a sign of comparison, or a word that was left out | 17.10.2 | Braille shows by its spaces which it is, and is read without a report. Print does not, so writing it is `ambiguous`; it is written without spaces, as a sign of operation would be. | 17-52, 17-60, 20-13, 24-23, and 24-24, both ways; 6-19, 17-51, 17-53, and 21-25, read only |
+| `.$` with nothing after it | 17, 23.5 | Read as del; `ambiguous`, since it may be an inverted triangle | 17-54 |
+| Shapes with a plural ending, a changed structure, or something inside them | 17.5, 17.6, 17.9 | Kept whole; `unsupported` | 8-41, 8-42, 17-15 to 17-18, 17-40, 17-41, 17-59 |
 | A general omission symbol after an operand, where it may stand for a sign or a digit | 11 | Read as a question mark; `ambiguous` | None |
 | A single vertical bar that may still become one of a pair | 23.20 | Read as a single bar; `ambiguous` | 23-56 |
 | A function name with no space after it, which is the same braille as its letters side by side | 18.1, 18.4.3 | Read as the function name; `ambiguous` | 18-20, 18-21 |
@@ -424,6 +434,8 @@ exactly, unless the table says otherwise.
 | GTM 3.1.5 | Signs of operation after a unit, spaced. | 2 |
 | GTM 3.1.1, 3.1.3 | Signs of operation unspaced, and signs of comparison spaced, except in a script or a limit. A tilde after an operand is a sign of comparison, and any other means "not", unspaced. | 22 |
 | GTM 3.6, RUEB 7.2.3, 7.5.2 to 7.5.4 | Something left out: one low line for a blank of any length, and a question mark, with a grade 1 indicator where it stands alone or after a space or an opening bracket. | 2 |
+| GTM 14, 3.6, RUEB 11.7 | Shapes, with a terminator if anything but a space follows, and a grade 1 indicator unless the shape is a filled one. They are written unspaced from what follows. | 3, and 1 read only |
+| GTM 11, 11.5.1, RUEB 3.21 | `∂`, `∇`, `∠`, and the percent sign, unspaced. | 4. None for `∇` and `∠` |
 | RUEB 15.1 | Double vertical bars, each of two vertical lines. | None |
 | GTM 5 | Round, square, and curly brackets, and vertical bars as an absolute value. | 2, and in others |
 | GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
@@ -445,9 +457,10 @@ exactly, unless the table says otherwise.
 
 ### Read and reported, on purpose
 
-Eighteen examples of notation outside the subset must be kept and reported,
+Twenty examples of notation outside the subset must be kept and reported,
 and not taken for something else: other arrows, angle
-brackets, a radical sign on its own, partial derivatives, enlarged brackets, a
+brackets, a radical sign on its own, shapes with something inside them or made up by the
+transcriber, enlarged brackets, a
 numeral with spaces, a function name with a capital, and contracted words.
 
 ### Input that breaks the rules
@@ -523,13 +536,13 @@ differences listed here are those of the release.
 
 ### Nemeth
 
-Over the 503 code-book examples and 80 further expressions, the
-two programs write the same braille for 474 of 583. Nineteen of the
+Over the 545 code-book examples and 85 further expressions, the
+two programs write the same braille for 504 of 630. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-One hundred and five of the 109 differences are code-book examples, and in each the book
+One hundred and twenty-one of the 126 differences are code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -553,8 +566,8 @@ agrees with this library:
 - Examples 21-20 and 23-45, "there exists uniquely". The book writes the
   exclamation point as a vertical bar (Rule 23.17). MathCAT writes a factorial
   sign.
-- Eighteen expressions with a full stop, from the examples listed for Rule 8.2
-  above and Example 14-68. The book writes the punctuation indicator and a
+- Twenty expressions with a full stop, from the examples listed for Rule 8.2
+  above and Examples 8-13, 8-23, and 14-68. The book writes the punctuation indicator and a
   period. MathCAT, given `<mo>.</mo>`, writes a decimal point. Other MathML for
   the same print might be treated differently.
 - Nine expressions with quotation marks (Examples 3-28, 6-41, 8-5, 8-19, 8-20, 8-22,
@@ -584,8 +597,14 @@ agrees with this library:
 - Examples 8-3 and 8-15, a full stop after a modified expression, and 15-67, a
   decimal that begins with a digit with a bar, which MathCAT writes with no
   numeric indicator.
-
-- Examples 8-55, 8-56, 8-62, 14-89, and 20-4, a blank to be filled in. The book writes
+- Examples 8-31, 10-43, 14-75, 14-76, and 14-107, a phrase in a subscript of `△`. The book
+  states the level again before the second word (Rule 14.8.3). MathCAT does not.
+- Examples 17-52, 17-60, 20-13, 24-23, and 24-24, a square that stands for a sign of
+  operation. The book has no spaces around it. MathCAT writes one after it.
+- Examples 10-20 and 10-22, a unit of one letter after a square. The book writes the
+  English-letter indicator, and MathCAT does not. And Example 14-77, `△ABC` in a subscript,
+  where MathCAT writes a comma after each letter.
+- Examples 8-55, 8-56, 8-59, 8-62, 14-89, and 20-4, a blank to be filled in. The book writes
   the long dash (Rule 11.1.2). MathCAT, given `<mtext>___</mtext>`, leaves it out. Other MathML
   for the same print might be treated differently.
 - Example 11-8, `5×4=?`. The book writes the general omission symbol. MathCAT does so
@@ -593,18 +612,19 @@ agrees with this library:
 - Example 17-58, `∦`, and Examples 23-49 and 23-50, `∵` and `∴`. The book has a space on each side of
   the first and after the others. MathCAT has none.
 
-Of the other four, two are further expressions with a "such that" bar and one is
-`∃!x`, which differ in the same ways. The last is `⟹`, which this library
+Of the other five, one is a sum that begins with `◊`, after which MathCAT writes a
+space. Two are further expressions with a "such that" bar and one is `∃!x`, which
+differ in the same ways as above. The last is `⟹`, which this library
 writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 161 examples from the UEB documents that are written exactly, and 502
+Over the 168 examples from the UEB documents that are written exactly, and 538
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 523 of 663, and for 146 of the 161 published examples.
-The 140 differences are these:
+the same braille for 552 of 706, and for 153 of the 168 published examples.
+The 154 differences are these:
 
-- **Quotation marks** (16). This library writes marks of one cell, as RUEB 7.6.1 and the
+- **Quotation marks** (17). This library writes marks of one cell, as RUEB 7.6.1 and the
   published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them.
   MathCAT writes two. Some of these expressions have an ellipsis or a full stop too.
 - **Ellipses** (5). This library puts a space on each side. MathCAT puts none.
@@ -635,7 +655,7 @@ The 140 differences are these:
   writes their code points.
 - **Many capitals** (1). MathCAT writes a capitals passage. This library gives
   each letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.
-- **Full stops** (13). This library leaves a space after one. MathCAT has none.
+- **Full stops** (15). This library leaves a space after one. MathCAT has none.
 - **Colons** (2). This library leaves a space after one, as GTM 11.5.5 does, and
   treats a letter before it as standing alone. MathCAT does neither.
 - **Ratio signs between letters** (2). This library writes a grade 1 indicator
@@ -664,8 +684,11 @@ The 140 differences are these:
   GTM 13.2 does for `⇒`. MathCAT writes one.
 - **A long arrow** (1). MathCAT 0.7.8 has no braille for `⟹`, and writes its
   code point.
-
-- **Blanks** (6). This library writes one low line whatever the length in print, as RUEB 7.2.3
+- **A shape at the end** (7). This library writes no shape terminator there, as before
+  a space (GTM 14.1.1). MathCAT always writes it, and 0.7.8 has no braille for `●`.
+- **A shape between two letters** (3). This library writes it unspaced, as GTM 3.6 does between
+  numerals. MathCAT writes a space after it.
+- **Blanks** (7). This library writes one low line whatever the length in print, as RUEB 7.2.3
   says. MathCAT, given three, writes three. One of these is the published example in GTM 3.6.
 - **A question mark at the beginning** (1), in `?+?=10`. This library writes one grade 1
   indicator before it, and MathCAT two.
@@ -743,6 +766,10 @@ within this library's subset.
   diagnostics say which it was.
 - The comparison found one mistake in this library, now corrected: with nothing after it, the
   equals sign in `8;x_0 .k` was read as kappa.
+
+MathCAT has changed since. Its commit `96ef3909` (2026-12-13) changes how many of these
+examples are read, in both codes, and adds them to its tests. That version has not been
+compared here, so the table above does not describe it.
 
 The program that did the reading part is not in this repository.
 

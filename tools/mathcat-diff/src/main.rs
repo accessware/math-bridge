@@ -31,6 +31,12 @@ use math_bridge::{
 /// Expressions with no code-book example behind them. These exercise
 /// nesting that the book's examples for a single rule do not.
 const EXTRA: &[&str] = &[
+	// Shapes that no example in the tests has.
+	"▲+■+●",
+	"⬠+▱",
+	r"\lozenge+☆+▭",
+	r"\angle A+\angle B",
+	r"\nabla f",
 	// Sets and single vertical bars.
 	r"x\in A",
 	r"x\notin A",
@@ -178,6 +184,7 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 		code_book::DOUBTFUL_WORDS,
 		code_book::DOUBTFUL_LEFT_SCRIPTS,
 		code_book::DOUBTFUL_QUOTATIONS,
+		code_book::DOUBTFUL_SHAPES,
 	]
 	.into_iter()
 	.flatten()
@@ -286,6 +293,12 @@ mod tests {
 	/// The expressions for which the two programs are known to differ,
 	/// each with the reason. A change to this list, in either direction,
 	/// is something to look into and then record here.
+	const OMITTED_SIGN: &str = "A square that stands for a sign of operation that was left out. The book writes it without \
+	                            spaces (Rule 17.10.2), and so does math-bridge, which reports that print does not show \
+	                            what it stands for. MathCAT writes a space after it.";
+	const PHRASE: &str = "A phrase in a subscript. The book states the level again before each part of it (Rule 14.8.3), \
+	                      and so does math-bridge. MathCAT does not.";
+
 	const NEMETH_DIFFERENCES: &[(&str, &str)] = &[
 		(
 			"8-66",
@@ -342,6 +355,25 @@ mod tests {
 		("23-49", THEREFORE),
 		("23-50", THEREFORE),
 		("23-55", SUCH_THAT),
+		("8-13", FULL_STOP),
+		("8-31", PHRASE),
+		(
+			"10-20",
+			"A letter that is a unit, after a square. The book and math-bridge write the English-letter indicator (Rule \
+			 10.3). MathCAT writes none.",
+		),
+		("10-22", "The same, with an exponent on the unit."),
+		("10-43", PHRASE),
+		("14-75", PHRASE),
+		("14-76", PHRASE),
+		(
+			"14-77",
+			"The letters after a triangle in a subscript. The book and math-bridge write them side by side. MathCAT \
+			 writes a comma after each, as it does for a list of subscripts.",
+		),
+		("14-107", PHRASE),
+		("8-23", FULL_STOP),
+		("8-59", "A percent sign after a long dash. MathCAT, given <mtext>___</mtext>, leaves out the dash."),
 		("23-45", EXACTLY_ONE),
 		("8-4", FULL_STOP),
 		("3-28", QUOTATION),
@@ -499,6 +531,12 @@ mod tests {
 		("8-19, the first two", QUOTATION),
 		("8-22, the first", QUOTATION),
 		("8-22, the second", QUOTATION),
+		("17-52", OMITTED_SIGN),
+		("17-60", OMITTED_SIGN),
+		("20-13", OMITTED_SIGN),
+		("24-23", OMITTED_SIGN),
+		("24-24", OMITTED_SIGN),
+		(r"\lozenge+☆+▭", "A sum that begins with a diamond. MathCAT writes a space after the diamond."),
 		(r"\{x\mid x>0\}", SUCH_THAT),
 		(r"\{x\in A\mid x\notin B\}", SUCH_THAT),
 		(r"\exists!x", EXACTLY_ONE),
@@ -548,6 +586,7 @@ mod tests {
 			 ellipsis or a full stop too.",
 			&[
 				"“a”",
+				r"“\square+\bigcirc=\triangle”",
 				"“g”",
 				"“ei”",
 				"“ie”",
@@ -625,7 +664,15 @@ mod tests {
 		(
 			"A blank to be filled in. math-bridge writes one low line, whatever its length in print (RUEB 7.2.3). MathCAT, \
 			 given <mtext>___</mtext>, writes three.",
-			&[r"3+7=\_\_\_", r"\_\_\_-5=3", r"(\_,4,6,8,\_)", r"12'=\_\_''", r"10^{3+\_}=10^5", r"10-\_\_=8"],
+			&[
+				r"2\%+3\%=\_\_\_\%",
+				r"3+7=\_\_\_",
+				r"\_\_\_-5=3",
+				r"(\_,4,6,8,\_)",
+				r"12'=\_\_''",
+				r"10^{3+\_}=10^5",
+				r"10-\_\_=8",
+			],
 		),
 		(
 			"A question mark for something left out, at the beginning. math-bridge writes one grade 1 indicator, as RUEB \
@@ -640,6 +687,16 @@ mod tests {
 		(
 			"Double vertical bars. math-bridge writes both lines, as RUEB 15.1 does. MathCAT writes one.",
 			&[r"\|x\|\|y\|"],
+		),
+		(
+			"A shape at the end. math-bridge writes no terminator there, as before a space (GTM 14.1.1). MathCAT \
+			 writes it. And MathCAT 0.7.8 has no braille for the filled circle.",
+			&[r"\bigcirc", r"\square", "⬡", r"x^\square", r"\square+\triangle", "▲+■+●", "⬠+▱"],
+		),
+		(
+			"A shape between two letters. math-bridge writes it unspaced, with its terminator, as GTM 3.6 does between \
+			 two numerals. MathCAT writes a space after it.",
+			&[r"x\square y", r"x\square y=y\square x", r"x\blacksquare y"],
 		),
 		(
 			"A vertical bar that means \"such that\". math-bridge puts a space on each side of it, as GTM 11.5.6 does. \
@@ -676,6 +733,8 @@ mod tests {
 		(
 			"A full stop. math-bridge leaves a space after it, as RUEB 7 does. MathCAT writes none.",
 			&[
+				r"\triangle ABC.\ldots",
+				r"100\%.\ldots",
 				r"a-b, c.\ldots",
 				"27-3=y. y=24",
 				r"x+y+\ldots.\ldots",

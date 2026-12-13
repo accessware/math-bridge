@@ -287,6 +287,46 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("23-49", r"\because AB=AC", "`/ ,a,b .k ,a,c"),
 	("23-50", r"\therefore AB=AC", ",* ,a,b .k ,a,c"),
 	("23-55", r"\{x\mid |x|<10\}", r#".(x | |x| "k #10.)"#),
+	// Rule 17: shapes, and their spacing in other rules.
+	("3-23", r"\angle 1", "$[ #1"),
+	("5-4", r"\triangle ABC", "$t ,a,b,c"),
+	("6-18", r"\angle C", "$[ ,c"),
+	("8-13", r"\triangle ABC.\ldots", "$t ,a,b,c_4 '''"),
+	("8-17", r"“\square+\bigcirc=\triangle”", "8$4+$c .k $t_0"),
+	("8-31", r"\triangle_{\text{reg. polygon}}", "$t;reg4 ;polygon"),
+	("10-20", r"\square\text{ L}=1000\text{ cc}", "$4 ;,l .k #1000 cc"),
+	("10-22", r"\square\text{ m}^2=100\text{ cm}^2", "$4 ;m^2 .k #100 cm^2"),
+	("10-43", r"\triangle_{\text{reg. polygon}}", "$t;reg4 ;polygon"),
+	("11-12", r"\square+\bigcirc=5", "$4+$c .k #5"),
+	("11-15", r"\square-\triangle=2", "$4-$t .k #2"),
+	("14-75", r"\triangle_{\text{reg. polygon}}", "$t;reg4 ;polygon"),
+	("14-76", r"\triangle_{\text{regular polygon}}", "$t;regular ;polygon"),
+	("14-77", r"b_{\triangle ABC}", "b;$t ,a,b,c"),
+	("14-107", r"\triangle_{\text{regular polygon}}", "$t;regular ;polygon"),
+	("17-1", "▭", "$r"),
+	("17-2", r"\bigcirc", "$c"),
+	("17-3", r"\square", "$4"),
+	("17-4", "⬡", "$6"),
+	("17-5", r"\angle", "$["),
+	("17-7", r"x^\square", "x^$4"),
+	("17-8", r"\angle ABC\cong\angle DEF", "$[ ,a,b,c `:.k $[ ,d,e,f"),
+	("17-36", r"\angle 1", "$[ #1"),
+	("17-37", r"\triangle ABC", "$t ,a,b,c"),
+	("17-38", r"\bigcirc R", "$c ,r"),
+	("17-43", r"\angle x+\angle y", "$[ x+$[ y"),
+	("17-44", r"\angle 1+2\angle 3", "$[ #1+2$[ #3"),
+	("17-45", r"\frac{\triangle ABC}{\triangle EFG}", "?$t ,a,b,c/$t ,e,f,g#"),
+	("17-48", r"\square\%", "$4@0"),
+	("17-62", r"1101_\lozenge+1000_\lozenge", r##"#1101;$d"+1000;$d"##),
+	("20-14", r"\square+\triangle", "$4+$t"),
+	// Rules 23.5, 23.14, and 23.15: del, the partial derivative, and the
+	// percent sign.
+	("8-23", r"100\%.\ldots", "#100@0_4 '''"),
+	("8-59", r"2\%+3\%=\_\_\_\%", "#2@0+3@0 .k ----@0"),
+	("23-6", r"\nabla u+\nabla v", ".$u+.$v"),
+	("23-30", r"\frac{\partial}{\partial x}f(x, y)", "?@d/@dx#f(x, y)"),
+	("23-31", r"7\%", "#7@0"),
+	("23-32", r"x\%", "x@0"),
 	// Rule 23.17: quantifiers.
 	("23-44", r"\exists x, x<\frac{1}{n}", r#"`=x, x "k ?1/n#"#),
 	("23-45", r"\exists!_x\mid x=-x", r"`=\;x \ x .k -x"),
@@ -608,4 +648,17 @@ pub const DOUBTFUL_QUOTATIONS: &[(&str, &str, &str)] = &[
 	("8-19, the first two", "“<”,“=”", r#"8"k_0, 8.k_0"#),
 	("8-22, the first", r"“\sin”", "8sin_0"),
 	("8-22, the second", r"“\cos”", "8cos_0"),
+];
+
+/// Examples of a shape that stands for a sign of operation that was left out
+/// (Rule 17.10.2). Print does not show that it is one and not a sign of
+/// comparison, which would have a space on each side. They must be read with
+/// nothing reported, and written exactly, with that doubt reported and nothing
+/// else.
+pub const DOUBTFUL_SHAPES: &[(&str, &str, &str)] = &[
+	("17-52", r"x\square y=y\square x", "x$4y .k y$4x"),
+	("17-60", r"x\blacksquare y", "x$_4y"),
+	("20-13", r"x\square y", "x$4y"),
+	("24-23", r"9\square 14=23", r##"#9$4"14 .k #23"##),
+	("24-24", r"9_7\blacksquare 13_7", r##"#9;7"$_4"13;7"##),
 ];

@@ -242,6 +242,37 @@ pub(crate) static EMPTY_SET: Sign = sign(sym::EMPTY_SET, "@j", "empty set");
 /// Infinity: GTM 11, symbol list.
 pub(crate) static INFINITY: Sign = sign(sym::INFINITY, "#=", "infinity");
 
+/// The partial derivative sign: GTM 11, symbol list.
+pub(crate) static PARTIAL: Sign = sign(sym::PARTIAL, "@d", "partial derivative sign");
+
+/// Del: GTM 11, symbol list.
+pub(crate) static NABLA: Sign = sign(sym::NABLA, "^d", "del");
+
+/// The percent sign: GTM 2, symbol list.
+pub(crate) static PERCENT: Sign = sign(sym::PERCENT, ".0", "percent sign");
+
+/// The angle sign: GTM 11, symbol list.
+pub(crate) static ANGLE: Sign = sign(sym::ANGLE, "_[", "angle sign");
+
+/// Shapes: GTM 14, the list at its head. What fills a shape changes the shape
+/// indicator and nothing else.
+pub(crate) static SHAPES: &[Sign] = &[
+	sign(sym::TRIANGLE, "$#c", "triangle"),
+	sign(sym::SQUARE, "$#d", "square"),
+	sign(sym::PENTAGON, "$#e", "pentagon"),
+	sign(sym::HEXAGON, "$#f", "hexagon"),
+	sign(sym::CIRCLE, "$=", "circle"),
+	sign(sym::PARALLELOGRAM, "$@#d", "parallelogram"),
+	sign(sym::SOLID_TRIANGLE, "_$#c", "filled triangle"),
+	sign(sym::SOLID_SQUARE, "_$#d", "filled square"),
+	sign(sym::SOLID_CIRCLE, "_$=", "filled circle"),
+];
+/// The shape indicator, which is the contraction for "ed" too (GTM 14.1).
+pub(crate) const SHAPE: Cell = Cell::ascii(b'$');
+/// The shape terminator, written if anything but a space comes after a shape
+/// (GTM 14.1.2).
+pub(crate) const SHAPE_TERMINATOR: Cell = Cell::ascii(b':');
+
 /// What goes over the item before it: GTM 12, symbol list.
 pub(crate) static MARKS_OVER: &[Sign] = &[
 	sign(sym::MACRON, ":", "bar over the item before it"),

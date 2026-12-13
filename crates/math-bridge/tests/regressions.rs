@@ -1818,3 +1818,82 @@ fn quotation_marks_and_dashes_in_ueb() {
 		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
 	}
 }
+
+/// Whatever character and element print has them in, the shapes and the signs
+/// like them are one thing in the tree, and a percent sign follows an operand.
+#[test]
+fn shapes_in_print() {
+	for (mathml, tree) in [
+		("<mi>□</mi>", "(row (id \"□\"))"),
+		("<mo>◻</mo>", "(row (id \"□\"))"),
+		("<mo>◯</mo>", "(row (id \"○\"))"),
+		("<mi>◼</mi>", "(row (id \"■\"))"),
+		("<mo>∠</mo>", "(row (id \"∠\"))"),
+		("<mo>∂</mo>", "(row (id \"∂\"))"),
+		("<mn>5</mn><mi>%</mi>", "(row (num \"5\") (op \"%\"))"),
+	] {
+		let read = math_bridge::parse(mathml, MathMl, &ascii());
+		assert_eq!(read.tree.to_string(), tree, "{mathml}");
+		assert!(read.diagnostics.is_empty(), "{mathml}: {:?}", read.diagnostics);
+	}
+	// An inverted triangle is the same braille as del, and is not taken for it.
+	assert!(math_bridge::parse("▽", Latex, &ascii()).has(DiagnosticClass::Unsupported));
+	assert!(math_bridge::parse("%", Latex, &ascii()).has(DiagnosticClass::Unsupported));
+}
+
+/// Rules 17.10 and 24.1.j, where the book has no example.
+#[test]
+fn shapes_in_nemeth() {
+	// What is left of a shape or names nothing has no space after it.
+	for (latex, braille) in [
+		("(\\square)+1", "($4)+1"),
+		("\\square, \\triangle, \\ldots", "$4, $t, '''"),
+		("\\square\\ldots", "$4 '''"),
+		("\\triangle_1ABC", "$t;1 ,a,b,c"),
+		("x^{\\angle A}+1", "x^$[ ,a\"+1"),
+		("5.\\nabla u", r#"#5.".$u"#),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let read = math_bridge::parse(t.text(), Nemeth, &ascii());
+		assert!(read.tree.same_structure(&t.parsed.tree), "{braille}: {}", read.tree);
+	}
+	// Example 17-54 has an inverted triangle here.
+	assert!(math_bridge::parse("#2+3 .k .$", Nemeth, &ascii()).has(DiagnosticClass::Ambiguous));
+	// No space before the letters that name it.
+	assert!(math_bridge::parse("$t,a,b,c", Nemeth, &ascii()).has(DiagnosticClass::Malformed));
+	// One that has only begun, and one with more sides than this crate knows.
+	assert!(math_bridge::parse("$_", Nemeth, &ascii()).has(DiagnosticClass::Incomplete));
+	assert_eq!(math_bridge::parse("$12", Nemeth, &ascii()).tree.to_string(), "(row (unknown nemeth \"$12\"))");
+}
+
+/// GTM 14. A shape this crate does not know must not come apart into digits
+/// and letters.
+#[test]
+fn shapes_in_ueb() {
+	for (latex, braille) in [
+		("\\{\\square,\\blacktriangle,\\blacksquare\\ldots\\}", "_<;$#d:1 _$#c:1 _$#d 444_>"),
+		("x^\\square+1", ";;x9$#d:\"6#a"),
+		("\\angle A", "_[,a"),
+		("\\nabla f", "^df"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+	for (braille, class) in [
+		(";$#ab", DiagnosticClass::Unsupported),
+		(".$#d", DiagnosticClass::Unsupported),
+		(";$#", DiagnosticClass::Incomplete),
+		("_$", DiagnosticClass::Incomplete),
+	] {
+		let read = math_bridge::parse(braille, Ueb, &ascii());
+		assert!(read.has(class), "{braille}: {:?}", read.diagnostics);
+		assert!(!read.tree.to_string().contains("num"), "{braille}: {}", read.tree);
+	}
+	assert!(math_bridge::parse("$#d", Ueb, &ascii()).has(DiagnosticClass::Malformed));
+	// UEB has no diamond.
+	let t = translate("2+\\lozenge", Latex, Ueb, &ascii());
+	assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Unsupported));
+}
