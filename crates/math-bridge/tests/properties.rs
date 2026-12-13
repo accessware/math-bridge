@@ -12,8 +12,11 @@
 
 #[path = "support/checks.rs"]
 mod checks;
+#[path = "support/equivalence.rs"]
+mod equivalence;
 
 use checks::check_everything;
+use equivalence::{check_read_back, check_through_others, read_otherwise, same_but_for_dashes};
 use math_bridge::{
 	Affinity, Diagnostic, DiagnosticClass, DiagnosticCode, Node, NodeId, NodeKind, Notation, Options, Part, Span,
 	Unclosed, parse, render, translate, tree::TreeBuilder,
@@ -915,13 +918,6 @@ fn tree() -> impl Strategy<Value = Node> {
 	})
 }
 
-/// True if `read`, which was read from braille, is `tree`. Braille has one
-/// dash for both lengths, and Nemeth one pair of double quotation marks.
-fn same_but_for_dashes(read: &Node, tree: &Node) -> bool {
-	let plain = |node: &Node| node.to_string().replace('—', "–").replace('«', "“").replace('»', "”");
-	read.same_structure(tree) || plain(read) == plain(tree)
-}
-
 /// The node ids in the subtree at `node`.
 fn subtree(node: &Node) -> std::collections::HashSet<NodeId> {
 	let mut ids = std::collections::HashSet::new();
@@ -939,28 +935,18 @@ proptest! {
 	/// writing it again gives the same text.
 	#[test]
 	fn written_and_read_back_is_the_same_tree(tree in tree()) {
-		let options = Options::default();
-		prop_assert!(tree.check_invariants().is_ok());
-		for notation in Notation::ALL {
-			let written = render(&tree, notation, &options);
-			if !written.diagnostics.is_empty() {
-				continue;
-			}
-			let read = parse(&written.text, notation, &options);
-			prop_assert!(
-				read.tree.same_structure(&tree)
-					|| (matches!(notation, Notation::Nemeth | Notation::Ueb) && same_but_for_dashes(&read.tree, &tree)),
-				"{notation}: {:?}\n  was written from {tree}\n  and read back as {}",
-				written.text, read.tree
-			);
-			let again = read.render(notation, &options);
-			prop_assert_eq!(&again.text, &written.text, "{}: not stable", notation);
-			// Mere brackets and commas are not written as a matrix.
-			prop_assert!(
-				notation != Notation::AsciiMath || !read.has(DiagnosticClass::Unsupported),
-				"{:?} from {tree}: {:?}", written.text, read.diagnostics
-			);
-		}
+		check_read_back(&tree, &Options::default());
+	}
+
+	/// Every writer reads back what it wrote, and reports it if it would be
+	/// read as something else. That must not hide a mistake in one: it is
+	/// for trees that only odd input gives, and these are ordinary ones. Each
+	/// braille code has a test of its own.
+	#[test]
+	fn ordinary_trees_are_written_as_they_are(tree in tree()) {
+		let mut found = read_otherwise(&tree, &Options::default());
+		found.retain(|(notation, _)| !matches!(notation, Notation::Nemeth | Notation::Ueb));
+		prop_assert!(found.is_empty(), "{found:?}\n  from {tree}");
 	}
 
 	/// The UEB writer reads back what it wrote and reports it if it would be
@@ -1020,45 +1006,8 @@ proptest! {
 	/// is A, when A and B can both write the tree without complaint.
 	#[test]
 	fn through_another_notation_and_back(tree in tree()) {
-		let options = Options::default();
-		for a in Notation::ALL {
-			let first = render(&tree, a, &options);
-			if !first.diagnostics.is_empty() {
-				continue;
-			}
-			for b in Notation::ALL {
-				let there = translate(&first.text, a, b, &options);
-				if !there.rendered.diagnostics.is_empty() {
-					continue;
-				}
-				// Braille does not show whether a full stop after a word is
-				// in the tree as part of the text or on its own.
-				let mut stop_after_word = false;
-				there.parsed.tree.walk(&mut |node| {
-					stop_after_word |= node.row_items().is_some_and(|items| {
-						items.windows(2).any(|pair| {
-							matches!((&pair[0].kind, &pair[1].kind),
-								(NodeKind::Text(_), NodeKind::Operator(op)) if op == ".")
-						})
-					})
-				});
-				if stop_after_word && matches!(b, Notation::Nemeth | Notation::Ueb) {
-					continue;
-				}
-				let kept = match b {
-					Notation::Nemeth => ["—", "«", "»"].iter().all(|sign| !there.parsed.tree.to_string().contains(sign)),
-					Notation::Ueb => !there.parsed.tree.to_string().contains('—'),
-					_ => true,
-				};
-				if !kept {
-					continue;
-				}
-				let back = translate(there.text(), b, a, &options);
-				prop_assert_eq!(back.text(), &first.text, "{} through {}, which was {:?}", a, b, there.text());
-			}
-		}
+		check_through_others(&tree, &Options::default());
 	}
-
 }
 
 proptest! {
@@ -1198,6 +1147,41 @@ proptest! {
 			}
 		}
 	}
+}
+
+/// Nemeth has second readings that no writer can avoid: two integral signs
+/// are also a double one, bars within bars are also double bars, and whether
+/// letters are a word depends on context. Without those there are few, and the
+/// writer reports them. Many more would mean that it, or the reader, has a
+/// fault that is being reported and not noticed.
+#[test]
+fn nemeth_is_seldom_read_as_something_else() {
+	use proptest::{strategy::ValueTree, test_runner::TestRunner};
+	let mut runner = TestRunner::deterministic();
+	let trees = tree();
+	let mut found: Vec<(Notation, String)> = Vec::new();
+	let mut plain = 0;
+	while plain < 10_000 {
+		let tree = trees.new_tree(&mut runner).expect("a tree").current();
+		let mut doubtful = false;
+		tree.walk(&mut |node| {
+			doubtful |= match &node.kind {
+				NodeKind::Text(_) => true,
+				NodeKind::Operator(op) => ["–", "—", "_", "∫", "∬", "∭", "|", "‖"].contains(&op.as_str()),
+				NodeKind::Group { open, .. } => open == "|" || open == "‖",
+				_ => false,
+			}
+		});
+		if doubtful {
+			continue;
+		}
+		plain += 1;
+		let otherwise = read_otherwise(&tree, &Options::default());
+		found.extend(otherwise.into_iter().filter(|(notation, _)| *notation == Notation::Nemeth));
+	}
+	// It was 295 when this was written, nearly all of them odd: a quotation
+	// that begins with a script, or a script that holds only `≈`.
+	assert!(found.len() < 400, "{} of {plain}: {:?}", found.len(), &found[..10]);
 }
 
 /// Writes formulas for `tools/omml-check` to the file that

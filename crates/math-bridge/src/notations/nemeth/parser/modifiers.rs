@@ -87,6 +87,11 @@ impl Parser<'_> {
 	/// True if what follows the dot 5 at `i` is an expression that something
 	/// turns out to be over or under.
 	pub(super) fn announces(&self, i: usize) -> bool {
+		// Some signs of comparison have a dot 5 in them, which is not waiting
+		// for anything: `""k<a]`.
+		if (i == 0 || self.is_blank(i - 1)) && self.modified_comparison_at(i) {
+			return true;
+		}
 		// What has to end before the expression does: radicals, and modifiers
 		// of other expressions.
 		let mut inside = 0usize;

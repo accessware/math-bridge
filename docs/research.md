@@ -852,7 +852,7 @@ No crate was found that back-translates Nemeth to MathML or LaTeX.
 | `proptest` | 1.12.0 (2026-10-10) | MIT OR Apache-2.0 | Used in development only. It runs the property tests for round trips and for the absence of panics. |
 | `quickcheck` | 1.1.0 (2026-02-10) | Unlicense OR MIT | Not used. It is an alternative to proptest that the survey did not select. |
 | `expect-test`, `insta` | 1.5.1 (2024-12-21), 1.49.0 (2026-10-03) | MIT OR Apache-2.0, Apache-2.0 | Not used. The survey suggested one or the other for expected-output tests; the expected outputs are plain tables in the test files instead. |
-| `libfuzzer-sys`, `arbitrary`, `cargo-fuzz` | 0.4.13, 1.5.0, 0.13.2 | (MIT OR Apache-2.0) AND NCSA, MIT OR Apache-2.0, MIT OR Apache-2.0 | Not used so far. The survey suggested a separate `fuzz/` crate, because libFuzzer needs a C++ toolchain and a nightly compiler. Fuzzing is on the roadmap. |
+| `libfuzzer-sys`, `arbitrary`, `cargo-fuzz` | 0.4.13, 1.5.0, 0.13.2 | (MIT OR Apache-2.0) AND NCSA, MIT OR Apache-2.0, MIT OR Apache-2.0 | Used for the targets in `fuzz/`, a crate of its own, because libFuzzer needs a C++ toolchain and a nightly compiler. `arbitrary` comes with `libfuzzer-sys` and is not used directly. |
 | `bolero` | 0.13.7 (2026-10-03) | MIT | Not used. It is one harness for several fuzzers, it has 41 dependencies, and the survey did not select it. |
 | `datatest-stable`, `libtest-mimic` | 0.3.3, 0.8.2 | MIT OR Apache-2.0, MIT/Apache-2.0 | Not used. A plain loop over corpus files does the same work without their dependencies. |
 | `similar-asserts`, `pretty_assertions` | 2.0.0, 1.4.1 | Apache-2.0, MIT OR Apache-2.0 | Not used. They are assertions that show differences, and the survey did not select them. |

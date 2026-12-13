@@ -31,7 +31,7 @@ use crate::{
 	sink::Sink,
 	symbols::{
 		BAR, BRACE_UNDER, DOUBLE_BAR, INTEGRAL, MACRON, MINUS, OperatorClass, PARALLEL, SLASH, canonical_operator,
-		is_dash, is_function_name, is_integral, is_plain_number, is_sign_identifier, operator_class, prime_count,
+		is_dash, is_function_name, is_integral, is_sign_identifier, operator_class, prime_count,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -1183,10 +1183,15 @@ impl<'a> Parser<'a> {
 
 	fn tokens(&mut self, glyphs: &[Glyph], items: &mut Vec<Node>, owner: NodeId, depth: usize) {
 		let mut i = 0;
+		// Where the characters of this style end.
+		let mut end = 0;
 		while i < glyphs.len() {
 			let Glyph { c, span, style } = glyphs[i];
 			let rest = &glyphs[i..];
-			let alike = rest.iter().take_while(|glyph| glyph.style == style).count();
+			if i >= end {
+				end = i + rest.iter().take_while(|glyph| glyph.style == style).count();
+			}
+			let alike = end - i;
 			let len = if style.normal {
 				self.words(&rest[..alike], items, owner);
 				alike
@@ -1237,29 +1242,23 @@ impl<'a> Parser<'a> {
 			self.sink.seg(glyph.span, id, Part::Char(count), "text");
 			count += 1;
 		}
-		let kind = if is_plain_number(&text) { NodeKind::Number(text) } else { NodeKind::Text(text) };
-		let node = self.sink.node_with(id, kind, cover(&glyphs[first..=last]));
+		let node = self.sink.node_with(id, NodeKind::Text(text), cover(&glyphs[first..=last]));
 		items.push(node);
 	}
 
 	/// Letters: one identifier each, unless they are upright, as a name is.
 	fn letters(&mut self, glyphs: &[Glyph], items: &mut Vec<Node>) -> usize {
 		let style = glyphs[0].style;
-		let len = glyphs.iter().take_while(|glyph| glyph.c.is_ascii_alphabetic()).count();
-		let word: String = glyphs[..len].iter().map(|glyph| glyph.c).collect();
-		if len > 1 && (style.upright || self.in_name) {
+		// Letters that are not upright are not looked at together, and that
+		// is most of them.
+		let together = if style.upright || self.in_name { glyphs } else { &glyphs[..1] };
+		let word: String = together.iter().map(|glyph| glyph.c).take_while(char::is_ascii_alphabetic).collect();
+		let len = word.len();
+		if len > 1 {
 			let span = cover(&glyphs[..len]);
 			if is_function_name(&word) || self.in_name {
 				let node = self.sink.node(NodeKind::Identifier(word), span);
-				// The name is one thing, whatever runs it is divided into.
-				if span.end - span.start == len {
-					self.sink.seg(span, node.id, Part::Atom, "name");
-				} else {
-					for (k, glyph) in glyphs[..len].iter().enumerate() {
-						let part = if k == 0 { Part::Atom } else { Part::Extra };
-						self.sink.seg(glyph.span, node.id, part, "name");
-					}
-				}
+				self.whole(&glyphs[..len], node.id, "name");
 				items.push(node);
 				return len;
 			}
@@ -1277,6 +1276,18 @@ impl<'a> Parser<'a> {
 		self.sink.seg(glyphs[0].span, node.id, Part::Atom, "letter");
 		items.push(node);
 		1
+	}
+
+	/// Records that the characters of `glyphs` are one thing, whatever runs
+	/// they are divided into.
+	fn whole(&mut self, glyphs: &[Glyph], node: NodeId, label: &'static str) {
+		if glyphs.windows(2).all(|pair| pair[0].span.end == pair[1].span.start) {
+			self.sink.seg(cover(glyphs), node, Part::Atom, label);
+			return;
+		}
+		for (k, glyph) in glyphs.iter().enumerate() {
+			self.sink.seg(glyph.span, node, if k == 0 { Part::Atom } else { Part::Extra }, label);
+		}
 	}
 
 	/// A sign that is not a letter or a numeral.
@@ -1310,7 +1321,7 @@ impl<'a> Parser<'a> {
 		};
 		let first = self.sink.mark();
 		let node = self.sink.node(kind, span);
-		self.sink.seg(span, node.id, Part::Atom, "sign");
+		self.whole(&glyphs[..len], node.id, "sign");
 		self.delimiters.add(node.id, first..first + 1, first);
 		items.push(node);
 		len

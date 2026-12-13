@@ -29,7 +29,7 @@ use crate::{
 	letters,
 	map::Part,
 	modified::is_modified_numeral,
-	notations::read_back::read_back,
+	notations::read_back::{Notices, read_back},
 	sink::Writer,
 	symbols::{
 		self as sym, OperatorClass, is_function_name, is_grouped_number, is_numeral_start, is_primes, leading_primes,
@@ -69,7 +69,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	}
 	let mut rendered = writer.finish(Notation::Ueb);
 	if lossless {
-		read_back(tree, &mut rendered, options, super::parser::parse);
+		read_back(tree, &mut rendered, options, Notices::Report, super::parser::parse);
 	}
 	rendered
 }

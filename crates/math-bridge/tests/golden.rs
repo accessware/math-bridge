@@ -487,7 +487,6 @@ const PARTIAL: &[Partial] = &[
 	latex("(a+b", "(a+b", "<math><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi></mrow></math>", &[Incomplete]),
 	latex("1+", "#1+", "<math><mn>1</mn><mo>+</mo></math>", &[Incomplete]),
 	latex("2x+", "#2x+", "<math><mn>2</mn><mi>x</mi><mo>+</mo></math>", &[Incomplete]),
-	latex("=", ".k", "<math><mo>=</mo></math>", &[Incomplete]),
 	latex("(1,", "(1,", "<math><mrow><mo>(</mo><mn>1</mn><mo>,</mo></mrow></math>", &[Incomplete]),
 	latex(r"\si", "", r"<math><merror><mtext>\si</mtext></merror></math>", &[Incomplete, Unsupported]),
 	// One unfinished construct inside another.
@@ -597,6 +596,20 @@ fn unfinished_and_faulty_input() {
 			}
 		}
 	}
+}
+
+/// An equals sign on its own has no spaces around it in Nemeth, and is then
+/// the same braille as a kappa.
+#[test]
+fn an_equals_sign_alone() {
+	let options = options();
+	let t = translate("=", Latex, Nemeth, &options);
+	assert_eq!(t.text(), ".k");
+	assert!(t.parsed.has(Incomplete) && t.rendered.diagnostics.iter().any(|d| d.class() == Ambiguous));
+	assert_eq!(translate(".k", Nemeth, Latex, &options).text(), r"\kappa");
+	let t = translate("=", Latex, MathMl, &options);
+	assert_eq!(t.text(), "<math><mo>=</mo></math>");
+	assert!(t.rendered.diagnostics.is_empty());
 }
 
 /// What was typed is always kept, whatever became of it.

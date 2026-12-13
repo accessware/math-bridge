@@ -51,6 +51,9 @@ jobs:
       - name: Check the comparison tool
         run: cargo +nightly fmt --all --check
         working-directory: tools/mathcat-diff
+      - name: Check the fuzz targets
+        run: cargo +nightly fmt --all --check
+        working-directory: fuzz
 
   # The library only. These targets are compiled, not run: nothing here
   # shows that the tests pass on them.
@@ -74,6 +77,27 @@ jobs:
           rustup target add ${{ matrix.target }}
       - name: Build the library
         run: cargo build -p math-bridge --lib --locked --target ${{ matrix.target }}
+
+  # That the fuzz targets build, and that the inputs they start from pass.
+  # Fuzzing itself is done by hand: see fuzz/README.md.
+  fuzz:
+    name: Fuzz targets
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fuzz
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Seeds
+        run: |
+          cargo run --release --locked --example seeds corpus/seeds
+          cargo run --release --locked --example replay corpus/seeds/*
 
   # What is written for Word, by the validator of Microsoft's Open XML SDK.
   # It knows the schema of Word's files, and not what Word shows.

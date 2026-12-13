@@ -61,8 +61,7 @@ it is called supported.
 
 - Run the tests on WebAssembly, Android, and iOS, where the library is so
   far only compiled.
-- Fuzzing with coverage guidance in all six notations, beyond the property tests: text that
-  no list of pieces contains, round trips, and each notation through each of the others.
+- Fuzzing that runs for long and by itself. The targets are in `fuzz/`.
 - Bindings (C, WebAssembly, Python, Swift, Kotlin), once the API has
   settled enough to be worth binding.
 - A larger comparison corpus for the MathCAT tool, and a second oracle.

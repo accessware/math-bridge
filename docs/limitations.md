@@ -382,6 +382,8 @@ spell out. Each could turn out to be wrong.
   the spelling, and reports a word of fewer than five letters, unless another word
   has come before it. `S` with the subscript `max` is read with the function name, and
   initials such as `SD` as letters. The writer reports what will be read so.
+- **A space before a mark of punctuation in a text, in UEB.** It is written, and is not
+  there when that is read: `if .` comes back as `if.`.
 - **Signs of operation after a unit** are spaced, as in both examples of GTM 3.1.5
   (2018), which says that they may be. GTM 3.1 (2014) has `#b cm"6#d cm` unspaced, which
   is read too. The slash and the dot between units are not spaced.
@@ -561,7 +563,15 @@ spell out. Each could turn out to be wrong.
   of levels tall.
 - The whole input is reparsed after every edit. That is fast for single
   expressions and has not been measured for anything larger.
-- No fuzzing beyond the property tests has been done.
+- The time to read is in proportion to the length, with exceptions: tens of thousands
+  of vertical bars with no partner take time in proportion to the square of their number.
+  So do as many primes in a row in UEB, and as many upright letters in a row in Office
+  Math that are not a word.
+- Each writer reads back what it wrote, and reports it if it would be read as
+  something else. Except in UEB, that is not done for what nests too deeply to be read
+  at the limit that the caller set.
+- Fuzzing has been done by hand, for minutes and not for days, and is not run
+  continuously. `fuzz/README.md` says how.
 
 ## Other
 

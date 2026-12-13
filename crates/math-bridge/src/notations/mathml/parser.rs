@@ -335,6 +335,17 @@ impl<'a> Parser<'a> {
 		for argument in arguments {
 			if argument.divides && side == 0 {
 				side = 1;
+				if argument.items.is_empty() {
+					continue;
+				}
+				// It is left open, most likely, and these are the scripts
+				// that were to come after it.
+				let message = "<mprescripts> is always empty; what is in it was read as the scripts after it";
+				self.sink.diag(DiagnosticCode::WrongArity, argument.span, message);
+				for item in argument.items {
+					let span = self.sink.span(item.id);
+					sides[side].push(Argument { items: vec![item], span, divides: false });
+				}
 			} else {
 				sides[side].push(argument);
 			}

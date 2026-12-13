@@ -116,6 +116,10 @@ pub(super) fn next(text: &str, pos: usize) -> Token {
 		let inside = Span::new(from + 1, from + end - usize::from(closed));
 		return token(Kind::Quoted(inside, closed), slash + end);
 	}
+	// The table has only the names that can be typed on any keyboard.
+	if c == '′' {
+		return token(Kind::Symbol(Symbol::Prime), slash + c.len_utf8());
+	}
 	if let Some((symbol, len)) = symbol(rest) {
 		let takes_brackets = matches!(symbol, Symbol::Text | Symbol::WideSpace | Symbol::Unsupported(Takes::Attribute));
 		if takes_brackets && let Some((from, to, closed)) = bracketed(&rest[len..]) {

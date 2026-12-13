@@ -220,7 +220,7 @@ hostile input cannot make the list grow with the input.
 ## The notations
 
 The files named here are in `src/notations/`. The modules that the notations share are in
-`src/` itself, except `read_back.rs`, which only the braille writers use.
+`src/` itself, except `read_back.rs`, which checks what each of them writes.
 
 ### LaTeX
 
@@ -303,8 +303,8 @@ the English-letter indicator, and the spaces around comparison signs.
 Deciding these between neighbours, after the structure is flat, is what
 keeps each rule in one place.
 
-For trees with words, large operators, or anything over or under an expression,
-the Nemeth renderer also reads back what it wrote, as the UEB one does (see below).
+The Nemeth renderer also reads back what it wrote, as the UEB one does (see below),
+and reports it if it would be read as something that prints differently.
 
 The two directions are separate programs. They share the symbol tables and
 nothing else, because the contextual rules do not reverse mechanically: the
@@ -431,6 +431,15 @@ what rests on the lists alone is reported as `ambiguous`. The Nemeth writer read
 back what it wrote when there are words in it, as the UEB writer always does,
 and reports what would come back as something else. `read_back.rs` is the code
 they share.
+
+**Every writer reads back, later.** Fuzzing showed that the Nemeth writer had to do so
+for more than words: a script on a sign, for one, is the same braille as a script to the left
+of what comes next. It showed the same of print. LaTeX makes a dash of two hyphens in
+text, and a `{` that is on its own in the tree reads as the first of a pair. So `render`
+now does this for the print notations as well, for trees with nothing unfinished in them.
+What it costs is a second parse. It could also hide a mistake in a writer behind
+a report, so a property test requires that it finds nothing in ordinary expressions in print,
+and another that it finds little in Nemeth.
 
 **Quotation marks and dashes, later.** They are operators, in two classes of their own
 and in the comma's. A pair of marks is not a group: print often has one without the
