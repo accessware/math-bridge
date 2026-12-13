@@ -102,6 +102,8 @@ pub(crate) static OPERATION_SIGNS: &[Sign] = &[
 	// list; Examples 20-34, 20-35).
 	sign(sym::AND, "@%", "logical product sign"),
 	sign(sym::OR, "@+", "logical sum sign"),
+	// "Multiplication (times): Asterisk" (Rule 20 list).
+	sign(sym::ASTERISK, "@#", "asterisk"),
 ];
 
 /// Signs that come before what they apply to, with no space between.
@@ -167,6 +169,51 @@ pub(crate) static COMPARISON_SIGNS: &[Sign] = &[
 	// shaft, and a barbed right one, put together in the order of 22.3. The
 	// book has no example of this arrow.
 	sign(sym::MAPS_TO, "$\\33o", "right-pointing arrow with a bar at its left end"),
+	// "Identity" (Rule 21 list, 21.3; Examples 21-11, 21-12), and tildes over
+	// each other, over a bar, and over an equals sign (Rule 21 list, 21.9).
+	sign(sym::IDENTICAL, "_l", "identity sign"),
+	sign(sym::NOT_IDENTICAL, "/_l", "negated identity sign"),
+	sign(sym::APPROXIMATE, "@:@:", "double tilde"),
+	sign(sym::NOT_APPROXIMATE, "/@:@:", "negated double tilde"),
+	sign(sym::CONGRUENT, "@:.k", "tilde over an equals sign"),
+	sign(sym::NOT_CONGRUENT, "/@:.k", "negated tilde over an equals sign"),
+	sign(sym::ASYMPTOTIC, "@::", "tilde over a bar"),
+	sign(sym::NOT_ASYMPTOTIC, "/@::", "negated tilde over a bar"),
+	sign(sym::NOT_TILDE, "/@:", "negated tilde"),
+	// "Variation (varies as)" (Rule 21 list; Example 21-36).
+	sign(sym::PROPORTIONAL, "_=", "variation sign"),
+	// "Parallel To" and "Perpendicular To" (Rule 21 list; Examples 17-57, 17-58, and 21-4).
+	sign(sym::PARALLEL, "$l", "parallel sign"),
+	sign(sym::NOT_PARALLEL, "/$l", "negated parallel sign"),
+	sign(sym::PERPENDICULAR, "$p", "perpendicular sign"),
+	// Negations (21.1; Example 21-5).
+	sign(sym::NOT_LESS, "/\"k", "negated less-than sign"),
+	sign(sym::NOT_GREATER, "/.1", "negated greater-than sign"),
+	sign(sym::NOT_LESS_EQUAL, "/\"k:", "negated less-than-or-equal sign"),
+	sign(sym::NOT_GREATER_EQUAL, "/.1:", "negated greater-than-or-equal sign"),
+	// "Nest of two with straight sides" (Rule 21 list, 21.12).
+	sign(sym::MUCH_LESS, "\"k@\"k]", "nest of two less-than signs"),
+	sign(sym::MUCH_GREATER, ".1@.1]", "nest of two greater-than signs"),
+	// "Therefore" and "Since" are spaced as these signs are (Rule 23 list,
+	// 23.18; Examples 23-49, 23-50).
+	sign(sym::THEREFORE, ",*", "therefore sign"),
+	sign(sym::BECAUSE, "@/", "since sign"),
+	// Vertical arrows with a double shaft, put together in the order of 22.3.
+	sign(sym::UP_DOUBLE_ARROW, "$<77o", "up-pointing double arrow"),
+	sign(sym::DOWN_DOUBLE_ARROW, "$%77o", "down-pointing double arrow"),
+	sign(sym::VERTICAL_DOUBLE_ARROW, "$<[77o", "two-way vertical double arrow"),
+	// Examples 22-11 to 22-14.
+	sign(sym::NORTH_EAST_ARROW, "$^33o", "arrow pointing up and to the right"),
+	sign(sym::NORTH_WEST_ARROW, "$^[33", "arrow pointing up and to the left"),
+	sign(sym::SOUTH_EAST_ARROW, "$;33o", "arrow pointing down and to the right"),
+	sign(sym::SOUTH_WEST_ARROW, "$;[33", "arrow pointing down and to the left"),
+	// "Arrow Combinations" (Rule 21 list, 21.9; Example 21-22).
+	sign(sym::RIGHT_OVER_LEFT_ARROW, "$33o$[33", "right-pointing arrow over a left-pointing one"),
+	sign(
+		sym::HARPOONS,
+		"$33@o$,[33",
+		"right-pointing arrow with an upper barb over a left-pointing one with a lower barb",
+	),
 ];
 
 /// Marks of punctuation (Rule 8 list). Each is also a digit, which is why

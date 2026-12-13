@@ -550,6 +550,78 @@ fn set_signs() {
 	assert_eq!(translate("<mo>∈&#x338;</mo>", MathMl, Latex, &ascii()).text(), r"\notin");
 }
 
+/// Signs of comparison, negations, and arrows. The Nemeth signs are in the
+/// list at the head of Rule 21, or put together as Rules 21 and 22 say, and
+/// the UEB ones in sections 3, 11, 13, and 16 of the guidelines.
+#[test]
+fn comparison_signs_and_arrows() {
+	for (latex, nemeth, ueb) in [
+		(r"f(x)\equiv0", r"f(x) _l #0", r#"f"<x"> _= #j"#),
+		(r"x\not\equiv y", r"x /_l y", r";x _=@: ;y"),
+		(r"\pi\approx3.14", r".p @:@: #3.14", r".p ^9 #c4ad"),
+		(r"x\not\approx y", r"x /@:@: y", r";x ^9@: ;y"),
+		(r"AB\cong CD", r",a,b @:.k ,c,d", r#";,,ab "_9 ;,,cd"#),
+		(r"AB\not\cong CD", r",a,b /@:.k ,c,d", r#";,,ab "_9@: ;,,cd"#),
+		(r"f\simeq g", r"f @:: g", r";f _9 ;g"),
+		(r"f\not\simeq g", r"f /@:: g", r";f _9@: ;g"),
+		(r"x\not\sim y", r"x /@: y", r";x @9@: ;y"),
+		(r"x\propto y", r"x _= y", r#";x _"7 ;y"#),
+		(r"l\parallel m", r"l $l m", r";l #l ;m"),
+		(r"l\not\parallel m", r"l /$l m", r";l #l@: ;m"),
+		(r"l\perp m", r"l $p m", r";l #- ;m"),
+		(r"x\not<3", r#"x /"k #3"#, r";x @<@: #c"),
+		(r"x\not>3", r"x /.1 #3", r";x @>@: #c"),
+		(r"x\not\le3", r#"x /"k: #3"#, r";x _@<@: #c"),
+		(r"x\not\ge3", r"x /.1: #3", r";x _@>@: #c"),
+		(r"1\ll5", r#"#1 "k@"k] #5"#, r"#a .@< #e"),
+		(r"5\gg1", r"#5 .1@.1] #1", r"#e .@> #a"),
+		(r"5\ast3", r"#5@#3", r#"#e"9#c"#),
+		(r"A\Uparrow B", r",a $<77o ,b", r",a ;\77+ ;,b"),
+		(r"A\Downarrow B", r",a $%77o ,b", r",a ;\77% ;,b"),
+		(r"A\Updownarrow B", r",a $<[77o ,b", r",a ;\w77r+ ;,b"),
+		(r"A\nearrow B", r",a $^33o ,b", r",a ;\s ;,b"),
+		(r"A\searrow B", r",a $;33o ,b", r",a ;\< ;,b"),
+		(r"A\nwarrow B", r",a $^[33 ,b", r",a ;\: ;,b"),
+		(r"A\swarrow B", r",a $;[33 ,b", r",a ;\> ;,b"),
+		(r"A\rightleftarrows B", r",a $33o$[33 ,b", r",a ;\o]\[ ;,b"),
+		(r"A\rightleftharpoons B", r",a $33@o$,[33 ,b", r",a ^_7 ;,b"),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+			for between in [MathMl, AsciiMath] {
+				let there = translate(text, notation, between, &ascii());
+				let back = translate(there.text(), between, Latex, &ascii());
+				assert_eq!(back.text(), latex, "{text} through {between}");
+				assert!(there.is_clean() && back.is_clean(), "{text} through {between}");
+			}
+		}
+	}
+	// `∴` and `∵` need nothing before them.
+	for latex in [r"\therefore AB=AC", r"\because AB=AC", r"a=b\therefore b=a"] {
+		for to in [Nemeth, Ueb, MathMl, AsciiMath] {
+			let there = translate(latex, Latex, to, &ascii());
+			let back = translate(there.text(), to, Latex, &ascii());
+			assert_eq!(back.text(), latex, "{latex} through {to}");
+			assert!(
+				there.is_clean() && back.is_clean(),
+				"{latex} through {to}: {:?} {:?}",
+				codes(&there),
+				codes(&back)
+			);
+		}
+	}
+	assert!(!translate(r"a\therefore", Latex, Latex, &ascii()).is_clean());
+	for (latex, same) in
+		[(r"a*b", r"a\ast b"), (r"a\bot b", r"a\perp b"), (r"a\nleq b", r"a\not\le b"), (r"a\not< b", r"a\not<b")]
+	{
+		assert_eq!(translate(latex, Latex, Latex, &ascii()).text(), same);
+	}
+}
+
 /// A bar after an operand that has scripts is "evaluated at". It keeps
 /// them, and nothing about it is unfinished.
 #[test]

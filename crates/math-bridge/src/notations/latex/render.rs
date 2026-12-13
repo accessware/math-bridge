@@ -564,7 +564,9 @@ impl Renderer {
 			.filter(|_| op != sym::NOT_EQUAL && op != sym::NOT_ELEMENT)
 			.and_then(command_for_operator)
 		{
-			self.put(&format!("\\not\\{name}"), node.id, Part::Atom, "operator command");
+			let plain = matches!(op, sym::NOT_LESS | sym::NOT_GREATER).then(|| without_negation(op)).flatten();
+			let text = plain.map_or_else(|| format!("\\not\\{name}"), |sign| format!("\\not{sign}"));
+			self.put(&text, node.id, Part::Atom, "operator command");
 		} else if let Some(name) = command_for_operator(op).filter(|_| op != "<" && op != ">") {
 			self.put(&format!("\\{name}"), node.id, Part::Atom, "operator command");
 		} else if let Some(text) = delimiter(op) {
@@ -581,7 +583,7 @@ impl Renderer {
 			} else {
 				self.after_mark = Some('.');
 			}
-		} else if matches!(op, "+" | "=" | "<" | ">" | "/" | "!" | "," | ";" | "*" | "?") {
+		} else if matches!(op, "+" | "=" | "<" | ">" | "/" | "!" | "," | ";" | "?") {
 			self.put(op, node.id, Part::Atom, "operator");
 		} else if prime_count(op) > 1 {
 			self.put(&"\\prime".repeat(prime_count(op)), node.id, Part::Atom, "operator command");

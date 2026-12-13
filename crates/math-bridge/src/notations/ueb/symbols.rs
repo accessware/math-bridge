@@ -84,6 +84,10 @@ pub(crate) const DIRECTLY_ABOVE: &str = ".9";
 /// with as many: see `docs/limitations.md`.
 pub(crate) const INTEGRAL: Cell = Cell::ascii(b'!');
 
+/// The therefore sign (GTM 11). In grade 2 it is a capital and `ch`, which
+/// alone is `child` (GTM 11.3).
+pub(crate) const THEREFORE: &str = ",*";
+
 /// Arrow indicator (GTM 13.1). It needs grade 1 mode, and what follows it
 /// up to the sign for the arrow's direction belongs to the arrow.
 pub(crate) const ARROW: Cell = Cell::ascii(b'\\');
@@ -124,9 +128,13 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::NOT_EQUAL, "\"7@:", "not-equal sign"),
 	sign(sym::EQUALS, "\"7", "equals sign"),
 	sign(sym::PROPORTION, "33", "proportion sign"),
+	sign(sym::NOT_LESS, "@<@:", "negated less-than sign"),
 	sign(sym::LESS, "@<", "less-than sign"),
+	sign(sym::NOT_GREATER, "@>@:", "negated greater-than sign"),
 	sign(sym::GREATER, "@>", "greater-than sign"),
+	sign(sym::NOT_LESS_EQUAL, "_@<@:", "negated less-than-or-equal sign"),
 	sign(sym::LESS_EQUAL, "_@<", "less-than-or-equal sign"),
+	sign(sym::NOT_GREATER_EQUAL, "_@>@:", "negated greater-than-or-equal sign"),
 	sign(sym::GREATER_EQUAL, "_@>", "greater-than-or-equal sign"),
 	// GTM 10, symbol list. The negated signs have the "line through previous
 	// item" after them (GTM 12), as the not-equal sign does.
@@ -153,10 +161,13 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::AND, "@8", "logical and sign"),
 	sign(sym::NOT, "@?", "logical not sign"),
 	// GTM 3 (2018), symbol list.
+	sign(sym::NOT_TILDE, "@9@:", "negated tilde"),
 	sign(sym::TILDE, "@9", "tilde"),
 	// GTM 11, symbol list.
 	sign(sym::RING, "\"0", "hollow dot"),
 	// GTM 13.1, symbol list.
+	// GTM 13.3, example: one arrow over another.
+	sign(sym::RIGHT_OVER_LEFT_ARROW, "\\o]\\[", "right-pointing arrow over a left-pointing one"),
 	sign(sym::RIGHT_ARROW, "\\o", "right-pointing arrow"),
 	sign(sym::LEFT_ARROW, "\\[", "left-pointing arrow"),
 	sign(sym::UP_ARROW, "\\+", "up-pointing arrow"),
@@ -171,6 +182,36 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::RIGHT_DOUBLE_ARROW, "\\77o", "right-pointing double arrow"),
 	sign(sym::LEFT_DOUBLE_ARROW, "\\77[", "left-pointing double arrow"),
 	sign(sym::TWO_WAY_DOUBLE_ARROW, "\\w77ro", "two-way double arrow"),
+	// GTM 3 (2018), symbol list; the negated ones as above.
+	sign(sym::NOT_IDENTICAL, "_=@:", "negated identity sign"),
+	sign(sym::IDENTICAL, "_=", "identity sign"),
+	sign(sym::NOT_APPROXIMATE, "^9@:", "negated double tilde"),
+	sign(sym::APPROXIMATE, "^9", "double tilde"),
+	sign(sym::NOT_CONGRUENT, "\"_9@:", "negated tilde over an equals sign"),
+	sign(sym::CONGRUENT, "\"_9", "tilde over an equals sign"),
+	sign(sym::NOT_ASYMPTOTIC, "_9@:", "negated tilde over a bar"),
+	sign(sym::ASYMPTOTIC, "_9", "tilde over a bar"),
+	sign(sym::PROPORTIONAL, "_\"7", "proportionality sign"),
+	sign(sym::NOT_PARALLEL, "#l@:", "negated parallel sign"),
+	sign(sym::PARALLEL, "#l", "parallel sign"),
+	sign(sym::PERPENDICULAR, "#-", "perpendicular sign"),
+	sign(sym::MUCH_LESS, ".@<", "much-less-than sign"),
+	sign(sym::MUCH_GREATER, ".@>", "much-greater-than sign"),
+	sign(sym::ASTERISK, "\"9", "asterisk"),
+	// GTM 11, symbol list.
+	sign(sym::THEREFORE, THEREFORE, "therefore sign"),
+	sign(sym::BECAUSE, "@/", "since sign"),
+	// GTM 13.1, symbol list.
+	sign(sym::NORTH_EAST_ARROW, "\\s", "arrow pointing up and to the right"),
+	sign(sym::SOUTH_EAST_ARROW, "\\<", "arrow pointing down and to the right"),
+	sign(sym::NORTH_WEST_ARROW, "\\:", "arrow pointing up and to the left"),
+	sign(sym::SOUTH_WEST_ARROW, "\\>", "arrow pointing down and to the left"),
+	// Put together as the double arrows above are.
+	sign(sym::UP_DOUBLE_ARROW, "\\77+", "up-pointing double arrow"),
+	sign(sym::DOWN_DOUBLE_ARROW, "\\77%", "down-pointing double arrow"),
+	sign(sym::VERTICAL_DOUBLE_ARROW, "\\w77r+", "two-way vertical double arrow"),
+	// GTM 16, symbol list.
+	sign(sym::HARPOONS, "^_7", "equilibrium arrow"),
 ];
 
 /// Grouping devices: GTM 5.

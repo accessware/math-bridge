@@ -512,6 +512,8 @@ impl<'a> Parser<'a> {
 					|| (self.context == Context::Modifies && self.modifier_indicator_at(end))
 			}
 			print if sym::is_arrow(print) => self.arrow_ends_at(end),
+			// This is also "not" and the Greek letter kappa.
+			sym::CONGRUENT => self.sign_ends_at(end),
 			// These are also an indicator and a digit.
 			sym::RATIO | sym::PROPORTION => self.sign_ends_at(end),
 			_ => true,

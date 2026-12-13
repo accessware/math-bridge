@@ -1082,6 +1082,8 @@ impl<'a> Parser<'a> {
 				_ => None,
 			},
 			Tok::Char('=') => Some(sym::EQUALS),
+			Tok::Char('<') => Some(sym::LESS),
+			Tok::Char('>') => Some(sym::GREATER),
 			_ => None,
 		};
 		if let Some(negated) = sign.and_then(sym::negated) {

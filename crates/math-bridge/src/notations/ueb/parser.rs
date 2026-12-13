@@ -560,6 +560,8 @@ impl Parser<'_> {
 			let node = self.operator(count, print, label);
 			self.needs_grade1(grade1, self.sink.span(node.id), "an integral sign", "the");
 			items.push(node);
+		} else if let Some(sign) = self.sign_at(self.pos, SIGNS).filter(|_| cell == ueb::NUMERIC) {
+			items.push(self.sign(sign));
 		} else if cell == ueb::NUMERIC {
 			items.push(self.number());
 		} else if cell == ueb::FRACTION_OPEN {
@@ -760,8 +762,10 @@ impl Parser<'_> {
 		let starts = self.pos == 0 || self.at(self.pos - 1, Cell::BLANK) || self.only_brackets;
 		let grade1 = self.begin_symbol();
 		let node = self.operator(sign.braille.len(), sign.print, sign.name);
-		if sym::is_arrow(sign.print) {
+		if ueb::cells(sign.braille).first() == Some(&ueb::ARROW) {
 			self.needs_grade1(grade1, self.sink.span(node.id), "an arrow", "ou");
+		} else if sign.print == sym::THEREFORE {
+			self.needs_grade1(grade1, self.sink.span(node.id), "a therefore sign", "Child");
 		}
 		let spaced_after = self.pos >= self.cells.len() || self.at(self.pos, Cell::BLANK);
 		if sign.print == sym::LESS && starts && !spaced_after {
