@@ -419,6 +419,16 @@ back what it wrote when there are words in it, as the UEB writer always does,
 and reports what would come back as something else. `read_back.rs` is the code
 they share.
 
+**Quotation marks and dashes, later.** They are operators, in two classes of their own
+and in the comma's. A pair of marks is not a group: print often has one without the
+other, and what is between them need not be an expression (`“+”`). Print has them inside
+text, where braille has them between words, so the print readers share a pass,
+`quotes.rs`, that takes text apart at them and settles which way a straight mark faces.
+In Nemeth the marks share their cells with a digit, a question mark, and the empty set.
+The reader keeps a list of the marks that are open and uses it, with the rules for the
+two indicators, to tell them apart (`nemeth/parser/quotes.rs`). One that nothing closes
+is reported.
+
 **Left scripts, later.** These needed no node. A script on the left is printed
 before what it belongs to, with nothing on its own left, and that is what the
 tree has: `Scripts` with an empty base, and then the next item. TeX writes it so

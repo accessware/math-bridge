@@ -206,6 +206,11 @@ const COMPLETE: &[(&str, &str, &str)] = &[
 		"<math><msubsup><mo>∫</mo><mn>0</mn><mi>∞</mi></msubsup><msup><mi>e</mi><mrow><mo>−</mo><mi>x</mi></mrow></msup>\
 		 <mi>d</mi><mi>x</mi><mo>=</mo><mn>1</mn></math>",
 	),
+	(
+		r"\text{``}x\text{''}=6\text{--}7",
+		"8;x_0 .k #6--#7",
+		"<math><mo>“</mo><mi>x</mi><mo>”</mo><mo>=</mo><mn>6</mn><mtext>–</mtext><mn>7</mn></math>",
+	),
 ];
 
 /// The UEB for each row of [`COMPLETE`], in the same order.
@@ -265,6 +270,7 @@ const COMPLETE_UEB: &[&str] = &[
 	r##"f;7"<x"> "7 ;;lim.5<h\o#j>(f"<x"6h">"-f"<x">./h)"##,
 	r##",.s.5;<k"7#a>.9nk "7 ;(n"<n"6#a">./#b)"##,
 	r##";;!5#j9#=e9<"-x>dx "7 #a"##,
+	r##"8;x0 "7 #f,-#g"##,
 ];
 
 /// The AsciiMath for each row of [`COMPLETE`], in the same order.
@@ -324,6 +330,7 @@ const COMPLETE_ASCIIMATH: &[&str] = &[
 	"f'(x)=lim_(h -> 0) (f(x+h)-f(x))/h",
 	"sum_(k=1)^n k=(n(n+1))/2",
 	"int_0^oo e^(-x) dx=1",
+	"“x”=6\"–\"7",
 ];
 
 #[test]

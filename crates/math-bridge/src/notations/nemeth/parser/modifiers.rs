@@ -72,6 +72,7 @@ impl Parser<'_> {
 				| Context::PunctuationSpace
 				| Context::FunctionSpace
 				| Context::Open
+				| Context::OpenQuote
 				| Context::Modifies
 		);
 		if no_other_use && !baseline {

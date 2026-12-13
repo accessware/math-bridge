@@ -23,7 +23,11 @@ fn takes_left_scripts(node: &Node) -> bool {
 	core_sign(node).is_none_or(|op| {
 		matches!(
 			operator_class(op),
-			OperatorClass::Prefix | OperatorClass::Open | OperatorClass::Ellipsis | OperatorClass::Other
+			OperatorClass::Prefix
+				| OperatorClass::Open
+				| OperatorClass::OpenQuote
+				| OperatorClass::Ellipsis
+				| OperatorClass::Other
 		)
 	})
 }

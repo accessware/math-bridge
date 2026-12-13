@@ -17,7 +17,7 @@ use crate::{
 	map::Part,
 	modified::bars,
 	sink::Writer,
-	symbols::{BAR, RATIO, SUCH_THAT},
+	symbols::{BAR, RATIO, SUCH_THAT, is_dash},
 	tree::{Node, NodeId, NodeKind},
 	words::printed_spaces,
 };
@@ -161,6 +161,8 @@ impl Renderer {
 			NodeKind::Operator(text) if text == BAR => {
 				self.token("mo", SUCH_THAT, node.id, Part::Atom, "operator");
 			}
+			// An operator would have a space on each side of it.
+			NodeKind::Operator(text) if is_dash(text) => self.token("mtext", text, node.id, Part::Atom, "dash"),
 			NodeKind::Operator(text) => self.token("mo", text, node.id, Part::Atom, "operator"),
 			NodeKind::Group { open, body, close } => {
 				// The `<mrow>` keeps the group one element, as the MathML

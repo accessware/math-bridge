@@ -52,6 +52,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		after_unit: false,
 		max_height: options.limits.max_tree_height(),
 		unclosed: options.ueb.unclosed,
+		two_dashes: has(tree, sym::DASH) && has(tree, sym::EM_DASH),
 	};
 	lin.node(tree, 1);
 	let Linearizer { tokens, problems, incomplete, .. } = lin;
@@ -68,6 +69,12 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		read_back(tree, &mut rendered, options, super::parser::parse);
 	}
 	rendered
+}
+
+fn has(tree: &Node, sign: &str) -> bool {
+	let mut found = false;
+	tree.walk(&mut |node| found |= matches!(&node.kind, NodeKind::Operator(op) if op == sign));
+	found
 }
 
 /// What a token is, as far as its neighbours care.
@@ -91,6 +98,9 @@ enum Kind {
 	Comma,
 	/// Another mark of punctuation, or a ratio sign.
 	Punctuation,
+	OpenQuote,
+	CloseQuote,
+	Dash,
 	Factorial,
 	Ellipsis,
 	/// A hyphen in a word.
@@ -128,12 +138,21 @@ enum Kind {
 impl Kind {
 	/// True if a space just after this token would serve no purpose.
 	fn opens(self) -> bool {
-		matches!(self, Kind::OpenBracket | Kind::OpenBar | Kind::Open | Kind::FractionLine | Kind::Level | Kind::Place)
+		matches!(
+			self,
+			Kind::OpenBracket
+				| Kind::OpenQuote
+				| Kind::OpenBar
+				| Kind::Open
+				| Kind::FractionLine
+				| Kind::Level
+				| Kind::Place
+		)
 	}
 
 	/// True if a space just before this token would serve no purpose.
 	fn closes(self) -> bool {
-		matches!(self, Kind::CloseBracket | Kind::CloseBar | Kind::Close | Kind::FractionLine)
+		matches!(self, Kind::CloseBracket | Kind::CloseQuote | Kind::CloseBar | Kind::Close | Kind::FractionLine)
 	}
 
 	/// True if a word after this token has a space before it.
@@ -141,7 +160,13 @@ impl Kind {
 		!(self.opens()
 			|| matches!(
 				self,
-				Kind::Operation | Kind::Comparison | Kind::Comma | Kind::Punctuation | Kind::Hyphen | Kind::Space
+				Kind::Operation
+					| Kind::Comparison
+					| Kind::Comma
+					| Kind::Punctuation
+					| Kind::Dash
+					| Kind::Hyphen
+					| Kind::Space
 			))
 	}
 
@@ -183,6 +208,8 @@ struct Linearizer {
 	after_unit: bool,
 	max_height: usize,
 	unclosed: Unclosed,
+	/// There are dashes of both lengths.
+	two_dashes: bool,
 }
 
 impl Linearizer {
@@ -218,6 +245,7 @@ impl Linearizer {
 					| Kind::Place
 					| Kind::Mark
 					| Kind::Prime
+					| Kind::Dash
 					| Kind::Hyphen
 			));
 		// The last token itself, not the last one that writes something: a
@@ -236,10 +264,13 @@ impl Linearizer {
 			// where print does not settle it. Signs of operation are not
 			// spaced (GTM 3.1.1). After a digit or a comma the space is
 			// also what keeps the first dots out of the numeral.
-			Kind::Ellipsis => self.last().is_some_and(|k| !(k.opens() || k == Kind::Operation)),
+			Kind::Ellipsis => self.last().is_some_and(|k| !(k.opens() || matches!(k, Kind::Operation | Kind::Dash))),
+			// RUEB 7.6.7: an opening quotation mark begins a word.
+			Kind::OpenQuote => self.baseline && self.last().is_some_and(Kind::is_operand),
 			_ => false,
 		};
-		let after_word = self.after_word == Some(self.tokens.len());
+		let after_word =
+			self.after_word == Some(self.tokens.len()) || (self.baseline && directly_after == Some(Kind::CloseQuote));
 		if separate || (operand && (after_word || directly_after == Some(Kind::Ellipsis))) {
 			self.space(node);
 		}
@@ -275,6 +306,7 @@ impl Linearizer {
 							| OperatorClass::Comparison
 							| OperatorClass::Separator
 							| OperatorClass::Open
+							| OperatorClass::OpenQuote
 							| OperatorClass::Invisible
 					)
 			}
@@ -473,6 +505,13 @@ impl Linearizer {
 		} else if let Some(braille) = large(op) {
 			// GTM 7.9 writes a summation sign as the letter it looks like.
 			self.push(Kind::Symbol, braille, id, Part::Atom, "large operator");
+		} else if let Some(sign) = sign_for(ueb::QUOTES, op) {
+			let kind = if class == OperatorClass::OpenQuote { Kind::OpenQuote } else { Kind::CloseQuote };
+			self.sign(kind, sign, id, Part::Atom);
+		} else if sym::is_dash(op) {
+			// RUEB 7.2.4.
+			let long = self.two_dashes && op == sym::EM_DASH;
+			self.sign(Kind::Dash, &ueb::DASHES[usize::from(long)], id, Part::Atom);
 		} else if op == sym::RATIO {
 			// GTM 3.1.1: "it is best treated as an operation sign for
 			// purposes of spacing".
@@ -725,6 +764,7 @@ struct Need {
 
 fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Writer) {
 	tidy(&mut tokens);
+	lengthen_quotes(&mut tokens);
 	let needs = needs(&tokens);
 	let capitals = capitals(&tokens);
 	let sequences: Vec<&[Need]> = {
@@ -744,13 +784,15 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 		let text: String = cells.iter().map(|&cell| encoding.encode(cell)).collect();
 		writer.push(&text, node, part, label);
 	};
-	if passage {
-		write(writer, &[ueb::GRADE1; 3], root, Part::Extra, "grade 1 passage indicator");
-	}
+	// RUEB 7.6.9: the opening quotation mark goes before a grade 1 indicator,
+	// and would be read as a question mark after it.
+	let mut begins_passage = passage;
 	let mut sequence = 0;
 	let mut begins = true;
 	// Grade 1 mode is in effect for the rest of the symbols-sequence.
 	let mut word = false;
+	// Its indicator has still to be written.
+	let mut begins_word = false;
 	let mut numeric = false;
 	// How many braille grouping indicators are open.
 	let mut groupings = 0usize;
@@ -758,10 +800,16 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 		if begins {
 			numeric = false;
 			word = !passage && !options.ueb.grade1 && count(sequences[sequence]) > 1;
-			if word {
+			begins_word = word;
+			begins = false;
+		}
+		if token.kind != Kind::OpenQuote || needs[i].grade1 > 0 {
+			if std::mem::take(&mut begins_passage) {
+				write(writer, &[ueb::GRADE1; 3], root, Part::Extra, "grade 1 passage indicator");
+			}
+			if std::mem::take(&mut begins_word) {
 				write(writer, &[ueb::GRADE1; 2], root, Part::Extra, "grade 1 word indicator");
 			}
-			begins = false;
 		}
 		let grade1 = passage || options.ueb.grade1 || word;
 		if needs[i].after_digit || (needs[i].grade1 > 0 && !grade1) {
@@ -775,7 +823,7 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 			}
 			Kind::NumericIndicator => numeric = true,
 			// RUEB 5.6.2.
-			Kind::Hyphen => numeric = false,
+			Kind::Hyphen | Kind::Dash => numeric = false,
 			Kind::Open if token.cells == [ueb::GROUPING_OPEN] => groupings += 1,
 			Kind::Close if token.cells == [ueb::GROUPING_CLOSE] => groupings = groupings.saturating_sub(1),
 			Kind::Letter { greek, .. } => {
@@ -828,7 +876,9 @@ fn tidy(tokens: &mut Vec<Token>) {
 			&& kept.iter().rev().nth(1).is_some_and(mark)
 			&& (token.kind == Kind::Punctuation
 				|| kept.iter().rev().nth(1).is_some_and(|t| t.kind == Kind::Punctuation));
-		if spaced && (token.kind.closes() || sequence || time) {
+		// Print does not usually space a dash from a mark (RUEB 7.5.4).
+		let dash = token.kind == Kind::Dash && kept.iter().rev().nth(1).is_some_and(mark);
+		if spaced && (token.kind.closes() || sequence || time || dash) {
 			kept.pop();
 		}
 		kept.push(token);
@@ -837,6 +887,78 @@ fn tidy(tokens: &mut Vec<Token>) {
 		kept.pop();
 	}
 	*tokens = kept;
+}
+
+/// Writes quotation marks with two cells where one would be read as a
+/// question mark (RUEB 7.6.7) or as a word (7.6.8), and those that go with
+/// them.
+fn lengthen_quotes(tokens: &mut [Token]) {
+	let quote = |token: &Token| {
+		matches!(token.kind, Kind::OpenQuote | Kind::CloseQuote)
+			&& (token.cells == [ueb::QUOTE] || token.cells == cells("0"))
+	};
+	// For each token, whether nothing but closing signs comes between it and
+	// the next space.
+	let mut ends = vec![true; tokens.len() + 1];
+	for (i, token) in tokens.iter().enumerate().rev() {
+		ends[i] = match token.kind {
+			Kind::Space | Kind::Hyphen | Kind::Dash => true,
+			kind => ends[i + 1] && may_follow_alone(kind),
+		};
+	}
+	let mut open = Vec::new();
+	let mut begins = true;
+	for i in 0..tokens.len() {
+		let kind = tokens[i].kind;
+		if quote(&tokens[i]) {
+			let alone = begins && ends[i + 1];
+			if kind == Kind::OpenQuote {
+				open.push(i);
+				if alone || !begins {
+					lengthen(&mut tokens[i]);
+				}
+			} else {
+				let partner: Option<usize> = open.pop();
+				if alone && let Some(at) = partner {
+					lengthen(&mut tokens[at]);
+				}
+				if alone || partner.is_some_and(|at| tokens[at].cells.len() > 1) {
+					lengthen(&mut tokens[i]);
+				}
+			}
+		}
+		begins = match kind {
+			Kind::Space | Kind::Hyphen | Kind::Dash => true,
+			Kind::OpenBracket | Kind::OpenQuote => begins,
+			_ => false,
+		};
+	}
+}
+
+fn lengthen(token: &mut Token) {
+	if token.cells.len() == 1 {
+		token.cells.insert(0, ueb::TWO_CELL);
+		token.label = if token.kind == Kind::OpenQuote {
+			"two-cell opening quotation mark"
+		} else {
+			"two-cell closing quotation mark"
+		};
+	}
+}
+
+/// What can come between something that stands alone and the space after it
+/// (RUEB 2.6.3).
+fn may_follow_alone(kind: Kind) -> bool {
+	matches!(
+		kind,
+		Kind::Comma
+			| Kind::Punctuation
+			| Kind::CloseBracket
+			| Kind::CloseQuote
+			| Kind::Factorial
+			| Kind::Ellipsis
+			| Kind::ItemEnd
+	)
 }
 
 /// How many capitals indicators go before each token.
@@ -947,14 +1069,8 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 					&& tokens[in_run..]
 						.iter()
 						.map(|t| t.kind)
-						.filter(|&k| k != Kind::ItemEnd)
-						.take_while(|&k| !matches!(k, Kind::Space | Kind::Hyphen))
-						.all(|k| {
-							matches!(
-								k,
-								Kind::Comma | Kind::Punctuation | Kind::CloseBracket | Kind::Factorial | Kind::Ellipsis
-							)
-						});
+						.take_while(|&k| !matches!(k, Kind::Space | Kind::Hyphen | Kind::Dash))
+						.all(may_follow_alone);
 				let letters =
 					|| run.iter().flat_map(|t| &t.cells).map(|c| c.to_ascii().to_ascii_lowercase()).collect::<String>();
 				// In mathematics letters side by side are never contracted (GTM
@@ -975,6 +1091,13 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 					_ => 0,
 				}
 			}
+			// RUEB 7.6.10.
+			Kind::OpenQuote | Kind::CloseQuote if only_brackets && token.cells.first() == Some(&ueb::CAPITAL) => {
+				let after = tokens[i + 1..].iter().map(|t| t.kind);
+				let alone =
+					after.take_while(|&k| !matches!(k, Kind::Space | Kind::Hyphen | Kind::Dash)).all(may_follow_alone);
+				usize::from(alone)
+			}
 			_ => 0,
 		};
 		needs[i].grade1 = grade1;
@@ -987,7 +1110,7 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 			}
 			Kind::NumericIndicator => numeric = true,
 			// RUEB 2.6.1 and 5.6.2.
-			Kind::Hyphen => {
+			Kind::Hyphen | Kind::Dash => {
 				previous = None;
 				numeric = false;
 				only_brackets = true;
@@ -995,7 +1118,7 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 			}
 			_ => {}
 		}
-		only_brackets &= token.kind == Kind::OpenBracket;
+		only_brackets &= matches!(token.kind, Kind::OpenBracket | Kind::OpenQuote);
 		if !token.cells.is_empty() {
 			previous = Some(i);
 		}

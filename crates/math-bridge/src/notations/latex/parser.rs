@@ -23,6 +23,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	modified::{Modifiers, large_operator, modify},
+	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{self as sym, OperatorClass, canonical_operator, operator_class},
 	text::Span,
@@ -49,6 +50,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	settle(&mut root, false, &mut doubtful, &|id| parser.sink.span(id));
 	settle_colons(&mut root, false, &parser.colons, &mut doubtful, &|id| parser.sink.span(id));
 	doubtful.into_iter().for_each(|diagnostic| parser.sink.diag_full(diagnostic));
+	settle_quotes(&mut root, &mut parser.sink);
 	parser.sink.finish(root)
 }
 
@@ -603,6 +605,11 @@ impl<'a> Parser<'a> {
 						}
 						return Piece::One(node);
 					}
+					'"' | '`' => {
+						// It is settled later which way a straight one faces.
+						let op = if c == '`' { sym::OPEN_SINGLE_QUOTE } else { "\"" };
+						return Piece::One(self.leaf(NodeKind::Operator(op.to_string()), span, "quotation mark"));
+					}
 					'$' if self.is_outer_math_shift(span) => {
 						self.sink.seg(span, owner, Part::Extra, "math shift");
 						self.pos = end;
@@ -913,6 +920,20 @@ impl<'a> Parser<'a> {
 					return Some(self.unknown(span, DiagnosticCode::UnsupportedConstruct, message));
 				}
 				('~', _) => (' ', 1),
+				// The ligatures that TeX's fonts make.
+				('`', Some(&(_, '`'))) => {
+					chars.next();
+					('“', 2)
+				}
+				('\'', Some(&(_, '\''))) => {
+					chars.next();
+					('”', 2)
+				}
+				('`', _) => ('‘', 1),
+				('-', Some(&(_, '-'))) => {
+					chars.next();
+					if chars.next_if(|&(_, next)| next == '-').is_some() { ('—', 3) } else { ('–', 2) }
+				}
 				(c, _) => (c, c.len_utf8()),
 			};
 			text.push(c);

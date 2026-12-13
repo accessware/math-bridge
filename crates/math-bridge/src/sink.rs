@@ -241,6 +241,30 @@ impl<'a> Sink<'a> {
 		}
 	}
 
+	/// The positions of the segments of each node, in the order of the
+	/// source.
+	pub(crate) fn segments_by_node(&self) -> HashMap<NodeId, Vec<usize>> {
+		let mut found: HashMap<NodeId, Vec<usize>> = HashMap::new();
+		for (i, segment) in self.segments.iter().enumerate() {
+			found.entry(segment.node).or_default().push(i);
+		}
+		for positions in found.values_mut() {
+			positions.sort_by_key(|&i| self.segments[i].span.start);
+		}
+		found
+	}
+
+	/// Where the segment at `index` is, and which part of its node it
+	/// writes.
+	pub(crate) fn segment(&self, index: usize) -> (Span, Part) {
+		(self.segments[index].span, self.segments[index].part)
+	}
+
+	/// Gives the segment at `index` to another node.
+	pub(crate) fn hand_over(&mut self, index: usize, node: NodeId) {
+		self.segments[index].node = node;
+	}
+
 	/// Changes which part of its node the segment at `index` (a position
 	/// from [`Sink::mark`]) writes.
 	pub(crate) fn set_part(&mut self, index: usize, part: Part, label: &'static str) {

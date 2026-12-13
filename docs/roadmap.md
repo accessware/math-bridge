@@ -18,16 +18,15 @@ In rough order of how often the notation occurs:
 
 1. **Contracted words in UEB**, from a list in which each word has been checked, since
    no rule for the letters alone gives them all. Reading them too.
-2. **Quotation marks and dashes.**
-3. **More signs**: the remaining comparison signs, with those that have a bar,
+2. **More signs**: the remaining comparison signs, with those that have a bar,
    an arrow, or a tilde over or under them, the remaining arrows, and double
    vertical bars.
-4. **Omission signs and the long dash**, which several of the code book's
+3. **Omission signs and the long dash**, which several of the code book's
    examples of lists use.
-5. **The style of a fraction line**: diagonal and bevelled fractions as
+4. **The style of a fraction line**: diagonal and bevelled fractions as
    something the tree keeps, not only reads.
-6. **Typefaces.**
-7. **Spatial arrangements**: matrices, aligned work. These need a
+5. **Typefaces.**
+6. **Spatial arrangements**: matrices, aligned work. These need a
    two-dimensional braille layout and are a large step.
 
 Each addition should come with its code-book examples in the tests before

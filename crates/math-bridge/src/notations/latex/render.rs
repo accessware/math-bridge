@@ -546,6 +546,12 @@ impl Renderer {
 	fn operator(&mut self, node: &Node, op: &str) {
 		if op == sym::MINUS {
 			self.put("-", node.id, Part::Atom, "operator");
+		} else if let Some(text) = text_mark(op) {
+			// Mathematics has no such marks of its own.
+			self.put("\\text", node.id, Part::Extra, "text command");
+			self.put("{", node.id, Part::Extra, "left brace");
+			self.put(text, node.id, Part::Atom, if sym::is_dash(op) { "dash" } else { "quotation mark" });
+			self.put("}", node.id, Part::Extra, "right brace");
 		} else if op == sym::BAR {
 			// A plain `|` could be read as one of a pair.
 			self.put("\\mid", node.id, Part::Atom, "operator command");
@@ -582,6 +588,21 @@ impl Renderer {
 		} else if operator_class(op) != OperatorClass::Invisible {
 			self.problem(node, format!("the sign {op:?} is not supported and was left out"));
 		}
+	}
+}
+
+/// How a quotation mark or a dash is written in text.
+fn text_mark(op: &str) -> Option<&'static str> {
+	match op {
+		sym::OPEN_QUOTE => Some("``"),
+		sym::CLOSE_QUOTE => Some("''"),
+		sym::OPEN_SINGLE_QUOTE => Some("`"),
+		sym::CLOSE_SINGLE_QUOTE => Some("'"),
+		sym::OPEN_ANGLE_QUOTE => Some(sym::OPEN_ANGLE_QUOTE),
+		sym::CLOSE_ANGLE_QUOTE => Some(sym::CLOSE_ANGLE_QUOTE),
+		sym::DASH => Some("--"),
+		sym::EM_DASH => Some("---"),
+		_ => None,
 	}
 }
 

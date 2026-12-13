@@ -182,6 +182,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 2.10", r##"1\text{ L}"##, r##"#a ;,l"##),
 	("GTM 2.10", r##"2\text{ lbs}"##, r##"#b lbs"##),
 	("GTM 7.2", r##"6\text{ m}^2"##, r##"#f m;9#b"##),
+	// Quotation marks and dashes.
 ];
 
 /// Examples whose grade 1 indicators are placed in some other way that the
@@ -286,4 +287,12 @@ pub const DOUBTFUL: &[(&str, &str, &str)] = &[
 	("GTM 3.1.1", "2:4=6:12", r##"#b3#d "7 #f3#ab"##),
 	("GTM 3.2", "x∶y", "x;3y"),
 	("GTM 1.7.3 (b)", "y=x^2-4; y=x^2-2x; y=x-x^2.", r#";;;y "7 x9#b"-#d2 y "7 x9#b"-#bx2 y "7 x"-x9#b4;'"#),
+];
+
+/// What is read in examples of quotation marks and dashes that this crate
+/// would not write so: print has no space where a word meets a quotation
+/// mark or a dash inside it, and the tree has no place for that, or there
+/// are contracted words around it. Each is a part of the example, with the
+/// tree it must be read as.
+pub const QUOTATIONS_READ: &[(&str, &str, &str)] = &[
 ];

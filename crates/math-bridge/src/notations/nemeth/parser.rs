@@ -65,7 +65,10 @@
 //! unknown nodes.
 
 mod modifiers;
+mod quotes;
 mod words;
+
+use quotes::{Quotes, closes_quotation};
 
 use super::{
 	Step,
@@ -113,6 +116,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		gap: None,
 		letters_until: 0,
 		mark_after_word: None,
+		quotes: Quotes::default(),
 		seen_abbreviation: false,
 		ends,
 		announced: Vec::new(),
@@ -171,6 +175,10 @@ enum Context {
 	Punctuation,
 	/// The space after one.
 	PunctuationSpace,
+	/// An opening quotation mark.
+	OpenQuote,
+	/// A short dash.
+	Dash,
 	/// The numeric indicator.
 	Numeric,
 	/// Something that was not understood. Whether a numeral after it takes
@@ -196,6 +204,8 @@ impl Context {
 				| Context::FunctionSpace
 				| Context::Punctuation
 				| Context::PunctuationSpace
+				| Context::OpenQuote
+				| Context::Dash
 		)
 	}
 
@@ -211,6 +221,8 @@ impl Context {
 				| Context::Modifies
 				| Context::CommaSpace
 				| Context::PunctuationSpace
+				| Context::OpenQuote
+				| Context::Dash
 		)
 	}
 
@@ -375,6 +387,8 @@ struct Parser<'a> {
 	letters_until: usize,
 	/// Where the last word ended, if a literary mark of punctuation follows.
 	mark_after_word: Option<usize>,
+	/// The opening quotation marks that have not been closed.
+	quotes: Quotes,
 	/// An abbreviation has been read.
 	seen_abbreviation: bool,
 	/// For each cell, which of a radical sign and a termination indicator is
@@ -459,9 +473,14 @@ impl<'a> Parser<'a> {
 			|| (self.at(i, nem::BAR.braille) && self.stack.last().is_some_and(Frame::is_bar_group))
 	}
 
-	/// The mark of punctuation whose indicator is at `i` (Rule 8.2).
+	/// The mark of punctuation whose indicator is at `i` (Rule 8.2). An
+	/// opening quotation mark is not among them, since nothing ends with
+	/// one.
 	fn punctuation_at(&self, i: usize) -> Option<&'static Sign> {
-		(self.cell(i) == Some(nem::DOTS456)).then(|| self.sign_at(i + 1, PUNCTUATION)).flatten()
+		if self.cell(i) != Some(nem::DOTS456) {
+			return None;
+		}
+		self.sign_at(i + 1, PUNCTUATION).or_else(|| self.closing_quote_at(i))
 	}
 
 	/// True if nothing that could belong to the sign ending before `i`
@@ -561,7 +580,10 @@ impl<'a> Parser<'a> {
 				| Context::Open
 				| Context::Modifies
 				| Context::CommaSpace
+				| Context::Dash
 				| Context::PunctuationSpace => !self.stands_as_comparison(end),
+				// `"="` (Example 8-19).
+				Context::OpenQuote => !self.stands_as_comparison(end) && self.punctuation_at(end).is_none(),
 				_ => false,
 			};
 			if kappa {
@@ -723,6 +745,9 @@ impl<'a> Parser<'a> {
 		if let Some(sign) = self.comparison_at(i, self.context) {
 			return self.comparison(i, sign);
 		}
+		if let Some(next) = self.quotation_mark(i) {
+			return next;
+		}
 		if let Some(sign) = self.punctuation_at(i) {
 			return self.punctuation(i, i + 1, sign);
 		}
@@ -742,6 +767,9 @@ impl<'a> Parser<'a> {
 				return self.punctuation(i, i, sign);
 			}
 		}
+		if let Some(next) = self.dash(i) {
+			return next;
+		}
 		if let Some(next) = self.diagonal_fraction_line(i) {
 			return next;
 		}
@@ -750,16 +778,6 @@ impl<'a> Parser<'a> {
 				return self.word(i, word);
 			}
 			self.letters_until = self.letters_end(i);
-		}
-		if self.ascii(i) == Some('-') && self.ascii(i + 1) == Some('-') {
-			// Two minus signs in a row have a dot 5 between them (Rule
-			// 20.6), so hyphens that touch are a dash.
-			let mut j = i;
-			while self.ascii(j) == Some('-') {
-				j += 1;
-			}
-			let message = "a dash is not supported".to_string();
-			return self.unknown(i, j, DiagnosticCode::UnsupportedConstruct, message);
 		}
 		if let Some(sign) = self.sign_at(i, OPERATION_SIGNS) {
 			return self.operation(i, sign);
@@ -842,17 +860,20 @@ impl<'a> Parser<'a> {
 	}
 
 	/// Rule 23.7. The same cells are the punctuation indicator and a closing
-	/// quotation mark (Rule 8.3), which comes after something.
+	/// quotation mark (Rule 8 list), which comes after something. They are
+	/// read as that if an opening one came before: see
+	/// [`Parser::closing_quote_at`].
 	fn empty_set(&mut self, i: usize) -> usize {
 		let j = i + nem::EMPTY_SET.braille.len();
 		let span = self.span(i, j);
 		let node = self.sink.node(NodeKind::Identifier(sym::EMPTY_SET.to_string()), span);
 		self.sink.seg(span, node.id, Part::Atom, nem::EMPTY_SET.name);
-		if self.context != Context::FunctionSpace && ends_operand(&self.top().items) {
+		let spaced = i > 0 && self.is_blank(i - 1);
+		if !spaced && ends_operand(&self.top().items) {
 			self.sink.diag_full(
 				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as the empty set")
 					.with_node(node.id)
-					.with_alternatives(&["a closing quotation mark, which is not supported"]),
+					.with_alternatives(&["a closing quotation mark whose opening one is not here"]),
 			);
 		}
 		self.push_item(node);
@@ -1232,6 +1253,17 @@ impl<'a> Parser<'a> {
 
 		if self.begins_group_item() {
 			self.top().item_numerals.push((span, false));
+		} else if self.context.wants_numeric_indicator() && j == self.cells.len() && self.at(i, "8") && j == i + 1 {
+			// Nothing is wrong yet: with more to come it could be a
+			// quotation.
+			self.sink.diag_full(
+				Diagnostic::new(
+					DiagnosticCode::AmbiguousSymbol,
+					span,
+					"read as a numeral, though it has no numeric indicator (Nemeth Rule 3.3.1)",
+				)
+				.with_alternatives(&["an opening quotation mark"]),
+			);
 		} else if self.context.wants_numeric_indicator() {
 			self.sink.diag(
 				DiagnosticCode::MissingIndicator,
@@ -1272,6 +1304,8 @@ impl<'a> Parser<'a> {
 			| Context::FunctionSpace
 			| Context::Punctuation
 			| Context::PunctuationSpace
+			| Context::OpenQuote
+			| Context::Dash
 				if minus =>
 			{
 				Context::LeadingMinus
@@ -1377,6 +1411,14 @@ impl<'a> Parser<'a> {
 		let span = self.span(i, j);
 		let node = self.sink.node(NodeKind::Operator(sign.print.to_string()), span);
 		self.sink.seg(span, node.id, Part::Atom, sign.name);
+		if sign.print == sym::EQUALS && self.context == Context::OpenQuote && self.punctuation_at(j).is_some() {
+			// Example 8-19 has the equals sign so, with nothing to show it.
+			self.sink.diag_full(
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as an equals sign")
+					.with_node(node.id)
+					.with_alternatives(&["the Greek letter kappa"]),
+			);
+		}
 		if sign.print == sym::EQUALS && !self.sign_ends_at(j) {
 			self.sink.diag_full(
 				Diagnostic::new(
@@ -1482,7 +1524,7 @@ impl<'a> Parser<'a> {
 		}
 		let modified = self.modified_comparison_at(k);
 		let restated = k > j && (modified || self.comparison_at(k, Context::PunctuationSpace).is_some());
-		if self.context == Context::Punctuation && !restated {
+		if matches!(self.context, Context::Punctuation | Context::OpenQuote | Context::Dash) && !restated {
 			// Rule 8.5 has it as in print. Rule 14.8.3: it returns to the
 			// baseline, if the mark was not there already, but not if it is
 			// the space before an ellipsis (Rule 14.8.6).
@@ -1490,6 +1532,11 @@ impl<'a> Parser<'a> {
 			self.sink.seg(span, mark, Part::Extra, "space");
 			if !self.level().is_empty() && !self.ellipsis_at(self.after_level_indicators(j)) {
 				self.set_level(&[], Span::empty(span.end), Why::Space, false);
+			}
+			// What comes after the space after a quotation is not joined to
+			// it, as a word would not be.
+			if self.top().items.last().is_some_and(closes_quotation) {
+				self.gap = Some((j, true));
 			}
 			self.context = Context::PunctuationSpace;
 			return j;
@@ -1621,7 +1668,7 @@ impl<'a> Parser<'a> {
 		self.set_level(&[], Span::empty(span.end), Why::Space, false);
 		self.context = Context::Space;
 		self.gap = Some((j, after_word));
-		if !after_word && self.word_at(j).is_none() {
+		if !after_word && !self.quotation_or_dash_at(j) && self.word_at(j).is_none() {
 			self.sink.diag(
 				DiagnosticCode::SignificantSpace,
 				span,
@@ -1711,6 +1758,8 @@ impl<'a> Parser<'a> {
 				| Context::ComparisonSpace
 				| Context::CommaSpace
 				| Context::PunctuationSpace
+				| Context::OpenQuote
+				| Context::Dash
 				| Context::Open
 		) || matches!(self.cell(i.wrapping_sub(1)), Some(c) if c == nem::CONTRACTED_COMMA || c == nem::DOT5 || self.level_step(i - 1).is_some())
 			|| self.top().items.is_empty();
@@ -1788,6 +1837,8 @@ impl<'a> Parser<'a> {
 				| Context::CommaSpace
 				| Context::PunctuationSpace
 				| Context::FunctionSpace
+				| Context::OpenQuote
+				| Context::Dash
 		);
 		if self.cell(i) == Some(nem::SUBSCRIPT) && letter_position {
 			let letter = if self.cell(i + 1) == Some(nem::DOT6) { i + 2 } else { i + 1 };
@@ -2089,6 +2140,7 @@ impl<'a> Parser<'a> {
 							| OperatorClass::Operation
 							| OperatorClass::Comparison
 							| OperatorClass::Separator
+							| OperatorClass::OpenQuote
 					)
 		);
 		let after_left = self.top().items.last().is_some_and(is_left_script);
@@ -2258,6 +2310,7 @@ impl<'a> Parser<'a> {
 	}
 
 	fn finish(mut self) -> Parsed {
+		self.settle_quotes();
 		for owed in std::mem::take(&mut self.owed).into_iter().rev() {
 			self.function_name_without_space(owed);
 		}

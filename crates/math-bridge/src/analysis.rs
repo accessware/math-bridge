@@ -172,6 +172,13 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 	for (i, node) in visible.iter().enumerate() {
 		let Role::Operator(class) = row_roles[i] else { continue };
 		let Some(op) = core_sign(node).or_else(|| large_operator(node)) else { continue };
+		// In `the sign “+”` it is the sign itself that is meant.
+		let role_at = |at: Option<usize>| at.and_then(|at| row_roles.get(at));
+		if role_at(i.checked_sub(1)) == Some(&Role::Operator(OperatorClass::OpenQuote))
+			&& role_at(Some(i + 1)) == Some(&Role::Operator(OperatorClass::CloseQuote))
+		{
+			continue;
+		}
 		let (needs_left, needs_right) = match class {
 			OperatorClass::Sign | OperatorClass::Prefix => (false, true),
 			OperatorClass::Operation | OperatorClass::Comparison => (true, true),
@@ -188,7 +195,11 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 			Some(
 				Role::Operand
 					| Role::Operator(
-						OperatorClass::Close | OperatorClass::Other | OperatorClass::Postfix | OperatorClass::Prime
+						OperatorClass::Close
+							| OperatorClass::CloseQuote
+							| OperatorClass::Other
+							| OperatorClass::Postfix
+							| OperatorClass::Prime
 					)
 			)
 		);
@@ -198,7 +209,11 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 			Some(
 				Role::Operand
 					| Role::Operator(
-						OperatorClass::Sign | OperatorClass::Prefix | OperatorClass::Open | OperatorClass::Other
+						OperatorClass::Sign
+							| OperatorClass::Prefix
+							| OperatorClass::Open
+							| OperatorClass::OpenQuote
+							| OperatorClass::Other
 					)
 			)
 		);
@@ -266,6 +281,19 @@ mod tests {
 
 		let items = vec![b.number("2"), b.operator("\u{2062}"), b.identifier("x")];
 		assert_eq!(codes(&b.row(items)), [], "invisible times needs nothing");
+	}
+
+	#[test]
+	fn quoted_signs() {
+		let mut b = TreeBuilder::new();
+		let items = vec![b.operator("“"), b.operator("+"), b.operator("”")];
+		assert_eq!(codes(&b.row(items)), [], "the sign itself is meant");
+		let items = vec![b.operator("“"), b.identifier("x"), b.operator("+"), b.operator("”")];
+		assert_eq!(codes(&b.row(items)), [DiagnosticCode::MissingOperand]);
+		let items = vec![b.number("1"), b.operator("+"), b.operator("“"), b.identifier("x"), b.operator("”")];
+		assert_eq!(codes(&b.row(items)), []);
+		let items = vec![b.number("1"), b.operator("–"), b.number("2")];
+		assert_eq!(codes(&b.row(items)), []);
 	}
 
 	#[test]

@@ -1483,3 +1483,111 @@ fn a_full_stop_before_a_bar_over_parentheses() {
 		assert!(back.tree.same_structure(&t.parsed.tree), "{}: {}", t.text(), back.tree);
 	}
 }
+
+/// Quotation marks in text are the same as those around it, whatever
+/// characters they are typed with, and an apostrophe is not one of them.
+#[test]
+fn quotation_marks_in_print() {
+	for (latex, same) in [
+		("\"x\"", "“x”"),
+		("\\text{``}x\\text{''}", "“x”"),
+		("\\text{the “rate” is}", "\\text{the }“\\text{rate}”\\text{ is}"),
+		("\\text{the \"rate\" is}", "\\text{the }“\\text{rate}”\\text{ is}"),
+		("\\text{the `rate' is}", "\\text{the }‘\\text{rate}’\\text{ is}"),
+		("\\text{now--then}", "\\text{now}\\text{–}\\text{then}"),
+		("\\text{now---then}", "\\text{now}\\text{—}\\text{then}"),
+	] {
+		let read = math_bridge::parse(latex, Latex, &ascii());
+		let other = math_bridge::parse(same, Latex, &ascii());
+		assert!(read.tree.same_structure(&other.tree), "{latex}: {} and {}", read.tree, other.tree);
+		assert!(read.diagnostics.is_empty(), "{latex}: {:?}", read.diagnostics);
+	}
+	let apostrophe = math_bridge::parse("\\text{it's}", Latex, &ascii());
+	assert_eq!(apostrophe.tree.to_string(), "(row (text \"it's\"))");
+	// Two hyphens in mathematics are two minus signs.
+	assert_eq!(translate("a--b", Latex, Nemeth, &ascii()).text(), "a-\"-b");
+}
+
+/// A vertical bar after an opening quotation mark or a dash opens a pair,
+/// whether the mark is in text or not.
+#[test]
+fn bars_beside_quotation_marks_in_print() {
+	for (latex, same) in
+		[("|\\text{``}|0|\\text{''}|", "|“|0|”|"), ("|0\\text{--}|1||", "\\lvert 0\\text{--}\\lvert 1\\rvert\\rvert")]
+	{
+		let read = math_bridge::parse(latex, Latex, &ascii());
+		let other = math_bridge::parse(same, Latex, &ascii());
+		assert!(read.tree.same_structure(&other.tree), "{latex}: {} and {}", read.tree, other.tree);
+	}
+}
+
+/// A character that print also uses for something else is reported.
+#[test]
+fn doubtful_marks_in_print() {
+	for latex in ["3–2", "f’", "f\\text{'}"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(t.parsed.has(DiagnosticClass::Ambiguous), "{latex}");
+	}
+	assert!(!math_bridge::parse("‘x’", Latex, &ascii()).has(DiagnosticClass::Ambiguous));
+}
+
+/// What the cells of a quotation mark or a dash are when they are not that.
+#[test]
+fn quotation_marks_and_dashes_in_nemeth() {
+	for (braille, tree) in [
+		("8", "(row (num \"8\"))"),
+		("8.5", "(row (num \"8.5\"))"),
+		("(0, 8, 2)", "(row (group \"(\" (row (num \"0\") (op \",\") (num \"8\") (op \",\") (num \"2\")) \")\"))"),
+		("x_8", "(row (id \"x\") (op \"?\"))"),
+		("x-\"-y", "(row (id \"x\") (op \"−\") (op \"−\") (id \"y\"))"),
+	] {
+		let read = math_bridge::parse(braille, Nemeth, &ascii());
+		assert_eq!(read.tree.to_string(), tree, "{braille}");
+		assert!(!read.has(DiagnosticClass::Unsupported), "{braille}");
+	}
+	// A quotation that has only begun is not a mistake.
+	let begun = math_bridge::parse("8", Nemeth, &ascii());
+	assert!(begun.has(DiagnosticClass::Ambiguous) && !begun.has(DiagnosticClass::Malformed));
+	// Nothing closes it, so it may be something else.
+	assert!(math_bridge::parse("8x+3", Nemeth, &ascii()).has(DiagnosticClass::Ambiguous));
+	assert!(math_bridge::parse("#5---#3", Nemeth, &ascii()).has(DiagnosticClass::Ambiguous));
+	// Four cells stand for something left out (Rule 8 list), which is not a dash.
+	assert!(math_bridge::parse("x ---- y", Nemeth, &ascii()).has(DiagnosticClass::Unsupported));
+}
+
+/// Rule 8.3.2: with no punctuation indicator after a word, whatever comes
+/// after the quotation mark.
+#[test]
+fn quoted_words_in_nemeth() {
+	for (latex, braille) in [
+		("\\text{the “rate” is}", "the 8rate0 is"),
+		("“\\text{rate}”+a", "8rate0+a"),
+		("“\\text{rate}”/2", "8rate0_/2"),
+		("“\\text{rate},”", "8rate10"),
+		("‘\\text{rate}’", ",8rate,0"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let read = math_bridge::parse(braille, Nemeth, &ascii());
+		assert!(read.tree.same_structure(&t.parsed.tree), "{braille}: {}", read.tree);
+	}
+}
+
+/// RUEB 7.6.7, 7.6.8, and 7.6.10: where one cell would be a question mark or
+/// a word, there are two, or a grade 1 indicator. And RUEB 7.2.4.
+#[test]
+fn quotation_marks_and_dashes_in_ueb() {
+	for (latex, braille) in [
+		("1+“x”", "#a\"6^8x^0"),
+		("“\\ldots”", "^8444^0"),
+		("‘\\ldots’", ";,8444,0"),
+		("a\\text{–}b\\text{—}c", ";;a,-b\",-c"),
+		("a\\text{—}b", "a,-;b"),
+		("«x»", "_8;x_0"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+}

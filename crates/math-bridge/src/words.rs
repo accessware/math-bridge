@@ -411,12 +411,18 @@ pub(crate) fn printed_spaces(items: &[Node], i: usize) -> (bool, bool) {
 		_ => None,
 	};
 	let Some(text) = text else { return (false, false) };
-	let operand = |node: &Node| match &node.kind {
-		NodeKind::Operator(op) => matches!(operator_class(op), OperatorClass::Prefix | OperatorClass::Ellipsis),
+	let operand = |node: &Node, quote: OperatorClass| match &node.kind {
+		NodeKind::Operator(op) => {
+			let class = operator_class(op);
+			matches!(class, OperatorClass::Prefix | OperatorClass::Ellipsis) || class == quote
+		}
 		_ => true,
 	};
 	let before = i.checked_sub(1).map(|j| &items[j]);
-	(before.is_some_and(|n| operand(n) && !is_text(n)) && !text.starts_with('-'), items.get(i + 1).is_some_and(operand))
+	(
+		before.is_some_and(|n| operand(n, OperatorClass::CloseQuote) && !is_text(n)) && !text.starts_with('-'),
+		items.get(i + 1).is_some_and(|n| operand(n, OperatorClass::OpenQuote)),
+	)
 }
 
 #[cfg(test)]
