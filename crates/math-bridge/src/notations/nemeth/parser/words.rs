@@ -89,13 +89,31 @@ impl Parser<'_> {
 	/// them shows that they are not digits.
 	fn literary_marks(&self, i: usize) -> usize {
 		let mut j = i;
-		while self.cell(j) == Some(nem::LITERARY_COMMA)
-			|| (j < self.cells.len() && self.sign_at(j, PUNCTUATION).is_some())
-		{
-			j += 1;
+		// The last of them closes a quotation.
+		let mut quoted = false;
+		loop {
+			let quote = self.closes_quotation_at(j);
+			quoted = quote.is_some() || (quoted && self.cell(j) != Some(nem::LITERARY_COMMA));
+			j += if let Some(quote) = quote {
+				quote.braille.len()
+			} else if self.cell(j) == Some(nem::LITERARY_COMMA)
+				|| (j < self.cells.len() && self.sign_at(j, PUNCTUATION).is_some())
+			{
+				1
+			} else {
+				break;
+			};
 		}
-		let ends =
-			j >= self.cells.len() || self.is_blank(j) || self.closes_at(j) || matches!(self.ascii(j), Some('/' | '#'));
+		let ends = j >= self.cells.len()
+			|| self.is_blank(j)
+			|| self.closes_at(j)
+			|| self.dash_at(j)
+			|| matches!(self.ascii(j), Some('/' | '#'))
+			|| (quoted
+				&& (self.level_step(j).is_some()
+					|| self.at(j, "_/")
+					|| self.at(j, "&")
+					|| self.sign_at(j, OPERATION_SIGNS).is_some()));
 		if ends { j - i } else { 0 }
 	}
 
@@ -199,6 +217,14 @@ impl Parser<'_> {
 			if !word {
 				return None;
 			}
+		}
+		// Without the punctuation indicator, a closing quotation mark shows
+		// that a word is what it closes (Rule 8.3.2).
+		let quoted = marks > 0
+			&& spelled > Spells::Nothing
+			&& (word.end..word.end + marks).any(|j| self.closes_quotation_at(j).is_some());
+		if quoted && count > 1 {
+			return Some(word);
 		}
 		// Letters that each have their own indicator are each their own.
 		let capitals = count > 1 && run.letters.bytes().all(|b| b.is_ascii_uppercase());
@@ -341,7 +367,11 @@ impl Parser<'_> {
 		if !indicator {
 			// A variable between two spaces, or at the beginning, would have
 			// the indicator (Rule 6.3.1).
-			let place = gap == Some(true) || matches!(self.context, Context::Start | Context::PunctuationSpace);
+			let place = gap == Some(true)
+				|| matches!(
+					self.context,
+					Context::Start | Context::PunctuationSpace | Context::OpenQuote | Context::Dash
+				);
 			let article = word.text == "a" || word.text == "A" || (word.text == "I" && gap == Some(true));
 			return (article && place && spaced && !scripted && self.level().is_empty()).then_some(word);
 		}
@@ -350,10 +380,17 @@ impl Parser<'_> {
 				&& self.stack.last().and_then(|top| top.items.last()).is_some_and(
 					|last| matches!(&last.kind, NodeKind::Operator(op) if op == sym::SLASH || op == sym::DOT),
 				);
-		let before_sign = self.sign_at(word.end, OPERATION_SIGNS).is_some() && self.level().is_empty();
+		let before_sign =
+			self.sign_at(word.end, OPERATION_SIGNS).is_some() && !self.dash_at(word.end) && self.level().is_empty();
 		let at_start = matches!(
 			self.context,
-			Context::Start | Context::Open | Context::ComparisonSpace | Context::CommaSpace | Context::PunctuationSpace
+			Context::Start
+				| Context::Open
+				| Context::ComparisonSpace
+				| Context::CommaSpace
+				| Context::PunctuationSpace
+				| Context::OpenQuote
+				| Context::Dash
 		);
 		if after_sign || self.after_unit() || self.begins_fraction_part(i) || (at_start && before_sign) {
 			// Nothing here could have a subscript, and a letter that stands
@@ -373,13 +410,16 @@ impl Parser<'_> {
 		}
 		// Rule 6.4.7: a letter that stands for a quantity has no indicator
 		// next to a sign of comparison.
-		let place = matches!(self.context, Context::Start | Context::CommaSpace | Context::PunctuationSpace);
+		let place = matches!(
+			self.context,
+			Context::Start | Context::CommaSpace | Context::PunctuationSpace | Context::OpenQuote | Context::Dash
+		);
 		let mut j = word.end;
 		while self.is_blank(j) {
 			j += 1;
 		}
 		let compared = j > word.end && j < self.cells.len() && self.restated_comparison(j).is_some();
-		let before_value = place && spaced && !next_is_word;
+		let before_value = place && spaced && !next_is_word && !self.quotation_or_dash_at(j);
 		if self.context == Context::ComparisonSpace || (place && compared) || before_value {
 			word.doubt = Some(VARIABLE);
 			return Some(word);
@@ -542,6 +582,10 @@ impl Parser<'_> {
 		self.sink.seg(span, node.id, Part::Atom, "comma");
 		self.push_item(node);
 		self.top().commas += 1;
+		// Rule 8.2.16: a mark after it is as it would be without it.
+		if self.closes_quotation_at(i + 1).is_some() {
+			self.mark_after_word = Some(i + 1);
+		}
 		self.context = Context::Comma;
 		i + 1
 	}

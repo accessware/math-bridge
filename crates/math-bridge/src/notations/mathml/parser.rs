@@ -24,6 +24,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	modified::{Modifiers, modify},
+	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{
 		EMPTY_SET, INFINITY, OperatorClass, canonical_operator, is_close_delimiter, is_function_name,
@@ -54,6 +55,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	settle(&mut root, false, &mut doubtful, &|id| parser.sink.span(id));
 	settle_colons(&mut root, false, &HashSet::new(), &mut doubtful, &|id| parser.sink.span(id));
 	doubtful.into_iter().for_each(|diagnostic| parser.sink.diag_full(diagnostic));
+	settle_quotes(&mut root, &mut parser.sink);
 	parser.report_unpaired(&root);
 	parser.sink.finish(root)
 }

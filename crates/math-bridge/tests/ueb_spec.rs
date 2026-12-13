@@ -10,7 +10,9 @@ use math_bridge::{
 	braille::{BrailleEncoding, ascii_to_unicode, unicode_to_ascii},
 	parse, translate,
 };
-use ueb_book::{DOUBTFUL, EXAMPLES, LONE_ARROWS, OTHER_PLACEMENTS, TRAILING_SIGNS, UNSUPPORTED, WITHIN_GRADE1};
+use ueb_book::{
+	DOUBTFUL, EXAMPLES, LONE_ARROWS, OTHER_PLACEMENTS, QUOTATIONS_READ, TRAILING_SIGNS, UNSUPPORTED, WITHIN_GRADE1,
+};
 
 fn ascii_options() -> Options {
 	let mut options = Options::default();
@@ -49,7 +51,8 @@ fn braille_is_read_as_the_print_it_stands_for() {
 	let options = Options::default();
 	let mut failures = Vec::new();
 	for &(id, latex, braille) in EXAMPLES.iter().chain(OTHER_PLACEMENTS) {
-		let expected = parse(latex, Notation::Latex, &options);
+		// Braille has one dash for both lengths, unless print has both.
+		let expected = parse(&latex.replace(r"\text{---}", r"\text{--}"), Notation::Latex, &options);
 		for input in [braille.to_string(), ascii_to_unicode(braille)] {
 			let read = parse(&input, Notation::Ueb, &options);
 			if !read.tree.same_structure(&expected.tree) {
@@ -114,5 +117,17 @@ fn signs_with_two_readings() {
 		assert!(!read.diagnostics.is_empty(), "{id}");
 		let ambiguous = |d: &math_bridge::Diagnostic| d.class() == DiagnosticClass::Ambiguous;
 		assert!(t.diagnostics().chain(&read.diagnostics).all(ambiguous), "{id}");
+	}
+}
+
+#[test]
+fn quotation_marks_and_dashes_among_words() {
+	for &(id, braille, tree) in QUOTATIONS_READ {
+		let read = parse(braille, Notation::Ueb, &Options::default());
+		assert_eq!(read.tree.to_string(), tree, "{id}: {braille}");
+		let missing = |d: &math_bridge::Diagnostic| {
+			matches!(d.class(), DiagnosticClass::Malformed | DiagnosticClass::Unsupported)
+		};
+		assert!(!read.diagnostics.iter().any(missing), "{id}: {:?}", read.diagnostics);
 	}
 }

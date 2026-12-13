@@ -23,6 +23,7 @@ const LATEX: &[&str] = &[
 	r"\sqrt[3]{x^2+\sqrt{y}}\le(a+b)[c-d]\{e\}",
 	r"\alpha_1\times\Beta^{-2.5}\ne 3.\div.4",
 	r"\left(\frac{a}{b}\right)^2 \geq {x_1}^2 / y",
+	r"“x+\text{the `rate' is}--1”\text{---}\text{``a''}2",
 	r"$$ a<b>c\cdot d\mp 12 $$",
 ];
 
@@ -34,6 +35,7 @@ const NEMETH: &[&str] = &[
 	r#".a1@*.,b^-2.5 /.k #3."./.4"#,
 	r#"(?a/b#)^2 .1: x1"^2"_/y"#,
 	r#"a "k b .1 c*d-+12,x"5"#,
+	"8;x_0--#3 the ,8rate1,0 8+_0, (_8\"k_0)",
 	";n",
 ];
 
@@ -44,6 +46,7 @@ const UEB: &[&str] = &[
 	r#";;%9#cx9#b"6%y++ _@< "<a"6b">.<c"-d.>_<e_>"#,
 	r##";;.a5#a"8,.b9<"-#b4e> "7@: #c1jjj4b"/#4d"##,
 	r#";;"<(a./b)">9#b _@> ;;<x5#a>9#b_/y"#,
+	r#"8;x0,-#c the ,8rate1,0 8"60 _8;a_0 "<^8"7^0">"#,
 	r#";;;a @< b @> c"4d_-#ab1 sin x_\x7_\ 444 ,,ab;'"#,
 	";n",
 ];
@@ -529,6 +532,22 @@ fn large_flat_input_is_linear_enough() {
 		let t = translate(&asciimath, Notation::AsciiMath, Notation::AsciiMath, &options);
 		assert!(t.text().len() >= asciimath.len() - 1);
 	});
+	// Quotation marks that nothing closes, and ones that close nothing.
+	for piece in ["8", "_0", "8;x_0 ", ",8", "--", "80"] {
+		within(20, "100 kB of quotation marks in Nemeth", || {
+			translate(&piece.repeat(100_000 / piece.len()), Notation::Nemeth, Notation::Latex, &options);
+		});
+	}
+	for piece in ["8", "0", ",8", ",0", "8;x0 ", ",-", "^8"] {
+		within(20, "100 kB of quotation marks in UEB", || {
+			translate(&piece.repeat(100_000 / piece.len()), Notation::Ueb, Notation::Latex, &options);
+		});
+	}
+	for piece in ["“", "”", "\"", "‘“", "\\text{“a}", "—"] {
+		within(20, "100 kB of quotation marks in LaTeX", || {
+			translate(&piece.repeat(100_000 / piece.len()), Notation::Latex, Notation::Nemeth, &options);
+		});
+	}
 	let mathml = "<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo>".repeat(20_000);
 	within(20, "860 kB of MathML", || {
 		let t = translate(&mathml, Notation::MathMl, Notation::Latex, &options);

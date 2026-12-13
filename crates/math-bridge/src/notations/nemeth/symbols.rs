@@ -178,6 +178,23 @@ pub(crate) static PUNCTUATION: &[Sign] = &[
 	sign(sym::QUESTION, "8", "question mark"),
 ];
 
+/// Opening quotation marks (Rule 8 list; Examples 3-28, 8-20, and 8-27).
+/// The first has the cells of a question mark and of the digit 8.
+pub(crate) static OPEN_QUOTES: &[Sign] = &[
+	sign(sym::OPEN_QUOTE, "8", "opening quotation mark"),
+	sign(sym::OPEN_SINGLE_QUOTE, ",8", "opening single quotation mark"),
+];
+
+/// Closing quotation marks (Rule 8 list; Examples 8-5 and 8-38). With the
+/// punctuation indicator the first has the cells of the empty set.
+pub(crate) static CLOSE_QUOTES: &[Sign] = &[
+	sign(sym::CLOSE_QUOTE, "0", "closing quotation mark"),
+	sign(sym::CLOSE_SINGLE_QUOTE, ",0", "closing single quotation mark"),
+];
+
+/// The short dash (Rule 8 list, 8.7; Examples 8-26 and 8-37).
+pub(crate) static DASH: Sign = sign(sym::DASH, "--", "dash");
+
 /// The right-pointing arrow in its uncontracted form, which is used where
 /// the arrow is modified or part of something larger (Rule 22.1; Example
 /// 22-5).

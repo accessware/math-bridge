@@ -149,6 +149,26 @@ pub const SEMICOLON: &str = ";";
 pub const PERIOD: &str = ".";
 /// `?` QUESTION MARK, as a mark of punctuation.
 pub const QUESTION: &str = "?";
+/// `“` LEFT DOUBLE QUOTATION MARK, U+201C. Print's straight `"` is made
+/// this or [`CLOSE_QUOTE`], by where it stands.
+pub const OPEN_QUOTE: &str = "\u{201C}";
+/// `”` RIGHT DOUBLE QUOTATION MARK, U+201D.
+pub const CLOSE_QUOTE: &str = "\u{201D}";
+/// `‘` LEFT SINGLE QUOTATION MARK, U+2018.
+pub const OPEN_SINGLE_QUOTE: &str = "\u{2018}";
+/// `’` RIGHT SINGLE QUOTATION MARK, U+2019.
+pub const CLOSE_SINGLE_QUOTE: &str = "\u{2019}";
+/// `«` LEFT-POINTING DOUBLE ANGLE QUOTATION MARK, U+00AB. Nemeth writes it
+/// as it writes [`OPEN_QUOTE`] (Rule 8 list).
+pub const OPEN_ANGLE_QUOTE: &str = "\u{00AB}";
+/// `»` RIGHT-POINTING DOUBLE ANGLE QUOTATION MARK, U+00BB.
+pub const CLOSE_ANGLE_QUOTE: &str = "\u{00BB}";
+/// `–` EN DASH, U+2013, as in `6.5–7.5`.
+pub const DASH: &str = "\u{2013}";
+/// `—` EM DASH, U+2014. Nemeth has one sign for it and for [`DASH`], and so
+/// has UEB unless print uses both (RUEB 7.2.4). The long dash of Nemeth,
+/// which stands for something left out, is another sign and not this one.
+pub const EM_DASH: &str = "\u{2014}";
 
 /// `¯` MACRON, U+00AF: in the tree, a bar directly over or under something,
 /// of whatever length. Two in a row are a double bar.
@@ -272,9 +292,13 @@ pub enum OperatorClass {
 	Close,
 	/// An invisible operator (U+2061 to U+2064). It has no printed form.
 	Invisible,
-	/// `,`, `:`, `;`, and `.`: marks of punctuation. They need nothing on
-	/// either side, and are not operands.
+	/// `,`, `:`, `;`, `.`, `–`, and `—`: marks of punctuation. They need
+	/// nothing on either side, and are not operands.
 	Separator,
+	/// `“`, `‘`, and `«`: stand before what they enclose.
+	OpenQuote,
+	/// `”`, `’`, and `»`: stand after it.
+	CloseQuote,
 	/// `!`: written after an operand, and ending one.
 	Postfix,
 	/// `…` and `⋯`: terms left out. It takes the place of an operand.
@@ -303,7 +327,9 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		"(" | "[" | "{" => OperatorClass::Open,
 		")" | "]" | "}" => OperatorClass::Close,
 		"\u{2061}" | "\u{2062}" | "\u{2063}" | "\u{2064}" => OperatorClass::Invisible,
-		COMMA | COLON | SEMICOLON | PERIOD => OperatorClass::Separator,
+		COMMA | COLON | SEMICOLON | PERIOD | DASH | EM_DASH => OperatorClass::Separator,
+		OPEN_QUOTE | OPEN_SINGLE_QUOTE | OPEN_ANGLE_QUOTE => OperatorClass::OpenQuote,
+		CLOSE_QUOTE | CLOSE_SINGLE_QUOTE | CLOSE_ANGLE_QUOTE => OperatorClass::CloseQuote,
 		RATIO | PROPORTION => OperatorClass::Comparison,
 		FACTORIAL => OperatorClass::Postfix,
 		ELLIPSIS | MIDLINE_ELLIPSIS => OperatorClass::Ellipsis,
@@ -315,7 +341,27 @@ pub fn operator_class(op: &str) -> OperatorClass {
 /// True for the marks of punctuation other than the comma, which has rules
 /// of its own.
 pub(crate) fn is_punctuation(op: &str) -> bool {
-	matches!(op, COLON | SEMICOLON | PERIOD | QUESTION)
+	matches!(op, COLON | SEMICOLON | PERIOD | QUESTION) || is_dash(op) || is_quote(op)
+}
+
+/// True for `–` and `—`.
+pub(crate) fn is_dash(op: &str) -> bool {
+	matches!(op, DASH | EM_DASH)
+}
+
+/// True for a quotation mark that faces one way or the other.
+pub(crate) fn is_quote(op: &str) -> bool {
+	matches!(operator_class(op), OperatorClass::OpenQuote | OperatorClass::CloseQuote)
+}
+
+/// The closing quotation mark that goes with an opening one.
+pub(crate) fn closing_quote(open: &str) -> Option<&'static str> {
+	match open {
+		OPEN_QUOTE => Some(CLOSE_QUOTE),
+		OPEN_SINGLE_QUOTE => Some(CLOSE_SINGLE_QUOTE),
+		OPEN_ANGLE_QUOTE => Some(CLOSE_ANGLE_QUOTE),
+		_ => None,
+	}
 }
 
 /// Long arrows, each with the arrow of ordinary length it is a longer form

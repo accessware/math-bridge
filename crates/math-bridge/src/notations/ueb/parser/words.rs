@@ -130,7 +130,7 @@ impl Parser<'_> {
 		let expected = self.ends_at(j)
 			|| self.at(j, ueb::TERMINATOR)
 			|| self.sign_at(j, SIGNS).is_some()
-			|| self.is_mark(j)
+			|| (self.is_mark(j) && !self.at(j, ueb::QUOTE))
 			|| self.close_at(j).is_some()
 			|| self.run_at(j).is_some_and(name);
 		(!expected).then_some(j)
@@ -158,7 +158,7 @@ impl Parser<'_> {
 		let initials = word.text.matches('.').count() > 1;
 
 		let last = items.last();
-		let after_text = last.is_some_and(ends_in_text);
+		let after_text = last.is_some_and(|last| ends_in_text(last) || super::closes_quotation(last));
 		let after_quantity =
 			gap && last.is_some_and(|last| matches!(last.kind, NodeKind::Number(_) | NodeKind::Fraction { .. }));
 		let after_unit = !gap && after_unit(items);
@@ -228,7 +228,11 @@ impl Parser<'_> {
 			&& items.is_empty()
 			&& self.open.iter().rev().find(|&&open| open != Open::Grouping) == Some(&Open::Script)
 			&& ends(word.end);
-		if !label && !reads_as_word(&run.letters) {
+		// `or` as the whole of a quotation.
+		let quoted = spelled == Spells::Known
+			&& last.is_some_and(super::opens_quotation)
+			&& self.closing_quote_at(word.end).is_some();
+		if !label && !quoted && !reads_as_word(&run.letters) {
 			return None;
 		}
 		let plain =

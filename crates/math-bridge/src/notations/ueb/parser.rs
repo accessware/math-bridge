@@ -31,7 +31,8 @@ mod modifiers;
 mod words;
 
 use super::symbols::{
-	self as ueb, BAR, BRACKETS, EMPTY_SET, INFINITY, Misreading, PUNCTUATION, SIGNS, Sign, is_prefix, misreading,
+	self as ueb, BAR, BRACKETS, DASHES, EMPTY_SET, INFINITY, Misreading, PUNCTUATION, QUOTES, SIGNS, Sign, is_prefix,
+	misreading,
 };
 use crate::{
 	Notation, Options, Parsed,
@@ -79,6 +80,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		placed: None,
 		seen_word: false,
 		scripts: 0,
+		alone_until: None,
 		ratios: Vec::new(),
 	};
 	let items = parser.row(root, 0);
@@ -157,6 +159,9 @@ struct Parser<'a> {
 	/// How many scripts and indexes what is being read is in. There signs of
 	/// comparison have no spaces (GTM 3.1.3).
 	scripts: usize,
+	/// What was last found about a quotation mark that begins a word: whether
+	/// it stands alone, which holds up to here.
+	alone_until: Option<(usize, bool)>,
 	/// What to report about the ratio signs in the rows being read, which
 	/// may be colons.
 	ratios: Vec<Diagnostic>,
@@ -420,6 +425,7 @@ impl Parser<'_> {
 			}
 			if let Some(span) = space.take()
 				&& !spaced_word
+				&& !before.checked_sub(1).is_some_and(|last| closes_quotation(&items[last]))
 				&& items.get(before).is_some_and(|item| !goes_with_space(item))
 			{
 				self.sink.diag(
@@ -573,6 +579,13 @@ impl Parser<'_> {
 			items.push(self.sink.node_with(id, NodeKind::Identifier(sym::EMPTY_SET.to_string()), span));
 		} else if cell == ueb::DOTS46 {
 			items.push(self.greek(1, false));
+		} else if let Some(mark) = self.quotation_mark() {
+			items.push(mark);
+		} else if let Some(sign) = self.sign_at(self.pos, DASHES) {
+			self.begin_symbol();
+			items.push(self.operator(sign.braille.len(), sign.print, sign.name));
+			// RUEB 2.6.1 and 6.5.1.
+			(self.numeric, self.only_brackets) = (false, true);
 		} else if cell == ueb::CAPITAL {
 			self.capital(items, owner, one);
 		} else if cell == ueb::FACTORIAL {
@@ -606,6 +619,54 @@ impl Parser<'_> {
 		} else {
 			items.push(self.unsupported());
 		}
+	}
+
+	/// The closing quotation mark at `i`, if there is one.
+	fn closing_quote_at(&self, i: usize) -> Option<&'static Sign> {
+		self.sign_at(i, QUOTES).filter(|sign| operator_class(sign.print) == OperatorClass::CloseQuote)
+	}
+
+	/// [`Parser::alone_after`] for a quotation mark. Several in a row are in
+	/// front of the same thing, which is looked at once.
+	fn alone(&mut self, i: usize) -> bool {
+		if let Some((end, alone)) = self.alone_until
+			&& i <= end
+		{
+			return alone;
+		}
+		let end = (i..self.cells.len()).find(|&j| !self.at(j, ueb::QUOTE)).unwrap_or(self.cells.len());
+		let alone = self.alone_after(end);
+		self.alone_until = Some((end, alone));
+		alone
+	}
+
+	/// Reads the quotation mark at `pos`, if there is one.
+	fn quotation_mark(&mut self) -> Option<Node> {
+		let sign = self.sign_at(self.pos, QUOTES)?;
+		let end = self.pos + sign.braille.len();
+		let opens = operator_class(sign.print) == OperatorClass::OpenQuote;
+		let only_brackets = self.only_brackets;
+		if sign.braille.len() == 1 {
+			// RUEB 7.6.7 and 7.6.9: the opening mark is at the beginning of a
+			// word, with no grade 1 indicator straight before it. Anywhere
+			// else the cell is a question mark.
+			let indicator = self.pos > 0 && self.at(self.pos - 1, ueb::GRADE1);
+			if opens && (!only_brackets || indicator) {
+				return None;
+			}
+			// RUEB 7.6.8: standing alone they are the words "his" and "was".
+			if only_brackets && self.alone(end) {
+				return None;
+			}
+		}
+		// A single one that stands alone is a word too (RUEB 7.6.10).
+		let word = sign.braille.starts_with(',') && only_brackets && self.alone(end);
+		let grade1 = self.begin_symbol() || !word;
+		let node = self.operator(sign.braille.len(), sign.print, sign.name);
+		self.needs_grade1(grade1, self.sink.span(node.id), "a quotation mark", if opens { "His" } else { "Was" });
+		// RUEB 2.6.2.
+		self.only_brackets = only_brackets && opens;
+		Some(node)
 	}
 
 	/// Reads a mark of punctuation or a ratio sign.
@@ -733,8 +794,10 @@ impl Parser<'_> {
 	fn alone_after(&self, mut i: usize) -> bool {
 		loop {
 			let Some(cell) = self.cell(i) else { return i >= self.cells.len() };
-			i += if cell == Cell::BLANK {
+			i += if cell == Cell::BLANK || self.sign_at(i, DASHES).is_some() {
 				return true;
+			} else if let Some(quote) = self.closing_quote_at(i) {
+				quote.braille.len()
 			} else if cell == ueb::COMMA || cell == ueb::FACTORIAL || self.sign_at(i, PUNCTUATION).is_some() {
 				1
 			} else if matches!(self.close_at(i), Some((Close::Bracket(_), _)))
@@ -1312,6 +1375,7 @@ impl Parser<'_> {
 							| OperatorClass::Comparison
 							| OperatorClass::Separator
 							| OperatorClass::Open
+							| OperatorClass::OpenQuote
 					)
 			}
 			_ => true,
@@ -1501,6 +1565,14 @@ impl Parser<'_> {
 	}
 }
 
+fn opens_quotation(item: &Node) -> bool {
+	matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::OpenQuote)
+}
+
+fn closes_quotation(item: &Node) -> bool {
+	matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::CloseQuote)
+}
+
 /// True if a space beside `item` is one that UEB puts there: beside a sign
 /// of comparison or operation (GTM 3.1), after a comma, or beside a function
 /// name (GTM 9.3) or an ellipsis. The example in GTM 11.5.5 has one before a
@@ -1515,6 +1587,7 @@ fn goes_with_space(item: &Node) -> bool {
 						| OperatorClass::Operation
 						| OperatorClass::Comparison
 						| OperatorClass::Separator
+						| OperatorClass::OpenQuote
 						| OperatorClass::Prefix
 						| OperatorClass::Ellipsis
 				)

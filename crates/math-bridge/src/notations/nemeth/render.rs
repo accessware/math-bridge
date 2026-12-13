@@ -143,6 +143,12 @@ enum Kind {
 	},
 	/// `:`, `;`, `.`, or `?` (Rule 8).
 	Punctuation,
+	/// An opening quotation mark.
+	OpenQuote,
+	/// A closing one.
+	CloseQuote,
+	/// The short dash (Rule 8.7).
+	Dash,
 	/// An indicator that ends a part of a fraction or of a radical: the
 	/// fraction line, the closing fraction indicator, the radical sign after
 	/// an index, and the termination indicator.
@@ -850,6 +856,8 @@ impl Linearizer {
 			self.unsupported(node, message.to_string());
 		} else if let Some(sign) = sign_for(PUNCTUATION, op) {
 			self.sign(Kind::Punctuation, sign, level, node.id, Part::Atom);
+		} else if sym::is_quote(op) || sym::is_dash(op) {
+			self.quote_or_dash(node, op, level);
 		} else if let Some(sign) = sign_for(OPERATION_SIGNS, op) {
 			let kind = if operator_class(op) == OperatorClass::Sign { Kind::Sign } else { Kind::Operation };
 			self.sign(kind, sign, level, node.id, Part::Atom);
@@ -882,6 +890,21 @@ impl Linearizer {
 		} else if operator_class(op) != OperatorClass::Invisible {
 			self.unsupported(node, format!("the sign {op:?} is not supported and was left out"));
 		}
+	}
+
+	/// The code has one sign for `“`, for `«`, and for a straight quotation
+	/// mark that stands where they do, and one for dashes of any length that
+	/// are not omissions.
+	fn quote_or_dash(&mut self, node: &Node, op: &str, level: LevelId) {
+		self.doubtful = true;
+		let (kind, sign) = match op {
+			sym::OPEN_SINGLE_QUOTE => (Kind::OpenQuote, &nem::OPEN_QUOTES[1]),
+			sym::CLOSE_SINGLE_QUOTE => (Kind::CloseQuote, &nem::CLOSE_QUOTES[1]),
+			sym::DASH | sym::EM_DASH => (Kind::Dash, &nem::DASH),
+			_ if operator_class(op) == OperatorClass::OpenQuote => (Kind::OpenQuote, &nem::OPEN_QUOTES[0]),
+			_ => (Kind::CloseQuote, &nem::CLOSE_QUOTES[0]),
+		};
+		self.sign(kind, sign, level, node.id, Part::Atom);
 	}
 
 	/// A large operator, which is written as the letter or the sign of
@@ -1296,7 +1319,15 @@ fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
 	next_sign(tokens, i).is_some_and(|next| {
 		next.level == tokens[i].level
 			&& !next.kind.compares()
-			&& !matches!(next.kind, Kind::Comma { .. } | Kind::Punctuation | Kind::CloseGroup | Kind::CloseIndicator)
+			&& !matches!(
+				next.kind,
+				Kind::Comma { .. }
+					| Kind::Punctuation
+					| Kind::CloseQuote
+					| Kind::Dash
+					| Kind::CloseGroup
+					| Kind::CloseIndicator
+			)
 	})
 }
 
@@ -1305,6 +1336,37 @@ fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
 fn follows_word(tokens: &[Token], i: usize) -> bool {
 	let before = tokens[..i].iter().rev().find(|n| !matches!(n.kind, Kind::AfterWord { .. }));
 	before.is_some_and(|n| matches!(n.kind, Kind::Word { .. }) && n.level == tokens[i].level)
+}
+
+/// Rule 8.2.16: a mark after a comma or a dash has the punctuation indicator
+/// if it would have one with those taken out. This is true if it would not,
+/// because only a word, or nothing, comes before them.
+fn plain_before_dash(tokens: &[Token], i: usize) -> bool {
+	// No print has more of them in a row than this.
+	let passed =
+		tokens[..i].iter().rev().take(16).take_while(|t| matches!(t.kind, Kind::Dash | Kind::Comma { .. })).count();
+	let at = i - passed;
+	passed > 0 && (follows_word(tokens, at) || tokens[..at].iter().all(|t| t.cells.is_empty()))
+}
+
+/// True if print has a space between `before` and an opening quotation mark
+/// after it: if something that a quotation is not joined to comes before
+/// it.
+fn space_before_quote(before: &Token) -> bool {
+	match before.kind {
+		Kind::OpenGroup
+		| Kind::Indicator
+		| Kind::OpenQuote
+		| Kind::Dash
+		| Kind::Sign
+		| Kind::Operation
+		| Kind::Quantifier
+		| Kind::Not
+		| Kind::Comma { .. }
+		| Kind::Modifies { .. } => false,
+		Kind::CloseIndicator => before.part == Part::Close,
+		_ => true,
+	}
 }
 
 fn is_sign(token: &Token, print: &str) -> bool {
@@ -1330,6 +1392,8 @@ fn space_before_word(before: &Token, abbreviation: bool) -> bool {
 		| Kind::Indicator
 		| Kind::Comma { .. }
 		| Kind::Punctuation
+		| Kind::OpenQuote
+		| Kind::Dash
 		| Kind::Quantifier
 		| Kind::Not
 		| Kind::Modifies { .. }
@@ -1358,6 +1422,8 @@ fn space_after_word(tokens: &[Token], i: usize, abbreviation: bool) -> bool {
 		}
 		Kind::Comma { .. }
 		| Kind::Punctuation
+		| Kind::CloseQuote
+		| Kind::Dash
 		| Kind::CloseGroup
 		| Kind::CloseIndicator
 		| Kind::EndComparison
@@ -1428,13 +1494,23 @@ fn tildes_like_compounds(tokens: &[Token]) -> Vec<NodeId> {
 	let begins = |before: Option<&&Token>| {
 		before.is_none_or(|t| {
 			// A single bar may be a left one.
-			matches!(t.kind, Kind::Comparison | Kind::Comma { .. } | Kind::Punctuation | Kind::OpenGroup)
-				|| t.cells == cells(nem::BAR.braille)
+			matches!(
+				t.kind,
+				Kind::Comparison
+					| Kind::Comma { .. }
+					| Kind::Punctuation
+					| Kind::OpenGroup
+					| Kind::OpenQuote
+					| Kind::Dash
+			) || t.cells == cells(nem::BAR.braille)
 		})
 	};
 	let ends = |after: Option<&&Token>| {
 		after.is_none_or(|t| {
-			matches!(t.kind, Kind::Comparison | Kind::CloseGroup | Kind::Ellipsis { .. } | Kind::FunctionSpace)
+			matches!(
+				t.kind,
+				Kind::Comparison | Kind::CloseGroup | Kind::CloseQuote | Kind::Ellipsis { .. } | Kind::FunctionSpace
+			)
 		})
 	};
 	written
@@ -1455,7 +1531,13 @@ fn tildes_like_compounds(tokens: &[Token]) -> Vec<NodeId> {
 fn stands_apart(token: &Token) -> bool {
 	matches!(
 		token.kind,
-		Kind::Comma { .. } | Kind::Punctuation | Kind::BeforeWord { .. } | Kind::AfterWord { function: false, .. }
+		Kind::Comma { .. }
+			| Kind::Punctuation
+			| Kind::OpenQuote
+			| Kind::CloseQuote
+			| Kind::Dash
+			| Kind::BeforeWord { .. }
+			| Kind::AfterWord { function: false, .. }
 	) && token.level == BASELINE
 }
 
@@ -1550,6 +1632,8 @@ fn function_lookalikes(tokens: &[Token]) -> Vec<(NodeId, &'static str)> {
 						| Kind::Comparison
 						| Kind::Comma { .. }
 						| Kind::Punctuation
+						| Kind::CloseQuote
+						| Kind::Dash
 						| Kind::CloseGroup
 						| Kind::CloseIndicator
 				)
@@ -1681,7 +1765,10 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				// for a comma and its space (Rule 14.7). Rule 14.8.6: the
 				// space preserves the level in effect, so it goes before any
 				// level indicator.
-				let applies = matches!(e.adjacent, Some(Kind::OpenGroup | Kind::Indicator | Kind::Comma { .. }));
+				let applies = matches!(
+					e.adjacent,
+					Some(Kind::OpenGroup | Kind::Indicator | Kind::Comma { .. } | Kind::OpenQuote | Kind::Dash)
+				);
 				let mut spaced_before = false;
 				if !matches!(e.last, Last::Start | Last::Space | Last::ListSpace) && !applies && e.pending.is_none() {
 					e.space(t.node);
@@ -1730,6 +1817,8 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 							next.kind,
 							Kind::Comma { .. }
 								| Kind::Punctuation
+								| Kind::CloseQuote
+								| Kind::Dash
 								| Kind::CloseGroup
 								| Kind::CloseIndicator
 								| Kind::EndComparison
@@ -1761,11 +1850,37 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				}
 				continue;
 			}
-			Kind::Punctuation => {
-				let sequence = e.adjacent == Some(Kind::Punctuation) && e.level == t.level && e.pending.is_none();
+			Kind::Dash => {
+				// Rule 8.3.3 uses no punctuation indicator before a dash.
+				e.flush_pending();
+				if e.level != t.level {
+					e.level_indicator(t.level, t.node, Part::Extra, level_label(t.level));
+				}
+				e.guard_point(t.node);
+				e.write(&t.cells, t.node, t.part, t.label);
+				e.last = Last::Punctuation;
+				e.adjacent = Some(t.kind);
+				continue;
+			}
+			Kind::Punctuation | Kind::OpenQuote | Kind::CloseQuote => {
+				let opens = t.kind == Kind::OpenQuote;
+				// An opening quotation mark straight after something would
+				// be read as a question mark.
+				let before = tokens[..i].iter().rev().find(|n| !n.kind.is_place());
+				if opens
+					&& t.level == BASELINE
+					&& e.pending.is_none()
+					&& !matches!(e.last, Last::Start | Last::Space | Last::ListSpace)
+					&& before.is_some_and(space_before_quote)
+				{
+					e.word_space(t.node);
+				}
+				let after_mark = matches!(e.adjacent, Some(Kind::Punctuation | Kind::OpenQuote | Kind::CloseQuote));
+				let sequence = after_mark && e.level == t.level && e.pending.is_none();
 				let begins = matches!(e.last, Last::Start | Last::Space | Last::ListSpace) && e.pending.is_none();
 				let opens_script = e.pending.is_some();
-				let literary = follows_word(tokens, i) && e.level == t.level;
+				let literary = e.level == t.level
+					&& (if opens { begins } else { follows_word(tokens, i) } || plain_before_dash(tokens, i));
 				e.flush_pending();
 				if literary {
 					// Rule 8.3.2.
@@ -1780,7 +1895,7 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					e.level_indicator(BASELINE, t.node, Part::Extra, level_label(BASELINE));
 				}
 				e.level = t.level;
-				if begins {
+				if begins && !opens {
 					// Rule 8.3.1 uses no indicator here.
 					e.w.diag_full(
 						Diagnostic::for_node(
@@ -1799,6 +1914,9 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				e.write(&t.cells, t.node, t.part, t.label);
 				e.last = Last::Punctuation;
 				e.adjacent = Some(t.kind);
+				if opens {
+					continue;
+				}
 				// A space as print has it: the tree does not say, so one is
 				// left, except inside a time of day (Example 8-49). In a
 				// script a space would return to the baseline (Rule 14.8.3).
@@ -1813,11 +1931,17 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 							next.kind,
 							Kind::Comma { .. }
 								| Kind::Punctuation
+								| Kind::CloseQuote
+								| Kind::Dash
 								| Kind::CloseGroup
 								| Kind::CloseIndicator
 								| Kind::EndComparison
 								| Kind::Ellipsis { .. }
 						)
+						// A quotation is spaced from what follows as any
+						// operand would be.
+						&& !(t.kind == Kind::CloseQuote
+							&& matches!(next.kind, Kind::Sign | Kind::Operation | Kind::Prime | Kind::Factorial))
 				});
 				// `f:(x, y)` (Example 8-47).
 				let unspaced = colon && next.is_some_and(|next| next.kind == Kind::OpenGroup);
@@ -1845,7 +1969,10 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				e.after_point = false;
 				// Rule 8.3.2: after a word, the comma is the literary one
 				// (Example 8-35).
-				let literary = follows_word(tokens, i);
+				// And so it is after the closing mark of a quotation that
+				// ends in one.
+				let quoted = tokens[..i].iter().rev().take(16).take_while(|t| t.kind == Kind::CloseQuote).count();
+				let literary = follows_word(tokens, i - quoted);
 				let comma = if literary { &[nem::LITERARY_COMMA][..] } else { &t.cells };
 				e.write(comma, t.node, t.part, t.label);
 				e.last = Last::Other;
@@ -1857,7 +1984,12 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				let separates = next.is_some_and(|next| {
 					!matches!(
 						next.kind,
-						Kind::CloseGroup | Kind::CloseIndicator | Kind::EndComparison | Kind::Punctuation
+						Kind::CloseGroup
+							| Kind::CloseIndicator
+							| Kind::EndComparison
+							| Kind::Punctuation
+							| Kind::CloseQuote
+							| Kind::Dash
 					)
 				});
 				// Dot 6 before a fraction line or a closing fraction
@@ -1906,7 +2038,7 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				e.adjacent = None;
 				e.last = Last::Other;
 			} else if !matches!(e.last, Last::Start | Last::Space | Last::ListSpace)
-				&& e.adjacent != Some(Kind::OpenGroup)
+				&& !matches!(e.adjacent, Some(Kind::OpenGroup | Kind::OpenQuote))
 			{
 				// Rule 21.13: a space before a comparison sign, except
 				// after a grouping sign. Rule 14.8.7: that space returns
@@ -2046,8 +2178,10 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 			// space leaves the level alone (Rule 14.8.7).
 			// Nor is a space written before a comma (Example 18-22).
 			let next = next_sign(tokens, i).map(|n| n.kind);
-			if !matches!(next, None | Some(Kind::CloseGroup | Kind::Comma { .. } | Kind::Punctuation))
-				&& !next.is_some_and(Kind::compares)
+			if !matches!(
+				next,
+				None | Some(Kind::CloseGroup | Kind::Comma { .. } | Kind::Punctuation | Kind::CloseQuote)
+			) && !next.is_some_and(Kind::compares)
 			{
 				e.space(t.node);
 			}

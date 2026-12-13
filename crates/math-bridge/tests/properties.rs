@@ -122,6 +122,20 @@ const LATEX_PIECES: &[&str] = &[
 	"\\infty",
 	"\\bigcap",
 	"\\Sigma",
+	"“",
+	"”",
+	"‘",
+	"’",
+	"«",
+	"»",
+	"\"",
+	"—",
+	"–",
+	"\\text{``",
+	"''}",
+	"\\text{\"a\"}",
+	"\\text{--}",
+	"\\text{’}",
 ];
 
 const NEMETH_PIECES: &[&str] = &[
@@ -132,7 +146,7 @@ const NEMETH_PIECES: &[&str] = &[
 	"33o", "3", "o", "_3", "_2", "_4", "_8", " \"1 ", " ;2 ", "ft", "ft4", " ft4 ", "rate", "if", " of ", ";m", ";,w ",
 	",,sd", ",mary1 ", "-plane", "4", " ;c4", "max", "_/sec4", "'s", "<:]", "%:", "\"x", "]", "<", "%", "\"", "<_<]",
 	"%%", "<<", "<*", "lim", "\"lim%", "<lim", "%lim", "!", "!!", "\"!%", "<!", ",=", ".,s", "\".,s%n", " \".k<",
-	"$33o", "x:",
+	"$33o", "x:", "8", " 8", "_0", ",8", "_,0", ",0", "_8", "8;x_0", "8#4", "--", "----", " -- ", "8rate0", "0",
 ];
 
 const UEB_PIECES: &[&str] = &[
@@ -142,10 +156,15 @@ const UEB_PIECES: &[&str] = &[
 	".>", "_<", "_>", "_\\", "_\\", "\"", ".", "_", "@", "^", " ", "x", "y", "a", "b", "ab", "s9", "sin", "log", ">g",
 	".a", ".d", ".?", ",.s", "-", "!", "é", "=", " _\\ ", " _\\ ", "^e", "^<", "@:", ".6", ".8", "@j", "^a", "^5",
 	"^56", "@?", "@9", " @9 ", "@8", "@6", "\\", "\\o", " ;\\o ", "\\[", "\\77o", "\\w", "r", "2", "3", "33", " 33 ",
-	"8",
+	"8", "0", " 8", "0 ", "^8", "^0", ",8", ",0", "_8", "_0", ",-", "\",-", "8;x0", "8rate0",
 ];
 
 const ASCIIMATH_PIECES: &[&str] = &[
+	"“",
+	"”",
+	"’",
+	"\"–\"",
+	"\"“a”\"",
 	"(",
 	")",
 	"[",
@@ -241,6 +260,12 @@ const ASCIIMATH_PIECES: &[&str] = &[
 ];
 
 const MATHML_PIECES: &[&str] = &[
+	"<mo>“</mo>",
+	"<mo>”</mo>",
+	"<mtext>“a”</mtext>",
+	"<mtext>—</mtext>",
+	"<mi>’</mi>",
+	"<ms>a</ms>",
 	"<math>",
 	"<mmultiscripts>",
 	"</mmultiscripts>",
@@ -425,6 +450,9 @@ enum Expr {
 	/// Scripts to the left of an operand. As the base of scripts, they are
 	/// left off.
 	Left(Option<Row>, Row, Box<Expr>),
+	/// Something in quotation marks, in a row. As the base of scripts, it is
+	/// in parentheses.
+	Quoted(&'static str, Row, &'static str),
 }
 
 /// What is printed over or under something.
@@ -444,8 +472,9 @@ const MARKS: &[&str] = &["^", "ˇ", "∼", "˙", "¨", "⃛", "∘", "⌒", "⌣
 const LIMIT_TAKERS: &[&str] = &["lim", "max", "sup", "∑", "∏", "⋂", "⋁", "∫", "∬"];
 const OPERATORS: &[&str] = &[
 	"+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ",", "∪", "∩", "∖", "∈", "∉", "⊂", "⊇", "|",
-	"∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼", ":", ";", ".", "?", "∶", "∷",
+	"∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼", ":", ";", ".", "?", "∶", "∷", "–", "—",
 ];
+const QUOTES: &[(&str, &str)] = &[("“", "”"), ("“", "”"), ("‘", "’"), ("«", "»")];
 /// Signs that come before an operand. `¬` has no Nemeth symbol, so it only
 /// takes part in the other notations.
 const PREFIXES: &[&[&str]] = &[&["∀"], &["∃"], &["∃", "!"], &["∼"], &["∼", "∼"], &["¬"]];
@@ -520,6 +549,7 @@ fn expr() -> BoxedStrategy<Expr> {
 		prop_oneof![
 			(select(DELIMITERS), row.clone()).prop_map(|((open, close), body)| Expr::Group(open, body, close)),
 			(row.clone(), row.clone()).prop_map(|(n, d)| Expr::Fraction(n, d)),
+			(select(QUOTES), row.clone()).prop_map(|((open, close), body)| Expr::Quoted(open, body, close)),
 			row.clone().prop_map(Expr::Sqrt),
 			(row.clone(), row.clone()).prop_map(|(i, r)| Expr::Root(i, r)),
 			(row.clone(), vec(modifier(row.clone()), 0..3), vec(modifier(row.clone()), 0..3)).prop_map(
@@ -611,6 +641,11 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 				items.extend(signs.iter().map(|sign| b.operator(sign)));
 				items.push(into_node(b, inner));
 			}
+			Expr::Quoted(open, body, close) => {
+				items.push(b.operator(open));
+				items.extend(into_row(b, body));
+				items.push(b.operator(close));
+			}
 			Expr::Compared(sign, modifier, inner) => {
 				let sign = b.operator(sign);
 				let over = modifier_row(b, modifier);
@@ -684,6 +719,10 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 			let body = into_row(b, body);
 			b.group(open, body, close)
 		}
+		Expr::Quoted(_, body, _) => {
+			let body = into_row(b, body);
+			b.group("(", body, ")")
+		}
 		Expr::Fraction(n, d) => {
 			let (n, d) = (into_row(b, n), into_row(b, d));
 			b.fraction(n, d)
@@ -717,6 +756,13 @@ fn tree() -> impl Strategy<Value = Node> {
 	})
 }
 
+/// True if `read`, which was read from braille, is `tree`. Braille has one
+/// dash for both lengths, and Nemeth one pair of double quotation marks.
+fn same_but_for_dashes(read: &Node, tree: &Node) -> bool {
+	let plain = |node: &Node| node.to_string().replace('—', "–").replace('«', "“").replace('»', "”");
+	read.same_structure(tree) || plain(read) == plain(tree)
+}
+
 /// The node ids in the subtree at `node`.
 fn subtree(node: &Node) -> std::collections::HashSet<NodeId> {
 	let mut ids = std::collections::HashSet::new();
@@ -743,7 +789,8 @@ proptest! {
 			}
 			let read = parse(&written.text, notation, &options);
 			prop_assert!(
-				read.tree.same_structure(&tree),
+				read.tree.same_structure(&tree)
+					|| (matches!(notation, Notation::Nemeth | Notation::Ueb) && same_but_for_dashes(&read.tree, &tree)),
 				"{notation}: {:?}\n  was written from {tree}\n  and read back as {}",
 				written.text, read.tree
 			);
@@ -771,7 +818,7 @@ proptest! {
 		// sign as an index (GTM 8.2).
 		let left = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if base.is_empty_row());
 		let carries = |node: &Node| match &node.kind {
-			NodeKind::Operator(op) => ["!", "?", "…", "∀", "∃", "∼", "¬", "∫", "∬", "∭"].contains(&op.as_str()),
+			NodeKind::Operator(op) => ["!", "?", "…", "∀", "∃", "∼", "¬", "∫", "∬", "∭", "”", "’", "»"].contains(&op.as_str()),
 			_ => true,
 		};
 		// Integral signs side by side read as a double or a triple one.
@@ -839,6 +886,14 @@ proptest! {
 				if stop_after_word && matches!(b, Notation::Nemeth | Notation::Ueb) {
 					continue;
 				}
+				let kept = match b {
+					Notation::Nemeth => ["—", "«", "»"].iter().all(|sign| !there.parsed.tree.to_string().contains(sign)),
+					Notation::Ueb => !there.parsed.tree.to_string().contains('—'),
+					_ => true,
+				};
+				if !kept {
+					continue;
+				}
 				let back = translate(there.text(), b, a, &options);
 				prop_assert_eq!(back.text(), &first.text, "{} through {}, which was {:?}", a, b, there.text());
 			}
@@ -891,7 +946,8 @@ proptest! {
 				}
 				let again = parse(&written.text, notation, &options);
 				prop_assert!(
-					again.tree.same_structure(&read.tree),
+					again.tree.same_structure(&read.tree)
+						|| (notation == Notation::Ueb && same_but_for_dashes(&again.tree, &read.tree)),
 					"{notation}: {prefix:?} is {}\n  written {:?}\n  which is {}",
 					read.tree, written.text, again.tree
 				);

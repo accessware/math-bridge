@@ -173,10 +173,15 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 	options.nemeth.output = BrailleEncoding::Ascii;
 	options.ueb.output = BrailleEncoding::Ascii;
 
-	let nemeth_book = [code_book::EXAMPLES, code_book::DOUBTFUL_WORDS, code_book::DOUBTFUL_LEFT_SCRIPTS]
-		.into_iter()
-		.flatten()
-		.map(|&(id, latex, braille)| (id, latex, braille));
+	let nemeth_book = [
+		code_book::EXAMPLES,
+		code_book::DOUBTFUL_WORDS,
+		code_book::DOUBTFUL_LEFT_SCRIPTS,
+		code_book::DOUBTFUL_QUOTATIONS,
+	]
+	.into_iter()
+	.flatten()
+	.map(|&(id, latex, braille)| (id, latex, braille));
 	// For UEB the expressions of the Nemeth code book are there too, as
 	// expressions: more of them than the UEB documents have.
 	let book: Vec<(&str, &str, Option<&str>)> = if code == Notation::Ueb {
@@ -321,6 +326,17 @@ mod tests {
 		("23-55", SUCH_THAT),
 		("23-45", EXACTLY_ONE),
 		("8-4", FULL_STOP),
+		("3-28", QUOTATION),
+		("6-41", QUOTATION),
+		("8-5", QUOTATION),
+		("8-20", QUOTATION),
+		("8-25", QUOTATION),
+		("8-26", QUOTATION),
+		(
+			"8-37",
+			"A dash between numerals. The book writes a numeric indicator after it (Rule 3.3.2), and so does \
+			 math-bridge. MathCAT, given <mtext>–</mtext>, does not.",
+		),
 		("8-11", FULL_STOP),
 		("8-12", FULL_STOP),
 		("8-65", FULL_STOP),
@@ -462,6 +478,9 @@ mod tests {
 		("8-35", WORD_COMMA),
 		("10-23", ONE_LETTER),
 		("10-56", ONE_LETTER),
+		("8-19, the first two", QUOTATION),
+		("8-22, the first", QUOTATION),
+		("8-22, the second", QUOTATION),
 		(r"\{x\mid x>0\}", SUCH_THAT),
 		(r"\{x\in A\mid x\notin B\}", SUCH_THAT),
 		(r"\exists!x", EXACTLY_ONE),
@@ -485,6 +504,9 @@ mod tests {
 	const EXACTLY_ONE: &str = "\"There exists uniquely\". The book writes the exclamation point as a vertical bar \
 	                           (Rule 23.17), and so does math-bridge. MathCAT writes a factorial sign.";
 
+	const QUOTATION: &str = "Quotation marks, as <mo>“</mo> and <mo>”</mo>. math-bridge writes what the book does. \
+	                        MathCAT differs in the indicators or the spaces beside them.";
+
 	const FULL_STOP: &str = "A full stop, as <mo>.</mo>. math-bridge writes the punctuation indicator and the period, \
 	                        as the book does. MathCAT writes a decimal point.";
 
@@ -495,6 +517,29 @@ mod tests {
 	/// is a published example, the chemical equation. Most are judgements, which
 	/// `docs/limitations.md` explains.
 	const UEB_DIFFERENCES: &[(&str, &[&str])] = &[
+		(
+			"Quotation marks. math-bridge writes one cell, as RUEB 7.6.1 and the four published examples here do, \
+			 and two only where RUEB 7.6.7 and 7.6.8 ask for them. MathCAT writes two. Some of these have an \
+			 ellipsis or a full stop too.",
+			&[
+				"“a”",
+				"“g”",
+				"“ei”",
+				"“ie”",
+				r"“.5\text{ oz.}”",
+				"“-4”",
+				"“x=y”",
+				"“x”=“y”",
+				r"“4.9”\ldots",
+				"“+”",
+				r"(“.8”).\ldots",
+				r"3y,”\ldots",
+				r"(\text{---}“.2”)\ldots",
+				"“2.4”",
+				r"“\sin”",
+				r"“\cos”",
+			],
+		),
 		(
 			"An ellipsis. math-bridge spaces it, as RUEB 7.3.1 does where the spacing in print is unclear. MathCAT \
 			 does not.",

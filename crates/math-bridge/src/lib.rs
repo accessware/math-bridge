@@ -52,6 +52,7 @@ mod bars;
 mod left;
 mod letters;
 mod modified;
+mod quotes;
 mod sink;
 mod words;
 

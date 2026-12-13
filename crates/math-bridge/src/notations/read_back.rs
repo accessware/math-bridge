@@ -99,6 +99,10 @@ fn outline(node: &Node, out: &mut Vec<(String, NodeId)>) {
 				out.extend((0..prime_count(op)).map(|_| (sym::PRIME.to_string(), node.id)));
 				return;
 			}
+			// Braille does not always show which of these print has.
+			_ if sym::is_dash(op) => sym::DASH.to_string(),
+			OperatorClass::OpenQuote if op == sym::OPEN_ANGLE_QUOTE => sym::OPEN_QUOTE.to_string(),
+			OperatorClass::CloseQuote if op == sym::CLOSE_ANGLE_QUOTE => sym::CLOSE_QUOTE.to_string(),
 			_ => sym::ordinary_length(op).to_string(),
 		},
 		NodeKind::Group { open, close, .. } => format!("group {open}{}", close.as_deref().unwrap_or("?")),

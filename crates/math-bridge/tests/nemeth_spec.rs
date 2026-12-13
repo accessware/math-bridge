@@ -25,7 +25,7 @@
 #[path = "support/code_book.rs"]
 mod code_book;
 
-use code_book::{DOUBTFUL_LEFT_SCRIPTS, DOUBTFUL_WORDS, EXAMPLES};
+use code_book::{DOUBTFUL_LEFT_SCRIPTS, DOUBTFUL_QUOTATIONS, DOUBTFUL_WORDS, EXAMPLES};
 use math_bridge::{
 	DiagnosticClass, Notation, Options,
 	braille::{BrailleEncoding, ascii_to_unicode},
@@ -78,7 +78,6 @@ const LOOKALIKES: &[(&str, &str, &str)] = &[
 	("15-63", r#"",a,b<$*33]"#, "a line with a dot at the left end, over letters"),
 	("15-64", r#"",a,b<$*33o]"#, "an arrow with a dot for a left end, over letters"),
 	("15-65", r#"",a,b<$33*]"#, "a line with a dot at the right end, over letters"),
-	("8-37", "#6.5--#7.5", "a dash; two minus signs would have a dot 5 between them"),
 	("24-4", "#t1e4", "a numeral with letters for digits"),
 	("21-22", "$33o$[33", "two arrows, one above the other"),
 	("22-1", "$<_[33o", "a boldface arrow"),
@@ -108,9 +107,10 @@ const UNSPACED_FUNCTION_NAMES: &[(&str, &str, &str)] = &[
 	("18-21", r"\frac{1}{\cos}-\cos=\tan\cdot\sin", "?1/cos#-cos .k tan *sin"),
 ];
 
-/// Examples with a closing quotation mark, whose cells are also the empty
-/// set.
-const QUOTATION_MARKS: &[(&str, &str)] = &[("6-28", "8x .k y_0"), ("8-5", "8#4.9_0 '''"), ("8-17", "8$4+$c .k $t_0")];
+/// What quotation marks have in them in examples that are otherwise outside
+/// the subset: a radical sign on its own, and shapes. The marks must be read
+/// as that all the same, and the rest reported.
+const QUOTATION_MARKS: &[(&str, &str)] = &[("8-16, the mathematics", "8>_0"), ("8-17", "8$4+$c .k $t_0")];
 
 fn ascii_options() -> Options {
 	let mut options = Options::default();
@@ -152,7 +152,8 @@ fn braille_is_read_as_the_print_it_stands_for() {
 	let options = Options::default();
 	let mut failures = Vec::new();
 	for &(id, latex, braille) in EXAMPLES {
-		let expected = parse(latex, Notation::Latex, &options);
+		// Braille has one dash for both lengths.
+		let expected = parse(&latex.replace(r"\text{---}", r"\text{--}"), Notation::Latex, &options);
 		for input in [braille.to_string(), ascii_to_unicode(braille)] {
 			let read = parse(&input, Notation::Nemeth, &options);
 			if !read.tree.same_structure(&expected.tree) {
@@ -184,7 +185,7 @@ fn braille_read_and_written_again_is_unchanged() {
 #[test]
 fn what_has_another_reading_is_read_and_reported() {
 	let options = ascii_options();
-	for &(id, latex, braille) in DOUBTFUL_WORDS.iter().chain(DOUBTFUL_LEFT_SCRIPTS) {
+	for &(id, latex, braille) in DOUBTFUL_WORDS.iter().chain(DOUBTFUL_LEFT_SCRIPTS).chain(DOUBTFUL_QUOTATIONS) {
 		let t = translate(latex, Notation::Latex, Notation::Nemeth, &options);
 		assert_eq!(t.text(), canonical(braille), "Example {id}");
 		assert!(!t.rendered.diagnostics.is_empty(), "Example {id}");
@@ -272,11 +273,33 @@ fn such_that_without_braces() {
 }
 
 #[test]
-fn quotation_marks_are_not_silently_the_empty_set() {
+fn quotation_marks_around_what_is_not_supported() {
 	for &(id, braille) in QUOTATION_MARKS {
 		let read = parse(braille, Notation::Nemeth, &Options::default());
+		let tree = read.tree.to_string();
+		assert!(tree.contains(r#"(op "“")"#) && tree.contains(r#"(op "”")"#), "Example {id}: read as {tree}");
+		assert!(!read.diagnostics.is_empty(), "Example {id}");
+	}
+}
+
+/// The closing quotation mark and the empty set are the same cells. What has
+/// been opened tells them apart.
+#[test]
+fn the_empty_set_and_the_closing_quotation_mark() {
+	let options = ascii_options();
+	for (braille, latex, doubt) in [
+		("_0", r"\emptyset", false),
+		("8_0_0", r"“\emptyset”", false),
+		("8x_0", "“x”", false),
+		(",a.%_0", r"A\cap\emptyset", false),
+		("a_0", r"a\emptyset", true),
+		("8;x_0 .k _0", r"“x”=\emptyset", false),
+	] {
+		let read = parse(braille, Notation::Nemeth, &options);
+		let print = parse(latex, Notation::Latex, &options);
+		assert!(read.tree.same_structure(&print.tree), "{braille}: read as {}", read.tree);
 		let quotation = |d: &math_bridge::Diagnostic| d.alternatives.iter().any(|a| a.contains("quotation"));
-		assert!(read.diagnostics.iter().any(quotation), "Example {id}: read as {}", read.tree);
+		assert_eq!(read.diagnostics.iter().any(quotation), doubt, "{braille}");
 	}
 }
 

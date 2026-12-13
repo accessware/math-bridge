@@ -24,8 +24,26 @@ pub(crate) static PUNCTUATION: &[Sign] = &[
 	sign(sym::PERIOD, "4", "full stop"),
 	sign(sym::QUESTION, "8", "question mark"),
 ];
+/// Quotation marks (RUEB 7.6). Those of two cells that stand for `“` and `”`
+/// are for where the others would be read as something else (7.6.7 and 7.6.8),
+/// and are last here so that the others are found first.
+pub(crate) static QUOTES: &[Sign] = &[
+	sign(sym::OPEN_QUOTE, "8", "opening quotation mark"),
+	sign(sym::CLOSE_QUOTE, "0", "closing quotation mark"),
+	sign(sym::OPEN_SINGLE_QUOTE, ",8", "opening single quotation mark"),
+	sign(sym::CLOSE_SINGLE_QUOTE, ",0", "closing single quotation mark"),
+	sign(sym::OPEN_ANGLE_QUOTE, "_8", "opening angle quotation mark"),
+	sign(sym::CLOSE_ANGLE_QUOTE, "_0", "closing angle quotation mark"),
+	sign(sym::OPEN_QUOTE, "^8", "two-cell opening quotation mark"),
+	sign(sym::CLOSE_QUOTE, "^0", "two-cell closing quotation mark"),
+];
+/// The dash, and the long dash, which is used only where print has both
+/// (RUEB 7.2).
+pub(crate) static DASHES: &[Sign] = &[sign(sym::DASH, ",-", "dash"), sign(sym::EM_DASH, "\",-", "long dash")];
 /// The cell of the question mark and the opening quotation mark.
 pub(crate) const QUOTE: Cell = Cell::ascii(b'8');
+/// What begins the quotation marks of two cells.
+pub(crate) const TWO_CELL: Cell = Cell::ascii(b'^');
 /// The cell of the ratio sign and the colon.
 pub(crate) const COLON: Cell = Cell::ascii(b'3');
 /// General fraction indicators (GTM 6.4).

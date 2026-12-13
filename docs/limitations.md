@@ -22,8 +22,9 @@ be used to produce braille for someone to study or work from.
 
 Not supported in any notation:
 
-- Quotation marks, dashes, an apostrophe or a hyphen outside a word, and an
-  exclamation point that is not a factorial sign.
+- An apostrophe or a hyphen outside a word, quotation marks of other shapes (`„`,
+  `‹`, and ones that do not say which way they face, where braille has a sign for
+  that), and an exclamation point that is not a factorial sign.
 - The general omission symbol and the long dash in Nemeth, so also a `?` that
   stands for something left out.
 - Contracted words in UEB. Words are written spelled out (see the judgements below),
@@ -272,8 +273,32 @@ spell out. Each could turn out to be wrong.
   and 13.3). The documents have no example of these. MathCAT writes `↦` the
   same way.
 - **The empty set or a closing quotation mark.** In Nemeth they are the same
-  cells (Rules 23.7 and 8.3). Quotation marks are not supported, so the library
-  reads the empty set, and reports it as `ambiguous` directly after anything.
+  cells (Rules 23.7 and 8.2). The library reads the quotation mark if an opening
+  one came before it and something stands between them, or if a comma is straight
+  before it (an empty set would have a space there), and the empty set otherwise, which it reports as `ambiguous` directly after anything. After a
+  space, or where the same cells follow once more, it is the empty set.
+- **An opening quotation mark or the digit 8.** In Nemeth they are the same cell. A
+  numeral at the beginning, after a space, or after a mark of punctuation has the
+  numeric indicator (Rules 3.3.1 and 3.3.2), so without it the library reads the
+  quotation mark, unless what follows could not be in quotation marks. If nothing
+  closes it, that is reported as `ambiguous`.
+- **An equals sign in quotation marks.** Example 8-19 writes it with the cells of a
+  kappa in quotation marks. The library reads the equals sign and reports it as
+  `ambiguous`.
+- **Spaces around quotation marks and dashes.** Braille follows print there, and the
+  tree does not keep it. The library puts a space between a quotation and an operand
+  or a word next to it, and none around a dash. So `the score was 4 – 3` loses its
+  spaces, and the `s` in `“no”s` gets one.
+- **The length of a dash, and the shape of a double quotation mark.** Nemeth has one
+  short dash for `–` and `—`, and one pair of marks for `“ ”` and `« »`. They are
+  read as `–` and as `“ ”`. UEB has a long dash too, which is written only where print
+  has both lengths (RUEB 7.2.4). A dash of either length is never written as the long
+  dash of Nemeth, which stands for something left out.
+- **An en dash in mathematics.** Print often has one for a minus sign. In LaTeX,
+  AsciiMath, and MathML, a `–` that is not in text is read as a dash and reported as
+  `ambiguous`, and so is a `’` outside text with no `‘` before it, which may be a prime.
+- **A straight quotation mark** in print opens or closes by where it stands. UEB has
+  a sign for one that has no direction (RUEB 7.6.5), which is not supported.
 - **Dots 4-5-6, 1-6.** LaTeX's `\backslash` and `\setminus` print alike, and
   both are read as the set difference.
 - **Vertical bars of different lengths.** Rule 24.1.i also puts a dot 5

@@ -973,7 +973,7 @@ what was not typed unless an option asks for closed output.
 
 The requirement that every implemented braille rule be tested against the
 authoritative specification cannot be met without the specification's
-examples. The tests therefore hold 410 examples from the 2022 Nemeth Code:
+examples. The tests therefore hold more than 500 examples from the 2022 Nemeth Code:
 for each, its example number, the print transcribed by hand into LaTeX, and
 the braille cells exactly as the book gives them, without the opening and
 closing Nemeth Code indicators that surround every example.

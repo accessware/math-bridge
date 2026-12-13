@@ -20,6 +20,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
 | Signs before an operand | `∀`, `∃`, `¬`, `∼` with no operand before it (it means "not"), and the `!` of `∃!`. |
 | Punctuation | `,`, `:`, `;`, `.`, and `?`. A `?` where an operand would be stands for something left out; UEB can write it and Nemeth cannot. |
+| Quotation marks and dashes | `“ ”`, `‘ ’`, `« »`, `–`, and `—`, each a sign of its own. Two marks that go together are not a group. |
 | Words | Words and abbreviations: English letters, with single spaces, full stops, hyphens, and apostrophes. Spelled out in UEB. |
 | Other signs | `∅`; `!` (factorial) after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
 | Groups | `( )`, `[ ]`, `{ }`, and a pair of vertical bars (an absolute value), closed or still open. |
@@ -62,6 +63,8 @@ own, and `docs/roadmap.md` for what might come next.
 | `:` | Between two numerals, or in a row with `::`, a ratio sign, and otherwise a colon. Where it could be the other, that is reported as `ambiguous`: it is not directly in braces (`\{x: x>0\}`) or in a row with an arrow (`f: X\to Y`). |
 | `\colon` | A colon, never a ratio sign. |
 | `::` | A proportion sign. |
+| `“ ” ‘ ’ « »`, `"`, `` ` `` | Quotation marks. A `"` opens or closes by what is before it. |
+| `–`, `—` | Dashes. Outside `\text`, a `–` is reported as `ambiguous`, since it may be a minus sign. Two hyphens are two minus signs. |
 | `( ) [ ]`, `\{ \}`, `\lbrace \rbrace \lbrack \rbrack \lparen \rparen` | Delimiters, paired into groups. |
 | `\|`, `\vert` | A vertical bar. Read from left to right, it closes a pair if one is open directly around it and an operand comes before it, and opens one otherwise. Pairings that could be otherwise are reported as `ambiguous`. A bar after an operand that gets no partner is a single one: see below. |
 | `\mid` | A single vertical bar. |
@@ -77,7 +80,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `\sum \prod \bigcap \bigcup \bigwedge \bigvee`, `\lim \max \min \sup \inf \det`, `\varlimsup \varliminf` | `^` and `_` after these are limits over and under them, as in a displayed formula; `\nolimits` puts them at the side. |
 | `\int \iint \iiint` | Integral signs. `^` and `_` after these are scripts, unless `\limits` comes between. |
 | `\infty`, `\circ`, `\frown`, `\smile` | `∞`, `∘`, and the arcs `⌢` and `⌣`. |
-| `\text{}`, `\textrm{}`, `\mbox{}` | Words. Spaces at either end are passed over. With a command or mathematics inside, the whole is `unsupported`. |
+| `\text{}`, `\textrm{}`, `\mbox{}` | Words. Spaces at either end are passed over. With a command or mathematics inside, the whole is `unsupported`. Quotation marks and dashes inside, with the ligatures ``` `` '' ` ' -- --- ```, are operators as they are outside, and an apostrophe in a word is part of it. |
 | Spaces, `\,` `\:` `\;` `\!` `\ ` `\quad` `\qquad` | Passed over. |
 | `$ ... $`, `$$ ... $$` around the whole input | Passed over. |
 
@@ -103,7 +106,8 @@ or a command (`\sin x`, `\sin^2 x`). A comma inside a numeral is written
 `{,}`. A single vertical bar of either kind is written `\mid`, and `|` where it
 has scripts; if print would be read as the other kind, that is reported. A
 colon is written `\colon` where `:` would be read as a ratio sign or be in doubt,
-and a full stop after a numeral `{.}`. A
+and a full stop after a numeral `{.}`. Quotation marks and dashes are written as text,
+with TeX's ligatures (``\text{``}``, `\text{--}`), and `«` and `»` as themselves. A
 negated sign is written with `\not`, except for `\ne` and `\notin`. Primes that begin a superscript are written `'`.
 Vertical bars are written `|`, or `\lvert` and `\rvert` where `|` would be
 read as facing the other way or is still without its partner. By default, braces that the
@@ -141,6 +145,7 @@ the two agree.
 | `overset(a)(b)`, `stackrel(a)(b)`, `underset(a)(b)` | The first argument over or under the second. |
 | `dx`, `dy`, `dz`, `dt` | Two letters that stay together, as in `dy/dx`. |
 | `"..."`, `text(...)` | Words. In quotation marks, a function name is still a function name. |
+| `“ ” ‘ ’ « » – —` | Quotation marks and dashes, also in text. The straight `"` is taken by text. |
 | `and`, `or`, `if` | Words. |
 | The characters themselves, such as `≤` or `α` | The same signs and letters. |
 
@@ -176,7 +181,7 @@ closed by default; `Unclosed::AsTyped` leaves it open.
 | `<mn>` | A number. Commas inside it are kept. |
 | `<mi>` | An identifier. A function name such as `<mi>sin</mi>` is one identifier; other names of more than one letter are kept and reported by the renderers. |
 | `<mo>` | An operator or a delimiter. Delimiters are paired into groups within a row. Vertical bars are paired as in LaTeX, except that one at the end of a row closes the pair that is open. |
-| `<mtext>` | Words. |
+| `<mtext>` | Words. Quotation marks and dashes in it are operators, as they are in `<mo>`. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
@@ -243,6 +248,8 @@ wrong, the script is wrong; the example number is the reference.
 | 6.2 | The Greek-letter indicator; the Greek alphabet. | 6-1 (three letters), 6-6 |
 | 6.3.1, 6.4 | The English-letter indicator for a letter on the baseline that stands alone between marks of punctuation, or between one and the beginning or end of the expression; capitals included. Not after a function name (6.4.2), for an item of an enclosed list (6.4.5), next to a comparison sign (6.4.7), or touching grouping signs on both sides (6.4.8); a grouping sign on one side only is looked through (6.4.9). | 6-8, 6-15, 6-16, 6-23, 6-24, 6-30, 6-31, 6-33, 6-44, 21-37, 3-85. See the note below. |
 | 8.2, 8.3 | The punctuation indicator before a colon, semicolon, period, or question mark, and not before the second of two marks side by side (8.3.4). | 8-4, 8-11, 8-12, 8-65; 3-102, 4-64, 6-9, 9-7, 25-72, 26-7, 26-10, 26-12 (from each, a line or two) |
+| 8.2, 8.3.1 to 8.3.4, 3.3.2 | Quotation marks: the punctuation indicator before one, except at the beginning, after a space, a word, or another mark, and a numeral after one takes the numeric indicator. | 3-28, 3-29, 6-28, 6-41, 8-5, 8-20, 8-25, 8-26, and the mathematics of 8-18, 8-27, and 21-39 |
+| 8.7, 8.3.3, 8.2.16 | The short dash, unspaced, with no punctuation indicator before it and the one after it decided by what is before the dash. | 8-26, 8-37 |
 | 8.2.9, 8.3.2 | Literary punctuation straight after a word, also in an enclosed list, and the punctuation indicator when the word is in a script. | 3-86, 3-96, 4-29, 8-14, 8-28, 8-29, 8-30, 19-3 |
 | 8.5 | No space before a colon. | 8-46, 8-47, 8-48 |
 | 8.6 | The comma between items: dot 6 and a space, with no space before a closing sign. | 8-51, 8-52, 14-62, 14-63, 14-69 |
@@ -337,10 +344,12 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 | A script that may be a left script of what follows, or a later script of what came before | 14.5.2, 14.11.2, 24.1.d | Read as a left script; `ambiguous` | 14-34, 14-35, 14-103, 14-104, 14-105, 24-7, 24-8 |
 | Binomial coefficients | 15.6 | `unsupported` | 15-43, 15-44, 19-38 |
 | Arrows and lines with a dot at an end, over an expression | 15.11 | `unsupported` | 15-60, 15-61, 15-63, 15-64, 15-65 |
-| A letter used as a digit, and other braille that resembles supported braille | 3.6, and others | `unsupported`, and never `malformed` | 8-37, 24-4 |
+| A letter used as a digit, and other braille that resembles supported braille | 3.6, and others | `unsupported`, and never `malformed` | 24-4 |
 | Other arrows: oblique, curved, bold, short, long, with other heads, or one above another | 22 | `unsupported` | 21-22, 22-1, 22-2, 22-3, 22-11, 22-14, 22-17, 22-18, 22-22, 22-24 to 22-28, 22-31, 22-45, 22-50 |
 | Words with nothing but their spelling, or a hyphen, to show what they are | 4.6.8, 10.6 | Read as words; `ambiguous` | 6-39, 8-21, 8-32, 8-33, 8-35, 8-36, 10-11, 10-23, 10-38, 10-56, 13-5, 19-5, 19-6, 20-15, 20-47 |
-| A closing quotation mark, which is the same braille as the empty set | 8.3, 23.7 | Read as the empty set; `ambiguous` directly after anything | 6-28, 8-5, 8-17 |
+| Quotation marks around a function name or an equals sign, which have another reading there | 8.2 | Read as what the book has; `ambiguous` | 8-19, 8-22 |
+| A radical sign or shapes in quotation marks | 8.2 | The quotation marks are read; the rest is reported | 8-16, 8-17 |
+| The long dash, which stands for something left out | 8 | `unsupported` | None |
 | A single vertical bar that may still become one of a pair | 23.20 | Read as a single bar; `ambiguous` | 23-56 |
 | A function name with no space after it, which is the same braille as its letters side by side | 18.1, 18.4.3 | Read as the function name; `ambiguous` | 18-20, 18-21 |
 
@@ -393,6 +402,8 @@ exactly, unless the table says otherwise.
 | RUEB 6.5.2, GTM 1.7.2 | A letter from a to j after a digit takes a grade 1 indicator. | Through the examples of GTM 1.7 and BANA 7 |
 | GTM 2.1, 2.2, RUEB 6 | Numeric mode, with the decimal point and commas. | 5 |
 | RUEB 7.1, 7.5, 2.6.3 | `:`, `;`, `.`, and `?`, with a grade 1 indicator where one would be read as a contraction or an opening quotation mark. | 5; 1 more and a time of day have a second reading (tested separately) |
+| RUEB 7.6, 5.7.1, 10.9.7 | Quotation marks: double, single, and angle. The opening one goes before a grade 1 indicator (7.6.9). Where one cell would be a question mark (7.6.7) or a word (7.6.8), both of the pair have two, and a single one that would be a word takes a grade 1 indicator (7.6.10). | 4, and parts of 10 read only |
+| RUEB 7.2, 6.3.1, 7.5.4 | The dash, which ends numeric mode, and the long dash if print has both lengths. | 5, and 2 read only |
 | GTM 3, 3.1.1, 3.2 | Ratio, unspaced, and proportion, spaced. | 2, and 2 with a second reading (tested separately) |
 | GTM 1.7.5, 1.7.9, 2.10, 7.2, RUEB 10.12.2 | Words and units, spelled out, in grade 1 mode if they could be contracted, and spaced from what is next to them. | 15, and 1 read only |
 | GTM 3.1.5 | Signs of operation after a unit, spaced. | 2 |
@@ -494,13 +505,13 @@ brailles.
 
 ### Nemeth
 
-Over the 470 code-book examples and 80 further expressions, the
-two programs write the same braille for 460 of 550. Nineteen of the
+Over the 485 code-book examples and 80 further expressions, the
+two programs write the same braille for 465 of 565. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
 
-Eighty-six of the 90 differences are code-book examples, and in each the book
+Ninety-six of the 100 differences are code-book examples, and in each the book
 agrees with this library:
 
 - Example 13-25, a fraction whose numerator and denominator are each
@@ -528,6 +539,11 @@ agrees with this library:
   above and Example 14-68. The book writes the punctuation indicator and a
   period. MathCAT, given `<mo>.</mo>`, writes a decimal point. Other MathML for
   the same print might be treated differently.
+- Nine expressions with quotation marks (Examples 3-28, 6-41, 8-5, 8-19, 8-20, 8-22,
+  8-25, and 8-26; 8-22 counts as two), where MathCAT differs from the book in the
+  punctuation indicators, the baseline indicators, or the spaces beside them. And Example
+  8-37, a dash between numerals, after which the book has a numeric indicator (Rule
+  3.3.2) and MathCAT, given `<mtext>–</mtext>`, has none.
 - Thirty-five expressions with words or abbreviations, given as `<mtext>`. In
   them the book writes the literary comma after a word (Rule 8.3.2), the
   English-letter indicator on an abbreviation of one letter (Rule 10.3), the
@@ -557,11 +573,14 @@ writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 143 examples from the UEB documents that are written exactly, and 472
+Over the 152 examples from the UEB documents that are written exactly, and 485
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 500 of 615, and for 133 of the 143 published examples.
-The 115 differences are these:
+the same braille for 506 of 637, and for 138 of the 152 published examples.
+The 131 differences are these:
 
+- **Quotation marks** (16). This library writes marks of one cell, as RUEB 7.6.1 and the
+  published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them.
+  MathCAT writes two. Some of these expressions have an ellipsis or a full stop too.
 - **Ellipses** (5). This library puts a space on each side. MathCAT puts none.
 - **Commas in scripts** (6). This library leaves out the space after them.
   MathCAT has one.

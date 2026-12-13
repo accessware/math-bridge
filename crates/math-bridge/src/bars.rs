@@ -105,9 +105,13 @@ fn ending(node: &Node) -> Option<bool> {
 			| OperatorClass::Comparison
 			| OperatorClass::Separator
 			| OperatorClass::Prefix
+			| OperatorClass::OpenQuote
 			| OperatorClass::Open => Some(false),
 			_ => Some(true),
 		},
+		// Print has quotation marks and dashes in text, which is taken apart
+		// at them after the bars have been paired.
+		NodeKind::Text(text) => Some(!text.trim_end().ends_with(['“', '‘', '«', '–', '—'])),
 		_ => Some(true),
 	}
 }

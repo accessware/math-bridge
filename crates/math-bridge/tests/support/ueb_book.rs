@@ -191,6 +191,16 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("RUEB 10.12.2", r##"7\text{ L}"##, r##"#g ;,l"##),
 	("RUEB 10.12.2", r##"1\text{ in.}"##, r##"#a in4"##),
 	("RUEB 10.12.2", r##"3\text{ yrs}"##, r##"#c ;yrs"##),
+	// Quotation marks and dashes.
+	("RUEB 5.7.1, 'the letters'", "“a”", "8a0"),
+	("RUEB 5.7.1, 'the letters'", "“g”", "8;g0"),
+	("RUEB 10.9.7, 'spelled'", "“ei”", "8;ei0"),
+	("RUEB 10.9.7, 'spelled'", "“ie”", "8ie0"),
+	("RUEB 6.3.1", r"1914\text{--}18", "#aiad,-#ah"),
+	("RUEB 6.3.1, 'The score was'", r"4\text{--}3", "#d,-#c"),
+	("RUEB 6.3.1", r"6\frac14\text{---}6\frac12", "#f#a/d,-#f#a/b"),
+	("RUEB 6.3.1", r"4\text{---}7", "#d,-#g"),
+	("RUEB 7.5.4", r"(?\text{---}1750)", r#""<;8,-#agej">"#),
 ];
 
 /// Examples whose grade 1 indicators are placed in some other way that the
@@ -221,6 +231,7 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("RUEB 2.6.3", "X'", ",x7"),
 	("RUEB 2.6.3", "Y''", ",y77"),
 	("RUEB 5.9.2, 'rather than'", r"x^{\frac{a}{b}}y=x", r#"x;9;(a./b;)y "7 ;x"#),
+	("RUEB 5.7.1", r"b\text{--}e", ";b,-;e"),
 	("GTM 10", r"A'\cup B'=(A\cap B)'", r#";;;,a7.6,b7 "7 "<,a.8,b">7;'"#),
 	("GTM 11.5.6", r"\{(x,y)\mid x+y=6\}", r##";;;_<"<x1 y"> _\ x"6y "7 #f_>;'"##),
 	("GTM 13.1", r"n\to 0", r";;;n \o #j;'"),
@@ -301,4 +312,27 @@ pub const DOUBTFUL: &[(&str, &str, &str)] = &[
 	("GTM 3.2", "x∶y", "x;3y"),
 	("RUEB 7.1", "4:30", "#d3#cj"),
 	("GTM 1.7.3 (b)", "y=x^2-4; y=x^2-2x; y=x-x^2.", r#";;;y "7 x9#b"-#d2 y "7 x9#b"-#bx2 y "7 x"-x9#b4;'"#),
+];
+
+/// What is read in examples of quotation marks and dashes that this crate
+/// would not write so: print has no space where a word meets a quotation
+/// mark or a dash inside it, and the tree has no place for that, or there
+/// are contracted words around it. Each is a part of the example, with the
+/// tree it must be read as.
+pub const QUOTATIONS_READ: &[(&str, &str, &str)] = &[
+	("RUEB 7.6.1", "8yes0es", r#"(row (op "“") (text "yes") (op "”") (id "e") (id "s"))"#),
+	("RUEB 7.6.1", "8no0s", r#"(row (op "“") (text "no") (op "”") (id "s"))"#),
+	("RUEB 7.6.1, 'the play'", "8,hamlet0", r#"(row (op "“") (text "Hamlet") (op "”"))"#),
+	("RUEB 7.6.2, 'the play'", ",8,hamlet,0", r#"(row (op "‘") (text "Hamlet") (op "’"))"#),
+	("RUEB 7.6.7", ",franc^8e^0s", r#"(row (text "Franc") (op "“") (id "e") (op "”") (id "s"))"#),
+	("RUEB 7.6.7", ",franc^8i^0s", r#"(row (text "Franc") (op "“") (id "i") (op "”") (id "s"))"#),
+	(
+		"RUEB 7.6.9, 'Spell'",
+		"8;;,w-a-l-k0",
+		r#"(row (op "“") (id "W") (op "−") (id "a") (op "−") (id "l") (op "−") (id "k") (op "”"))"#,
+	),
+	("RUEB 7.6.8, the beginning", "\"<^8 444", r#"(row (group "(" (row (op "“") (op "…")) unclosed))"#),
+	("RUEB 7.6.10, the beginning", "\"<;,8 444", r#"(row (group "(" (row (op "‘") (op "…")) unclosed))"#),
+	("RUEB 7.6.11, the beginning", "_8444", r#"(row (op "«") (op "…"))"#),
+	("RUEB 7.2.4, the beginning", ";,d\",-", r#"(row (id "D") (op "—"))"#),
 ];

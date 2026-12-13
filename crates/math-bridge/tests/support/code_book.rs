@@ -292,6 +292,18 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	// Rule 8: marks of punctuation. An ellipsis at the end is the book's: it
 	// shows "that technical material continues following the period".
 	("8-4", r"98.6.\ldots", "#98.6_4 '''"),
+	("3-28", r"“.5\text{ oz.}”", "8#.5 oz40"),
+	("3-29", "“-4”", "8-#4_0"),
+	("6-28", "“x=y”", "8x .k y_0"),
+	("6-41", "“x”=“y”", "8;x_0 .k 8;y_0"),
+	("8-5", r"“4.9”\ldots", "8#4.9_0 '''"),
+	("8-18, the mathematics", "“+”", "8+_0"),
+	("8-20", r"(“.8”).\ldots", "(_8#.8_0)_4 '''"),
+	("8-25", r"3y,”\ldots", "#3y,_0 '''"),
+	("8-26", r"(\text{---}“.2”)\ldots", "(--_8#.2_0) '''"),
+	("8-27, the mathematics", "“2.4”", "8#2.4_0"),
+	("8-37", r"6.5\text{--}7.5", "#6.5--#7.5"),
+	("21-39, the mathematics", "“<”", r#"8"k_0"#),
 	("8-11", r"a-b, c.\ldots", "a-b, ;c_4 '''"),
 	("8-12", "27-3=y. y=24", "#27-3 .k y_4 y .k #24"),
 	("8-46", r"\{x: x>0\}", ".(;x_3 x .1 #0.)"),
@@ -567,4 +579,14 @@ pub const DOUBTFUL_LEFT_SCRIPTS: &[(&str, &str, &str)] = &[
 	("14-105", "P_1{}_2Q", r#",p1";2",q"#),
 	("24-7", "p^b{}^cx", r#"p~b"~c"x"#),
 	("24-8", "p^b{}_cx", r#"p~b";c"x"#),
+];
+
+/// Examples of quotation marks around something with two readings: a function
+/// name with no space after it (Rule 18.1), and `.k`, which is an equals sign
+/// and a kappa. They must be written exactly, and nothing may be reported
+/// about them but that ambiguity, which must be.
+pub const DOUBTFUL_QUOTATIONS: &[(&str, &str, &str)] = &[
+	("8-19, the first two", "“<”,“=”", r#"8"k_0, 8.k_0"#),
+	("8-22, the first", r"“\sin”", "8sin_0"),
+	("8-22, the second", r"“\cos”", "8cos_0"),
 ];

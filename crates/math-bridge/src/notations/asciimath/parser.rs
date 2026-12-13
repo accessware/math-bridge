@@ -39,6 +39,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	modified::{Modifiers, is_mark, mark, modify},
+	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{self as sym, OperatorClass, canonical_operator, operator_class},
 	text::Span,
@@ -69,6 +70,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	settle(&mut root, false, &mut doubtful, &|id| parser.sink.span(id));
 	settle_colons(&mut root, false, &parser.colons, &mut doubtful, &|id| parser.sink.span(id));
 	doubtful.into_iter().for_each(|diagnostic| parser.sink.diag_full(diagnostic));
+	settle_quotes(&mut root, &mut parser.sink);
 	parser.sink.finish(root)
 }
 
