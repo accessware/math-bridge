@@ -389,6 +389,15 @@ that belong to no node (<https://github.com/daisy/MathCAT/issues/370>).
   figure is "612 cases and 477 matches" (pull request 1224). Several of
   these items are labelled by their authors as AI-assisted summaries, so
   they are cited as public statements and not as confirmed results.
+- On 2026-12-11 the four input parsers on that branch were rewritten as grammars for
+  the `peg` crate, a parsing expression grammar
+  (<https://github.com/daisy/MathCAT/commit/0d50d94b>). The commit message says that
+  the parsers read unfinished or mistaken Nemeth and UEB up to three times (strict,
+  unfinished, recovering), that the Nemeth parser went from 2,699 lines to 1,114 and the
+  UEB one from 3,335 to 1,222, that the slowest input takes 0.36 ms, and that of 1,284
+  tests of reading braille the old parsers fail 246 and the new ones none. It also adds
+  tests of every beginning of each input. So the issues above are about code that has
+  since been replaced. These are the author's figures. They have not been checked here.
 - No public statement was found of a mapping from a typed braille cell to a
   MathML node on the editing side (not found).
 
@@ -400,7 +409,8 @@ that belong to no node (<https://github.com/daisy/MathCAT/issues/370>).
   `tests/common/mod.rs`, whose body still holds the placeholder comment
   "FIX: call from_braille", a workflow file that names the `braille-parser`
   branch, and the future-work sentence in `docs/index.md`.
-- The stored `braille-parser` commit does contain the parser. It has
+- The stored `braille-parser` commit, from before the rewrite described above, does contain
+  the parser. It has
   `src/parser/` with one module for each input notation (`nemeth.rs` at
   about 130 KB, `ueb.rs` at about 141 KB, `latex.rs`, and `asciimath.rs`), a
   shared expression tree (`expr.rs`), symbol tables built by reversing the
