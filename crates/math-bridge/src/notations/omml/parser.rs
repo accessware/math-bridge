@@ -401,9 +401,10 @@ impl<'a> Parser<'a> {
 		let Some(&(Token::Start { name, self_closing, .. }, start)) = self.tokens.get(self.pos) else { return };
 		let local = xml::local_name(name);
 		let math = self.is_math(name);
-		// A structure adds to the height of the tree, and any element to the
-		// depth of this recursion.
-		if depth >= self.max_depth() || self.open.len() >= 4 * self.max_depth() + 16 {
+		// A structure, with the part that the next one is in, adds to the
+		// height of the tree. Some elements do not, but add to the depth of
+		// this recursion.
+		if depth >= self.max_depth() || self.open.len() >= 2 * self.max_depth() + 40 {
 			let message = "this is nested too deeply to be read";
 			items.push(self.skip_element(DiagnosticCode::NestingTooDeep, message));
 			return;
@@ -532,7 +533,7 @@ impl<'a> Parser<'a> {
 						continue;
 					}
 					let Some(at) = shape.names.iter().position(|wanted| *wanted == part_local) else {
-						self.element(owner, depth, &mut found.strays);
+						self.element(owner, depth + 1, &mut found.strays);
 						continue;
 					};
 					let again = found.parts[at].is_some();
@@ -596,7 +597,7 @@ impl<'a> Parser<'a> {
 					self.sink.seg(span, own, Part::Extra, "end tag");
 					self.sink.diag(DiagnosticCode::Syntax, span, format!("</{end}> matches no open element"));
 				}
-				Token::Start { .. } => self.element(owner, depth, &mut found.strays),
+				Token::Start { .. } => self.element(owner, depth + 1, &mut found.strays),
 				Token::Partial => {
 					self.pos += 1;
 					let message = "this markup is cut off by the end of the input";
