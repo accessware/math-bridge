@@ -680,7 +680,7 @@ is arranged. Differences in how MathML is written were not counted: an
 | | Nemeth | UEB |
 | --- | --- | --- |
 | Finished examples read as published | 457 of 485 | 181 of 187 |
-| Beginnings of those that the two programs read alike | 4,482 of 4,741 | 2,776 of 2,777 |
+| Beginnings of those that the two programs read alike | 4,508 of 4,769 | 2,776 of 2,777 |
 
 This library reads all of the finished examples as published, but that is no fair contest: it was
 developed with these examples as its tests, and MathCAT has its own. The expressions are also all
@@ -698,10 +698,10 @@ within this library's subset.
   And a quoted sign is read otherwise (8-18 and 8-19). The last is 14-54, a decimal subscript.
 - The six in UEB are one-cell quotation marks around letters (four), and
   `s9` with a numeral straight after it, which GTM 9.3.3 has for `sin` (two).
-- Of the 259 Nemeth beginnings read differently, 172 differ only in the last cell, where a
+- Of the 261 Nemeth beginnings read differently, 174 differ only in the last cell, where a
   sign has begun and is not finished. MathCAT shows the cell as a sign of its own or as
-  braille, and this library reports it as incomplete. Most of the others are left scripts with
-  nothing after them yet. Eleven are of Example 16-15, where a nested radical with an index
+  braille, and this library reports it as incomplete. Thirty-two begin with a left script, most of them with
+  nothing after it yet. Eleven are of Example 16-15, where a nested radical with an index
   takes the index as part of the radicand until it is closed.
 - MathCAT marks a missing item with U+FFFD and keeps cells it cannot place as text. It does not mark
   a fraction, a radical, or a UEB group that has not been closed: in Nemeth, `?3/x` and `?3/x#`
