@@ -177,7 +177,7 @@ fn the_symbols_that_are_not_supported() {
 		assert!(parsed.has(DiagnosticClass::Unsupported), "{name:?}");
 	}
 	// These apply to what comes after them, which is kept too.
-	for name in ["floor", "ceil", "norm", "cancel", "color(red)", "bb", "mathbf", "bbb", "cc", "tt", "fr", "sf"] {
+	for name in ["floor", "ceil", "cancel", "color(red)", "bb", "mathbf", "bbb", "cc", "tt", "fr", "sf"] {
 		let parsed = parse(&format!("{name}(x)"), AsciiMath, &options);
 		let items = parsed.tree.row_items().unwrap_or_default();
 		assert!(

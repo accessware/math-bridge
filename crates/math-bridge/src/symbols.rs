@@ -198,6 +198,9 @@ pub const RIGHT_OVER_LEFT_ARROW: &str = "\u{21C4}";
 /// `⇌` RIGHTWARDS HARPOON OVER LEFTWARDS HARPOON, U+21CC: a reaction that
 /// goes both ways.
 pub const HARPOONS: &str = "\u{21CC}";
+/// `‖` DOUBLE VERTICAL LINE, U+2016: the bars of a norm, or a sign between
+/// two things. [`PARALLEL`] is another sign.
+pub const DOUBLE_BAR: &str = "\u{2016}";
 /// `,` used as a mark of punctuation between items. A comma inside a
 /// numeral (`1,000`) is part of the numeral, not an operator.
 pub const COMMA: &str = ",";
@@ -380,7 +383,7 @@ pub enum OperatorClass {
 pub fn operator_class(op: &str) -> OperatorClass {
 	match op {
 		PLUS | MINUS | PLUS_MINUS | MINUS_PLUS => OperatorClass::Sign,
-		TIMES | DOT | DIVIDE | SLASH | UNION | INTERSECTION | SET_MINUS | BAR => OperatorClass::Operation,
+		TIMES | DOT | DIVIDE | SLASH | UNION | INTERSECTION | SET_MINUS | BAR | DOUBLE_BAR => OperatorClass::Operation,
 		AND | OR | ASTERISK => OperatorClass::Operation,
 		FOR_ALL | EXISTS | NOT => OperatorClass::Prefix,
 		_ if is_large_operator(op) => OperatorClass::Prefix,

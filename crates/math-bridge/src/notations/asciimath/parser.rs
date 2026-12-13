@@ -589,7 +589,7 @@ impl<'a> Parser<'a> {
 					Symbol::Sqrt
 					| Symbol::Root
 					| Symbol::Frac
-					| Symbol::Abs
+					| Symbol::Abs(_)
 					| Symbol::Accent(..)
 					| Symbol::Place(_)
 						if depth >= self.sink.max_depth() =>
@@ -599,7 +599,7 @@ impl<'a> Parser<'a> {
 					Symbol::Sqrt => self.root(span, false, stop, depth),
 					Symbol::Root => self.root(span, true, stop, depth),
 					Symbol::Frac => self.prefix_fraction(span, stop, depth),
-					Symbol::Abs => self.absolute(span, stop, depth),
+					Symbol::Abs(bar) => self.absolute(bar, span, stop, depth),
 					Symbol::Accent(place, sign) => {
 						let last = Last::One(self.accent(span, place, sign, stop, depth));
 						let limits = sign == sym::BRACE_OVER || sign == sym::BRACE_UNDER;
@@ -1272,11 +1272,11 @@ impl<'a> Parser<'a> {
 		self.sink.node_with(id, kind, Span::new(name.start, self.pos))
 	}
 
-	/// `abs(x)`
-	fn absolute(&mut self, name: Span, stop: Stop, depth: usize) -> Node {
+	/// `abs(x)` or `norm(x)`
+	fn absolute(&mut self, bar: &str, name: Span, stop: Stop, depth: usize) -> Node {
 		let id = self.sink.fresh();
-		let bar = || sym::BAR.to_string();
-		self.take(name, id, Part::Open, "absolute value symbol");
+		let bar = || bar.to_string();
+		self.take(name, id, Part::Open, "absolute value or norm symbol");
 		let (body, closed) = match self.argument(id, Part::Extra, Part::Close, stop, depth, false) {
 			Some(found) => found,
 			None => (self.sink.empty_row(self.pos), false),

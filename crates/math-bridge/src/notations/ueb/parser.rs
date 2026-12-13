@@ -39,6 +39,7 @@ use crate::{
 	bars::{could_pair_otherwise, ends_operand, is_function_base, may_open, settle, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
+	double_bars::join,
 	letters::{cell_greek, cell_letter},
 	map::Part,
 	sink::Sink,
@@ -89,7 +90,8 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		let message = "the grade 1 passage begun here has not been terminated";
 		parser.sink.diag(DiagnosticCode::UnclosedDelimiter, span, message);
 	}
-	let tree = parser.sink.node_with(root, NodeKind::Row(items), Span::new(0, input.len()));
+	let mut tree = parser.sink.node_with(root, NodeKind::Row(items), Span::new(0, input.len()));
+	join(&mut tree, &mut parser.sink, 2);
 	parser.sink.finish(tree)
 }
 

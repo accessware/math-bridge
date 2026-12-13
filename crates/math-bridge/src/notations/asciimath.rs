@@ -103,8 +103,8 @@ enum Symbol {
 	Sqrt,
 	Root,
 	Frac,
-	/// `abs`, whose argument goes between bars.
-	Abs,
+	/// `abs` and `norm`, whose argument goes between these bars.
+	Abs(&'static str),
 	/// A symbol that puts a sign over or under its one argument.
 	Accent(Slot, &'static str),
 	/// `overset`, `underset`, and `stackrel`, whose first argument goes over
@@ -284,7 +284,7 @@ static SYMBOLS: &[(&str, Symbol)] = &[
 	("/", Over),
 	("_", Sub),
 	("^", Sup),
-	("abs", Abs), ("Abs", Abs),
+	("abs", Abs(sym::BAR)), ("Abs", Abs(sym::BAR)), ("norm", Abs(sym::DOUBLE_BAR)),
 	("overset", Place(Slot::Over)), ("stackrel", Place(Slot::Over)),
 	("underset", Place(Slot::Under)),
 	("hat", Accent(Slot::Over, sym::HAT)),
@@ -301,7 +301,7 @@ static SYMBOLS: &[(&str, Symbol)] = &[
 	// What the tree has nothing for.
 	("color", Unsupported(Takes::Attribute)), ("class", Unsupported(Takes::Attribute)), ("id", Unsupported(Takes::Attribute)),
 	("cancel", Unsupported(Takes::Argument)),
-	("norm", Unsupported(Takes::Argument)), ("floor", Unsupported(Takes::Argument)), ("ceil", Unsupported(Takes::Argument)),
+	("floor", Unsupported(Takes::Argument)), ("ceil", Unsupported(Takes::Argument)),
 	("bb", Unsupported(Takes::Argument)), ("mathbf", Unsupported(Takes::Argument)),
 	("sf", Unsupported(Takes::Argument)), ("mathsf", Unsupported(Takes::Argument)),
 	("sfit", Unsupported(Takes::Argument)), ("bbsf", Unsupported(Takes::Argument)),

@@ -241,6 +241,31 @@ impl<'a> Sink<'a> {
 		}
 	}
 
+	/// The source text at `span`.
+	pub(crate) fn text(&self, span: Span) -> &'a str {
+		self.source.get(span.start..span.end).unwrap_or_default()
+	}
+
+	/// Gives everything that belongs to the nodes in `dropped` to the nodes
+	/// they are mapped to.
+	pub(crate) fn absorb(&mut self, dropped: &HashMap<NodeId, NodeId>) {
+		if dropped.is_empty() {
+			return;
+		}
+		let kept = |mut id: NodeId| {
+			while let Some(&other) = dropped.get(&id) {
+				id = other;
+			}
+			id
+		};
+		for segment in &mut self.segments {
+			segment.node = kept(segment.node);
+		}
+		for diagnostic in &mut self.diagnostics {
+			diagnostic.node = diagnostic.node.map(kept);
+		}
+	}
+
 	/// The positions of the segments of each node, in the order of the
 	/// source.
 	pub(crate) fn segments_by_node(&self) -> HashMap<NodeId, Vec<usize>> {
