@@ -1545,6 +1545,15 @@ fn quotation_marks_and_dashes_in_nemeth() {
 		assert_eq!(read.tree.to_string(), tree, "{braille}");
 		assert!(!read.has(DiagnosticClass::Unsupported), "{braille}");
 	}
+	// After a quotation as after a letter, the equals sign does not wait for
+	// what it is equal to. After a mark of punctuation it is still kappa.
+	for (braille, tree) in [
+		("8;x_0 .k", "(row (op \"“\") (id \"x\") (op \"”\") (op \"=\"))"),
+		("8;x_0 .k ", "(row (op \"“\") (id \"x\") (op \"”\") (op \"=\"))"),
+		("8;x_0.k", "(row (op \"“\") (id \"x\") (op \"”\") (id \"κ\"))"),
+	] {
+		assert_eq!(math_bridge::parse(braille, Nemeth, &ascii()).tree.to_string(), tree, "{braille}");
+	}
 	// A quotation that has only begun is not a mistake.
 	let begun = math_bridge::parse("8", Nemeth, &ascii());
 	assert!(begun.has(DiagnosticClass::Ambiguous) && !begun.has(DiagnosticClass::Malformed));

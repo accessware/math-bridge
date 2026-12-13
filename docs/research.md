@@ -358,7 +358,7 @@ that belong to no node (<https://github.com/daisy/MathCAT/issues/370>).
 - Issue 318 (<https://github.com/daisy/MathCAT/issues/318>, opened
   2024-11-28, closed 2026-12-03) records the work. The author asked: "what
   should the output be if the braille doesn't make sense? What should it be
-  if it is partial input?" On 2026-08-25 he reported a UEB round trip in
+  if it is partial input?" On 2026-08-25 the author reported a UEB round trip in
   which "all but 5 tests pass", and a Nemeth round trip of about 293 cases
   with 204 exact matches (69.6%), with the caveat that the Nemeth figure is
   "not trustworthy". An independent test on 2026-11-30 of 251 UEB examples
@@ -397,7 +397,8 @@ that belong to no node (<https://github.com/daisy/MathCAT/issues/370>).
   UEB one from 3,335 to 1,222, that the slowest input takes 0.36 ms, and that of 1,284
   tests of reading braille the old parsers fail 246 and the new ones none. It also adds
   tests of every beginning of each input. So the issues above are about code that has
-  since been replaced. These are the author's figures. They have not been checked here.
+  since been replaced. These are the author's figures. What this project measured on that code is in
+  `docs/coverage.md`, under "MathCAT's next version".
 - No public statement was found of a mapping from a typed braille cell to a
   MathML node on the editing side (not found).
 
@@ -967,7 +968,8 @@ are described in `docs/coverage.md`. Where the two programs differ, the code
 book decides; agreement between them is treated as corroboration and not as
 proof, because both could share a misreading. The experimental
 back-translation on MathCAT's `braille-parser` branch was read about, as
-recorded above, and was not used or copied.
+recorded above, and run on this project's examples to compare the results
+(`docs/coverage.md`). None of it was copied.
 
 ### Abraham was read about, not read
 
