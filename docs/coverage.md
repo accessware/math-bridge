@@ -501,7 +501,9 @@ repository holds no copy of the reference implementation.
 
 `tools/mathcat-diff` writes each expression as braille and as MathML with
 this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles.
+brailles. MathCAT's braille has changed since that release: its `beta-0.7.9` branch has
+fixes to the spacing of Nemeth abbreviations and to arrows, among others. So some of the
+differences below may be gone in its next one.
 
 ### Nemeth
 
