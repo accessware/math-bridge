@@ -82,6 +82,11 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 3.1.1", r"PQ\parallel KL", ",,pq #l ,,kl"),
 	("GTM 3.1.1", r"PQ\perp XY", ",,pq #- ,,xy"),
 	("GTM 3.1.1", r"5\cdot 3=15", r#"#e"4#c "7 #ae"#),
+	("GTM 3.6", r"3\square 7=10", r##"#c$#d:#g "7 #aj"##),
+	("GTM 3.1.1", r"\triangle ABC\sim\triangle DEF", ";$#c:,,abc @9 ;$#c:,,def"),
+	// GTM 11 and 14, RUEB 3.21: the partial derivative, shapes, and percent.
+	("GTM 11.5.1", r"\frac{\partial y}{\partial x}", ";;(@dy./@dx)"),
+	("GTM 14.1.2", r"\triangle ABC", ";$#c:,,abc"),
 	// GTM 5, grouping devices.
 	("GTM 5", r"[2(x+y)]\div 4<10", r#".<#b"<x"6y">.>"/#d @< #aj"#),
 	("GTM 5", "|-6|=|6|=6", r#"_\"-#f_\ "7 _\#f_\ "7 #f"#),
@@ -199,6 +204,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 /// must be read as the same print and without any diagnostic. What is
 /// written for that print is different.
 pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
+	("GTM 14.1.1", r"\triangle ABC", ";$#c ,,abc"),
 	("GTM 1.7.9, 'rather than'", "x_a=x_b=x_c=x_d", r#"x;5a "7 x;5b "7 x;5c "7 x;5d"#),
 	("GTM 1.7.9, 'rather than'", "x+y=5", r#";;;x"6y "7 #e;'"#),
 	("GTM 1.7.9, 'rather than'", r"P=\{t, u, v\}", r#";,p "7 _<;t1 ;u1 ;v_>"#),
@@ -275,7 +281,9 @@ pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
 	("GTM 1.7.5 (a)", "spe$ \"7 ;(di/.e./\"t;)", "contracted words"),
 	("GTM 5", "@<,t;5n@>", "angle brackets"),
 	("GTM 8.3", "\"% sign", "a radical sign on its own"),
-	("GTM 11.5.1", ";;(@dy./@dx)", "partial derivatives"),
+	("GTM 14.2", "@$sf", "a shape the transcriber has made up"),
+	("GTM 14.3.1", "#b$=[\"6:#c \"7 #c$=[\"6:#b", "a circle with a plus sign in it"),
+	("GTM 14.3.1", "#b ;$=[\"6 #c \"7 #c ;$=[\"6 #b", "a circle with a plus sign in it"),
 	("GTM 13.1", r"^\o", "a boldface arrow"),
 	("GTM 13.2", r";\44+", "an arrow with a sharp turn"),
 	("GTM 13.2", r";\55o", "a curved arrow"),

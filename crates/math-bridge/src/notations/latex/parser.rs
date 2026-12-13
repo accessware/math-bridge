@@ -632,8 +632,9 @@ impl<'a> Parser<'a> {
 							let op = op.to_string();
 							return Piece::One(self.leaf(NodeKind::Operator(op), span, "operator"));
 						}
-						if c.is_alphabetic() || op == sym::EMPTY_SET || op == sym::INFINITY {
-							return Piece::One(self.leaf(NodeKind::Identifier(c.to_string()), span, "letter"));
+						if c.is_alphabetic() || sym::is_sign_identifier(op) {
+							let op = op.to_string();
+							return Piece::One(self.leaf(NodeKind::Identifier(op), span, "letter"));
 						}
 						let message = format!("the character {c:?} is not supported");
 						return Piece::One(self.unknown(span, DiagnosticCode::UnsupportedConstruct, message));

@@ -104,7 +104,10 @@ enum Kind {
 	OpenQuote,
 	CloseQuote,
 	Dash,
+	/// A shape, which has a terminator if something follows it.
+	Shape,
 	Factorial,
+	Percent,
 	Ellipsis,
 	/// A hyphen in a word.
 	Hyphen,
@@ -244,6 +247,7 @@ impl Linearizer {
 					| Kind::Comma
 					| Kind::Punctuation
 					| Kind::Factorial
+					| Kind::Percent
 					| Kind::Level
 					| Kind::Place
 					| Kind::Mark
@@ -478,6 +482,19 @@ impl Linearizer {
 			self.sign(Kind::Symbol, &ueb::EMPTY_SET, node.id, Part::Atom);
 		} else if text == sym::INFINITY {
 			self.sign(Kind::Symbol, &ueb::INFINITY, node.id, Part::Atom);
+		} else if let Some(sign) = match text {
+			sym::PARTIAL => Some(&ueb::PARTIAL),
+			sym::NABLA => Some(&ueb::NABLA),
+			sym::ANGLE => Some(&ueb::ANGLE),
+			_ => None,
+		} {
+			self.sign(Kind::Symbol, sign, node.id, Part::Atom);
+		} else if let Some(sign) = sign_for(ueb::SHAPES, text) {
+			self.sign(Kind::Shape, sign, node.id, Part::Atom);
+		} else if sym::is_shape(text) {
+			let message =
+				format!("UEB has no symbol for {text:?} but one that the transcriber makes up; it was left out");
+			self.unsupported(node, message);
 		} else if let Some(letter) = single_char(text).and_then(letters::letter_spelling) {
 			let kind = Kind::Letter { greek: letter.greek, capital: letter.capital };
 			let label = if letter.greek { "Greek letter" } else { "letter" };
@@ -492,6 +509,8 @@ impl Linearizer {
 		let class = operator_class(op);
 		if prime_count(op) > 0 {
 			self.push(Kind::Prime, vec![ueb::PRIME; prime_count(op)], id, Part::Atom, "prime");
+		} else if op == sym::PERCENT {
+			self.sign(Kind::Percent, &ueb::PERCENT, id, Part::Atom);
 		} else if class == OperatorClass::Postfix {
 			self.push(Kind::Factorial, vec![ueb::FACTORIAL], id, Part::Atom, "factorial sign");
 		} else if op == sym::BLANK {
@@ -776,6 +795,7 @@ struct Need {
 fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Writer) {
 	tidy(&mut tokens);
 	lengthen_quotes(&mut tokens);
+	terminate_shapes(&mut tokens);
 	let needs = needs(&tokens);
 	let capitals = capitals(&tokens);
 	let sequences: Vec<&[Need]> = {
@@ -898,6 +918,27 @@ fn tidy(tokens: &mut Vec<Token>) {
 		kept.pop();
 	}
 	*tokens = kept;
+}
+
+/// Ends each shape that has something other than a space after it (GTM
+/// 14.1.2).
+fn terminate_shapes(tokens: &mut [Token]) {
+	let mut followed = false;
+	let mut last = true;
+	for token in tokens.iter_mut().rev() {
+		match token.kind {
+			Kind::ItemEnd => continue,
+			// It is written if anything comes after it at all.
+			Kind::EmptyItem => {
+				followed = !last;
+				continue;
+			}
+			Kind::Shape if followed => token.cells.push(ueb::SHAPE_TERMINATOR),
+			_ => {}
+		}
+		followed = token.kind != Kind::Space;
+		last = false;
+	}
 }
 
 /// Writes quotation marks with two cells where one would be read as a
@@ -1063,6 +1104,8 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 				usize::from(after_letter && token.cells.first().is_some_and(|&c| ueb::is_final_groupsign(c)))
 			}
 			Kind::Factorial | Kind::Comma => usize::from(between_letters()),
+			// GTM 14.1. The indicator of a filled shape is no contraction.
+			Kind::Shape => usize::from(token.cells.first() == Some(&ueb::SHAPE)),
 			// RUEB 7.5.2 to 7.5.4: a question mark for something left out.
 			Kind::Symbol if token.cells == cells("8") => usize::from(only_brackets),
 			// RUEB 7.1.3 and 7.5.

@@ -57,6 +57,11 @@ const SYMBOLS: &[(&str, &str, &str)] = &[
 	("+-", "pm", "±"),
 	("O/", "emptyset", "∅"),
 	("oo", "infty", "∞"),
+	("del", "partial", "∂"),
+	("grad", "nabla", "∇"),
+	("/_", "angle", "∠"),
+	("/_\\", "triangle", "△"),
+	("square", "", "□"),
 	("...", "ldots", "…"),
 	("cdots", "", "⋯"),
 	("frown", "", "⌒"),
@@ -161,8 +166,8 @@ fn the_symbols_of_the_site() {
 #[test]
 fn the_symbols_that_are_not_supported() {
 	let options = Options::default();
-	let names = "*** star |>< ltimes ><| rtimes |><| bowtie o+ oplus ox otimes o. odot oint del partial \
-	             grad nabla aleph vdots ddots /_ angle /_\\ triangle diamond square |__ lfloor __| rfloor \
+	let names = "*** star |>< ltimes ><| rtimes |><| bowtie o+ oplus ox otimes o. odot oint \
+	             aleph vdots ddots diamond |__ lfloor __| rfloor \
 	             |~ lceiling ~| rceiling CC NN QQ RR ZZ -< prec -<= preceq >- succ >-= succeq TT top |-- \
 	             vdash |== models >-> rightarrowtail ->> twoheadrightarrow >->> twoheadrightarrowtail \
 	             sech csch dim mod gcd lcm lub glb";

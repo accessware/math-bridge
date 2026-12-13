@@ -167,6 +167,16 @@ impl Parser<'_> {
 				_ => false,
 			});
 		let after_unit = !gap && after_unit(items);
+		// A shape that stands for a number. What identifies one is capitals.
+		let known = || spells(&run.letters) == Spells::Known && run.letters.bytes().any(|b| b.is_ascii_lowercase());
+		if count > 1
+			&& self.pos > 0
+			&& self.at(self.pos - 1, Cell::BLANK)
+			&& last.is_some_and(sym::may_be_omission)
+			&& known()
+		{
+			return Some(word);
+		}
 		let next = self.after_plain_space(word.end);
 		let next_run = next.and_then(|j| self.run_at(j));
 		let next_is_word = next_run.as_ref().is_some_and(|run| spells(&run.letters) > Spells::Nothing);

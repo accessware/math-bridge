@@ -111,6 +111,11 @@ enum Kind {
 	Function,
 	/// A sign that stands for a thing, as the empty set does (Rule 23.7).
 	Symbol,
+	/// An angle sign or a shape (Rule 17). `after_operand` is true if
+	/// something that ends an operand comes straight before it.
+	Shape {
+		after_operand: bool,
+	},
 	/// One word or abbreviation (Rules 4.6.8 and 10). `letter` is true for
 	/// an abbreviation of one letter, which takes the English-letter
 	/// indicator (Rule 10.3).
@@ -130,8 +135,9 @@ enum Kind {
 		/// `sine`, and what comes next is its argument.
 		function: bool,
 	},
-	/// Not a sign: the place after a function name and its scripts, where
-	/// its space goes if anything follows that calls for one (Rule 18.4.1).
+	/// Not a sign: the place after a function name or a shape and its
+	/// scripts, where its space goes if anything follows that calls for one
+	/// (Rules 17.10.1 and 18.4.1).
 	/// The token's level is the level of the function name.
 	FunctionSpace,
 	/// A comma between items. On the baseline it is dot 6 and a space; in a
@@ -153,7 +159,7 @@ enum Kind {
 	/// fraction line, the closing fraction indicator, the radical sign after
 	/// an index, and the termination indicator.
 	CloseIndicator,
-	/// The factorial sign (Rule 23.9).
+	/// The factorial sign (Rule 23.9), or the percent sign (Rule 23.15).
 	Factorial,
 	/// Primes (Rule 23.16), unspaced from what they mark.
 	Prime,
@@ -606,6 +612,21 @@ impl Linearizer {
 			NodeKind::Identifier(text) if text == sym::INFINITY => {
 				self.sign(Kind::Symbol, &nem::INFINITY, level, node.id, Part::Atom);
 			}
+			NodeKind::Identifier(text) if text == sym::PARTIAL => {
+				self.sign(Kind::Symbol, &nem::PARTIAL, level, node.id, Part::Atom);
+			}
+			NodeKind::Identifier(text) if text == sym::NABLA => {
+				self.sign(Kind::Symbol, &nem::NABLA, level, node.id, Part::Atom);
+			}
+			NodeKind::Identifier(text) if sym::is_shape(text) => {
+				// What comes after it decides whether it is read as one.
+				self.doubtful = true;
+				if let Some(sign) = sign_for(nem::SHAPES, text) {
+					let after_operand = place.after_operand && !place.after_function;
+					self.sign(Kind::Shape { after_operand }, sign, level, node.id, Part::Atom);
+					self.owed_space = Some((level, node.id));
+				}
+			}
 			NodeKind::Identifier(text) => match single_char(text).and_then(letters::letter_spelling) {
 				Some(spelling) => {
 					// Rule 6.2 (Greek-letter indicator) and Rule 5
@@ -844,6 +865,8 @@ impl Linearizer {
 			self.sign(Kind::Quantifier, &nem::EXACTLY_ONE, level, node.id, Part::Atom);
 		} else if op == sym::FACTORIAL {
 			self.push(Kind::Factorial, vec![nem::FACTORIAL], level, node.id, Part::Atom, "factorial sign");
+		} else if op == sym::PERCENT {
+			self.sign(Kind::Factorial, &nem::PERCENT, level, node.id, Part::Atom);
 		} else if op == sym::ELLIPSIS || op == sym::MIDLINE_ELLIPSIS {
 			// Rule 8.8: three dot 3s "regardless of the number of dots
 			// printed", and wherever they are printed.
@@ -1324,8 +1347,83 @@ impl Emitter<'_> {
 	}
 }
 
-/// True if the space after a function name, at token `i`, is written.
+/// How a shape stands to what is around it, where the space after it, if
+/// it has one, would go.
+enum ShapeSpacing {
+	/// What comes next is its identification, with a space between (Rule
+	/// 17.10.1).
+	Identified,
+	/// It comes between two things, where something was left out. Example
+	/// 17-52 has no space if that is a sign of operation, and Examples 17-53
+	/// and 6-19 have one on each side if it is something else.
+	Between,
+	/// It ends an operand that has something else before it, as in Example
+	/// 17-51, or nothing that its identification could be comes next.
+	Unspaced { after_operand: bool },
+}
+
+/// The spacing of the shape that token `i`, its [`Kind::FunctionSpace`],
+/// belongs to. `None` for a function name.
+fn shape_spacing(tokens: &[Token], i: usize) -> Option<ShapeSpacing> {
+	let shape = tokens[..i].iter().rev().find(|t| t.node == tokens[i].node)?;
+	let Kind::Shape { after_operand } = shape.kind else { return None };
+	let is = |print: &str| sign_for(nem::SHAPES, print).is_some_and(|sign| shape.cells == cells(sign.braille));
+	let mut after = tokens[i + 1..].iter();
+	let unspaced = Some(ShapeSpacing::Unspaced { after_operand: after_operand && !is(sym::ANGLE) });
+	let next = after.find(|t| {
+		!matches!(
+			t.kind,
+			Kind::Enter(_)
+				| Kind::Restate
+				| Kind::BeforeWord { .. }
+				| Kind::AfterWord { .. }
+				| Kind::Modifies { comparison: false }
+		)
+	});
+	let Some(next) = next else { return unspaced };
+	if next.level != tokens[i].level && !matches!(tokens[i + 1].kind, Kind::Enter(_)) {
+		return unspaced;
+	}
+	let identifies = match next.kind {
+		Kind::Letter { .. } | Kind::Number | Kind::Function | Kind::Word { .. } => true,
+		Kind::Symbol => is(sym::ANGLE) || next.cells == cells(nem::OMISSION.braille),
+		Kind::Shape { .. } => is(sym::ANGLE),
+		_ => false,
+	};
+	if !identifies {
+		return unspaced;
+	}
+	// The vertices of a triangle are capital letters.
+	let vertices = is(sym::TRIANGLE)
+		&& matches!(next.kind, Kind::Letter { english: true, .. })
+		&& next.cells.first() == Some(&nem::DOT6);
+	Some(if !after_operand || is(sym::ANGLE) || vertices || matches!(next.kind, Kind::Word { .. }) {
+		ShapeSpacing::Identified
+	} else {
+		ShapeSpacing::Between
+	})
+}
+
+/// True if a numeral straight after `shape` is kept from it with dot 5
+/// (Rule 24.1.j): if it is a regular polygon, which is written with how many
+/// sides it has.
+fn is_polygon(shape: &Token) -> bool {
+	matches!(shape.kind, Kind::Shape { .. }) && shape.cells.last().is_some_and(|&c| nem::cell_digit(c).is_some())
+}
+
+/// True if the space after a function name or a shape, at token `i`, is
+/// written.
 fn function_space_wanted(tokens: &[Token], i: usize) -> bool {
+	match shape_spacing(tokens, i) {
+		Some(ShapeSpacing::Identified) => return true,
+		// In a script dot 5 would return to the baseline.
+		Some(ShapeSpacing::Between) => {
+			let number = next_sign(tokens, i).is_some_and(|next| next.kind == Kind::Number);
+			return number && tokens[i].level != BASELINE;
+		}
+		Some(ShapeSpacing::Unspaced { .. }) => return false,
+		None => {}
+	}
 	// What the name carries comes before its space, so this begins a left
 	// script of what comes next.
 	if tokens.get(i + 1).is_some_and(|next| matches!(next.kind, Kind::Enter(_))) {
@@ -1727,6 +1825,22 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				// expression, or where the script the name is in ends.
 				e.flush_pending();
 				let wanted = function_space_wanted(tokens, i);
+				if let Some(ShapeSpacing::Between | ShapeSpacing::Unspaced { after_operand: true }) =
+					shape_spacing(tokens, i)
+				{
+					e.w.diag_full(
+						Diagnostic::for_node(
+							DiagnosticCode::AmbiguousSymbol,
+							t.node,
+							"a shape that stands for something omitted is spaced as that would be (Nemeth Rule \
+							 17.10.2), and print does not say what it is; it was written as a sign of operation or part \
+							 of a numeral would be",
+						)
+						.with_alternatives(&[
+							"something that has spaces around it, as a sign of comparison or a word has",
+						]),
+					);
+				}
 				// A function name that ends a script of another function
 				// name gets no space of its own, and the space after the
 				// script that comes next reads as its.
@@ -1809,9 +1923,10 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				let after_function_space = e.last == Last::Space
 					&& tokens[..i]
 						.iter()
+						.enumerate()
 						.rev()
-						.find(|n| !matches!(n.kind, Kind::Enter(_) | Kind::Restate))
-						.is_some_and(|n| n.kind == Kind::FunctionSpace);
+						.find(|(_, n)| !matches!(n.kind, Kind::Enter(_) | Kind::Restate))
+						.is_some_and(|(k, n)| n.kind == Kind::FunctionSpace && shape_spacing(tokens, k).is_none());
 				e.flush_pending();
 				if t.level != e.level {
 					e.level_indicator(t.level, t.node, Part::Extra, level_label(t.level));
@@ -1830,8 +1945,8 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 				let spaced = next_sign(tokens, i).is_some_and(|next| {
 					next.level == t.level
 						&& !next.kind.compares()
-						// Example 8-62.
-						&& !(blank && next.kind == Kind::Prime)
+						// Examples 8-59 and 8-62.
+						&& !(blank && matches!(next.kind, Kind::Prime | Kind::Factorial))
 						&& !matches!(
 							next.kind,
 							Kind::Comma { .. }
@@ -2101,6 +2216,11 @@ fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding, whole: boo
 					// minus sign after one. Rule 3.4.1: nowhere else. Rule 3.5.2: and not
 					// at the beginning of an item in an enclosed list.
 					e.write(&[nem::NUMERIC], t.node, Part::Extra, "numeric indicator");
+				} else if e.level == BASELINE
+					&& matches!(e.adjacent, Some(Kind::Shape { .. }))
+					&& tokens[..i].iter().rev().find(|n| !n.kind.is_place()).is_some_and(is_polygon)
+				{
+					e.write(&[nem::DOT5], t.node, Part::Extra, "multipurpose indicator");
 				} else if e.level == BASELINE
 					&& matches!(e.adjacent, Some(Kind::Letter { .. } | Kind::NumericSubscript | Kind::Prime))
 				{

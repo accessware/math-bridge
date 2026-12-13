@@ -287,6 +287,34 @@ pub(crate) static EMPTY_SET: Sign = sign(sym::EMPTY_SET, "_0", "empty set");
 /// Infinity (Rule 23 list, 23.11; Examples 23-14 and 23-15).
 pub(crate) static INFINITY: Sign = sign(sym::INFINITY, ",=", "infinity");
 
+/// The round d of a partial derivative (Rule 23 list, 23.14; Example 23-30).
+pub(crate) static PARTIAL: Sign = sign(sym::PARTIAL, "@d", "partial derivative sign");
+
+/// Del (Rule 23 list, 23.5; Example 23-6). Example 17-54 has the same cells
+/// for an inverted triangle that stands for something omitted.
+pub(crate) static NABLA: Sign = sign(sym::NABLA, ".$", "del");
+
+/// The percent sign (Rule 23.15; Examples 23-31 and 23-32).
+pub(crate) static PERCENT: Sign = sign(sym::PERCENT, "@0", "percent sign");
+
+/// Shapes (Rule 17 lists; Examples 17-1 to 17-5). Filled ones have the
+/// indicator of Rule 17.3 after the shape indicator.
+pub(crate) static SHAPES: &[Sign] = &[
+	sign(sym::ANGLE, "$[", "angle"),
+	sign(sym::TRIANGLE, "$t", "triangle"),
+	sign(sym::SQUARE, "$4", "square"),
+	sign(sym::CIRCLE, "$c", "circle"),
+	sign(sym::PENTAGON, "$5", "pentagon"),
+	sign(sym::HEXAGON, "$6", "hexagon"),
+	sign(sym::RECTANGLE, "$r", "rectangle"),
+	sign(sym::PARALLELOGRAM, "$g", "parallelogram"),
+	sign(sym::DIAMOND, "$d", "diamond"),
+	sign(sym::STAR, "$s", "star"),
+	sign(sym::SOLID_TRIANGLE, "$_t", "filled triangle"),
+	sign(sym::SOLID_SQUARE, "$_4", "filled square"),
+	sign(sym::SOLID_CIRCLE, "$_c", "filled circle"),
+];
+
 /// The integral signs (Rule 23 list, 23.12; Examples 23-16, 23-21, and
 /// 23-22).
 pub(crate) static INTEGRALS: &[Sign] = &[

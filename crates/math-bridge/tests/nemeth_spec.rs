@@ -25,7 +25,7 @@
 #[path = "support/code_book.rs"]
 mod code_book;
 
-use code_book::{DOUBTFUL_LEFT_SCRIPTS, DOUBTFUL_QUOTATIONS, DOUBTFUL_WORDS, EXAMPLES};
+use code_book::{DOUBTFUL_LEFT_SCRIPTS, DOUBTFUL_QUOTATIONS, DOUBTFUL_SHAPES, DOUBTFUL_WORDS, EXAMPLES};
 use math_bridge::{
 	DiagnosticClass, Notation, Options,
 	braille::{BrailleEncoding, ascii_to_unicode},
@@ -104,10 +104,34 @@ const UNSPACED_FUNCTION_NAMES: &[(&str, &str, &str)] = &[
 	("18-21", r"\frac{1}{\cos}-\cos=\tan\cdot\sin", "?1/cos#-cos .k tan *sin"),
 ];
 
-/// What quotation marks have in them in examples that are otherwise outside
-/// the subset: a radical sign on its own, and shapes. The marks must be read
-/// as that all the same, and the rest reported.
-const QUOTATION_MARKS: &[(&str, &str)] = &[("8-16, the mathematics", "8>_0"), ("8-17", "8$4+$c .k $t_0")];
+/// What quotation marks have in them in an example that is otherwise outside
+/// the subset: a radical sign on its own. The marks must be read as that all
+/// the same, and the rest reported.
+const QUOTATION_MARKS: &[(&str, &str)] = &[("8-16, the mathematics", "8>_0")];
+
+/// Examples of a shape that stands for something other than a sign of
+/// operation, and is spaced as that would be (Rule 17.10.2). They must be
+/// read with nothing reported.
+const SPACED_SHAPES: &[(&str, &str, &str)] = &[
+	("6-19", r"x\square y", "x $4 y"),
+	("17-51", r"1\text{ day}=24\lozenge", "#1 day .k #24 $d"),
+	("17-53", r"2+4\triangle 7", "#2+4 $t #7"),
+	("21-25", r"x\square y", "x $4 y"),
+];
+
+/// Shapes this crate does not read: with a plural ending, with a change to
+/// their structure, or with something inside them. Each must be kept whole.
+const OTHER_SHAPES: &[(&str, &str, &str)] = &[
+	("8-41", "$[s #1", "$[s"),
+	("8-42", "$ts ,a,b,c", "$ts"),
+	("17-15", "$t.i]", "$t.i]"),
+	("17-16", "$[.j]", "$[.j]"),
+	("17-17", "$c_$,a]", "$c_$,a]"),
+	("17-18", "$c_$+]", "$c_$+]"),
+	("17-40", "$ts ,u,v,w", "$ts"),
+	("17-41", "$[.r] ,a", "$[.r]"),
+	("17-59", "x$c_$+]y", "$c_$+]"),
+];
 
 fn ascii_options() -> Options {
 	let mut options = Options::default();
@@ -313,5 +337,35 @@ fn lookalikes_are_unsupported_and_not_mistakes() {
 			.map(|d| d.to_string())
 			.collect();
 		assert!(other.is_empty(), "Example {id} ({what}): {}", other.join("; "));
+	}
+}
+
+#[test]
+fn shapes_that_stand_for_something_omitted() {
+	let options = ascii_options();
+	for &(id, latex, braille) in DOUBTFUL_SHAPES.iter().chain(SPACED_SHAPES) {
+		let print = parse(latex, Notation::Latex, &options);
+		let read = parse(braille, Notation::Nemeth, &options);
+		assert!(read.tree.same_structure(&print.tree), "Example {id}: read as {}", read.tree);
+		assert!(read.diagnostics.is_empty(), "Example {id}: {:?}", read.diagnostics);
+		let written = render(&print.tree, Notation::Nemeth, &options);
+		assert!(!written.diagnostics.is_empty(), "Example {id}");
+		assert!(written.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Ambiguous), "Example {id}");
+	}
+	for &(id, latex, braille) in DOUBTFUL_SHAPES {
+		assert_eq!(translate(latex, Notation::Latex, Notation::Nemeth, &options).text(), canonical(braille), "{id}");
+	}
+}
+
+#[test]
+fn shapes_that_are_not_supported_are_kept_whole() {
+	for &(id, braille, shape) in OTHER_SHAPES {
+		let read = parse(braille, Notation::Nemeth, &Options::default());
+		assert!(read.has(DiagnosticClass::Unsupported), "Example {id}");
+		let mut kept = false;
+		read.tree.walk(&mut |node| {
+			kept |= matches!(&node.kind, math_bridge::NodeKind::Unknown { text, .. } if text == shape);
+		});
+		assert!(kept, "Example {id}: read as {}", read.tree);
 	}
 }

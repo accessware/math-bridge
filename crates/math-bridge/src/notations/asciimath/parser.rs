@@ -686,7 +686,7 @@ impl<'a> Parser<'a> {
 				self.take(span, node.id, Part::Char(0), "decimal point");
 				node
 			}
-			'+' | '-' | '=' | '!' | ',' | ';' | ':' | '.' | '?' => {
+			'+' | '-' | '=' | '!' | '%' | ',' | ';' | ':' | '.' | '?' => {
 				let written = c.to_string();
 				let node = self.operator(canonical_operator(&written), span, "operator");
 				if c == ',' && self.comma_may_group_digits(span) {
@@ -709,8 +709,8 @@ impl<'a> Parser<'a> {
 				let op = canonical_operator(&written);
 				if operator_class(op) != OperatorClass::Other || is_mark(mark(op)) {
 					self.operator(op, span, "operator")
-				} else if op == sym::EMPTY_SET || op == sym::INFINITY || c.is_alphabetic() {
-					self.leaf(NodeKind::Identifier(written), span, "letter")
+				} else if sym::is_sign_identifier(op) || c.is_alphabetic() {
+					self.leaf(NodeKind::Identifier(op.to_string()), span, "letter")
 				} else {
 					let message = format!("the character {c:?} is not supported");
 					self.unknown(span, DiagnosticCode::UnsupportedConstruct, message)

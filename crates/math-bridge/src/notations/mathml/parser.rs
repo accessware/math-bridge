@@ -27,8 +27,8 @@ use crate::{
 	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{
-		BLANK, DOUBLE_BAR, EMPTY_SET, INFINITY, MACRON, OperatorClass, PARALLEL, QUESTION, canonical_operator,
-		is_close_delimiter, is_function_name, is_open_delimiter, operator_class,
+		BLANK, DOUBLE_BAR, MACRON, OperatorClass, PARALLEL, PERCENT, QUESTION, canonical_operator, is_close_delimiter,
+		is_function_name, is_open_delimiter, is_sign_identifier, operator_class,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -655,18 +655,20 @@ impl<'a> Parser<'a> {
 				// MathJax writes `∀`, `∃`, and `¬` as identifiers.
 				let sign = canonical_operator(content);
 				let left_out = sign == BLANK || sign == QUESTION;
-				if operator_class(sign) == OperatorClass::Prefix || left_out {
+				if operator_class(sign) == OperatorClass::Prefix || left_out || sign == PERCENT {
 					NodeKind::Operator(sign.to_string())
+				} else if is_sign_identifier(sign) {
+					NodeKind::Identifier(sign.to_string())
 				} else {
 					NodeKind::Identifier(content.to_string())
 				}
 			}
 			"mtext" => NodeKind::Text(tidy(content)),
-			// The empty set and infinity are identifiers, whatever element
-			// they are in, and so is a name such as `lim`, which MathJax
+			// The empty set, infinity, and the like are identifiers, whatever
+			// element they are in, and so is a name such as `lim`, which MathJax
 			// writes as an operator.
-			_ if content == EMPTY_SET || content == INFINITY || is_function_name(content) => {
-				NodeKind::Identifier(content.to_string())
+			_ if is_sign_identifier(canonical_operator(content)) || is_function_name(content) => {
+				NodeKind::Identifier(canonical_operator(content).to_string())
 			}
 			_ => NodeKind::Operator(canonical_operator(content).to_string()),
 		};

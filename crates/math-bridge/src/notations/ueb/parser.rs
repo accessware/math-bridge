@@ -545,11 +545,17 @@ impl Parser<'_> {
 			items.push(self.function_name(name, count));
 		} else if cell_letter(cell).is_some() {
 			self.letters(items, one);
-		} else if self.matches(self.pos, INFINITY.braille) {
+		} else if let Some(sign) = [&INFINITY, &EMPTY_SET, &ueb::PARTIAL, &ueb::NABLA, &ueb::ANGLE]
+			.into_iter()
+			.find(|sign| self.matches(self.pos, sign.braille))
+		{
 			self.begin_symbol();
-			let id = self.sink.fresh();
-			let span = self.take(2, id, Part::Atom, INFINITY.name);
-			items.push(self.sink.node_with(id, NodeKind::Identifier(sym::INFINITY.to_string()), span));
+			items.push(self.sign_identifier(sign, sign.braille.len()));
+		} else if let Some(sign) = self.sign_at(self.pos, ueb::SHAPES).filter(|_| self.shape_ends()) {
+			items.push(self.shape(sign));
+		} else if self.matches(self.pos, ueb::PERCENT.braille) {
+			self.begin_symbol();
+			items.push(self.operator(2, sym::PERCENT, ueb::PERCENT.name));
 		} else if cell == ueb::INTEGRAL {
 			let most = if one { 1 } else { 3 };
 			let count = (0..most).take_while(|&k| self.at(self.pos + k, ueb::INTEGRAL)).count();
@@ -576,11 +582,6 @@ impl Parser<'_> {
 			self.bar(items, depth, one);
 		} else if let Some(sign) = self.sign_at(self.pos, SIGNS) {
 			items.push(self.sign(sign));
-		} else if self.matches(self.pos, EMPTY_SET.braille) {
-			self.begin_symbol();
-			let id = self.sink.fresh();
-			let span = self.take(2, id, Part::Atom, EMPTY_SET.name);
-			items.push(self.sink.node_with(id, NodeKind::Identifier(sym::EMPTY_SET.to_string()), span));
 		} else if self.matches(self.pos, ueb::BLANK_LINE.braille) {
 			self.begin_symbol();
 			items.push(self.operator(2, sym::BLANK, ueb::BLANK_LINE.name));
@@ -626,6 +627,43 @@ impl Parser<'_> {
 		} else {
 			items.push(self.unsupported());
 		}
+	}
+
+	/// A sign that stands for a thing, as `∞` does, in `count` cells.
+	fn sign_identifier(&mut self, sign: &'static Sign, count: usize) -> Node {
+		let id = self.sink.fresh();
+		let span = self.take(count, id, Part::Atom, sign.name);
+		self.sink.node_with(id, NodeKind::Identifier(sign.print.to_string()), span)
+	}
+
+	/// True if the shape at `pos` is all of its symbol: a polygon may have
+	/// more digits, and GTM 14.3 puts one symbol together from several.
+	fn shape_ends(&self) -> bool {
+		let Some(sign) = self.sign_at(self.pos, ueb::SHAPES) else { return false };
+		let end = self.pos + sign.braille.len();
+		let digits = self.cell(end - 1).and_then(ueb::cell_digit).is_some();
+		!(digits && self.cell(end).and_then(ueb::cell_digit).is_some())
+			&& !self.cell(end).is_some_and(|c| matches!(c.to_ascii(), '[' | '=' | ']' | '&'))
+	}
+
+	/// Reads a shape and its terminator (GTM 14.1).
+	fn shape(&mut self, sign: &'static Sign) -> Node {
+		let grade1 = self.begin_symbol();
+		let count = sign.braille.len();
+		let terminated = self.at(self.pos + count, ueb::SHAPE_TERMINATOR);
+		let node = self.sign_identifier(sign, count + usize::from(terminated));
+		let span = self.sink.span(node.id);
+		if sign.braille.starts_with('$') {
+			self.needs_grade1(grade1, span, "a shape", "ed");
+		}
+		if !terminated && !self.ends_at(self.pos) && !self.at(self.pos, Cell::BLANK) {
+			self.sink.diag(
+				DiagnosticCode::MissingIndicator,
+				span,
+				"a shape with anything but a space after it takes the shape terminator (GTM 14.1.2)",
+			);
+		}
+		node
 	}
 
 	/// The closing quotation mark at `i`, if there is one.
@@ -728,6 +766,11 @@ impl Parser<'_> {
 		if self.at(end, ueb::ARROW) && (grade1 || prefixes > 0) {
 			return self.other_arrow(end + 1);
 		}
+		let filled = prefixes == 0
+			|| (self.pos..end).all(|i| self.cell(i).is_some_and(|c| matches!(c.to_ascii(), '_' | '.' | '@')));
+		if self.at(end, ueb::SHAPE) && filled && (grade1 || prefixes > 0) {
+			return self.other_shape(end + 1);
+		}
 		if end >= self.cells.len() && prefixes > 0 {
 			let message = "the input ends in the middle of a symbol".to_string();
 			return self.unknown(prefixes, DiagnosticCode::PartialToken, message);
@@ -742,6 +785,22 @@ impl Parser<'_> {
 			"this symbol is not supported; it was kept as it is"
 		};
 		self.unknown(count, DiagnosticCode::UnsupportedConstruct, message.to_string())
+	}
+
+	/// Keeps a shape this crate does not know, whose indicator ends before
+	/// `i`, up to its terminator or the space after it (GTM 14).
+	fn other_shape(&mut self, mut i: usize) -> Node {
+		let begun = (i..self.cells.len()).all(|k| self.cell(k).is_some_and(|c| c == ueb::NUMERIC || is_prefix(c)));
+		if begun {
+			let message = "the input ends in the middle of a shape".to_string();
+			return self.unknown(self.cells.len() - self.pos, DiagnosticCode::PartialToken, message);
+		}
+		while self.cell(i).is_some_and(|c| c != Cell::BLANK && c != ueb::SHAPE_TERMINATOR && c != ueb::GRADE1) {
+			i += 1;
+		}
+		i += usize::from(self.at(i, ueb::SHAPE_TERMINATOR));
+		let message = "this shape is not supported; it was kept as it is".to_string();
+		self.unknown(i - self.pos, DiagnosticCode::UnsupportedConstruct, message)
 	}
 
 	/// Keeps an arrow this crate does not know, whose indicator ends before
@@ -1602,6 +1661,8 @@ fn goes_with_space(item: &Node) -> bool {
 				)
 		}
 		NodeKind::Modified { base, .. } => goes_with_space(base),
+		// GTM 14.1.1 has a shape with a space after it.
+		NodeKind::Identifier(text) if sym::is_shape(text) => true,
 		_ => is_function_base(item),
 	}
 }

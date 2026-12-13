@@ -259,9 +259,10 @@ impl Renderer {
 				Some(c) if c.is_ascii_alphabetic() => self.put(text, node.id, Part::Atom, "letter"),
 				Some(c) => match command_for_identifier(text) {
 					Some(name) => self.put(&format!("\\{name}"), node.id, Part::Atom, "letter command"),
-					None if c.is_alphabetic() => {
-						// Capital Greek letters that look like Latin ones
-						// (and letters of other alphabets) have no command.
+					None if c.is_alphabetic() || sym::is_shape(text) => {
+						// Capital Greek letters that look like Latin ones,
+						// letters of other alphabets, and some shapes have no
+						// command.
 						self.put(text, node.id, Part::Atom, "letter");
 						self.problem(
 							node,

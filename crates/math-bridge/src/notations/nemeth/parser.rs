@@ -78,7 +78,7 @@ use super::{
 };
 use crate::{
 	Notation, Options, Parsed,
-	bars::{could_pair_otherwise, ends_operand, is_bar_group, is_function_base, may_open, such_that_is_due},
+	bars::{could_pair_otherwise, ends_operand, is_bar_group, may_open, such_that_is_due},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	double_bars::join,
@@ -355,7 +355,8 @@ enum Why {
 }
 
 /// A function name that has been read, while the space that belongs after
-/// it and after anything it carries (Rule 18.4.1) has not come yet.
+/// it and after anything it carries (Rule 18.4.1) has not come yet. Or a
+/// shape, which has one if what follows identifies it (Rule 17.10.1).
 #[derive(Clone, Copy)]
 struct Owed {
 	name: &'static str,
@@ -845,8 +846,13 @@ impl<'a> Parser<'a> {
 				Some('0') => self.empty_set(i),
 				_ => self.prefix_cell(i, "dots 4-5-6"),
 			},
+			'@' if self.at(i, nem::PARTIAL.braille) => self.sign_identifier(i, &nem::PARTIAL),
+			'@' if self.at(i, nem::PERCENT.braille) => self.operation(i, &nem::PERCENT),
 			'@' => self.prefix_cell(i, "dot 4"),
-			'$' => self.shape(i),
+			'$' => match self.shape_at(i) {
+				Some(sign) => self.shape(i, sign),
+				None => self.other_shape(i),
+			},
 			c @ 'A'..='Z' => match self.function_name_at(i) {
 				Some(name) => self.function_name(i, name),
 				None => self.letter(i, i + 1, c.to_ascii_lowercase(), "letter"),
@@ -892,6 +898,86 @@ impl<'a> Parser<'a> {
 		self.push_item(node);
 		self.context = Context::Other;
 		j
+	}
+
+	/// A sign that stands for a thing, as `∞` does.
+	fn sign_identifier(&mut self, i: usize, sign: &'static Sign) -> usize {
+		let j = i + sign.braille.len();
+		let span = self.span(i, j);
+		let node = self.sink.node(NodeKind::Identifier(sign.print.to_string()), span);
+		self.sink.seg(span, node.id, Part::Atom, sign.name);
+		self.push_item(node);
+		self.context = Context::Other;
+		j
+	}
+
+	// ----- shapes (Rule 17) -----
+
+	/// The shape at `i`, if it is one this crate knows and nothing after it
+	/// says that it is part of a longer sign.
+	fn shape_at(&self, i: usize) -> Option<&'static Sign> {
+		let sign = self.sign_at(i, nem::SHAPES)?;
+		let j = i + sign.braille.len();
+		// An arrow with one barb, or whose shaft is still to come.
+		let arrow = sign.print == sym::ANGLE
+			&& matches!(self.ascii(j), Some('3' | '1' | '7' | '9' | '5' | '*' | '$' | '\\' | '&' | 'O'));
+		// A regular polygon is written with its number of sides (Rule 17.1).
+		let polygon = self.cell(j - 1).and_then(nem::cell_digit).is_some() && self.is_digit(j);
+		// Rule 17.5: a shape with something inside it.
+		let interior = self.at(j, "_$");
+		(!arrow && !polygon && !interior && !self.plural_at(i, j) && !self.modified_shape_at(j)).then_some(sign)
+	}
+
+	/// True if the `s` at `j`, after the shape at `i`, is its plural ending
+	/// (Rule 17.9). Between two things the shape stands for something
+	/// omitted, and it is a letter.
+	fn plural_at(&self, i: usize, j: usize) -> bool {
+		let spaced = i > 0 && self.is_blank(i - 1);
+		let between = !spaced && self.stack.last().is_some_and(|top| ends_operand(&top.items));
+		self.ascii(j) == Some('S') && !between
+	}
+
+	/// True if dots 4-6 at `j` changes the structure of the shape before it
+	/// (Rule 17.4), as in `$[.r]`. In a radical the termination indicator is
+	/// the radical's.
+	fn modified_shape_at(&self, j: usize) -> bool {
+		// None of the changes has more than two letters.
+		let letters = (j + 1..j + 4).take_while(|&k| self.cell(k).and_then(letters::cell_letter).is_some()).count();
+		self.cell(j) == Some(nem::DOTS46)
+			&& matches!(letters, 1 | 2)
+			&& self.cell(j + 1 + letters) == Some(nem::TERMINATION)
+			&& !self.stack.iter().any(|f| matches!(f.kind, FrameKind::Radical { .. } | FrameKind::Modifier(_)))
+	}
+
+	fn shape(&mut self, i: usize, sign: &'static Sign) -> usize {
+		let after_operand = ends_operand(&self.top().items);
+		let j = self.sign_identifier(i, sign);
+		let span = self.span(i, j);
+		let (depth, frame) = (self.stack.len(), self.top());
+		let (node, frame, items) = (frame.items.last().map_or(frame.id, |shape| shape.id), frame.id, frame.items.len());
+		self.owed.push(Owed { name: sign.print, node, span, depth, frame, items });
+		if self.cell(j).and_then(letters::cell_letter).is_some() || self.is_digit(j) || self.capital_at(j) {
+			let diagnostic = if !after_operand {
+				Diagnostic::new(
+					DiagnosticCode::MissingSpace,
+					span,
+					"a shape and the letter or the numeral that identifies it have a space between them (Nemeth Rule \
+					 17.10.1)",
+				)
+			} else if self.ascii(j) == Some('S') {
+				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as a shape and then the letter s")
+					.with_alternatives(&["the plural of the shape"])
+			} else {
+				return j;
+			};
+			self.sink.diag_full(diagnostic.with_node(node));
+		}
+		j
+	}
+
+	/// True if a capital letter begins at `i`.
+	fn capital_at(&self, i: usize) -> bool {
+		self.cell(i) == Some(nem::DOT6) && self.cell(i + 1).and_then(letters::cell_letter).is_some()
 	}
 
 	// ----- function names (Rule 18) -----
@@ -1004,6 +1090,17 @@ impl<'a> Parser<'a> {
 			&& self.stack[owed.depth..].iter().all(|f| f.is_script() || f.may_be_single_bar())
 	}
 
+	/// True if the space is between the words of a phrase in the script of a
+	/// shape, where the level is stated again after it (Example 14-76).
+	fn phrase_goes_on(&self, owed: &Owed, target: &[Step], k: usize) -> bool {
+		sym::is_shape(owed.name)
+			&& self.stack.len() > owed.depth
+			&& !target.is_empty()
+			&& target == self.level()
+			&& self.stack.last().and_then(|top| top.items.last()).is_some_and(ends_in_text)
+			&& self.letters_end(k) > k
+	}
+
 	/// Called before each cell is read. If something other than a space
 	/// has come after a function name, the name was read without the one
 	/// thing that tells it from letters.
@@ -1017,6 +1114,10 @@ impl<'a> Parser<'a> {
 	}
 
 	fn function_name_without_space(&mut self, owed: Owed) {
+		// What can follow a shape with no space does not change it.
+		if sym::is_shape(owed.name) {
+			return;
+		}
 		self.sink.diag_full(
 			Diagnostic::new(
 				DiagnosticCode::AmbiguousSymbol,
@@ -1391,9 +1492,10 @@ impl<'a> Parser<'a> {
 		(end > i).then_some(end)
 	}
 
-	/// What begins with the shape indicator and is not an arrow this crate
-	/// knows: another arrow (Rule 22), or a shape (Rule 17).
-	fn shape(&mut self, i: usize) -> usize {
+	/// What begins with the shape indicator and is not an arrow or a shape
+	/// this crate knows: another arrow (Rule 22), or another shape
+	/// (Rule 17).
+	fn other_shape(&mut self, i: usize) -> usize {
 		let mut j = i + 1;
 		loop {
 			j += match self.ascii(j) {
@@ -1406,7 +1508,7 @@ impl<'a> Parser<'a> {
 			};
 		}
 		let unfinished = j >= self.cells.len()
-			&& COMPARISON_SIGNS.iter().chain([&nem::UNCONTRACTED_RIGHT_ARROW]).any(|sign| {
+			&& COMPARISON_SIGNS.iter().chain(nem::SHAPES).chain([&nem::UNCONTRACTED_RIGHT_ARROW]).any(|sign| {
 				sign.braille.len() > j - i
 					&& sign.braille.chars().zip(i..j).all(|(c, k)| self.cell(k) == Cell::from_ascii(c))
 			});
@@ -1414,6 +1516,9 @@ impl<'a> Parser<'a> {
 			let message = "the beginning of an arrow or a shape".to_string();
 			self.unknown(i, j, DiagnosticCode::PartialToken, message)
 		} else {
+			if let Some(end) = self.other_shape_end(i) {
+				j = j.max(end);
+			}
 			let message = "this arrow or shape is not supported here".to_string();
 			self.unknown(i, j, DiagnosticCode::UnsupportedConstruct, message)
 		}
@@ -1473,6 +1578,31 @@ impl<'a> Parser<'a> {
 		self.push_item(node);
 		self.context = Context::Unknown;
 		j
+	}
+
+	/// Where a shape this crate does not read ends: one with a plural ending,
+	/// a change to its structure, or something inside it, and a regular
+	/// polygon of any number of sides.
+	fn other_shape_end(&self, i: usize) -> Option<usize> {
+		let filled = matches!(self.ascii(i + 1), Some('_' | '.'));
+		let mut j = i + 1 + usize::from(filled);
+		if self.is_digit(j) {
+			while self.is_digit(j) {
+				j += 1;
+			}
+		} else if matches!(self.ascii(j), Some('A'..='Z' | '[')) {
+			j += 1;
+		} else {
+			return None;
+		}
+		if self.ascii(j) == Some('S') {
+			return Some(j + 1);
+		}
+		if self.at(j, "_$") || self.cell(j) == Some(nem::DOTS46) {
+			// No example has more inside one than this.
+			return (j..j + 12).find(|&k| self.cell(k) == Some(nem::TERMINATION)).map(|k| k + 1);
+		}
+		Some(j)
 	}
 
 	/// A cell that only ever begins a longer sign, where none of the signs
@@ -1566,7 +1696,11 @@ impl<'a> Parser<'a> {
 			&& (owed_fits || self.context == Context::Ellipsis)
 		{
 			let end = k + sign.braille.len();
-			let (equals, certain) = self.equals_or_kappa(end);
+			let (mut equals, certain) = self.equals_or_kappa(end);
+			// Nothing has to follow a shape but an angle sign, and something
+			// has to be on the left of an equals sign.
+			let shape = owed_fits && self.owed.last().is_some_and(|o| sym::is_shape(o.name) && o.name != sym::ANGLE);
+			equals |= shape && !certain;
 			kappa = !equals;
 			if !certain {
 				let (read, other) = ("the Greek letter kappa", "an equals sign");
@@ -1602,7 +1736,9 @@ impl<'a> Parser<'a> {
 		// name's (Rule 18.4.1), which ends the scripts. The name needs its
 		// space, so it is read that way, and reported.
 		let by_ellipsis = self.context == Context::Ellipsis || self.ellipsis_at(self.after_level_indicators(j));
-		let in_scripts = owed_fits && !self.top().is_bar_group();
+		// A shape with none has no space of its own before one.
+		let bare_shape = self.owed.last().is_some_and(|o| sym::is_shape(o.name) && o.depth == self.stack.len());
+		let in_scripts = owed_fits && !bare_shape && !self.top().is_bar_group();
 		if by_ellipsis && in_scripts {
 			self.sink.diag_full(
 				Diagnostic::new(
@@ -1629,6 +1765,7 @@ impl<'a> Parser<'a> {
 		// subscript of the name.
 		if let Some(&owed) = self.owed.last()
 			&& self.function_space_fits(&owed)
+			&& !self.phrase_goes_on(&owed, &target, k)
 		{
 			while self.stack.len() > owed.depth {
 				self.pop_open(span.start);
@@ -1639,7 +1776,7 @@ impl<'a> Parser<'a> {
 			// 14.8.4), back at the other name's level.
 			let in_script_of_function = matches!(
 				&self.stack[owed.depth - 1].kind,
-				FrameKind::Script { base, .. } if is_function_base(base)
+				FrameKind::Script { base, .. } if takes_space(base)
 			);
 			if in_script_of_function {
 				self.sink.diag_full(
@@ -1652,6 +1789,9 @@ impl<'a> Parser<'a> {
 						"the space after the superscript or subscript, back at the level of the function name it belongs to",
 					]),
 				);
+			}
+			if sym::is_shape(owed.name) && owed.name != sym::ANGLE && self.unit_at(j) {
+				self.gap = Some((j, false));
 			}
 			self.context = Context::FunctionSpace;
 			return j;
@@ -1685,7 +1825,10 @@ impl<'a> Parser<'a> {
 		self.set_level(&[], Span::empty(span.end), Why::Space, false);
 		self.context = Context::Space;
 		self.gap = Some((j, after_word));
-		if !after_word && !self.quotation_or_dash_at(j) && self.word_at(j).is_none() {
+		// Rule 17.10.2: a shape that stands for a sign of comparison or a word
+		// is spaced as that would be.
+		let omission = self.shape_at(j).is_some_and(|sign| sign.print != sym::ANGLE);
+		if !after_word && !omission && !self.quotation_or_dash_at(j) && self.word_at(j).is_none() {
 			self.sink.diag(
 				DiagnosticCode::SignificantSpace,
 				span,
@@ -1905,7 +2048,7 @@ impl<'a> Parser<'a> {
 						DiagnosticCode::MisplacedIndicator,
 						self.span(i, i + 1),
 						"the English-letter indicator is not used with a letter that follows a function name \
-						 (Nemeth Rule 6.4.2)",
+						 or a shape (Nemeth Rules 6.4.2 and 6.4.3)",
 					);
 				}
 				self.letters_until = self.letters_end(i + 1);
@@ -2771,6 +2914,19 @@ impl<'a> Parser<'a> {
 		if self.digits_at(i + 1) {
 			return self.number(i, after_letter);
 		}
+		if self.at(i, nem::NABLA.braille) {
+			let j = self.sign_identifier(i, &nem::NABLA);
+			if self.sign_ends_at(j)
+				&& let Some(node) = self.top().items.last().map(|del| del.id)
+			{
+				self.sink.diag_full(
+					Diagnostic::new(DiagnosticCode::AmbiguousSymbol, self.span(i, j), "read as del")
+						.with_node(node)
+						.with_alternatives(&["an inverted triangle that stands for something omitted"]),
+				);
+			}
+			return j;
+		}
 		// Rule 16.3.
 		let mut j = i;
 		while self.cell(j) == Some(nem::DOTS46) {
@@ -2817,13 +2973,7 @@ impl<'a> Parser<'a> {
 	/// read with the numeral.)
 	fn dot_6(&mut self, i: usize) -> usize {
 		if self.at(i, nem::INFINITY.braille) {
-			let j = i + nem::INFINITY.braille.len();
-			let span = self.span(i, j);
-			let node = self.sink.node(NodeKind::Identifier(sym::INFINITY.to_string()), span);
-			self.sink.seg(span, node.id, Part::Atom, nem::INFINITY.name);
-			self.push_item(node);
-			self.context = Context::Other;
-			return j;
+			return self.sign_identifier(i, &nem::INFINITY);
 		}
 		let mut j = i;
 		while self.cell(j) == Some(nem::DOT6) {
@@ -2868,4 +3018,15 @@ fn describe(cell: Cell) -> String {
 /// The cells of a sign of comparison.
 fn sign_braille(print: &str) -> &'static str {
 	COMPARISON_SIGNS.iter().find(|sign| sign.print == print).map_or("", |sign| sign.braille)
+}
+
+/// True if `node` is a function name or a shape, or one with scripts or
+/// limits: something with a space after it that keeps the level (Rule
+/// 14.8.4).
+fn takes_space(node: &Node) -> bool {
+	match &node.kind {
+		NodeKind::Identifier(name) => sym::is_function_name(name) || sym::is_shape(name),
+		NodeKind::Scripts { base, .. } | NodeKind::Modified { base, .. } => takes_space(base),
+		_ => false,
+	}
 }
