@@ -301,6 +301,12 @@ mod tests {
 
 	const NEMETH_DIFFERENCES: &[(&str, &str)] = &[
 		(
+			"7-3, fourth",
+			"A Greek letter in boldface type. The book writes the boldface indicator, the Greek letter \
+			 indicator, and the letter (`_.a`), and so does math-bridge. MathCAT writes dots 4-6 twice (`_..a`).",
+		),
+		("7-3, fifth", "The same, for two letters."),
+		(
 			"8-66",
 			"An ellipsis at the end of a radicand. The book leaves no space between the ellipsis and the \
 			 termination indicator (Rule 8.8.2), and neither does math-bridge. MathCAT leaves one.",
@@ -580,6 +586,21 @@ mod tests {
 	/// is a published example, the chemical equation. Most are judgements, which
 	/// `docs/limitations.md` explains.
 	const UEB_DIFFERENCES: &[(&str, &[&str])] = &[
+		(
+			"Letters in a typeface. math-bridge writes a typeform symbol indicator before each letter; MathCAT \
+			 writes one word indicator before both bold Greek letters (`^1.a.b`), which RUEB 9.3 allows too. \
+			 For a script letter MathCAT writes `@22`, a cell more than the symbol indicator of RUEB 9.2. UEB \
+			 has no indicator for double-struck or sans-serif letters: math-bridge writes the transcriber-defined \
+			 ones of RUEB 9.5.1, and MathCAT writes the script indicator for the first and nothing for the second.",
+			&[
+				r"\boldsymbol{\alpha}\boldsymbol{\beta}",
+				r"\mathcal{A}",
+				r"\mathcal{a}",
+				r"\mathbb{R}",
+				r"\mathsf{H}",
+				r"\mathsf{h}",
+			],
+		),
 		(
 			"Quotation marks. math-bridge writes one cell, as RUEB 7.6.1 and the four published examples here do, \
 			 and two only where RUEB 7.6.7 and 7.6.8 ask for them. MathCAT writes two. Some of these have an \
