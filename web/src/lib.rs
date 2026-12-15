@@ -154,6 +154,13 @@ impl Editor {
 		problems
 	}
 
+	/// True if the braille is just what the LaTeX translates to, so that a link
+	/// needs only the LaTeX.
+	pub fn braille_follows(&self) -> bool {
+		let latex = self.linked.parsed(Side::Second);
+		latex.render(self.linked.parsed(Side::First).notation, self.linked.options()).text == self.text(true)
+	}
+
 	/// The expression in MathML, as one of the texts has it.
 	pub fn mathml(&self, braille: bool) -> String {
 		self.linked.parsed(side(braille)).render(Notation::MathMl, self.linked.options()).text
@@ -177,6 +184,9 @@ mod tests {
 		assert_eq!(editor.set_text(true, "⠹⠂⠌⠒⠼"), "merged");
 		assert_eq!(editor.text(false), r"\dfrac{1}{3}");
 		assert!(editor.mathml(true).contains("<mfrac>"));
+		assert!(editor.braille_follows());
+		editor.set_text(true, "⠹⠂⠌⠒⠼⠀");
+		assert!(!editor.braille_follows(), "a space of its own");
 	}
 
 	#[test]
