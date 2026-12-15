@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Write mathematics in braille and in LaTeX at the same time. Edit either one, and the other follows.">
+<meta name="description" content="An experimental math editor with Nemeth or UEB braille and LaTeX side by side.">
 <title>MathBridge: braille and LaTeX, side by side</title>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
@@ -12,7 +12,6 @@
 <body>
 <header>
 <h1>MathBridge</h1>
-<p>Write mathematics in braille or in LaTeX. Edit either one, and the other follows.</p>
 <p><strong>This is an experiment.</strong> No certified transcriber has reviewed its braille, and much notation is missing, such as matrices. Please do not use it to make braille that someone will study or work from.</p>
 </header>
 <main>
@@ -36,14 +35,13 @@
 <div class="boxes">
 <div>
 <label for="braille">Braille</label>
-<textarea id="braille" rows="3" disabled spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" translate="no" aria-describedby="jump"></textarea>
+<textarea id="braille" rows="3" disabled spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" translate="no"></textarea>
 </div>
 <div>
 <label for="latex">LaTeX</label>
-<textarea id="latex" rows="3" disabled spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" translate="no" aria-describedby="jump"></textarea>
+<textarea id="latex" rows="3" disabled spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" translate="no"></textarea>
 </div>
 </div>
-<p id="jump">Control+Enter goes to the same place in the other box.</p>
 <p id="status" role="status"></p>
 
 <section aria-labelledby="preview-heading">
@@ -85,6 +83,7 @@
 <li>An expression does not have to be finished. If a fraction is open in one box, it is open in the other.</li>
 <li>An edit changes only the matching part of the other box. What you wrote there yourself, such as extra spaces, stays. If that cannot be done, the other box is written anew, and the page says so.</li>
 <li>Notes say what is missing, what can be read in two ways, and what is not supported. Only what is wrong or not supported is spoken while you type.</li>
+<li>Control+Enter moves to the same place in the other box.</li>
 <li>Control+Z takes back the last change in both boxes, and Control+Y makes it again. On a Mac, use Command.</li>
 <li>What you type stays in your browser, unless you share a link or report a problem.</li>
 </ul>
