@@ -54,6 +54,9 @@ jobs:
       - name: Check the fuzz targets
         run: cargo +nightly fmt --all --check
         working-directory: fuzz
+      - name: Check the web page
+        run: cargo +nightly fmt --all --check
+        working-directory: web
 
   # The library only. These targets are compiled, not run: nothing here
   # shows that the tests pass on them.
@@ -98,6 +101,29 @@ jobs:
         run: |
           cargo run --release --locked --example seeds corpus/seeds
           cargo run --release --locked --example replay corpus/seeds/*
+
+  # The web page. Nothing here opens it in a browser.
+  web:
+    name: Web page
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      - name: Test
+        run: |
+          cargo test --locked
+          npm test
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Build
+        run: cargo build --release --locked --target wasm32-unknown-unknown
 
   # What is written for Word, by the validator of Microsoft's Open XML SDK.
   # It knows the schema of Word's files, and not what Word shows.
