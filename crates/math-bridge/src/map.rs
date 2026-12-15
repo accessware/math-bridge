@@ -238,7 +238,7 @@ fn segment_ending_at_or_containing(segs: &[Segment], offset: usize) -> Option<us
 	segment_starting_at_or_containing(segs, offset - 1)
 }
 
-fn map_offset(
+pub(crate) fn map_offset(
 	from: &[Segment],
 	pairs: &[Option<usize>],
 	to: &[Segment],

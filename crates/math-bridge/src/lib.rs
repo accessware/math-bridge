@@ -19,6 +19,8 @@
 //!   notation it reports and leaves out.
 //! * [`translate`] does both and adds a [`SourceMap`] between the two texts.
 //! * [`Session`] keeps an input buffer, applies edits to it, and reparses.
+//! * [`Linked`] keeps two texts of one expression, and carries an edit to either
+//!   over to the other.
 //!
 //! ```
 //! use math_bridge::{translate, Notation, Options};
@@ -42,6 +44,7 @@
 pub mod braille;
 mod delimiters;
 pub mod diag;
+pub mod linked;
 pub mod map;
 pub mod notations;
 pub mod session;
@@ -67,6 +70,7 @@ mod xml;
 struct ReadmeExamples;
 
 pub use diag::{Diagnostic, DiagnosticClass, DiagnosticCode};
+pub use linked::{Change, Linked, Side};
 pub use map::{MapKind, MappedOffset, OffsetOutOfRange, Part, Segment, SourceMap};
 use notations::{asciimath, latex, mathml, nemeth, omml, ueb};
 pub use session::{Edit, EditError, Session};

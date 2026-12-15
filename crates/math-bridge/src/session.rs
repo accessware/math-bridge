@@ -94,6 +94,24 @@ impl std::fmt::Display for EditError {
 
 impl std::error::Error for EditError {}
 
+/// `text` after `edit`.
+pub(crate) fn apply_edit(text: &str, edit: &Edit) -> Result<String, EditError> {
+	let Span { start, end } = edit.range;
+	if end > text.len() || start > end {
+		return Err(EditError::OutOfRange { end: end.max(start), len: text.len() });
+	}
+	for offset in [start, end] {
+		if !text.is_char_boundary(offset) {
+			return Err(EditError::NotCharBoundary { offset });
+		}
+	}
+	let mut next = String::with_capacity(text.len() - (end - start) + edit.replacement.len());
+	next.push_str(&text[..start]);
+	next.push_str(&edit.replacement);
+	next.push_str(&text[end..]);
+	Ok(next)
+}
+
 /// An input buffer in one notation, kept parsed. See the [module docs](self).
 #[derive(Clone, Debug)]
 pub struct Session {
@@ -141,20 +159,7 @@ impl Session {
 
 	/// Applies an edit and reparses. On error nothing changes.
 	pub fn apply(&mut self, edit: &Edit) -> Result<(), EditError> {
-		let text = &self.parsed.source;
-		let Span { start, end } = edit.range;
-		if end > text.len() || start > end {
-			return Err(EditError::OutOfRange { end: end.max(start), len: text.len() });
-		}
-		for offset in [start, end] {
-			if !text.is_char_boundary(offset) {
-				return Err(EditError::NotCharBoundary { offset });
-			}
-		}
-		let mut next = String::with_capacity(text.len() - (end - start) + edit.replacement.len());
-		next.push_str(&text[..start]);
-		next.push_str(&edit.replacement);
-		next.push_str(&text[end..]);
+		let next = apply_edit(&self.parsed.source, edit)?;
 		self.parsed = parse(&next, self.parsed.notation, &self.options);
 		self.revision += 1;
 		Ok(())
