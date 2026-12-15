@@ -86,7 +86,13 @@ impl<'a> Sink<'a> {
 	}
 
 	/// Builds a node with a previously reserved id.
-	pub(crate) fn node_with(&mut self, id: NodeId, kind: NodeKind, span: Span) -> Node {
+	pub(crate) fn node_with(&mut self, id: NodeId, mut kind: NodeKind, span: Span) -> Node {
+		// An italic letter is the plain one; see `crate::faces`.
+		if let NodeKind::Identifier(text) = &mut kind
+			&& let Some(c) = crate::symbols::single_char(text).and_then(crate::faces::normalize)
+		{
+			*text = c.to_string();
+		}
 		let mut node = Node { id, kind };
 		let mut height = 1 + node.children().iter().map(|(_, c)| self.height(c)).max().unwrap_or(0);
 		if height > self.max_height {

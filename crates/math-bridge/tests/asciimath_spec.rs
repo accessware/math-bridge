@@ -168,7 +168,7 @@ fn the_symbols_that_are_not_supported() {
 	let options = Options::default();
 	let names = "*** star |>< ltimes ><| rtimes |><| bowtie o+ oplus ox otimes o. odot oint \
 	             aleph vdots ddots diamond |__ lfloor __| rfloor \
-	             |~ lceiling ~| rceiling CC NN QQ RR ZZ -< prec -<= preceq >- succ >-= succeq TT top |-- \
+	             |~ lceiling ~| rceiling -< prec -<= preceq >- succ >-= succeq TT top |-- \
 	             vdash |== models >-> rightarrowtail ->> twoheadrightarrow >->> twoheadrightarrowtail \
 	             sech csch dim mod gcd lcm lub glb";
 	for name in names.split_whitespace() {
@@ -182,7 +182,7 @@ fn the_symbols_that_are_not_supported() {
 		assert!(parsed.has(DiagnosticClass::Unsupported), "{name:?}");
 	}
 	// These apply to what comes after them, which is kept too.
-	for name in ["floor", "ceil", "cancel", "color(red)", "bb", "mathbf", "bbb", "cc", "tt", "fr", "sf"] {
+	for name in ["floor", "ceil", "cancel", "color(red)", "tt", "mathtt", "bbsf", "bbfr"] {
 		let parsed = parse(&format!("{name}(x)"), AsciiMath, &options);
 		let items = parsed.tree.row_items().unwrap_or_default();
 		assert!(
@@ -193,6 +193,49 @@ fn the_symbols_that_are_not_supported() {
 		);
 		assert!(parsed.has(DiagnosticClass::Unsupported), "{name:?}");
 	}
+}
+
+/// The symbols that put letters in a typeface, and those for sets of
+/// numbers, which are letters in double-struck type.
+#[test]
+fn typefaces() {
+	let options = Options::default();
+	for (input, letters) in [
+		("bb(v)", "𝐯"),
+		("bb v", "𝐯"),
+		("mathbf(v)", "𝐯"),
+		("bbb(R)", "ℝ"),
+		("mathbb R", "ℝ"),
+		("cc(L)", "ℒ"),
+		("mathcal(L)", "ℒ"),
+		("fr(g)", "𝔤"),
+		("mathfrak(g)", "𝔤"),
+		("sf(h)", "𝗁"),
+		("mathsf(h)", "𝗁"),
+		("bb(alpha)", "𝛂"),
+		("bb(AB)", "𝐀𝐁"),
+		("CC", "ℂ"),
+		("NN", "ℕ"),
+		("QQ", "ℚ"),
+		("RR", "ℝ"),
+		("ZZ", "ℤ"),
+	] {
+		let parsed = parse(input, AsciiMath, &options);
+		let items = parsed.tree.row_items().unwrap_or_default();
+		let found: String = items
+			.iter()
+			.map(|item| match &item.kind {
+				NodeKind::Identifier(text) => text.as_str(),
+				_ => "?",
+			})
+			.collect();
+		assert_eq!(found, letters, "{input:?} is {}", parsed.tree);
+		assert_eq!(parsed.diagnostics.len(), 0, "{input:?}");
+	}
+	// Anything but letters is read as it is, and that is reported.
+	let parsed = parse("bb(0)", AsciiMath, &options);
+	assert!(parsed.has(DiagnosticClass::Unsupported));
+	assert!(matches!(parsed.tree.row_items(), Some([n]) if matches!(&n.kind, NodeKind::Number(t) if t == "0")));
 }
 
 #[test]

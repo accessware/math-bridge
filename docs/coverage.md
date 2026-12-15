@@ -16,6 +16,7 @@ own, and `docs/roadmap.md` for what might come next.
 |---|---|
 | Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`), and with commas grouping the digits before the point (`1,000`). |
 | Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; `∞`, `∂`, and `∇`; and the function names `arccos arcsin arctan arg cos cosh cot coth csc det exp inf lim ln log max min sec sin sinh sup tan tanh`. |
+| Letters in a typeface | English letters in bold, double-struck, script, Fraktur, and sans-serif type, and Greek letters in bold, held as Unicode's mathematical letters (`𝐯`, `ℝ`, `ℒ`, `𝔤`, `𝗁`, `𝛂`). A letter in italic is the plain letter, and one in bold italic the bold one, since letters in mathematics are italic anyway. Not bold script or Fraktur, monospace, or digits in a typeface. |
 | Shapes | `∠`, `△`, `□`, `○`, `⬠`, `⬡`, `▭`, `▱`, `◊`, `☆`, and the filled `▲`, `■`, and `●`. They are identifiers in the tree, whether they name something (`△ABC`) or stand for something left out (`2+□=5`). UEB has no sign for `▭`, `◊`, or `☆`. |
 | Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, `∗`, and the single vertical bar `\|` that means "divides" or "given". |
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, `≡`, `≈`, `≅`, `≃`, `∝`, `∥`, `⟂`, `≪`, `≫`, the negations `≢ ≉ ≇ ≄ ≁ ∦ ≮ ≯ ≰ ≱`, `∴` and `∵`, which need nothing before them, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ⇑ ⇓ ⇕ ↗ ↘ ↖ ↙ ⇄ ⇌ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
@@ -62,6 +63,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `\not` | The negation of the sign after it, if that is a sign of comparison whose negation is in the table above. Before anything else it is `unsupported`. |
 | `\emptyset`, `\varnothing` | The empty set. |
 | `\alpha` to `\omega`, `\varepsilon`, `\varphi`, and the capital Greek letters that have commands | Identifiers. |
+| `\mathbf`, `\boldsymbol`, `\bm`, `\mathbb`, `\mathcal`, `\mathscr`, `\mathfrak`, `\mathsf` | The letters of the argument in the typeface. Anything else in it is read as it is, and that is reported. Written: `\mathbf`, `\boldsymbol` for a Greek letter, `\mathbb`, `\mathcal`, `\mathfrak`, `\mathsf`, one command to a letter. |
 | `\sin`, `\log`, and the other function names above | Function names. |
 | `,` | A comma between items. Directly between one to three digits and exactly three digits, as in `1,000`, it is still read that way, as TeX sets it, and reported as `ambiguous`. |
 | `{,}` between two digits | A comma inside the numeral. |
@@ -142,6 +144,8 @@ the two agree.
 | `-> rarr larr harr uarr darr => <=> rArr lArr hArr dArr rightleftharpoons \|->` | Arrows. |
 | `AA EE not ~ O/ oo ... cdots` | Quantifiers, "not", the tilde, the empty set, infinity, and the ellipses. |
 | `alpha` to `omega`, and the capital Greek letters that have names | Identifiers. `epsilon` and `varepsilon` are both `ε`; the reference prints `ɛ` for the second. |
+| `bb`, `mathbf`, `bbb`, `mathbb`, `cc`, `mathcal`, `fr`, `mathfrak`, `sf`, `mathsf` | The letters of the argument in the typeface, as in LaTeX. Written with the first of each pair, and with brackets: `bb(v)`. |
+| `CC NN QQ RR ZZ` | `ℂ ℕ ℚ ℝ ℤ`, which are written so. |
 | `sin`, `log`, and the other function names of the site that the tree has | Function names. One goes with what comes after it, so `sin x/2` is a fraction with `sin x` over the line. `f` and `g` do so only before a bracket. |
 | `( ) [ ] { }` | Delimiters. Around an argument, a script, or a part of a fraction, they only group, and are not in the tree. |
 | `{: :}` | Invisible brackets. They group, and `:}` can stand for a right bracket that is not printed. |
@@ -163,9 +167,10 @@ the two agree.
 | The characters themselves, such as `≤` or `α` | The same signs and letters. |
 
 These are kept and reported as `unsupported`: matrices and determinants (the
-brackets and commas are read as such), typefaces, `color`, `cancel`, `floor`,
+brackets and commas are read as such), the typefaces `tt`, `bbsf`, `bbfr`, `bbcc`, `sfit`,
+`bbit`, and `bbsfit`, `color`, `cancel`, `floor`,
 `ceil`, the angle brackets `(: :)`, and every symbol of the site that is not in
-the tree, such as `ox`, `CC`, and `gcd`.
+the tree, such as `ox` and `gcd`.
 
 A few things are not read as the reference implementation prints them, because what it
 prints cannot have been meant. `x^2_1` is read as `x_1^2`, `y'/2` as a
@@ -196,6 +201,8 @@ ECMA-376 Part 1 (ISO/IEC 29500-1). One `<m:oMath>` is read and written. Files ar
 | `<m:oMath>`, `<m:oMathPara>` | The formula. A second one is kept and reported. |
 | `<m:r>`, `<m:t>` | Text, divided into numerals, letters, and signs. Runs that follow one another are one text. Delimiters, bars, and primes in it are read as in LaTeX. |
 | `<m:sty m:val="p"/>` | Upright. A function name is one identifier, and other letters side by side are words if they can be. |
+| `<m:sty m:val="b"/>`, `<m:sty m:val="bi"/>` | Letters in bold. |
+| `<m:scr>` | Letters in double-struck, script, Fraktur, or sans-serif type. With bold as well, the bold is left out and reported; `monospace` is reported, and the letters read as plain. |
 | `<m:nor/>` | Words. |
 | `<m:lit/>` | The characters do not join a numeral or a name. |
 | `<m:f>` | A fraction, and with the type `lin` two things with a solidus between them. |
@@ -213,8 +220,7 @@ out and reported. Properties that only concern looks, such as fonts and alignmen
 passed over silently.
 
 Kept and reported as unsupported: matrices, arrays of equations, boxes with lines,
-phantoms, and fractions with a slanted line or no line. Letters in bold, script,
-Fraktur, and the other typefaces are read as plain letters, and reported.
+phantoms, and fractions with a slanted line or no line.
 
 ### Written
 
@@ -232,7 +238,7 @@ function goes is decided by the rule in `docs/architecture.md`.
 |---|---|
 | `<math>`, `<mrow>` | A row. `<mrow>` has no printed form and its children join the row around it. |
 | `<mn>` | A number. Commas inside it are kept. |
-| `<mi>` | An identifier. A function name such as `<mi>sin</mi>` is one identifier; other names of more than one letter are kept and reported by the renderers. |
+| `<mi>` | An identifier. A function name such as `<mi>sin</mi>` is one identifier; other names of more than one letter are kept and reported by the renderers. `mathvariant` puts one letter in bold, double-struck, script, Fraktur, or sans-serif type; `bold-italic` is bold, and `sans-serif-italic` sans serif. Any other variant is reported. |
 | `<mo>` | An operator or a delimiter. Delimiters are paired into groups within a row. Vertical bars are paired as in LaTeX, except that one at the end of a row closes the pair that is open. `∥` on both sides of something is read as double vertical bars, which MathJax writes that way. |
 | `<mtext>` | Words. Quotation marks and dashes in it are operators, as they are in `<mo>`. Low lines are a blank to be filled in, also in `<mo>` and `<mi>`. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
@@ -299,6 +305,8 @@ wrong, the script is wrong; the example number is the reference.
 | 5.1 | The capitalization indicator before a capital letter. | 5-2, 14-43, 14-44 |
 | 5.3.2 | Two capitalization indicators before an abbreviation in capitals. | 5-5, 10-4 |
 | 6.2 | The Greek-letter indicator; the Greek alphabet. | 6-1 (three letters), 6-6 |
+| 6.2 | The German-letter indicator, for a letter in Fraktur. A German `l` is the identity sign's cells, is read as that, and is reported as `ambiguous` when it is written. | 6-2 (two letters), 6-7, 14-38 |
+| 7.2.1 | Typeform indicators for a letter in boldface, barred (double-struck), script, or sans-serif type, then the English-letter or the Greek-letter indicator. Italic is left out (7.4.3); see the note under "Letters in a typeface" above. | 7-2, 7-3 (five of its six; the sixth is a Russian letter), 7-4, 7-5 |
 | 6.3.1, 6.4 | The English-letter indicator for a letter on the baseline that stands alone between marks of punctuation, or between one and the beginning or end of the expression; capitals included. Not after a function name (6.4.2), for an item of an enclosed list (6.4.5), next to a comparison sign (6.4.7), or touching grouping signs on both sides (6.4.8); a grouping sign on one side only is looked through (6.4.9). | 6-8, 6-15, 6-16, 6-23, 6-24, 6-30, 6-31, 6-33, 6-44, 21-37, 3-85. See the note below. |
 | 8.2, 8.3 | The punctuation indicator before a colon, semicolon, period, or question mark, and not before the second of two marks side by side (8.3.4). | 8-4, 8-11, 8-12, 8-65; 3-102, 4-64, 6-9, 9-7, 25-72, 26-7, 26-10, 26-12 (from each, a line or two) |
 | 8.2, 8.3.1 to 8.3.4, 3.3.2 | Quotation marks: the punctuation indicator before one, except at the beginning, after a space, a word, or another mark, and a numeral after one takes the numeric indicator. | 3-28, 3-29, 6-28, 6-41, 8-5, 8-20, 8-25, 8-26, and the mathematics of 8-18, 8-27, and 21-39 |
@@ -465,6 +473,7 @@ exactly, unless the table says otherwise.
 | GTM 1.7.4, 1.7.7, RUEB 5.11 | Writes no grade 1 indicators where grade 1 mode is already in effect. | 10 examples from grade 1 passages, with the option on |
 | RUEB 2.6, 5.7, 10.9 | A letter standing alone (other than a, i, or o), and letters that would be read as a shortform, take a grade 1 indicator. | Through the examples of GTM 1.7 and 9 |
 | RUEB 6.5.2, GTM 1.7.2 | A letter from a to j after a digit takes a grade 1 indicator. | Through the examples of GTM 1.7 and BANA 7 |
+| RUEB 9.2, 9.5, GTM 1.5 | A typeform symbol indicator before each letter in a typeface, before its grade 1 and capitals indicators: bold `⠘⠆`, script `⠈⠆`, and, by the judgement below, Fraktur `⠈⠆`, double-struck `⠈⠼⠆`, and sans serif `⠘⠼⠆`. | 2 from RUEB 9.1.3 |
 | GTM 2.1, 2.2, RUEB 6 | Numeric mode, with the decimal point and commas. | 5 |
 | RUEB 7.1, 7.5, 2.6.3 | `:`, `;`, `.`, and `?`, with a grade 1 indicator where one would be read as a contraction or an opening quotation mark. | 5; 1 more and a time of day have a second reading (tested separately) |
 | RUEB 7.6, 5.7.1, 10.9.7 | Quotation marks: double, single, and angle. The opening one goes before a grade 1 indicator (7.6.9). Where one cell would be a question mark (7.6.7) or a word (7.6.8), both of the pair have two, and a single one that would be a word takes a grade 1 indicator (7.6.10). | 4, and parts of 10 read only |
@@ -516,8 +525,8 @@ the first, as in `x9y:`, and as `malformed` if not.
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 448 examples from the code book, in both directions. Sixteen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 160 published examples in both directions. Four more do too, and are reported as having a second reading. Thirty-four, whose grade 1 indicators are placed in some other way, are read the same, and 19 outside the subset are reported. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 455 examples from the code book, in both directions. Sixteen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 162 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-four, whose grade 1 indicators are placed in some other way, are read the same, and 19 outside the subset are reported. |
 | `tests/asciimath_spec.rs` | The tables, examples, special cases, and grammar of the AsciiMath site are read as they say, and so are the rules found by reading the reference implementation. The comparison with that program's output, described below, is not among the tests. |
 | `tests/omml_spec.rs` | Examples from ECMA-376, section 22.1, and its defaults, are read as they say; what is outside the subset is kept and reported; and the XML written for each structure is the intended one. |
 | `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the first five notations, and through Office Math and back; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |

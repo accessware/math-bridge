@@ -131,3 +131,48 @@ fn quotation_marks_and_dashes_among_words() {
 		assert!(!read.diagnostics.iter().any(missing), "{id}: {:?}", read.diagnostics);
 	}
 }
+
+/// RUEB 9.2: typeform symbol indicators. UEB has its own for bold and
+/// script; for double-struck and sans-serif type it has only the ones a
+/// transcriber defines (RUEB 9.5.1), and RUEB 9.2.1 writes a Fraktur `ℜ`
+/// ("the set of real numbers") with the script one.
+#[test]
+fn typefaces() {
+	let options = ascii_options();
+	for (latex, braille) in [
+		(r"x\in\mathbb{R}", ";x ^e @#2;,r"),
+		(r"\mathcal{L}", "@2;,l"),
+		(r"\mathsf{h}", "^#2;h"),
+		(r"\boldsymbol{\alpha}\boldsymbol{\beta}", "^2.a^2.b"),
+		(r"\mathbf{A}\mathbf{B}", "^2,a^2,b"),
+		(r"\mathbf{x}_1", "^2x;5#a"),
+		(r"2\mathbf{v}", "#b^2v"),
+		(r"\hat{\mathbf{v}}", r#"^2v;":"#),
+		(r"\|\mathbf{v}\|", r"_\_\^2v_\_\"),
+		(r"\mathbf{v}\cdot\mathbf{w}", r#"^2v"4^2w"#),
+	] {
+		let t = translate(latex, Notation::Latex, Notation::Ueb, &options);
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let back = translate(braille, Notation::Ueb, Notation::Latex, &options);
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(back.is_clean(), "{braille}: {:?}", back.diagnostics().collect::<Vec<_>>());
+	}
+	// RUEB 9.2.1.
+	let t = translate(r"\mathfrak{R}", Notation::Latex, Notation::Ueb, &options);
+	assert_eq!(t.text(), "@2;,r");
+	assert!(t.diagnostics().all(|d| d.class() == DiagnosticClass::Ambiguous) && !t.is_clean());
+	assert_eq!(translate("@2;,r", Notation::Ueb, Notation::Latex, &options).text(), r"\mathcal{R}");
+	// Standing alone, a bold v is still the word "very".
+	let read = parse("^2v", Notation::Ueb, &options);
+	assert!(read.has(DiagnosticClass::Malformed));
+	// As it is typed.
+	for braille in ["^2", "^2;", "@#2;,", ";x ^e @#2"] {
+		let read = parse(braille, Notation::Ueb, &options);
+		assert!(read.has(DiagnosticClass::Incomplete), "{braille:?}: {:?}", read.diagnostics);
+		assert!(!read.has(DiagnosticClass::Malformed), "{braille:?}: {:?}", read.diagnostics);
+	}
+	// Before anything but a letter it is passed over, and that is reported.
+	let read = parse("^2#a", Notation::Ueb, &options);
+	assert!(read.has(DiagnosticClass::Unsupported));
+}

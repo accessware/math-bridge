@@ -21,6 +21,8 @@ use crate::{
 	Notation, Options, Parsed,
 	bars::{bar_sign, could_pair_otherwise, ends_operand, may_open, settle, settle_colons},
 	diag::{Diagnostic, DiagnosticCode},
+	faces::{self, Face},
+	letters,
 	map::Part,
 	modified::{Modifiers, large_operator, modify},
 	quotes::settle_quotes,
@@ -718,6 +720,7 @@ impl<'a> Parser<'a> {
 							self.sized = Some((self.pos, side));
 						}
 					}
+					Some(CommandKind::Face(face)) => return self.face(span, face, owner, stop, depth),
 					Some(CommandKind::Spacing) => {
 						self.sink.seg(span, owner, Part::Extra, "spacing command");
 						self.pos = end;
@@ -1229,6 +1232,55 @@ impl<'a> Parser<'a> {
 			Some(row) => row,
 			None => self.sink.empty_row(self.pos),
 		}
+	}
+
+	/// `\mathbf` and its like: the letters of the one argument, in the face.
+	/// The command and the braces are the letter's if there is one letter,
+	/// and otherwise the row's.
+	fn face(&mut self, command: Span, face: Face, owner: NodeId, stop: Stop, depth: usize) -> Piece {
+		if depth >= self.sink.max_depth() {
+			let message = "this is nested too deeply to be read".to_string();
+			return Piece::One(self.unknown(command, DiagnosticCode::NestingTooDeep, message));
+		}
+		let from = self.sink.mark();
+		self.sink.seg(command, owner, Part::Extra, "typeface command");
+		self.pos = command.end;
+		let Some((row, closed)) = self.argument(owner, Part::Extra, Part::Extra, stop, depth) else {
+			let (code, message) = if self.pos >= self.text.len() {
+				(DiagnosticCode::PartialToken, "has nothing after it yet")
+			} else {
+				(DiagnosticCode::UnexpectedToken, "has to have the letters it applies to after it")
+			};
+			let name = &self.text[command.start..command.end];
+			self.sink.diag(code, command, format!("{name} {message}"));
+			return Piece::Many(Vec::new(), command);
+		};
+		let NodeKind::Row(mut items) = row.kind else { unreachable!("an argument is a row") };
+		let mut others = false;
+		for item in &mut items {
+			let styled = match &item.kind {
+				NodeKind::Identifier(text) => sym::single_char(text)
+					.filter(|&c| letters::letter_spelling(c).is_some())
+					.and_then(|c| faces::styled(face, c)),
+				_ => None,
+			};
+			match styled {
+				Some(c) => item.kind = NodeKind::Identifier(c.to_string()),
+				None => others = true,
+			}
+		}
+		let span = Span::new(command.start, self.pos);
+		if !closed {
+			self.sink.diag(DiagnosticCode::UnclosedDelimiter, span, "this left brace is not closed");
+		}
+		if others {
+			let name = &self.text[command.start..command.end];
+			let message = format!("{name} is supported only around letters; what else is in it was read as it is");
+			self.sink.diag(DiagnosticCode::UnsupportedConstruct, command, message);
+		} else if let [letter] = items.as_slice() {
+			self.sink.give(from..self.sink.mark(), letter.id, false);
+		}
+		Piece::Many(items, span)
 	}
 
 	/// `\bar` and its like, with the one argument that the sign goes over or

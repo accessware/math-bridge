@@ -142,6 +142,10 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 10", r"B=\{2, 4, 5, 8\}", r##";,b "7 _<#b1 #d1 #e1 #h_>"##),
 	("GTM 10", r"3\in A\cap B", "#c ^e ,a.8,b"),
 	("GTM 10", r"A\cap B\subset A\cup B", ",a.8,B ^< ,a.6,B"),
+	// RUEB 9.1.3: letters in bold type, from "Let the vector field v at P be
+	// equal to v(P)."
+	("RUEB 9.1.3", r"\mathbf{v}", "^2;v"),
+	("RUEB 9.1.3", r"\mathbf{v}(P)", r#"^2v"<,p">"#),
 	// RUEB, primes as the signs for feet and inches.
 	("RUEB 3.15.1", "6'", "#f7"),
 	("RUEB 3.15.1", "5'10''", "#e7#aj77"),

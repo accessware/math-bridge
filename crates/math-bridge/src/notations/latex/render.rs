@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use super::{command_for_accent, command_for_identifier, command_for_operator};
+use super::{command_for_accent, command_for_face, command_for_identifier, command_for_operator};
 use crate::{
 	Notation, Options, Rendered, Unclosed,
 	bars::{
@@ -15,6 +15,7 @@ use crate::{
 		is_bar, is_function_base, lost_in_print,
 	},
 	diag::DiagnosticCode,
+	faces,
 	map::Part,
 	modified::{bars, is_accent, is_modified_numeral, large_operator, only_sign},
 	sink::Writer,
@@ -96,7 +97,9 @@ fn is_single_token(node: &Node) -> bool {
 	match &node.kind {
 		NodeKind::Number(t) => t.len() == 1 && t.as_bytes()[0].is_ascii_digit(),
 		NodeKind::Identifier(t) => {
-			single_char(t).is_some_and(|c| c.is_ascii_alphabetic()) || command_for_identifier(t).is_some()
+			single_char(t).is_some_and(|c| c.is_ascii_alphabetic())
+				|| command_for_identifier(t).is_some()
+				|| single_char(t).and_then(faces::split).is_some()
 		}
 		_ => false,
 	}
@@ -257,6 +260,14 @@ impl Renderer {
 			}
 			NodeKind::Identifier(text) => match single_char(text) {
 				Some(c) if c.is_ascii_alphabetic() => self.put(text, node.id, Part::Atom, "letter"),
+				Some(c) if let Some((face, plain)) = faces::split(c) => {
+					let letter = match command_for_identifier(&plain.to_string()) {
+						Some(name) => format!("\\{name}"),
+						None => plain.to_string(),
+					};
+					let command = command_for_face(face, !plain.is_ascii());
+					self.put(&format!("\\{command}{{{letter}}}"), node.id, Part::Atom, "letter in a typeface");
+				}
 				Some(c) => match command_for_identifier(text) {
 					Some(name) => self.put(&format!("\\{name}"), node.id, Part::Atom, "letter command"),
 					None if c.is_alphabetic() || sym::is_shape(text) => {

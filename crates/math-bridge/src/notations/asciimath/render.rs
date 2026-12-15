@@ -17,12 +17,13 @@ use std::collections::HashSet;
 use super::{
 	Quoted, Symbol, are_rows,
 	lexer::{self, Kind, is_blank},
-	name_for_accent, name_for_function, name_for_identifier, name_for_operator, quoted,
+	name_for_accent, name_for_face, name_for_function, name_for_identifier, name_for_operator, quoted,
 };
 use crate::{
 	Notation, Options, Rendered, Unclosed,
 	bars::{Place, colons_lost_in_print, colons_to_spell_out, ends_operand, is_bar_group, lost_in_print},
 	diag::{Diagnostic, DiagnosticCode},
+	faces,
 	map::Part,
 	modified::{bars, is_accent, is_mark, is_modified_numeral, only_sign},
 	sink::Writer,
@@ -444,6 +445,17 @@ impl Renderer {
 			},
 			NodeKind::Identifier(text) => match single_char(text) {
 				Some(c) if c.is_ascii_alphabetic() => self.put(text, node.id, Part::Atom, "letter"),
+				Some(c)
+					if name_for_identifier(text).is_none()
+						&& let Some((face, plain)) = faces::split(c) =>
+				{
+					let plain = plain.to_string();
+					let letter = name_for_identifier(&plain).unwrap_or(&plain);
+					self.put(name_for_face(face), node.id, Part::Extra, "typeface symbol");
+					self.open("(", node.id, Part::Extra, "left bracket");
+					self.put(letter, node.id, Part::Atom, "letter");
+					self.close(")", node.id, Part::Extra, "right bracket");
+				}
 				Some(c) => match name_for_identifier(text) {
 					Some(name) => self.put(name, node.id, Part::Atom, "letter name"),
 					// AsciiMath prints any character it has no name for.

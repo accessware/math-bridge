@@ -25,7 +25,7 @@ In rough order of how often the notation occurs:
 3. **The rest of the omission signs**: omitted signs and digits.
 4. **The style of a fraction line**: diagonal and bevelled fractions as
    something the tree keeps, not only reads.
-5. **Typefaces.**
+5. **Numerals and words in a typeface**, such as a bold zero vector. Letters are done.
 6. **Spatial arrangements**: matrices, aligned work. These need a
    two-dimensional braille layout and are a large step.
 

@@ -63,6 +63,18 @@ pub(crate) const HORIZONTAL_BAR: Cell = Cell::ascii(b':');
 /// Termination indicator (Rules 15.2.1 and 16.1).
 pub(crate) const TERMINATION: Cell = Cell::ascii(b']');
 
+/// The typeform indicators for letters (Rule 7), and the German-letter
+/// indicator (Rule 6.2), which is the same cell as the boldface one and is
+/// itself the alphabetic indicator. After any of the others comes the
+/// English-letter or the Greek-letter indicator.
+pub(crate) const TYPEFORMS: [(crate::faces::Face, &str); 5] = [
+	(crate::faces::Face::DoubleStruck, ",_"),
+	(crate::faces::Face::SansSerif, ",."),
+	(crate::faces::Face::Script, "@"),
+	(crate::faces::Face::Bold, "_"),
+	(crate::faces::Face::Fraktur, "_"),
+];
+
 /// A printed character and the cells that stand for it.
 pub(crate) struct Sign {
 	/// The character, as the tree stores it.

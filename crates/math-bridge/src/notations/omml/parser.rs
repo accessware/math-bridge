@@ -25,6 +25,8 @@ use crate::{
 	bars::{settle, settle_colons},
 	delimiters::{Delimiters, content_end},
 	diag::{Diagnostic, DiagnosticCode},
+	faces::{self, Face},
+	letters,
 	map::Part,
 	modified::{Modifiers, modify},
 	quotes::settle_quotes,
@@ -96,6 +98,8 @@ struct Style {
 	upright: bool,
 	/// `<m:lit/>`: the characters do not combine with those around them.
 	literal: bool,
+	/// `<m:scr>`, or bold `<m:sty>`: the typeface of the letters.
+	face: Option<Face>,
 }
 
 /// A character of a run.
@@ -1087,16 +1091,48 @@ impl<'a> Parser<'a> {
 
 	fn style(&mut self, properties: &Properties) -> Style {
 		let normal = properties.on("nor");
-		let plain = properties.get("scr").is_none_or(|script| script.is_none_or(|script| script.trim() == "roman"));
+		let script = properties.get("scr").flatten().map(str::trim);
 		let bold = properties.is("sty", "b") || properties.is("sty", "bi");
-		if !normal && (!plain || bold) {
-			self.sink.diag(
-				DiagnosticCode::UnsupportedConstruct,
-				properties.span.unwrap_or_default(),
-				"typefaces are not supported; the letters were read as plain",
-			);
+		let face = match script {
+			None | Some("roman") if bold => Some(Some(Face::Bold)),
+			None | Some("roman") => Some(None),
+			Some("double-struck") => Some(Some(Face::DoubleStruck)),
+			Some("script") => Some(Some(Face::Script)),
+			Some("fraktur") => Some(Some(Face::Fraktur)),
+			Some("sans-serif") => Some(Some(Face::SansSerif)),
+			Some(_) => None,
+		};
+		let face = match face {
+			// Bold Fraktur and the like are not written; the face without the
+			// bold is kept.
+			Some(face) if !normal && bold && face != Some(Face::Bold) => {
+				self.typeface_not_supported(
+					properties,
+					"bold and another typeface together are not supported; the bold was left out",
+				);
+				face
+			}
+			Some(face) => face,
+			None => {
+				if !normal {
+					self.typeface_not_supported(
+						properties,
+						"this typeface is not supported; the letters were read as plain",
+					);
+				}
+				None
+			}
+		};
+		Style {
+			normal,
+			upright: face.is_none() && (properties.is("sty", "p") || properties.is("sty", "b")),
+			literal: properties.on("lit"),
+			face: face.filter(|_| !normal),
 		}
-		Style { normal, upright: properties.is("sty", "p") || properties.is("sty", "b"), literal: properties.on("lit") }
+	}
+
+	fn typeface_not_supported(&mut self, properties: &Properties, message: &'static str) {
+		self.sink.diag(DiagnosticCode::UnsupportedConstruct, properties.span.unwrap_or_default(), message);
 	}
 
 	/// The characters of an `<m:t>` whose start tag was just consumed.
@@ -1272,7 +1308,14 @@ impl<'a> Parser<'a> {
 				return len;
 			}
 		}
-		let node = self.sink.node(NodeKind::Identifier(glyphs[0].c.to_string()), glyphs[0].span);
+		let c = glyphs[0].c;
+		let styled =
+			style.face.and_then(|face| faces::styled(face, c).filter(|_| letters::letter_spelling(c).is_some()));
+		if style.face.is_some() && styled.is_none() {
+			let message = "the typeface of this letter is not supported; it was read as plain";
+			self.sink.diag(DiagnosticCode::UnsupportedConstruct, glyphs[0].span, message);
+		}
+		let node = self.sink.node(NodeKind::Identifier(styled.unwrap_or(c).to_string()), glyphs[0].span);
 		self.sink.seg(glyphs[0].span, node.id, Part::Atom, "letter");
 		items.push(node);
 		1
