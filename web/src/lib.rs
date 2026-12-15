@@ -218,7 +218,7 @@ mod tests {
 	#[test]
 	fn one_fault_is_reported_once() {
 		let mut editor = Editor::new("nemeth");
-		editor.set_text(false, r"\mathbb{R}");
+		editor.set_text(false, r"\mathrm{d}");
 		assert_eq!(editor.problems(false).len(), 1);
 	}
 }

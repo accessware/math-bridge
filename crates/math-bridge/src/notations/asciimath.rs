@@ -16,7 +16,7 @@ mod parser;
 mod render;
 
 use crate::{
-	Options, Parsed, Rendered, Unclosed, symbols as sym,
+	Options, Parsed, Rendered, Unclosed, faces, symbols as sym,
 	tree::{Node, Slot},
 };
 
@@ -107,6 +107,9 @@ enum Symbol {
 	Abs(&'static str),
 	/// A symbol that puts a sign over or under its one argument.
 	Accent(Slot, &'static str),
+	/// `bb` and its like, which put the letters of their one argument in a
+	/// typeface.
+	Face(faces::Face),
 	/// `overset`, `underset`, and `stackrel`, whose first argument goes over
 	/// or under their second.
 	Place(Slot),
@@ -298,18 +301,20 @@ static SYMBOLS: &[(&str, Symbol)] = &[
 	("ubrace", Accent(Slot::Under, sym::BRACE_UNDER)), ("underbrace", Accent(Slot::Under, sym::BRACE_UNDER)),
 	("obrace", Accent(Slot::Over, sym::BRACE_OVER)), ("overbrace", Accent(Slot::Over, sym::BRACE_OVER)),
 	("text", Text), ("mbox", Text),
+	("CC", Identifier("ℂ")), ("NN", Identifier("ℕ")), ("QQ", Identifier("ℚ")), ("RR", Identifier("ℝ")), ("ZZ", Identifier("ℤ")),
+	// The first name for each face is the one that is written.
+	("bb", Face(faces::Face::Bold)), ("mathbf", Face(faces::Face::Bold)),
+	("bbb", Face(faces::Face::DoubleStruck)), ("mathbb", Face(faces::Face::DoubleStruck)),
+	("cc", Face(faces::Face::Script)), ("mathcal", Face(faces::Face::Script)),
+	("fr", Face(faces::Face::Fraktur)), ("mathfrak", Face(faces::Face::Fraktur)),
+	("sf", Face(faces::Face::SansSerif)), ("mathsf", Face(faces::Face::SansSerif)),
 	// What the tree has nothing for.
 	("color", Unsupported(Takes::Attribute)), ("class", Unsupported(Takes::Attribute)), ("id", Unsupported(Takes::Attribute)),
 	("cancel", Unsupported(Takes::Argument)),
 	("floor", Unsupported(Takes::Argument)), ("ceil", Unsupported(Takes::Argument)),
-	("bb", Unsupported(Takes::Argument)), ("mathbf", Unsupported(Takes::Argument)),
-	("sf", Unsupported(Takes::Argument)), ("mathsf", Unsupported(Takes::Argument)),
 	("sfit", Unsupported(Takes::Argument)), ("bbsf", Unsupported(Takes::Argument)),
-	("bbb", Unsupported(Takes::Argument)), ("mathbb", Unsupported(Takes::Argument)),
-	("cc", Unsupported(Takes::Argument)), ("mathcal", Unsupported(Takes::Argument)),
 	("bbcc", Unsupported(Takes::Argument)),
 	("tt", Unsupported(Takes::Argument)), ("mathtt", Unsupported(Takes::Argument)),
-	("fr", Unsupported(Takes::Argument)), ("mathfrak", Unsupported(Takes::Argument)),
 	("bbfr", Unsupported(Takes::Argument)), ("bbit", Unsupported(Takes::Argument)), ("bbsfit", Unsupported(Takes::Argument)),
 	("bold", Unsupported(Takes::Argument)), ("italic", Unsupported(Takes::Argument)), ("mathit", Unsupported(Takes::Argument)),
 	("sech", Unsupported(Takes::Function)), ("csch", Unsupported(Takes::Function)),
@@ -361,8 +366,6 @@ static SYMBOLS: &[(&str, Symbol)] = &[
 	("__|", Unsupported(Takes::Nothing)), ("rfloor", Unsupported(Takes::Nothing)),
 	("|~", Unsupported(Takes::Nothing)), ("lceiling", Unsupported(Takes::Nothing)),
 	("~|", Unsupported(Takes::Nothing)), ("rceiling", Unsupported(Takes::Nothing)),
-	("CC", Unsupported(Takes::Nothing)), ("NN", Unsupported(Takes::Nothing)), ("QQ", Unsupported(Takes::Nothing)),
-	("RR", Unsupported(Takes::Nothing)), ("ZZ", Unsupported(Takes::Nothing)),
 	("hbar", Unsupported(Takes::Nothing)),
 	(">->", Unsupported(Takes::Nothing)), ("rightarrowtail", Unsupported(Takes::Nothing)),
 	("->>", Unsupported(Takes::Nothing)), ("twoheadrightarrow", Unsupported(Takes::Nothing)),
@@ -372,6 +375,11 @@ static SYMBOLS: &[(&str, Symbol)] = &[
 ];
 
 /// The symbol that writes the letter `text`, if there is one.
+/// The symbol that puts a letter in `face`.
+fn name_for_face(face: faces::Face) -> &'static str {
+	SYMBOLS.iter().find(|(_, symbol)| *symbol == Face(face)).map_or("bb", |&(name, _)| name)
+}
+
 fn name_for_identifier(text: &str) -> Option<&'static str> {
 	SYMBOLS.iter().find(|(_, symbol)| matches!(symbol, Identifier(i) if *i == text)).map(|&(name, _)| name)
 }

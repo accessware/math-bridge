@@ -55,6 +55,7 @@ pub mod tree;
 mod analysis;
 mod bars;
 mod double_bars;
+mod faces;
 mod left;
 mod letters;
 mod modified;

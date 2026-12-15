@@ -22,13 +22,15 @@ use crate::{
 	bars::{ends_operand, settle, settle_colons},
 	delimiters::{Delimiters, content_end},
 	diag::{Diagnostic, DiagnosticCode},
+	faces::{self, Face},
+	letters,
 	map::Part,
 	modified::{Modifiers, modify},
 	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{
 		BLANK, DOUBLE_BAR, MACRON, OperatorClass, PARALLEL, PERCENT, QUESTION, canonical_operator, is_function_name,
-		is_sign_identifier, operator_class,
+		is_sign_identifier, operator_class, single_char,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -646,13 +648,35 @@ impl<'a> Parser<'a> {
 		let kind = match local {
 			"mn" => NodeKind::Number(content.to_string()),
 			"mi" => {
-				if xml::attribute(attributes, "mathvariant").is_some_and(|v| !matches!(v.trim(), "italic" | "normal")) {
-					self.sink.diag(
-						DiagnosticCode::UnsupportedConstruct,
-						start,
-						"the mathvariant attribute is not supported; the letter was read as plain",
-					);
+				// The letter in its face, if it is one letter and the face is one
+				// that braille shows. Italic is not: see `crate::faces`.
+				let variant = xml::attribute(attributes, "mathvariant").map(str::trim);
+				let face = match variant {
+					None | Some("italic" | "normal") => None,
+					Some("bold" | "bold-italic") => Some(Face::Bold),
+					Some("double-struck") => Some(Face::DoubleStruck),
+					Some("script") => Some(Face::Script),
+					Some("fraktur") => Some(Face::Fraktur),
+					Some("sans-serif" | "sans-serif-italic") => Some(Face::SansSerif),
+					Some(_) => {
+						let message = format!(
+							"the mathvariant {:?} is not supported; the letter was read as plain",
+							variant.unwrap_or_default()
+						);
+						self.sink.diag(DiagnosticCode::UnsupportedConstruct, start, message);
+						None
+					}
+				};
+				let styled = face.and_then(|face| {
+					let c = single_char(content).filter(|&c| letters::letter_spelling(c).is_some())?;
+					faces::styled(face, c)
+				});
+				if face.is_some() && styled.is_none() {
+					let message = "mathvariant is supported only on one letter; this was read as plain";
+					self.sink.diag(DiagnosticCode::UnsupportedConstruct, start, message);
 				}
+				let styled = styled.map(String::from);
+				let content = styled.as_deref().unwrap_or(content);
 				// MathJax writes `∀`, `∃`, and `¬` as identifiers.
 				let sign = canonical_operator(content);
 				let left_out = sign == BLANK || sign == QUESTION;

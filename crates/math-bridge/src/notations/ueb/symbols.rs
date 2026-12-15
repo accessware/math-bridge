@@ -5,7 +5,7 @@
 //! an entry can be compared with its source by eye. Each entry names the
 //! section it was taken from. Nothing was entered from memory.
 
-use crate::{braille::Cell, symbols as sym};
+use crate::{braille::Cell, faces::Face, symbols as sym};
 
 /// Numeric indicator (RUEB 6.1). In numeric mode the digits are the letters
 /// a to j.
@@ -444,6 +444,24 @@ pub(crate) fn misreading(letters: &str) -> Misreading {
 /// (RUEB 10.8): `ound`, `ance`, `sion`, `less`, and `ount`.
 pub(crate) fn is_final_groupsign(letter: Cell) -> bool {
 	matches!(letter.to_ascii(), 'D' | 'E' | 'N' | 'S' | 'T')
+}
+
+/// The typeform symbol indicators (RUEB 9.2), in ASCII braille, with
+/// their names. UEB has its own for bold and script. RUEB 9.2.1 writes a
+/// Fraktur `ℜ` with the script one. Sans serif and double-struck type have
+/// none, and RUEB 9.5.1 calls for a transcriber-defined typeform: here the
+/// first is double-struck and the second sans serif.
+pub(crate) const TYPEFORMS: [(Face, &str, &str); 5] = [
+	(Face::Bold, "^2", "bold symbol indicator"),
+	(Face::Script, "@2", "script symbol indicator"),
+	(Face::Fraktur, "@2", "script symbol indicator"),
+	(Face::DoubleStruck, "@#2", "first transcriber-defined typeform symbol indicator"),
+	(Face::SansSerif, "^#2", "second transcriber-defined typeform symbol indicator"),
+];
+
+/// The typeform symbol indicator for `face`, and its name.
+pub(crate) fn typeform(face: Face) -> (&'static str, &'static str) {
+	TYPEFORMS.iter().find(|(f, _, _)| *f == face).map_or(("", ""), |&(_, braille, label)| (braille, label))
 }
 
 /// The cells of a string of ASCII braille from the tables above.

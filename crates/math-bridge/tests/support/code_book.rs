@@ -66,6 +66,23 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("6-1, second", r"\Sigma", ".,s"),
 	("6-1, third", r"\pi", ".p"),
 	("6-6", r"\alpha\beta", ".a.b"),
+	// Rule 6.2: German letters, which are Fraktur ones.
+	("6-2, first", r"\mathfrak{v}", "_v"),
+	("6-2, second", r"\mathfrak{V}", "_,v"),
+	("6-7", r"\mathfrak{G}\gamma+\mathfrak{V}\beta", "_,g.g+_,v.b"),
+	("14-38", r"\mathfrak{A}_1", "_,a1"),
+	// Rule 7: typeforms. Examples 7-1 and 7-6 are in italic type, which
+	// this crate does not keep, and 7-7 to 7-17 are numerals and words.
+	("7-2", r"\mathbb{R}", ",_;,r"),
+	("7-3, first", r"\mathbf{j}", "_;j"),
+	("7-3, second", r"\mathbf{T}", "_;,t"),
+	("7-3, third", r"\text{curl }\mathbf{F}", "curl _;,f"),
+	("7-3, fourth", r"\boldsymbol{\alpha}", "_.a"),
+	("7-3, fifth", r"\boldsymbol{\alpha}\boldsymbol{\beta}", "_.a_.b"),
+	("7-4, first", r"\mathcal{a}", "@;a"),
+	("7-4, second", r"\mathcal{A}", "@;,a"),
+	("7-5, first", r"\mathsf{h}", ",.;h"),
+	("7-5, second", r"\mathsf{H}", ",.;,h"),
 	("6-31", "a=b", "a .k b"),
 	("6-8", "n, n_1, n_2, s, s_1, s_2", ";n, n1, n2, ;s, s1, s2"),
 	("6-15", r"\cos A", "cos ,a"),

@@ -189,14 +189,42 @@ fn what_is_not_supported() {
 		assert_eq!(found.class(), DiagnosticClass::Unsupported, "{input}");
 		assert_eq!(t.text(), input, "it can be written back as it was");
 	}
-	// 22.1.2.94 and 22.1.2.111: typefaces. The letters are still there.
-	let t = translate("<m:r><m:rPr><m:scr m:val=\"fraktur\"/></m:rPr><m:t>a</m:t></m:r>", Omml, Latex, &options());
+	// 22.1.2.94: a typeface braille has nothing for. The letters are still
+	// there.
+	let t = translate("<m:r><m:rPr><m:scr m:val=\"monospace\"/></m:rPr><m:t>a</m:t></m:r>", Omml, Latex, &options());
 	assert_eq!(t.text(), "a");
 	assert!(t.parsed.has(DiagnosticClass::Unsupported));
 	// 22.1.2.78, example: two formulas in a paragraph.
 	let two = runs("<m:oMathPara><m:oMath>«1+1=2»</m:oMath><m:oMath>«2+2=4»</m:oMath></m:oMathPara>");
 	let t = translate(&two, Omml, Latex, &options());
 	assert_eq!(t.text(), "1+1=2");
+	assert!(t.parsed.has(DiagnosticClass::Unsupported));
+}
+
+/// 22.1.2.94 and 22.1.2.111: the typeface of a run, from `<m:scr>`, or
+/// bold from `<m:sty>`.
+#[test]
+fn typefaces() {
+	let run = |properties: &str, text: &str| format!("<m:r><m:rPr>{properties}</m:rPr><m:t>{text}</m:t></m:r>");
+	for (input, latex) in [
+		(run("<m:sty m:val=\"b\"/>", "v"), r"\mathbf{v}"),
+		(run("<m:sty m:val=\"bi\"/>", "v"), r"\mathbf{v}"),
+		(run("<m:scr m:val=\"double-struck\"/><m:sty m:val=\"p\"/>", "R"), r"\mathbb{R}"),
+		(run("<m:scr m:val=\"script\"/>", "L"), r"\mathcal{L}"),
+		(run("<m:scr m:val=\"fraktur\"/>", "g"), r"\mathfrak{g}"),
+		(run("<m:scr m:val=\"sans-serif\"/>", "h"), r"\mathsf{h}"),
+		(run("<m:sty m:val=\"b\"/>", "αx"), r"\boldsymbol{\alpha}\mathbf{x}"),
+		(run("", "𝐯"), r"\mathbf{v}"),
+		(run("", "𝑥"), "x"),
+	] {
+		let t = translate(&input, Omml, Latex, &options());
+		assert_eq!(t.text(), latex, "{input}");
+		assert!(t.parsed.diagnostics.is_empty(), "{input}: {:?}", t.parsed.diagnostics);
+	}
+	// Bold and another face: the other face is kept.
+	let input = run("<m:scr m:val=\"fraktur\"/><m:sty m:val=\"b\"/>", "g");
+	let t = translate(&input, Omml, Latex, &options());
+	assert_eq!(t.text(), r"\mathfrak{g}");
 	assert!(t.parsed.has(DiagnosticClass::Unsupported));
 }
 

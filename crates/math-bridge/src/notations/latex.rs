@@ -15,7 +15,9 @@ mod parser;
 mod render;
 
 use crate::{
-	Options, Parsed, Rendered, Unclosed, symbols as sym,
+	Options, Parsed, Rendered, Unclosed,
+	faces::Face,
+	symbols as sym,
 	tree::{Node, Slot},
 };
 
@@ -94,6 +96,9 @@ pub(crate) enum CommandKind {
 	Sizing(Side),
 	/// Explicit spacing, which is not notation.
 	Spacing,
+	/// `\mathbf` and its like, which put the letters of their one argument
+	/// in a typeface.
+	Face(Face),
 }
 
 /// The commands this crate knows, by name without the backslash. Where
@@ -338,6 +343,15 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("rbrack", CommandKind::Close("]")),
 	("lparen", CommandKind::Open("(")),
 	("rparen", CommandKind::Close(")")),
+	// The first command for each face is the one that is written.
+	("mathbf", CommandKind::Face(Face::Bold)),
+	("boldsymbol", CommandKind::Face(Face::Bold)),
+	("bm", CommandKind::Face(Face::Bold)),
+	("mathbb", CommandKind::Face(Face::DoubleStruck)),
+	("mathcal", CommandKind::Face(Face::Script)),
+	("mathscr", CommandKind::Face(Face::Script)),
+	("mathfrak", CommandKind::Face(Face::Fraktur)),
+	("mathsf", CommandKind::Face(Face::SansSerif)),
 	("frac", CommandKind::Fraction),
 	("dfrac", CommandKind::Fraction),
 	("tfrac", CommandKind::Fraction),
@@ -376,6 +390,15 @@ pub(crate) fn is_command_prefix(prefix: &str) -> bool {
 /// The command that writes the letter `c`, if there is one.
 pub(crate) fn command_for_identifier(c: &str) -> Option<&'static str> {
 	COMMANDS.iter().find(|(_, kind)| matches!(kind, CommandKind::Identifier(i) if *i == c)).map(|&(n, _)| n)
+}
+
+/// The command that puts a letter in `face`. `\mathbf` does nothing to a
+/// Greek letter, so a bold one is written with `\boldsymbol`.
+pub(crate) fn command_for_face(face: Face, greek: bool) -> &'static str {
+	if face == Face::Bold && greek {
+		return "boldsymbol";
+	}
+	COMMANDS.iter().find(|(_, kind)| *kind == CommandKind::Face(face)).map_or("mathbf", |&(name, _)| name)
 }
 
 /// The command that writes the operator `c`, if there is one.

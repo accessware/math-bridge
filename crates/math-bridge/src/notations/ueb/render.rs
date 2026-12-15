@@ -25,6 +25,7 @@ use crate::{
 	braille::{BrailleEncoding, Cell},
 	diag::DiagnosticCode,
 	double_bars,
+	faces::{self, Face},
 	left::is_left_script,
 	letters,
 	map::Part,
@@ -187,6 +188,9 @@ struct Token {
 	node: NodeId,
 	part: Part,
 	label: &'static str,
+	/// The typeface of a letter, whose indicator goes before everything
+	/// else that is written for it.
+	face: Option<Face>,
 }
 
 struct Linearizer {
@@ -235,6 +239,7 @@ impl Linearizer {
 			node,
 			part: Part::Extra,
 			label: "space",
+			face: None,
 		});
 	}
 
@@ -281,7 +286,7 @@ impl Linearizer {
 		if separate || (operand && (after_word || directly_after == Some(Kind::Ellipsis))) {
 			self.space(node);
 		}
-		self.tokens.push(Token { kind, cells, node, part, label });
+		self.tokens.push(Token { kind, cells, node, part, label, face: None });
 	}
 
 	fn sign(&mut self, kind: Kind, sign: &'static Sign, node: NodeId, part: Part) {
@@ -495,6 +500,19 @@ impl Linearizer {
 			let message =
 				format!("UEB has no symbol for {text:?} but one that the transcriber makes up; it was left out");
 			self.unsupported(node, message);
+		} else if let Some((face, plain)) = single_char(text).and_then(faces::split)
+			&& let Some(letter) = letters::letter_spelling(plain)
+		{
+			let kind = Kind::Letter { greek: letter.greek, capital: letter.capital };
+			self.push(kind, vec![letter.cell], node.id, Part::Atom, "letter in a typeface");
+			if let Some(token) = self.tokens.last_mut() {
+				token.face = Some(face);
+			}
+			if face == Face::Fraktur {
+				let message = "UEB has no indicator for Fraktur; the script one is written, as RUEB 9.2.1 writes ℜ, \
+				               and it will be read as script";
+				self.problems.push((DiagnosticCode::AmbiguousSymbol, node.id, message.to_string()));
+			}
 		} else if let Some(letter) = single_char(text).and_then(letters::letter_spelling) {
 			let kind = Kind::Letter { greek: letter.greek, capital: letter.capital };
 			let label = if letter.greek { "Greek letter" } else { "letter" };
@@ -843,6 +861,10 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 			}
 		}
 		let grade1 = passage || options.ueb.grade1 || word;
+		if let Some(face) = token.face {
+			let (braille, label) = ueb::typeform(face);
+			write(writer, &cells(braille), token.node, Part::Extra, label);
+		}
 		if needs[i].after_digit || (needs[i].grade1 > 0 && !grade1) {
 			write(writer, &[ueb::GRADE1], token.node, Part::Extra, "grade 1 symbol indicator");
 		}
@@ -1020,7 +1042,8 @@ fn capitals(tokens: &[Token]) -> Vec<usize> {
 	let mut i = 0;
 	while i < tokens.len() {
 		let start = i;
-		while capital(i) {
+		// Each letter in a typeface has its own indicators.
+		while capital(i) && (i == start || (tokens[i].face.is_none() && tokens[start].face.is_none())) {
 			counts[i] = 1;
 			i += 1;
 		}
@@ -1120,7 +1143,14 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 				})
 			}
 			Kind::Letter { greek: false, .. } if i >= in_run => {
-				let run: Vec<&Token> = tokens[i..].iter().take_while(|t| t.kind.is_latin_letter()).collect();
+				let run: Vec<&Token> = tokens[i..]
+					.iter()
+					.enumerate()
+					.take_while(|&(k, t)| {
+						t.kind.is_latin_letter() && (k == 0 || (t.face.is_none() && token.face.is_none()))
+					})
+					.map(|(_, t)| t)
+					.collect();
 				in_run = i + run.len();
 				// RUEB 2.6.3.
 				let alone = only_brackets

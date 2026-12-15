@@ -57,10 +57,20 @@ fn the_end_can_be_deleted_and_typed_again() {
 
 #[test]
 fn what_braille_cannot_say_stays_in_the_print() {
-	let (change, print) = edit_braille(Nemeth, r"x\in\mathbb{R}", ",r", ",r+1");
-	assert_eq!((change, print.as_str()), (Change::Merged, r"x\in\mathbb{R}+1"));
+	let (change, print) = edit_braille(Nemeth, r"2\,x", "x", "x+1");
+	assert_eq!((change, print.as_str()), (Change::Merged, r"2\,x+1"));
+	let (change, print) = edit_braille(Nemeth, r"2\,x", "x", "y");
+	assert_eq!((change, print.as_str()), (Change::Merged, r"2\,y"));
+}
+
+#[test]
+fn a_typeface_keeps_its_spelling() {
 	let (change, print) = edit_braille(Nemeth, r"x\in\mathbb{R}", "x", "y");
 	assert_eq!((change, print.as_str()), (Change::Merged, r"y\in\mathbb{R}"));
+	let (change, print) = edit_braille(Nemeth, r"\boldsymbol{v}+w", "w", "_;w");
+	assert_eq!((change, print.as_str()), (Change::Merged, r"\boldsymbol{v}+\mathbf{w}"));
+	let (change, print) = edit_braille(Ueb, r"\mathbf{AB}", ",b", ",c");
+	assert_eq!((change, print.as_str()), (Change::Merged, r"\mathbf{AC}"));
 }
 
 #[test]
@@ -165,12 +175,30 @@ fn the_texts_agree_after_any_edits() {
 		(
 			Latex,
 			&[
-				"x", "1", "+", r"\frac{", "}{", "}", "{", "^", "_", r"\sqrt{", " ", "(", ")", r"\mathbb", r"\le ",
+				"x",
+				"1",
+				"+",
+				r"\frac{",
+				"}{",
+				"}",
+				"{",
+				"^",
+				"_",
+				r"\sqrt{",
+				" ",
+				"(",
+				")",
+				r"\mathbb",
+				r"\le ",
 				r"\sin ",
+				r"\mathbf{",
 			],
 		),
-		(Nemeth, &["x", "1", "+", "?", "/", "#", "^", "\"", ">", "]", "(", ")", " ", ";", ",", "@"]),
-		(Ueb, &["x", "#a", "\"6", "(", "./", ")", ";9", "%", "+", "\"<", "\">", " ", ";;;", "<", ">", ","]),
+		(Nemeth, &["x", "1", "+", "?", "/", "#", "^", "\"", ">", "]", "(", ")", " ", ";", ",", "@", "_;", ",_"]),
+		(
+			Ueb,
+			&["x", "#a", "\"6", "(", "./", ")", ";9", "%", "+", "\"<", "\">", " ", ";;;", "<", ">", ",", "^2", "@#2"],
+		),
 		(AsciiMath, &["x", "1", "+", "/", "(", ")", "^", "_", "sqrt", " ", "<=", "sin", "|", "2", "y", "="]),
 	];
 	let mut random = 12345u64;

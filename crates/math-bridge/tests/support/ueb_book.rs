@@ -138,6 +138,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 10", r"B=\{2, 4, 5, 8\}", r##";,b "7 _<#b1 #d1 #e1 #h_>"##),
 	("GTM 10", r"3\in A\cap B", "#c ^e ,a.8,b"),
 	("GTM 10", r"A\cap B\subset A\cup B", ",a.8,B ^< ,a.6,B"),
+	// RUEB 9.1.3: letters in bold type.
 	// RUEB, primes as the signs for feet and inches.
 	// BANA's guidance.
 	("BANA 2-1", r"6=1\times 2\times 3=1+2+3", r##"#f "7 #a"8#b"8#c "7 #a"6#b"6#c"##),

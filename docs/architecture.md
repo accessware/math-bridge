@@ -82,7 +82,7 @@ node:
 |---|---|
 | `Row` | Items written one after another. |
 | `Number` | A numeral, as its characters. |
-| `Identifier` | A letter (or, from MathML, a name). |
+| `Identifier` | A letter (or, from MathML, a name). A letter in a typeface is Unicode's mathematical letter for it, `𝐯` or `ℝ`, so the face goes wherever the letter does and no node needs a field for it. |
 | `Text` | Words or abbreviations, as printed, with single spaces between them. |
 | `Operator` | A sign of operation or comparison, or a delimiter with no partner. |
 | `Group` | An opening delimiter, a body, and a closing delimiter if there is one. |
@@ -521,7 +521,7 @@ ids.
 `Linked` holds two texts, in two notations, and carries an edit to either over to
 the other. Writing the other one anew each time would be simpler, and wrong for
 whoever wrote it: their spacing would go, `\dfrac` would become `\frac`, and
-`\mathbb`, which braille output leaves out, would disappear.
+`\boldsymbol{v}` would become `\mathbf{v}`.
 
 So it merges. The edited text is translated as it was and as it is, and the
 difference between the two translations is made in the other text, as a three-way

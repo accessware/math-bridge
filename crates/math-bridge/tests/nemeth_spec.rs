@@ -369,3 +369,22 @@ fn shapes_that_are_not_supported_are_kept_whole() {
 		assert!(kept, "Example {id}: read as {}", read.tree);
 	}
 }
+
+/// A letter in a typeface, as it is typed: until the letter is there, what
+/// has been typed is unfinished and not wrong.
+#[test]
+fn typeform_indicators_as_they_are_typed() {
+	let options = ascii_options();
+	for braille in ["_;", "_;,", "_.", ",_;", ",_;,", ",.;", "@;", "@;,", "x .k _;"] {
+		let parsed = parse(braille, Notation::Nemeth, &options);
+		assert!(parsed.has(DiagnosticClass::Incomplete), "{braille:?}: {:?}", parsed.diagnostics);
+		assert!(!parsed.has(DiagnosticClass::Malformed), "{braille:?}: {:?}", parsed.diagnostics);
+	}
+	// A German l is the identity sign's cells, and is read as that.
+	let t = translate(r"\mathfrak{l}", Notation::Latex, Notation::Nemeth, &options);
+	assert_eq!(t.text(), "_l");
+	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Ambiguous));
+	// A face the Nemeth Code has no indicator for is reported.
+	let t = translate("𝕒𝓫", Notation::Latex, Notation::Nemeth, &options);
+	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Unsupported), "{:?}", t.text());
+}

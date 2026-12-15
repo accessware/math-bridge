@@ -40,12 +40,13 @@ use crate::{
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	double_bars::join,
-	letters::{cell_greek, cell_letter},
+	faces::{self, Face},
+	letters::{self, cell_greek, cell_letter},
 	map::Part,
 	sink::Sink,
 	symbols::{
 		self as sym, FUNCTION_NAMES, OperatorClass, is_function_name, is_grouped_number, is_numeral_start, is_primes,
-		leading_primes, operator_class,
+		leading_primes, operator_class, single_char,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
@@ -540,6 +541,11 @@ impl Parser<'_> {
 			items.push(self.unknown(count, DiagnosticCode::InvalidCharacter, message));
 			return;
 		};
+		if let Some(&(face, braille, label)) =
+			ueb::TYPEFORMS.iter().find(|(_, braille, _)| self.matches(self.pos, braille))
+		{
+			return self.styled(items, owner, depth, face, braille.len(), label);
+		}
 		if !one && let Some((name, count)) = self.contracted_name() {
 			self.begin_symbol();
 			items.push(self.function_name(name, count));
@@ -626,6 +632,57 @@ impl Parser<'_> {
 			self.sink.diag_full(diagnostic);
 		} else {
 			items.push(self.unsupported());
+		}
+	}
+
+	/// A typeform symbol indicator in `count` cells, and the letter it sets
+	/// in `face` (RUEB 9.2). The indicator is the letter's. Before anything
+	/// but a letter it is passed over, and reported.
+	fn styled(
+		&mut self,
+		items: &mut Vec<Node>,
+		owner: NodeId,
+		depth: usize,
+		face: Face,
+		count: usize,
+		label: &'static str,
+	) {
+		if depth >= self.sink.max_depth() {
+			items.push(self.too_deep(count));
+			return;
+		}
+		let from = self.sink.mark();
+		let span = self.take(count, owner, Part::Extra, label);
+		self.indicators(owner);
+		if self.pos >= self.cells.len() {
+			let message = format!("a {label} with nothing after it yet");
+			self.sink.diag(DiagnosticCode::PartialToken, span, message);
+			return;
+		}
+		let before = items.len();
+		self.symbols(items, owner, depth + 1, true);
+		let letter = match items.get_mut(before..) {
+			Some([letter]) => Some(letter),
+			_ => None,
+		};
+		let styled = letter.and_then(|letter| {
+			let c = single_char(match &letter.kind {
+				NodeKind::Identifier(text) => text,
+				_ => return None,
+			})?;
+			letters::letter_spelling(c)?;
+			letter.kind = NodeKind::Identifier(faces::styled(face, c)?.to_string());
+			Some(letter.id)
+		});
+		// What was not read has been reported already.
+		let unread = items[before..].iter().all(|item| matches!(item.kind, NodeKind::Unknown { .. }));
+		match styled {
+			Some(id) => self.sink.give(from..from + 1, id, false),
+			None if unread => {}
+			None => {
+				let message = format!("a {label} is read only before a letter; here it was passed over");
+				self.sink.diag(DiagnosticCode::UnsupportedConstruct, span, message);
+			}
 		}
 	}
 

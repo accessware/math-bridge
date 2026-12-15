@@ -1,0 +1,222 @@
+//! Letters in a typeface: bold, double-struck, script, Fraktur, and sans
+//! serif.
+//!
+//! The tree holds such a letter as its character in Unicode's Mathematical
+//! Alphanumeric Symbols, `𝐯` or `ℝ`, which is how MathML writes it too, so
+//! that the face is part of the letter wherever the letter goes. Italic is
+//! not a face here: letters in mathematics are italic anyway, and the Nemeth
+//! Code (Rule 7.4.3) and UEB (RUEB 9.1.1) both say to leave that out. An
+//! italic letter is read as the plain one, a bold italic one as bold.
+
+/// A typeface that braille can show.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Face {
+	Bold,
+	DoubleStruck,
+	Script,
+	Fraktur,
+	SansSerif,
+}
+
+impl Face {
+	/// What the face is called in a message.
+	pub(crate) fn name(self) -> &'static str {
+		match self {
+			Face::Bold => "bold",
+			Face::DoubleStruck => "double-struck",
+			Face::Script => "script",
+			Face::Fraktur => "Fraktur",
+			Face::SansSerif => "sans-serif",
+		}
+	}
+}
+
+/// Where each style of Latin letters begins: 52 code points each, A to Z
+/// and then a to z.
+const LATIN: u32 = 0x1D400;
+
+/// The styles of Latin letters, in Unicode's order.
+const LATIN_STYLES: [Style; 13] = [
+	Style::Face(Face::Bold),
+	Style::Italic,
+	Style::Italic2(Face::Bold),
+	Style::Face(Face::Script),
+	Style::Other,
+	Style::Face(Face::Fraktur),
+	Style::Face(Face::DoubleStruck),
+	Style::Other,
+	Style::Face(Face::SansSerif),
+	Style::Other,
+	Style::Italic2(Face::SansSerif),
+	Style::Other,
+	Style::Other,
+];
+
+/// Where each style of Greek letters begins, 58 code points each.
+const GREEK: u32 = 0x1D6A8;
+
+/// The styles of Greek letters, in Unicode's order.
+const GREEK_STYLES: [Style; 5] =
+	[Style::Face(Face::Bold), Style::Italic, Style::Italic2(Face::Bold), Style::Other, Style::Other];
+
+/// The letters of one style of Greek, in Unicode's order.
+const GREEK_ORDER: [char; 58] = [
+	'Α', 'Β', 'Γ', 'Δ', 'Ε', 'Ζ', 'Η', 'Θ', 'Ι', 'Κ', 'Λ', 'Μ', 'Ν', 'Ξ', 'Ο', 'Π', 'Ρ', 'ϴ', 'Σ', 'Τ', 'Υ', 'Φ', 'Χ',
+	'Ψ', 'Ω', '∇', 'α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ', 'λ', 'μ', 'ν', 'ξ', 'ο', 'π', 'ρ', 'ς', 'σ', 'τ',
+	'υ', 'φ', 'χ', 'ψ', 'ω', '∂', 'ϵ', 'ϑ', 'ϰ', 'ϕ', 'ϱ', 'ϖ',
+];
+
+/// Letters that Unicode had before it had the block, and that stand in for
+/// the holes in it.
+const EARLIER: [(char, Style, char); 24] = [
+	('ℎ', Style::Italic, 'h'),
+	('ℬ', Style::Face(Face::Script), 'B'),
+	('ℰ', Style::Face(Face::Script), 'E'),
+	('ℱ', Style::Face(Face::Script), 'F'),
+	('ℋ', Style::Face(Face::Script), 'H'),
+	('ℐ', Style::Face(Face::Script), 'I'),
+	('ℒ', Style::Face(Face::Script), 'L'),
+	('ℳ', Style::Face(Face::Script), 'M'),
+	('ℛ', Style::Face(Face::Script), 'R'),
+	('ℯ', Style::Face(Face::Script), 'e'),
+	('ℊ', Style::Face(Face::Script), 'g'),
+	('ℴ', Style::Face(Face::Script), 'o'),
+	('ℭ', Style::Face(Face::Fraktur), 'C'),
+	('ℌ', Style::Face(Face::Fraktur), 'H'),
+	('ℑ', Style::Face(Face::Fraktur), 'I'),
+	('ℜ', Style::Face(Face::Fraktur), 'R'),
+	('ℨ', Style::Face(Face::Fraktur), 'Z'),
+	('ℂ', Style::Face(Face::DoubleStruck), 'C'),
+	('ℍ', Style::Face(Face::DoubleStruck), 'H'),
+	('ℕ', Style::Face(Face::DoubleStruck), 'N'),
+	('ℙ', Style::Face(Face::DoubleStruck), 'P'),
+	('ℚ', Style::Face(Face::DoubleStruck), 'Q'),
+	('ℝ', Style::Face(Face::DoubleStruck), 'R'),
+	('ℤ', Style::Face(Face::DoubleStruck), 'Z'),
+];
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Style {
+	Face(Face),
+	/// Italic, which is no face.
+	Italic,
+	/// Italic and a face, which is that face.
+	Italic2(Face),
+	/// A style this crate does not write, such as bold script.
+	Other,
+}
+
+/// The style and the plain letter of a styled letter.
+fn decompose(c: char) -> Option<(Style, char)> {
+	if let Some(&(_, style, plain)) = EARLIER.iter().find(|(e, _, _)| *e == c) {
+		return Some((style, plain));
+	}
+	let code = c as u32;
+	if (LATIN..LATIN + 52 * 13).contains(&code) {
+		let (style, index) = ((code - LATIN) / 52, (code - LATIN) % 52);
+		let plain = (if index < 26 { b'A' + index as u8 } else { b'a' + (index - 26) as u8 }) as char;
+		let style = LATIN_STYLES[style as usize];
+		// Where an earlier letter stands in, the code point is reserved.
+		let reserved = EARLIER.iter().any(|&(_, s, p)| s == style && p == plain);
+		return (!reserved).then_some((style, plain));
+	}
+	if (GREEK..GREEK + 58 * 5).contains(&code) {
+		let (style, index) = ((code - GREEK) / 58, (code - GREEK) % 58);
+		return Some((GREEK_STYLES[style as usize], GREEK_ORDER[index as usize]));
+	}
+	None
+}
+
+/// The face and the plain letter of a letter in one of the faces, if it is
+/// one.
+pub(crate) fn split(c: char) -> Option<(Face, char)> {
+	match decompose(c)? {
+		(Style::Face(face) | Style::Italic2(face), plain) => Some((face, plain)),
+		_ => None,
+	}
+}
+
+/// The letter `c` in `face`, if Unicode has it.
+pub(crate) fn styled(face: Face, c: char) -> Option<char> {
+	if let Some(&(earlier, _, _)) = EARLIER.iter().find(|(_, style, plain)| *style == Style::Face(face) && *plain == c)
+	{
+		return Some(earlier);
+	}
+	let index = if c.is_ascii_uppercase() {
+		c as u32 - 'A' as u32
+	} else if c.is_ascii_lowercase() {
+		c as u32 - 'a' as u32 + 26
+	} else {
+		let index = GREEK_ORDER.iter().position(|&g| g == c)? as u32;
+		let style = GREEK_STYLES.iter().position(|&s| s == Style::Face(face))? as u32;
+		return char::from_u32(GREEK + 58 * style + index);
+	};
+	let style = LATIN_STYLES.iter().position(|&s| s == Style::Face(face))? as u32;
+	char::from_u32(LATIN + 52 * style + index)
+}
+
+/// The letter that `c` is read as, if not itself: an italic letter is the
+/// plain one, and a letter in italic and a face is the letter in the face.
+pub(crate) fn normalize(c: char) -> Option<char> {
+	match decompose(c)? {
+		(Style::Italic, plain) => Some(plain),
+		(Style::Italic2(face), plain) => styled(face, plain),
+		_ => None,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	const FACES: [Face; 5] = [Face::Bold, Face::DoubleStruck, Face::Script, Face::Fraktur, Face::SansSerif];
+
+	#[test]
+	fn every_latin_letter_in_every_face() {
+		for face in FACES {
+			for plain in ('A'..='Z').chain('a'..='z') {
+				let c = styled(face, plain).unwrap_or_else(|| panic!("{plain} in {face:?}"));
+				assert_eq!(split(c), Some((face, plain)), "{c}");
+				assert_eq!(normalize(c), None);
+			}
+		}
+	}
+
+	#[test]
+	fn the_letters_unicode_had_before() {
+		assert_eq!(styled(Face::DoubleStruck, 'R'), Some('ℝ'));
+		assert_eq!(styled(Face::DoubleStruck, 'N'), Some('ℕ'));
+		assert_eq!(styled(Face::Script, 'L'), Some('ℒ'));
+		assert_eq!(styled(Face::Fraktur, 'R'), Some('ℜ'));
+		assert_eq!(split('ℝ'), Some((Face::DoubleStruck, 'R')));
+		assert_eq!(split('ℊ'), Some((Face::Script, 'g')));
+		// The reserved code points in the block are left alone.
+		assert_eq!(split('\u{1D53A}'), None, "double-struck C is ℂ");
+	}
+
+	#[test]
+	fn bold_greek() {
+		assert_eq!(styled(Face::Bold, 'α'), Some('𝛂'));
+		assert_eq!(styled(Face::Bold, 'Ω'), Some('𝛀'));
+		assert_eq!(styled(Face::Bold, 'ϵ'), Some('𝛜'));
+		assert_eq!(styled(Face::Bold, 'ϕ'), Some('𝛟'));
+		assert_eq!(split('𝛂'), Some((Face::Bold, 'α')));
+		assert_eq!(split('𝛆'), Some((Face::Bold, 'ε')));
+		assert_eq!(styled(Face::Script, 'α'), None);
+		assert_eq!(styled(Face::Bold, 'é'), None);
+	}
+
+	#[test]
+	fn italic_is_no_face() {
+		assert_eq!(normalize('𝑥'), Some('x'));
+		assert_eq!(normalize('ℎ'), Some('h'));
+		assert_eq!(normalize('𝜋'), Some('π'));
+		assert_eq!(normalize('𝒗'), Some('𝐯'), "bold italic is bold");
+		assert_eq!(normalize('𝜶'), Some('𝛂'));
+		assert_eq!(split('𝒗'), Some((Face::Bold, 'v')));
+		assert_eq!(split('𝑥'), None);
+		assert_eq!(normalize('x'), None);
+		assert_eq!(normalize('𝐯'), None);
+		assert_eq!(split('𝓿'), None, "bold script is not written");
+	}
+}

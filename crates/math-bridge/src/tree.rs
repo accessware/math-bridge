@@ -106,7 +106,10 @@ pub enum NodeKind {
 	/// cannot express them.
 	Number(String),
 	/// A letter used as a symbol: one Unicode letter such as `x`, `A`, or
-	/// `α`. Or a function name, in lower case: one of
+	/// `α`. A letter in bold, double-struck, script, Fraktur, or sans-serif
+	/// type is its character among Unicode's mathematical letters, such as
+	/// `𝐯` or `ℝ`. An italic one is the plain letter, since letters in
+	/// mathematics are italic anyway. Or a function name, in lower case: one of
 	/// [`FUNCTION_NAMES`](crate::symbols::FUNCTION_NAMES), such as `sin`.
 	/// Other multi-letter names from MathML (`<mi>max</mi>`) are kept
 	/// verbatim and reported by renderers that cannot express them.

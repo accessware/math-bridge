@@ -30,7 +30,9 @@ use crate::{
 	bars::{Place, ends_operand, is_bar_group},
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
-	double_bars, letters,
+	double_bars,
+	faces::{self, Face},
+	letters,
 	map::Part,
 	modified::{bars, compounds, core_sign, is_accent, is_modified_numeral, layers, only_sign},
 	notations::read_back::{Notices, read_back},
@@ -417,6 +419,43 @@ impl Linearizer {
 		self.problems.push((DiagnosticCode::NotRepresentable, node.id, what));
 	}
 
+	/// Rule 7.2.1: a letter in a typeface has its typeform indicator and
+	/// then, always, its alphabetic indicator. A German letter (Rule 6.2)
+	/// has only the German-letter indicator.
+	fn styled_letter(&mut self, node: &Node, face: Face, plain: char, level: LevelId) {
+		let Some(spelling) = letters::letter_spelling(plain) else {
+			let message =
+				format!("{plain:?} in {} type is not a letter this crate writes; it was left out", face.name());
+			return self.unsupported(node, message);
+		};
+		let typeform = nem::TYPEFORMS.iter().find(|(f, _)| *f == face).map_or("", |(_, braille)| braille);
+		let mut cells = cells(typeform);
+		match (face, spelling.greek) {
+			(Face::Fraktur, _) => {}
+			(_, true) => cells.push(nem::DOTS46),
+			(_, false) => cells.push(nem::SUBSCRIPT),
+		}
+		if spelling.capital {
+			cells.push(nem::DOT6);
+		}
+		cells.push(spelling.cell);
+		if face == Face::Fraktur && cells == self::cells("_L") {
+			let message = "a German l is the same braille as the identity sign";
+			self.problems.push((DiagnosticCode::AmbiguousSymbol, node.id, message.to_string()));
+		}
+		// The indicators are always there, so nothing around it calls for
+		// an English-letter indicator, as a plain letter's neighbours may.
+		let kind = Kind::Letter { english: false, list_item: self.in_list };
+		let label = match face {
+			Face::Bold => "boldface letter",
+			Face::DoubleStruck => "barred letter",
+			Face::Script => "script letter",
+			Face::SansSerif => "sans-serif letter",
+			Face::Fraktur => "German letter",
+		};
+		self.push(kind, cells, level, node.id, Part::Atom, label);
+	}
+
 	/// A child slot, which should be a row.
 	fn slot(&mut self, slot: &Node, level: LevelId, radicals: usize, height: usize) {
 		match slot.row_items() {
@@ -626,6 +665,9 @@ impl Linearizer {
 					self.sign(Kind::Shape { after_operand }, sign, level, node.id, Part::Atom);
 					self.owed_space = Some((level, node.id));
 				}
+			}
+			NodeKind::Identifier(text) if let Some((face, plain)) = single_char(text).and_then(faces::split) => {
+				self.styled_letter(node, face, plain, level);
 			}
 			NodeKind::Identifier(text) => match single_char(text).and_then(letters::letter_spelling) {
 				Some(spelling) => {
@@ -1160,11 +1202,13 @@ impl Linearizer {
 		// Rule 14.6: a numeric subscript needs no indicator when it is a
 		// right subscript of first order (so the base is on the baseline),
 		// its base is a letter or an abbreviated function name, and it
-		// consists of a numeral only.
+		// consists of a numeral only. A letter in a typeface is a letter
+		// (Example 14-38).
 		let mut sub = sub;
 		let base_is_letter = matches!(
 			&base.kind,
 			NodeKind::Identifier(t) if is_function_name(t) || single_char(t).and_then(letters::letter_spelling).is_some()
+				|| single_char(t).and_then(faces::split).is_some()
 		) || matches!(&base.kind, NodeKind::Operator(op) if op == sym::SUM || op == sym::PRODUCT);
 		if level == BASELINE
 			&& base_is_letter

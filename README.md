@@ -54,8 +54,9 @@ directly over or under an expression, limits, sums, products, integrals, `∞ �
 percent signs, angles, shapes such as `△` and `□`, whether they name something (`△ABC`) or
 stand for something left out (`2+□=5`), any nesting of these, and unfinished forms of all of them.
 
-That is all. There are no binomial coefficients, matrices, or
-typefaces yet.
+Letters can be in bold, double-struck, script, Fraktur, or sans-serif type, and Greek
+letters in bold. That is all. There are no binomial coefficients or matrices yet, and
+no numerals or words in a typeface.
 UEB covers a little less than Nemeth: it spells words out and does not read
 contracted ones, and it reports and leaves out the few marks it has no sign for, such
 as a horizontal brace or a star.

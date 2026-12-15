@@ -82,6 +82,7 @@ use crate::{
 	braille::{BrailleEncoding, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	double_bars::join,
+	faces::{self, Face},
 	left::is_left_script,
 	letters,
 	map::Part,
@@ -789,6 +790,9 @@ impl<'a> Parser<'a> {
 			}
 			self.letters_until = self.letters_end(i);
 		}
+		if let Some(next) = self.styled_letter(i) {
+			return next;
+		}
 		// `+----` is a plus sign and a long dash that lacks its space.
 		let long_dash = cell == Cell::ascii(b'+') && self.ellipsis_at(i + 1);
 		if let Some(sign) = self.sign_at(i, OPERATION_SIGNS) {
@@ -876,6 +880,53 @@ impl<'a> Parser<'a> {
 		self.top().after_letter = true;
 		self.context = Context::Other;
 		j
+	}
+
+	/// Rule 7.2.1: a letter in a typeface is its typeform indicator, its
+	/// alphabetic indicator, and the letter. Rule 6.2: a German letter is the
+	/// German-letter indicator and the letter. Reads one at `i`, if there is
+	/// one, or what has been typed of one at the end of the input.
+	fn styled_letter(&mut self, i: usize) -> Option<usize> {
+		for &(face, typeform) in &nem::TYPEFORMS {
+			if !self.at(i, typeform) {
+				continue;
+			}
+			let mut j = i + typeform.len();
+			let greek = match face {
+				Face::Fraktur => false,
+				_ if self.cell(j) == Some(nem::SUBSCRIPT) => false,
+				Face::Bold if self.cell(j) == Some(nem::DOTS46) => true,
+				// The same cells begin other signs.
+				_ => continue,
+			};
+			j += usize::from(face != Face::Fraktur);
+			let capital = self.cell(j) == Some(nem::DOT6);
+			j += usize::from(capital);
+			let letter = self.cell(j).and_then(|cell| match greek {
+				true => letters::cell_greek(cell, capital),
+				false => letters::cell_letter(cell).map(|c| if capital { c.to_ascii_uppercase() } else { c }),
+			});
+			let Some(styled) = letter.and_then(|letter| faces::styled(face, letter)) else {
+				if face == Face::Fraktur {
+					// Dots 4-5-6 begins much else.
+					continue;
+				}
+				if j >= self.cells.len() {
+					let message = format!("a {} letter, with the letter not typed yet", face.name());
+					return Some(self.unknown(i, j, DiagnosticCode::PartialToken, message));
+				}
+				return None;
+			};
+			let label = match face {
+				Face::Bold => "boldface letter",
+				Face::DoubleStruck => "barred letter",
+				Face::Script => "script letter",
+				Face::SansSerif => "sans-serif letter",
+				Face::Fraktur => "German letter",
+			};
+			return Some(self.letter(i, j + 1, styled, label));
+		}
+		None
 	}
 
 	/// Rule 23.7. The same cells are the punctuation indicator and a closing

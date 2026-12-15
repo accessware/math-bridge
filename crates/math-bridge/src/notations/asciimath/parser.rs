@@ -37,6 +37,8 @@ use crate::{
 	Notation, Options, Parsed,
 	bars::{could_pair_otherwise, ends_operand, is_bar, may_open, settle, settle_colons},
 	diag::{Diagnostic, DiagnosticCode},
+	faces::{self, Face},
+	letters,
 	map::Part,
 	modified::{Modifiers, is_mark, mark, modify},
 	quotes::settle_quotes,
@@ -592,6 +594,7 @@ impl<'a> Parser<'a> {
 					| Symbol::Abs(_)
 					| Symbol::Accent(..)
 					| Symbol::Place(_)
+					| Symbol::Face(_)
 						if depth >= self.sink.max_depth() =>
 					{
 						self.unknown(span, DiagnosticCode::NestingTooDeep, TOO_DEEP)
@@ -606,6 +609,10 @@ impl<'a> Parser<'a> {
 						return Some(Simple { before, last, function, limits });
 					}
 					Symbol::Place(place) => self.placed(span, place, stop, depth),
+					Symbol::Face(face) => {
+						let last = self.face(owner, span, face, stop, depth);
+						return found(last, before);
+					}
 					Symbol::Word(word) => self.word(word, span),
 					Symbol::Text => {
 						let message = if span.end == self.text.len() {
@@ -1312,6 +1319,51 @@ impl<'a> Parser<'a> {
 		let span = Span::new(name.start, self.pos);
 		let node = modify(&mut self.sink, from, id, base, Modifiers { under, over, open }, span);
 		self.sink.item(node, depth)
+	}
+
+	/// `bb` and its like: the letters of the one argument, in the face. The
+	/// symbol and the brackets are the letter's if there is one letter, and
+	/// otherwise the row's.
+	fn face(&mut self, owner: NodeId, name: Span, face: Face, stop: Stop, depth: usize) -> Last {
+		let from = self.sink.mark();
+		self.take(name, owner, Part::Extra, "typeface symbol");
+		let Some((row, closed)) = self.argument(owner, Part::Extra, Part::Extra, stop, depth, false) else {
+			let message = if self.pos >= self.text.len() {
+				"this has nothing after it yet"
+			} else {
+				"this has to have the letters it applies to after it"
+			};
+			self.sink.diag(DiagnosticCode::PartialToken, name, message);
+			return Last::Many(Vec::new(), name);
+		};
+		let NodeKind::Row(mut items) = row.kind else { unreachable!("an argument is a row") };
+		let mut others = false;
+		for item in &mut items {
+			let styled = match &item.kind {
+				NodeKind::Identifier(text) => sym::single_char(text)
+					.filter(|&c| letters::letter_spelling(c).is_some())
+					.and_then(|c| faces::styled(face, c)),
+				_ => None,
+			};
+			match styled {
+				Some(c) => item.kind = NodeKind::Identifier(c.to_string()),
+				None => others = true,
+			}
+		}
+		let span = Span::new(name.start, self.pos);
+		if !closed {
+			self.sink.diag(DiagnosticCode::UnclosedDelimiter, span, "this bracket is not closed");
+		}
+		if others {
+			let message = "this is supported only around letters; what else is in it was read as it is";
+			self.sink.diag(DiagnosticCode::UnsupportedConstruct, name, message);
+		} else if let [letter] = items.as_slice() {
+			self.sink.give(from..self.sink.mark(), letter.id, false);
+		}
+		match <[Node; 1]>::try_from(items) {
+			Ok([one]) => Last::One(one),
+			Err(items) => Last::Many(items, span),
+		}
 	}
 
 	/// `overset(a)(x)` and its like: first what goes over or under, and then

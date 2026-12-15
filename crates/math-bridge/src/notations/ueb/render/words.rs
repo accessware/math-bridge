@@ -42,7 +42,14 @@ impl Linearizer {
 				self.push(kind, vec![letter.cell], node.id, part, "text");
 			} else if c == ' ' {
 				let kind = Kind::Space;
-				self.tokens.push(Token { kind, cells: vec![Cell::BLANK], node: node.id, part, label: "space" });
+				self.tokens.push(Token {
+					kind,
+					cells: vec![Cell::BLANK],
+					node: node.id,
+					part,
+					label: "space",
+					face: None,
+				});
 			} else if c == ',' {
 				self.push(Kind::Comma, vec![ueb::COMMA], node.id, part, "comma");
 			} else if let Some(sign) = sign_for(PUNCTUATION, c.encode_utf8(&mut [0; 4])) {

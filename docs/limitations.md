@@ -62,7 +62,11 @@ Not supported in any notation:
 - `\prescript` and `\sideset` in LaTeX. Left scripts are read and written as
   `{}_a^b x`.
 - Matrices, tables, aligned equations, and every spatial arrangement.
-- Typefaces: bold, italic, script, blackboard bold, and so on.
+- Typefaces other than bold, double-struck, script, Fraktur, and sans serif: italic as a
+  distinction (Rule 7.4.3 and RUEB 9.1.1 leave it out, and so does the library), monospace,
+  and two at once, such as bold Fraktur. Greek letters only in bold. Numerals in a typeface
+  (Examples 7-7 to 7-12), and words and expressions in one (7-13 to 7-23), which take
+  other indicators.
 - An omitted sign of comparison or operation (`16 ? 4`), an omitted digit inside a numeral,
   a gap in print, which UEB has the visible space for, and omission signs in spatial arrangements.
   A `?` between two operands is read as punctuation and reported as `ambiguous`. A dash is always
@@ -136,6 +140,13 @@ spell out. Each could turn out to be wrong.
 - **A letter followed by digits at a script level.** Rule 14.6 lets a
   numeric subscript on a letter go without an indicator on the baseline.
   At other levels the library reads a letter and then a numeral.
+- **A German `l`** is the cells of the identity sign `≡` (Rule 21). The reader takes
+  them for the sign, and the writer reports a German `l` as `ambiguous`.
+- **A letter in a typeface among plain ones.** Rule 7.2.1 puts the English-letter
+  indicator after every typeform indicator. The library does not count a letter in a
+  typeface as one of the letters around a plain letter that decide whether it stands
+  alone (Rule 6.3), and it keeps the numeric subscript of Rule 14.6 for it, as Example
+  14-38 does for a German letter.
 - **Variant Greek letters.** The book gives one braille symbol for
   epsilon and one for phi, and reserves an indicator for texts that use
   two forms with different meanings (Rule 6.2.2). Unicode and LaTeX each
@@ -341,6 +352,18 @@ spell out. Each could turn out to be wrong.
 
 ## Judgements where the UEB documents do not decide
 
+- **Typefaces UEB has no indicator for.** RUEB 9.2 has bold and script, and RUEB 9.5.1
+  asks for a transcriber-defined typeform for the rest, listed on a special symbols
+  page. The library writes double-struck letters with the first (`⠈⠼⠆`) and sans-serif
+  ones with the second (`⠘⠼⠆`), and reads them back so. A transcriber may well choose
+  otherwise; MathCAT writes double-struck letters as script.
+- **Fraktur in UEB.** RUEB 9.2.1 writes a Fraktur `ℜ` ("the set of real numbers") with the
+  script indicator, so the library does the same, reports it as `ambiguous`, and
+  reads the indicator as script.
+- **A typeform indicator to a letter.** Each letter in a typeface gets its own
+  symbol indicator (`⠘⠆⠠⠁⠘⠆⠠⠃` for bold `AB`), and none of them shares a capitalised
+  word indicator with the others. A word indicator (RUEB 9.3) would be shorter for
+  several, and is not written or read.
 - **Grouping indicators around a base.** A base of several items (`{ab}^2`),
   or one that has scripts of its own (`{x_1}^2`), gets braille grouping
   indicators, as GTM 12.1 does for what a bar covers. The GTM has no example
@@ -448,8 +471,9 @@ spell out. Each could turn out to be wrong.
 - **`\left` and `\right`, `\dfrac` and `\tfrac`.** Sizing is not kept,
   though `\left|` and `\right|` do say which way a bar faces.
 - **MathML attributes.** All are ignored except the two on `<mfrac>` that
-  make it something other than a fraction with a horizontal line.
-  `mathvariant` is reported; the rest are not.
+  make it something other than a fraction with a horizontal line, and
+  `mathvariant` on a letter. A `mathvariant` this library does not keep is reported;
+  the rest are not.
 - **The argument of an unsupported LaTeX command.** `\mathrm{cm}` reports
   `\mathrm` and then reads `cm` as two letters.
 - **A command or mathematics inside `\text`** keeps the whole of it as unknown
@@ -523,6 +547,10 @@ spell out. Each could turn out to be wrong.
 - A capital Greek letter that has no LaTeX command because it looks like
   a Latin letter (capital alpha, for instance) is written as the character
   itself and reported.
+- A letter in a typeface is written with one command to a letter (`\mathbf{A}\mathbf{B}`),
+  and `\mathcal` for script, which standard LaTeX defines for capitals only.
+  `\mathbf{AB}` is read, and kept when the other text of `Linked` is edited.
+  `\boldsymbol{v}`, bold italic in print, is read as bold.
 
 ## AsciiMath
 
@@ -538,8 +566,8 @@ spell out. Each could turn out to be wrong.
   can differ. The characters printed are the same, but what is over a fraction line
   next to such a bar can differ too.
 - Matrices are read as brackets and commas, and reported.
-- `bb(ab)`, and anything else applied with a symbol that is not supported, keeps
-  its argument without the brackets, so it is written back as `bb ab`.
+- `tt(ab)`, and anything else applied with a symbol that is not supported, keeps
+  its argument without the brackets, so it is written back as `tt ab`.
 - The long arrows have no names of their own and are written as ordinary ones.
 - Line breaks, backquotes around mathematics in a page, and options that a page can
   set, such as a comma for the decimal point, are not known to the reader.
