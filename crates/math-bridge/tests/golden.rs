@@ -560,7 +560,7 @@ const PARTIAL: &[Partial] = &[
 	asciimath("\"marbles", r"\text{marbles}", "marbles", &[Incomplete]),
 	asciimath("sqr", "sqr", "sqr", &[Ambiguous]),
 	asciimath("a+b)", "a+b)", "a+b)", &[Malformed]),
-	asciimath("a ox b", "ab", "ab", &[Unsupported]),
+	asciimath("a ltimes b", "ab", "ab", &[Unsupported]),
 ];
 
 #[test]

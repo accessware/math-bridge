@@ -267,6 +267,20 @@ pub(crate) static SHAPES: &[Sign] = &[
 	sign(sym::SOLID_SQUARE, "_$#d", "filled square"),
 	sign(sym::SOLID_CIRCLE, "_$=", "filled circle"),
 ];
+/// Signs of operation in a circle. GTM 14.3.1 writes `⊕` as the circle, the
+/// indicator for what it encloses, and the plus sign; the others are put
+/// together in the same way, from the signs of GTM 3. Each takes the shape
+/// terminator as a shape does.
+pub(crate) static CIRCLED: &[Sign] = &[
+	sign(sym::CIRCLED_PLUS, "$=[\"6", "circle with a plus sign in it"),
+	sign(sym::CIRCLED_MINUS, "$=[\"-", "circle with a minus sign in it"),
+	sign(sym::CIRCLED_TIMES, "$=[\"8", "circle with a multiplication cross in it"),
+	sign(sym::CIRCLED_DOT, "$=[\"4", "circle with a multiplication dot in it"),
+];
+
+/// The closed integral sign: GTM 11.1, symbol list, and 14.3.2.
+pub(crate) static CONTOUR_INTEGRAL: Sign = sign(sym::CONTOUR_INTEGRAL, "@!", "closed integral sign");
+
 /// The shape indicator, which is the contraction for "ed" too (GTM 14.1).
 pub(crate) const SHAPE: Cell = Cell::ascii(b'$');
 /// The shape terminator, written if anything but a space comes after a shape

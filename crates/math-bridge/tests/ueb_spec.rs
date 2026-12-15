@@ -176,3 +176,32 @@ fn typefaces() {
 	let read = parse("^2#a", Notation::Ueb, &options);
 	assert!(read.has(DiagnosticClass::Unsupported));
 }
+
+/// The signs in a circle, put together as GTM 14.3.1 puts the circled plus,
+/// and the closed integral of GTM 11.1.
+#[test]
+fn signs_in_a_circle_and_the_closed_integral() {
+	let options = ascii_options();
+	for (latex, braille) in [
+		(r"x\oplus y", r#"x;$=["6:y"#),
+		(r"a\ominus b", r#"a;$=["-:b"#),
+		(r"a\otimes b", r#"a;$=["8:b"#),
+		(r"a\odot b", r#"a;$=["4:b"#),
+		(r"\oint x", "@!x"),
+		(r"\oint_Cf", "@!;5,cf"),
+		(r"\oint_S\vec{E}\cdot d\vec{A}=\frac{Q_{enc}}{\epsilon_0}", r#";;@!5,s,e^:"4d,a^: "7 ;;(,q5<enc>./.e5#j)"#),
+	] {
+		let t = translate(latex, Notation::Latex, Notation::Ueb, &options);
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let back = translate(braille, Notation::Ueb, Notation::Latex, &options);
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(back.is_clean(), "{braille}: {:?}", back.diagnostics().collect::<Vec<_>>());
+	}
+	// With nothing but a space after it, it takes no terminator (GTM 14.1.2).
+	let read = parse(r#"#b ;$=["6 #c"#, Notation::Ueb, &options);
+	assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
+	// Before anything else, it does.
+	let read = parse(r#"#b$=["6#c"#, Notation::Ueb, &options);
+	assert!(read.has(DiagnosticClass::Malformed), "{:?}", read.diagnostics);
+}

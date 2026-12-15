@@ -18,7 +18,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; `∞`, `∂`, and `∇`; and the function names `arccos arcsin arctan arg cos cosh cot coth csc det exp inf lim ln log max min sec sin sinh sup tan tanh`. |
 | Letters in a typeface | English letters in bold, double-struck, script, Fraktur, and sans-serif type, and Greek letters in bold, held as Unicode's mathematical letters (`𝐯`, `ℝ`, `ℒ`, `𝔤`, `𝗁`, `𝛂`). A letter in italic is the plain letter, and one in bold italic the bold one, since letters in mathematics are italic anyway. Not bold script or Fraktur, monospace, or digits in a typeface. |
 | Shapes | `∠`, `△`, `□`, `○`, `⬠`, `⬡`, `▭`, `▱`, `◊`, `☆`, and the filled `▲`, `■`, and `●`. They are identifiers in the tree, whether they name something (`△ABC`) or stand for something left out (`2+□=5`). UEB has no sign for `▭`, `◊`, or `☆`. |
-| Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, `∗`, and the single vertical bar `\|` that means "divides" or "given". |
+| Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, `∗`, the signs in a circle `⊕ ⊖ ⊗ ⊙`, and the single vertical bar `\|` that means "divides" or "given". |
 | Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, `≡`, `≈`, `≅`, `≃`, `∝`, `∥`, `⟂`, `≪`, `≫`, the negations `≢ ≉ ≇ ≄ ≁ ∦ ≮ ≯ ≰ ≱`, `∴` and `∵`, which need nothing before them, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ⇑ ⇓ ⇕ ↗ ↘ ↖ ↙ ⇄ ⇌ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
 | Signs before an operand | `∀`, `∃`, `¬`, `∼` with no operand before it (it means "not"), and the `!` of `∃!`. |
 | Punctuation | `,`, `:`, `;`, `.`, and `?`. |
@@ -54,6 +54,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `\in \notin \ni \owns \subset \supset \subseteq \supseteq \nsubseteq \nsupseteq` | Signs of comparison. |
 | `\forall`, `\exists`, `\neg`, `\lnot` | Quantifiers and "not". `\exists!` is `∃` and then `!`. |
 | `\land \wedge \lor \vee` | Signs of operation. |
+| `\oplus \ominus \otimes \odot` | Signs of operation in a circle. |
 | `\sim`, `~` as a character in MathML | A tilde. |
 | `\to \rightarrow \leftarrow \gets \leftrightarrow \uparrow \downarrow \updownarrow \Rightarrow \Leftarrow \Leftrightarrow \mapsto` | Arrows. |
 | `\Uparrow \Downarrow \Updownarrow \nearrow \searrow \nwarrow \swarrow \rightleftarrows \rightleftharpoons` | Arrows. |
@@ -86,7 +87,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `\overset{}{}`, `\stackrel{}{}`, `\underset{}{}` | The first argument over or under the second. |
 | `\underaccent{\hat}{}`, and with any other accent | The accent under the second argument. |
 | `\sum \prod \bigcap \bigcup \bigwedge \bigvee`, `\lim \max \min \sup \inf \det`, `\varlimsup \varliminf` | `^` and `_` after these are limits over and under them, as in a displayed formula; `\nolimits` puts them at the side. |
-| `\int \iint \iiint` | Integral signs. `^` and `_` after these are scripts, unless `\limits` comes between. |
+| `\int \iint \iiint \oint` | Integral signs, the last with a circle over it. `^` and `_` after these are scripts, unless `\limits` comes between. |
 | `\infty`, `\circ`, `\frown`, `\smile` | `∞`, `∘`, and the arcs `⌢` and `⌣`. |
 | `\partial`, `\nabla`, `\%` | `∂`, `∇`, and `%`. A `%` with no backslash begins a comment in TeX, and is reported. |
 | `\angle`, `\triangle`, `\square \Box`, `\bigcirc`, `\lozenge \Diamond`, `\blacktriangle`, `\blacksquare` | Shapes. The others have no command, and are read and written as characters, which is reported when they are written. |
@@ -139,6 +140,7 @@ the two agree.
 | Digits and `.` | A number, all of it one symbol, so that `x^12` is x to the twelfth. |
 | `"1,000"` | A number with commas. Without the quotation marks the comma is a comma, and that is reported as `ambiguous`. |
 | `+ - * ** // \\ xx -: @ +- -+ nn uu ^^ vv` | Signs of operation. |
+| `o+ oplus o- ominus ox otimes o. odot` | Signs of operation in a circle. |
 | `= != < > <= >= in !in sub sup sube supe`, and `!` before the last four | Signs of comparison. |
 | `-= !-= ~= ~~ prop _\|_ mlt mgt ll gg :. :'` | Signs of comparison. |
 | `-> rarr larr harr uarr darr => <=> rArr lArr hArr dArr rightleftharpoons \|->` | Arrows. |
@@ -157,7 +159,7 @@ the two agree.
 | `^`, `_`, `'` | Scripts and primes. A minus sign straight after `^`, `_`, or `/` goes with what follows it (`x^-1`). |
 | `del`, `grad`, `/_`, `/_\`, `square`, `%` | `∂`, `∇`, `∠`, `△`, `□`, and the percent sign. The other shapes have no name, and are read and written as characters. |
 | `sum prod nnn uuu ^^^ vvv lim min max` | `_` and `^` after these are limits under and over them. |
-| `int` | `_` and `^` after it are scripts. |
+| `int`, `oint` | `_` and `^` after them are scripts. |
 | `hat bar ul vec tilde dot ddot overarc ubrace obrace` | A mark over or under the argument. |
 | `overset(a)(b)`, `stackrel(a)(b)`, `underset(a)(b)` | The first argument over or under the second. |
 | `dx`, `dy`, `dz`, `dt` | Two letters that stay together, as in `dy/dx`. |
@@ -370,6 +372,8 @@ wrong, the script is wrong; the example number is the reference.
 | 23.7 | The empty set. | 23-8 |
 | 23.11 | Infinity, unspaced. | 8-9, 17-56, 19-12, 23-14, 23-15 |
 | 23.12 | One, two, and three integral signs, with scripts, with limits over and under them, and with a bar. | 14-57, 19-40, 21-41, 23-15 to 23-22 |
+| 23 list | The integral sign with a superposed circle, `∮`, written as the list has it. | None in the book; a test of its own |
+| 17.5, 20 list | Signs in a circle: the circle, the sign inside it, and the termination indicator, unspaced as signs of operation. The circled plus, minus, and dot are in the Rule 20 list, and the circled cross in the Rule 17 list. | 17-18, 17-59 |
 | 23.17 | The quantifiers, unspaced from what they apply to, and the bar that means "exactly one" for the `!` of `∃!`. | 21-20, 23-44, 23-45, 23-46, 23-47 |
 | 23.20 | A vertical bar as a sign of operation, unspaced. | 23-56 (tested separately) |
 | 23.9 | The factorial sign, unspaced. | 23-11, 23-12 |
@@ -499,7 +503,8 @@ exactly, unless the table says otherwise.
 | GTM 12 | The negation of a sign of comparison: the line through the item before it. | None for the set signs |
 | GTM 12.1, 15.6 | Bars, arrows, dots, tildes, and hats over and under the item before them, and arcs over it, with grouping indicators around more than one item and around a digit that has a numeral before it. | 10, and 2 read only |
 | GTM 12.2 | Grouping indicators that show which of two indicators on one item applies first. | 2 |
-| GTM 11, 11.5.2 | The integral sign, unspaced, with its limits as a subscript and a superscript, and infinity. | 1 in GTM 1.7.3, 1 in 1.7.9, 1 in 3.1.3, and 2 read only |
+| GTM 11, 11.5.2 | The integral sign, unspaced, with its limits as a subscript and a superscript, and infinity. The closed integral `∮` of the GTM 11 list, which is no contraction and takes no grade 1 indicator. | 1 in GTM 1.7.3, 1 in 1.7.9, 1 in 3.1.3, and 2 read only |
+| GTM 14.3.1 | Signs of operation in a circle: the circle, the indicator for what it encloses, the sign, and the shape terminator before anything but a space. The circled plus is the GTM's; the others are put together the same way. | 1, and 1 spaced for clarity, read only |
 | GTM 11.3, 11.5.1, RUEB 2.6.3, 3.15 | Primes. | 2, and 3 read only |
 | RUEB 8.4, GTM 16.2 | Capitals: an indicator for one letter, and a word indicator for several side by side unless a script or a lower-case letter follows. | Through others |
 | BANA | Its examples within the subset. | 12 |
@@ -525,8 +530,8 @@ the first, as in `x9y:`, and as `malformed` if not.
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 455 examples from the code book, in both directions. Sixteen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 162 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-four, whose grade 1 indicators are placed in some other way, are read the same, and 19 outside the subset are reported. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 456 examples from the code book, in both directions. Seventeen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 163 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-five, whose grade 1 indicators or spaces are placed in some other way, are read the same, and 18 outside the subset are reported. |
 | `tests/asciimath_spec.rs` | The tables, examples, special cases, and grammar of the AsciiMath site are read as they say, and so are the rules found by reading the reference implementation. The comparison with that program's output, described below, is not among the tests. |
 | `tests/omml_spec.rs` | Examples from ECMA-376, section 22.1, and its defaults, are read as they say; what is outside the subset is kept and reported; and the XML written for each structure is the intended one. |
 | `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the first five notations, and through Office Math and back; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
@@ -589,8 +594,8 @@ differences listed here are those of the release.
 
 ### Nemeth
 
-Over the 559 code-book examples and 85 further expressions, the
-two programs write the same braille for 516 of 644. Nineteen of the
+Over the 560 code-book examples and 85 further expressions, the
+two programs write the same braille for 517 of 645. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
@@ -676,9 +681,9 @@ writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 170 examples from the UEB documents that are written exactly, and 548
+Over the 171 examples from the UEB documents that are written exactly, and 549
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 558 of 718, and for 155 of the 170 published examples.
+the same braille for 560 of 720, and for 156 of the 171 published examples.
 The 160 differences are these:
 
 - **Quotation marks** (17). This library writes marks of one cell, as RUEB 7.6.1 and the

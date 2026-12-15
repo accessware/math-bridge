@@ -108,6 +108,13 @@ pub(crate) static OPERATION_SIGNS: &[Sign] = &[
 	sign(sym::INTERSECTION, ".%", "intersection sign"),
 	// "Backslash" (Rule 20 list; Example 20-8).
 	sign(sym::SET_MINUS, "_*", "backslash"),
+	// "Circle with Interior Dot", "Plus", and "Minus" (Rule 20 list; Examples
+	// 17-18 and 17-59), and "Circle with interior cross" (Rule 17 list): the
+	// circle, the sign inside it, and the termination indicator (Rule 17.5).
+	sign(sym::CIRCLED_PLUS, "$c_$+]", "circle with interior plus sign"),
+	sign(sym::CIRCLED_MINUS, "$c_$-]", "circle with interior minus sign"),
+	sign(sym::CIRCLED_TIMES, "$c_$@*]", "circle with interior cross"),
+	sign(sym::CIRCLED_DOT, "$c_$*]", "circle with interior dot"),
 	// "Hollow Dot" (Rule 23 list, 23.10; Examples 23-13 and 15-66).
 	sign(sym::RING, ".*", "hollow dot"),
 	// "Logical Product (and, meet)" and "Logical Sum (join, or)" (Rule 20
@@ -333,6 +340,8 @@ pub(crate) static INTEGRALS: &[Sign] = &[
 	sign(sym::INTEGRAL, "!", "integral sign"),
 	sign(sym::DOUBLE_INTEGRAL, "!!", "double integral sign"),
 	sign(sym::TRIPLE_INTEGRAL, "!!!", "triple integral sign"),
+	// "Integral with Superposed Circle" (Rule 23 list).
+	sign(sym::CONTOUR_INTEGRAL, "!@$c]", "integral sign with superposed circle"),
 ];
 
 /// The signs that stand alone directly over or under something: the list at

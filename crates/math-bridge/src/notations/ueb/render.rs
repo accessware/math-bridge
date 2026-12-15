@@ -539,13 +539,18 @@ impl Linearizer {
 			self.sign(Kind::Symbol, sign, id, Part::Atom);
 		} else if class == OperatorClass::Ellipsis {
 			self.push(Kind::Ellipsis, vec![ueb::POINT; 3], id, Part::Atom, "ellipsis");
+		} else if op == sym::CONTOUR_INTEGRAL {
+			self.sign(Kind::Integral, &ueb::CONTOUR_INTEGRAL, id, Part::Atom);
+		} else if let Some(sign) = sign_for(ueb::CIRCLED, op) {
+			// It is ended as a shape is (GTM 14.3.1).
+			self.sign(Kind::Shape, sign, id, Part::Atom);
 		} else if sym::is_integral(op) {
 			let count = match op {
 				sym::DOUBLE_INTEGRAL => 2,
 				sym::TRIPLE_INTEGRAL => 3,
 				_ => 1,
 			};
-			if self.tokens.last().is_some_and(|t| t.kind == Kind::Integral) {
+			if self.tokens.last().is_some_and(|t| t.kind == Kind::Integral && t.cells.first() == Some(&ueb::INTEGRAL)) {
 				let message = "integral signs side by side will be read as a double or a triple one".to_string();
 				self.problems.push((DiagnosticCode::AmbiguousSymbol, id, message));
 			}
@@ -1111,7 +1116,8 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 			_ if numeric => 0,
 			Kind::Open | Kind::Close | Kind::Level => 1,
 			// GTM 11.3.
-			Kind::Integral => token.cells.len(),
+			// The closed integral sign begins with a prefix, and is no contraction.
+			Kind::Integral => token.cells.iter().take_while(|&&c| c == ueb::INTEGRAL).count(),
 			Kind::Mark => usize::from(ueb::is_contraction(&token.cells)),
 			// GTM 13.1.
 			Kind::Comparison if token.cells.first() == Some(&ueb::ARROW) => 1,

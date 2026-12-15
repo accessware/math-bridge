@@ -36,12 +36,12 @@ Not supported in any notation:
   `\limsup` and `\liminf` among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- `⊢` and `⊨`, `⊊` and `⊋`, `≺` and `≻`, `≦` and `≧`, `⊕` and `⊗`, and every other sign of
+- `⊢` and `⊨`, `⊊` and `⊋`, `≺` and `≻`, `≦` and `≧`, `⊘` and `⊚`, and every other sign of
   operation or comparison that is not in `docs/coverage.md`.
 - The signs `$`, `‰`, `∡`, and `▽`. An inverted triangle is the same braille as del in Nemeth
   (Example 17-54), and the library does not read one print sign as the other.
 - Shapes other than those in `docs/coverage.md`: polygons of seven sides or more, shaded ones,
-  ones with something inside them, such as `⊕`, and right, acute, and isosceles ones (Rules 17.3
+  ones with something inside them other than the signs of operation in a circle, such as `Ⓐ`, and right, acute, and isosceles ones (Rules 17.3
   to 17.6). Nor the plural of a shape (Rule 17.9).
 - Every negated quantifier or arrow (`∄`, `↛`, `⇏`), and arrows other than those
   in `docs/coverage.md`: curved and bold ones, slanting ones that point both ways,
@@ -53,7 +53,7 @@ Not supported in any notation:
   horizontal braces and brackets. The GTM has no signs for them. They are reported
   and left out, and what they are over or under is kept.
 - Large operators other than the six, and integral signs other than the three, in
-  `docs/coverage.md`, such as `∮` and `⨁`.
+  `docs/coverage.md`, such as `∯` and `⨁`.
 - A bar, an arrow, or a tilde directly over or under a sign of comparison, and a
   bar over or under `∪ ∩ ∧ ∨`, in Nemeth. They make a new sign of comparison with
   it (Rules 20.4, 20.5, and 21.9). The writer writes a modifier and says that it
@@ -375,6 +375,14 @@ spell out. Each could turn out to be wrong.
 - **Large operators.** GTM 7.9 writes a sum as a capital sigma. The library writes
   `∏` as a capital pi in the same way, and `⋂ ⋃ ⋀ ⋁` as the signs of ordinary size.
   A sum with no limits is read back as a sigma, and that is reported.
+- **Signs in a circle in UEB.** GTM 14.3.1 gives only the circled plus. The library
+  puts `⊖`, `⊗`, and `⊙` together in the same way, from the circle, the indicator for
+  what it encloses, and the minus sign, the cross, or the dot of GTM 3.
+- **A sign in a circle that stands alone.** Physics uses `⊙` and `⊗` for a vector out of
+  the page and into it, with nothing on either side. The tree has them as signs of
+  operation, as the Nemeth Code lists them, so one that stands alone is reported as
+  having nothing before or after it, as a lone `+` would be. The braille is the same
+  either way.
 - **Double and triple integrals.** The GTM has only the single sign. The library
   writes two or three of them, and reads two or three as one `∬` or `∭`.
 - **Limits of an integral.** GTM 11.5.2 treats them as a subscript and a

@@ -166,7 +166,7 @@ fn the_symbols_of_the_site() {
 #[test]
 fn the_symbols_that_are_not_supported() {
 	let options = Options::default();
-	let names = "*** star |>< ltimes ><| rtimes |><| bowtie o+ oplus ox otimes o. odot oint \
+	let names = "*** star |>< ltimes ><| rtimes |><| bowtie \
 	             aleph vdots ddots diamond |__ lfloor __| rfloor \
 	             |~ lceiling ~| rceiling -< prec -<= preceq >- succ >-= succeq TT top |-- \
 	             vdash |== models >-> rightarrowtail ->> twoheadrightarrow >->> twoheadrightarrowtail \
@@ -596,4 +596,24 @@ fn what_is_written_is_cut_as_it_was_meant() {
 		let back = translate(asciimath, AsciiMath, Latex, &options);
 		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{asciimath}: {} {}", back.parsed.tree, t.parsed.tree);
 	}
+}
+
+/// The signs in a circle, and the closed integral.
+#[test]
+fn signs_in_a_circle() {
+	let options = Options::default();
+	for (input, latex) in [
+		("a o+ b", r"a\oplus b"),
+		("a oplus b", r"a\oplus b"),
+		("a o- b", r"a\ominus b"),
+		("a ox b", r"a\otimes b"),
+		("a o. b", r"a\odot b"),
+		("oint_C f", r"\oint_Cf"),
+	] {
+		let t = translate(input, AsciiMath, Latex, &options);
+		assert_eq!(t.text(), latex, "{input}");
+		assert!(t.is_clean(), "{input}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+	let t = translate(r"a\otimes b", Latex, AsciiMath, &options);
+	assert_eq!(t.text(), "a ox b");
 }

@@ -134,6 +134,8 @@ const LATEX_PIECES: &[&str] = &[
 	"\\sum_",
 	"\\int",
 	"\\int\\limits",
+	"\\oint",
+	"\\oplus",
 	"\\nolimits",
 	"\\infty",
 	"\\bigcap",
@@ -631,7 +633,8 @@ const LIMIT_TAKERS: &[&str] = &["lim", "max", "sup", "∑", "∏", "⋂", "⋁",
 const OPERATORS: &[&str] = &[
 	"+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ",", "∪", "∩", "∖", "∈", "∉", "⊂", "⊇", "|",
 	"‖", "∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼", ":", ";", ".", "?", "∶", "∷", "–", "—", "≡", "≢", "≈", "≅", "≃", "≁",
-	"∝", "∥", "∦", "⟂", "≮", "≯", "≰", "≪", "≫", "∴", "∵", "∗", "⇑", "⇓", "⇕", "↗", "↘", "↖", "↙", "⇄", "⇌",
+	"∝", "∥", "∦", "⟂", "≮", "≯", "≰", "≪", "≫", "∴", "∵", "∗", "⇑", "⇓", "⇕", "↗", "↘", "↖", "↙", "⇄", "⇌", "⊕", "⊖",
+	"⊗", "⊙",
 ];
 const QUOTES: &[(&str, &str)] = &[("“", "”"), ("“", "”"), ("‘", "’"), ("«", "»")];
 /// Signs that come before an operand. `¬` has no Nemeth symbol, so it only
@@ -701,7 +704,7 @@ fn expr() -> BoxedStrategy<Expr> {
 		1 => select(FUNCTIONS).prop_map(Expr::Letter),
 		1 => Just(Expr::Ellipsis),
 		1 => Just(Expr::Blank),
-		1 => select(&["∫", "∬", "∭"][..]).prop_map(Expr::Integral),
+		1 => select(&["∫", "∬", "∭", "∮"][..]).prop_map(Expr::Integral),
 		2 => select(TEXTS).prop_map(Expr::Text),
 	];
 	leaf.prop_recursive(4, 32, 3, |inner| {
@@ -963,7 +966,7 @@ proptest! {
 		// sign as an index (GTM 8.2).
 		let left = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if base.is_empty_row());
 		let carries = |node: &Node| match &node.kind {
-			NodeKind::Operator(op) => ["!", "%", "?", "…", "_", "∀", "∃", "∼", "¬", "∫", "∬", "∭", "”", "’", "»"].contains(&op.as_str()),
+			NodeKind::Operator(op) => ["!", "%", "?", "…", "_", "∀", "∃", "∼", "¬", "∫", "∬", "∭", "∮", "”", "’", "»"].contains(&op.as_str()),
 			_ => true,
 		};
 		// Integral signs side by side read as a double or a triple one.
@@ -971,7 +974,7 @@ proptest! {
 			while let NodeKind::Scripts { base, .. } | NodeKind::Modified { base, .. } = &node.kind {
 				node = base;
 			}
-			matches!(&node.kind, NodeKind::Operator(op) if ["∫", "∬", "∭"].contains(&op.as_str()))
+			matches!(&node.kind, NodeKind::Operator(op) if ["∫", "∬", "∭", "∮"].contains(&op.as_str()))
 		};
 		tree.walk(&mut |node| doubtful |= match &node.kind {
 			NodeKind::Row(items) => items.windows(2).any(|pair| {

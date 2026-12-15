@@ -323,6 +323,16 @@ pub const INTEGRAL: &str = "\u{222B}";
 pub const DOUBLE_INTEGRAL: &str = "\u{222C}";
 /// `∭` TRIPLE INTEGRAL, U+222D.
 pub const TRIPLE_INTEGRAL: &str = "\u{222D}";
+/// `∮` CONTOUR INTEGRAL, U+222E: an integral sign with a circle over it.
+pub const CONTOUR_INTEGRAL: &str = "\u{222E}";
+/// `⊕` CIRCLED PLUS, U+2295, a sign of operation.
+pub const CIRCLED_PLUS: &str = "\u{2295}";
+/// `⊖` CIRCLED MINUS, U+2296. The Nemeth Code prints U+229D.
+pub const CIRCLED_MINUS: &str = "\u{2296}";
+/// `⊗` CIRCLED TIMES, U+2297.
+pub const CIRCLED_TIMES: &str = "\u{2297}";
+/// `⊙` CIRCLED DOT OPERATOR, U+2299.
+pub const CIRCLED_DOT: &str = "\u{2299}";
 
 /// The large operators whose limits are printed under and over them in a
 /// displayed formula, each with the letter or sign of ordinary size that
@@ -336,9 +346,9 @@ pub(crate) const LARGE: &[(&str, &str)] = &[
 	(BIG_OR, OR),
 ];
 
-/// True for `∫`, `∬`, and `∭`.
+/// True for `∫`, `∬`, `∭`, and `∮`.
 pub fn is_integral(op: &str) -> bool {
-	matches!(op, INTEGRAL | DOUBLE_INTEGRAL | TRIPLE_INTEGRAL)
+	matches!(op, INTEGRAL | DOUBLE_INTEGRAL | TRIPLE_INTEGRAL | CONTOUR_INTEGRAL)
 }
 
 /// True for an integral sign, or for a sum, a product, or another large
@@ -422,6 +432,7 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		PLUS | MINUS | PLUS_MINUS | MINUS_PLUS => OperatorClass::Sign,
 		TIMES | DOT | DIVIDE | SLASH | UNION | INTERSECTION | SET_MINUS | BAR | DOUBLE_BAR => OperatorClass::Operation,
 		AND | OR | ASTERISK => OperatorClass::Operation,
+		CIRCLED_PLUS | CIRCLED_MINUS | CIRCLED_TIMES | CIRCLED_DOT => OperatorClass::Operation,
 		FOR_ALL | EXISTS | NOT => OperatorClass::Prefix,
 		_ if is_large_operator(op) => OperatorClass::Prefix,
 		TILDE => OperatorClass::Comparison,
@@ -584,6 +595,7 @@ pub fn canonical_operator(op: &str) -> &str {
 		"\u{22A5}" => PERPENDICULAR,
 		"\u{25FB}" => SQUARE,
 		"\u{25EF}" => CIRCLE,
+		"\u{229D}" => CIRCLED_MINUS,
 		"\u{25B5}" => TRIANGLE,
 		"\u{25C7}" => DIAMOND,
 		"\u{25B4}" => SOLID_TRIANGLE,

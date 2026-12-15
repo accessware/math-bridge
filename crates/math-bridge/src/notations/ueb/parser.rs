@@ -557,6 +557,12 @@ impl Parser<'_> {
 		{
 			self.begin_symbol();
 			items.push(self.sign_identifier(sign, sign.braille.len()));
+		} else if self.matches(self.pos, ueb::CONTOUR_INTEGRAL.braille) {
+			self.begin_symbol();
+			let sign = &ueb::CONTOUR_INTEGRAL;
+			items.push(self.operator(sign.braille.len(), sign.print, sign.name));
+		} else if let Some(sign) = self.sign_at(self.pos, ueb::CIRCLED) {
+			items.push(self.shape(sign));
 		} else if let Some(sign) = self.sign_at(self.pos, ueb::SHAPES).filter(|_| self.shape_ends()) {
 			items.push(self.shape(sign));
 		} else if self.matches(self.pos, ueb::PERCENT.braille) {
@@ -703,12 +709,17 @@ impl Parser<'_> {
 			&& !self.cell(end).is_some_and(|c| matches!(c.to_ascii(), '[' | '=' | ']' | '&'))
 	}
 
-	/// Reads a shape and its terminator (GTM 14.1).
+	/// Reads a shape and its terminator (GTM 14.1), or a sign of operation in
+	/// a circle, which ends as a shape does (GTM 14.3.1).
 	fn shape(&mut self, sign: &'static Sign) -> Node {
 		let grade1 = self.begin_symbol();
 		let count = sign.braille.len();
 		let terminated = self.at(self.pos + count, ueb::SHAPE_TERMINATOR);
-		let node = self.sign_identifier(sign, count + usize::from(terminated));
+		let node = if operator_class(sign.print) == OperatorClass::Operation {
+			self.operator(count + usize::from(terminated), sign.print, sign.name)
+		} else {
+			self.sign_identifier(sign, count + usize::from(terminated))
+		};
 		let span = self.sink.span(node.id);
 		if sign.braille.starts_with('$') {
 			self.needs_grade1(grade1, span, "a shape", "ed");

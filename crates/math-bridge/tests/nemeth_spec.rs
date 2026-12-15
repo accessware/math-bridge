@@ -48,10 +48,8 @@ const OTHER_SHAPES: &[(&str, &str, &str)] = &[
 	("17-15", "$t.i]", "$t.i]"),
 	("17-16", "$[.j]", "$[.j]"),
 	("17-17", "$c_$,a]", "$c_$,a]"),
-	("17-18", "$c_$+]", "$c_$+]"),
 	("17-40", "$ts ,u,v,w", "$ts"),
 	("17-41", "$[.r] ,a", "$[.r]"),
-	("17-59", "x$c_$+]y", "$c_$+]"),
 ];
 
 fn ascii_options() -> Options {
@@ -308,4 +306,29 @@ fn typeform_indicators_as_they_are_typed() {
 	// A face the Nemeth Code has no indicator for is reported.
 	let t = translate("𝕒𝓫", Notation::Latex, Notation::Nemeth, &options);
 	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Unsupported), "{:?}", t.text());
+}
+
+/// The signs in a circle that the lists of Rules 17 and 20 give, and the
+/// integral with a superposed circle of the Rule 23 list. The book has an
+/// example of the circled plus only (17-18 and 17-59).
+#[test]
+fn signs_in_a_circle_and_the_closed_integral() {
+	let options = ascii_options();
+	for (latex, braille) in [
+		(r"a\ominus b", "a$c_$-]b"),
+		(r"a\otimes b", "a$c_$@*]b"),
+		(r"\vec{B}\odot\vec{v}", r#"",b<$o]$c_$*]"v<$o]"#),
+		(r"\oint_Cf", r#"!@$c];,c"f"#),
+		(r"\oint_0^1x", r#"!@$c];0^1"x"#),
+	] {
+		let t = translate(latex, Notation::Latex, Notation::Nemeth, &options);
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let back = translate(braille, Notation::Nemeth, Notation::Latex, &options);
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(back.is_clean(), "{braille}: {:?}", back.diagnostics().collect::<Vec<_>>());
+	}
+	// U+229D, which the Rule 20 list prints, is the same sign.
+	let t = translate("a\u{229D}b", Notation::Latex, Notation::Nemeth, &options);
+	assert_eq!(t.text(), "a$c_$-]b");
 }

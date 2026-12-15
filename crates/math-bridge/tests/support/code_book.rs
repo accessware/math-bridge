@@ -274,6 +274,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	// Rule 21: signs of comparison.
 	("17-57", r"AB\perp CD", ",a,b $p ,c,d"),
 	("17-58", r"AB\not\parallel CD", ",a,b /$l ,c,d"),
+	("17-59", r"x\oplus y", "x$c_$+]y"),
 	("21-7", r"B\leftarrow A", ",b $[33 ,a"),
 	("21-8", r"A\to B", ",a $o ,b"),
 	("21-9", r"A\leftrightarrow B", ",a $[33o ,b"),
@@ -700,6 +701,7 @@ pub const LONE_SIGNS: &[(&str, &str, &str)] = &[
 	("15-82", r"\mathring{=}", r#"".k<.*]"#),
 	("15-83", r"\overset{?}{=}", r#"".k<_8]"#),
 	("15-84", r"\underset{?}{=}", r#"".k%_8]"#),
+	("17-18", r"\oplus", "$c_$+]"),
 ];
 
 /// Examples with a diagonal fraction line inside fraction indicators (Rule
