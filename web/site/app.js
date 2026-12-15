@@ -5,9 +5,11 @@ import { SixKeys, endOfChange, toUnicode } from "./input.js";
 import init, { Editor } from "./pkg/math_bridge_web.js";
 
 const $ = (id) => document.getElementById(id);
-const boxes = { braille: $("braille"), latex: $("latex") };
-const names = { braille: "braille", latex: "LaTeX" };
-const otherOf = (side) => (side === "braille" ? "latex" : "braille");
+const boxes = { braille: $("braille"), print: $("print") };
+const PRINT_NAMES = { latex: "LaTeX", asciimath: "AsciiMath", mathml: "MathML" };
+const otherOf = (side) => (side === "braille" ? "print" : "braille");
+/** What a box is called, as in "the LaTeX". */
+const nameOf = (side) => (side === "braille" ? "braille" : PRINT_NAMES[editor.print()]);
 
 // How long to wait after the last key before something is said.
 const PAUSE = 1200;
@@ -20,7 +22,7 @@ const ATTRIBUTES = new Set(["accent", "accentunder", "display", "fence", "form",
 
 let editor;
 /** The box that was edited last, which the notes and the preview are about. */
-let edited = "latex";
+let edited = "print";
 let timer;
 let said = "";
 
@@ -65,7 +67,7 @@ function showNotes() {
 		const item = document.createElement("li");
 		const button = document.createElement("button");
 		button.type = "button";
-		button.textContent = `Go to character ${start + 1} of the ${names[side]}`;
+		button.textContent = `Go to character ${start + 1} of the ${nameOf(side)}`;
 		button.addEventListener("click", () => {
 			boxes[side].focus();
 			boxes[side].setSelectionRange(start, end);
@@ -79,8 +81,9 @@ function showNotes() {
 }
 
 function link() {
-	// The braille only if it is not just the translation, which makes most links much shorter.
-	const values = new URLSearchParams({ code: editor.code(), latex: boxes.latex.value });
+	// The print under the name of its notation. The braille only if it is not just
+	// the translation, which makes most links much shorter.
+	const values = new URLSearchParams({ code: editor.code(), [editor.print()]: boxes.print.value });
 	if (!editor.braille_follows()) values.set("braille", boxes.braille.value);
 	return `${location.origin}${location.pathname}#${values}`;
 }
@@ -93,7 +96,7 @@ function showReport() {
 		"",
 		`Braille code: ${editor.code()}`,
 		`Braille: ${boxes.braille.value}`,
-		`LaTeX: \`${boxes.latex.value}\``,
+		`${PRINT_NAMES[editor.print()]}: \`${boxes.print.value}\``,
 		`Link: ${link()}`,
 	];
 	$("report").href = `https://github.com/accessware/math-bridge/issues/new?${new URLSearchParams({ body: body.join("\n") })}`;
@@ -102,8 +105,10 @@ function showReport() {
 /** Brings the page in line with the editor. `change` is what became of the other box. */
 function update(change) {
 	show("braille");
-	show("latex");
+	show("print");
 	$("code").value = editor.code();
+	$("print-notation").value = editor.print();
+	$("print-label").textContent = PRINT_NAMES[editor.print()];
 	showPreview();
 	showReport();
 	const problems = showNotes().filter(({ kind }) => kind === "unsupported" || kind === "malformed");
@@ -112,7 +117,7 @@ function update(change) {
 	clearTimeout(timer);
 	const messages = problems.map(({ message }) => sentence(message));
 	if (change === "rewritten") {
-		messages.unshift(`The ${names[otherOf(edited)]} was written anew. Control+Z takes it back.`);
+		messages.unshift(`The ${nameOf(otherOf(edited))} was written anew. Control+Z takes it back.`);
 	}
 	const message = messages.join(" ");
 	if (message === "") {
@@ -207,35 +212,43 @@ function connectSixKeys() {
 
 function restoreFromLink() {
 	const values = new URLSearchParams(location.hash.slice(1));
-	if (!values.has("braille") && !values.has("latex")) return;
+	const print = Object.keys(PRINT_NAMES).find((name) => values.has(name)) ?? "latex";
+	if (!values.has("braille") && !values.has(print)) return;
 	const code = values.get("code") === "ueb" ? "ueb" : "nemeth";
-	edited = "latex";
+	edited = "print";
 	let change = "none";
 	if (values.has("braille")) {
 		edited = "braille";
-		change = editor.restore(code, toUnicode(values.get("braille")), values.get("latex") ?? "");
+		change = editor.restore(code, print, toUnicode(values.get("braille")), values.get(print) ?? "");
 	} else {
 		editor.set_code(code);
-		editor.set_text(false, values.get("latex"));
+		editor.set_print(print);
+		editor.set_text(false, values.get(print));
 	}
 	// A link with only one of the texts asks for the other.
-	update(values.has("latex") ? change : "merged");
+	update(values.has(print) ? change : "merged");
 }
 
 async function start() {
 	await init();
-	editor = new Editor("nemeth");
+	editor = new Editor("nemeth", "latex");
 	connect("braille");
-	connect("latex");
+	connect("print");
 	connectSixKeys();
 	$("code").addEventListener("change", () => {
-		edited = "latex";
+		edited = "print";
 		editor.set_code($("code").value);
 		update("merged");
 	});
+	$("print-notation").addEventListener("change", () => {
+		edited = "braille";
+		editor.set_print($("print-notation").value);
+		update("merged");
+	});
 	$("load").addEventListener("click", () => {
-		edited = "latex";
-		editor.set_text(false, $("example").value);
+		edited = "print";
+		// The examples are written in LaTeX.
+		editor.set_latex($("example").value);
 		update("merged");
 		say("Loaded.");
 	});
@@ -249,7 +262,7 @@ async function start() {
 		}
 	});
 	addEventListener("hashchange", restoreFromLink);
-	for (const id of ["code", "braille", "latex", "example", "load", "copy"]) $(id).disabled = false;
+	for (const id of ["code", "print-notation", "braille", "print", "example", "load", "copy"]) $(id).disabled = false;
 	update("none");
 	restoreFromLink();
 }

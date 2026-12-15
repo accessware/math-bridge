@@ -1,10 +1,11 @@
 //! What the web page needs of `math-bridge`, in terms that JavaScript has.
 //!
-//! The page has two texts, the braille and the LaTeX of one expression. Positions
-//! in them are counted as JavaScript counts them, in UTF-16 units.
+//! The page has two texts of one expression: the braille, in Nemeth or UEB, and
+//! the print, in LaTeX, AsciiMath, or MathML. Positions in them are counted as
+//! JavaScript counts them, in UTF-16 units.
 
 use math_bridge::{
-	Change, DiagnosticClass, Linked, Notation, OffsetUnit, Options, Side,
+	Change, DiagnosticClass, Linked, Notation, OffsetUnit, Options, Side, parse,
 	text::{convert_offset, floor_char_boundary},
 };
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -38,9 +39,22 @@ fn side(braille: bool) -> Side {
 	if braille { Side::First } else { Side::Second }
 }
 
-fn linked(code: &str) -> Linked {
-	let code = if code == "ueb" { Notation::Ueb } else { Notation::Nemeth };
-	Linked::new(code, Notation::Latex, Options::default())
+fn code_notation(code: &str) -> Notation {
+	if code == "ueb" { Notation::Ueb } else { Notation::Nemeth }
+}
+
+/// The print notations the page offers, by name: `latex`, `asciimath`, or
+/// `mathml`. Anything else is LaTeX.
+fn print_notation(print: &str) -> Notation {
+	match print {
+		"asciimath" => Notation::AsciiMath,
+		"mathml" => Notation::MathMl,
+		_ => Notation::Latex,
+	}
+}
+
+fn linked(code: &str, print: &str) -> Linked {
+	Linked::new(code_notation(code), print_notation(print), Options::default())
 }
 
 fn name(change: Change) -> String {
@@ -54,10 +68,11 @@ fn name(change: Change) -> String {
 
 #[wasm_bindgen]
 impl Editor {
-	/// Two empty texts. `code` is `nemeth` or `ueb`.
+	/// Two empty texts. `code` is `nemeth` or `ueb`, and `print` is `latex`,
+	/// `asciimath`, or `mathml`.
 	#[wasm_bindgen(constructor)]
-	pub fn new(code: &str) -> Editor {
-		Editor { linked: linked(code), past: Vec::new(), future: Vec::new() }
+	pub fn new(code: &str, print: &str) -> Editor {
+		Editor { linked: linked(code, print), past: Vec::new(), future: Vec::new() }
 	}
 
 	fn remember(&mut self) {
@@ -73,18 +88,44 @@ impl Editor {
 		self.linked.parsed(Side::First).notation.name().to_string()
 	}
 
+	/// The print notation, `latex`, `asciimath`, or `mathml`.
+	pub fn print(&self) -> String {
+		self.linked.parsed(Side::Second).notation.name().to_string()
+	}
+
 	/// Changes to another braille code, and writes the braille anew in it.
 	pub fn set_code(&mut self, code: &str) {
-		if code == self.code() {
+		if code_notation(code).name() == self.code() {
 			return;
 		}
 		self.remember();
-		let latex = self.linked.text(Side::Second).to_string();
-		self.linked = linked(code);
-		self.linked.set_text(Side::Second, &latex);
+		let print = self.linked.text(Side::Second).to_string();
+		self.linked = Linked::new(code_notation(code), self.linked.parsed(Side::Second).notation, Options::default());
+		self.linked.set_text(Side::Second, &print);
 	}
 
-	/// The braille, or the LaTeX.
+	/// Changes to another print notation, and writes the print anew in it. The
+	/// braille stays as it is.
+	pub fn set_print(&mut self, print: &str) {
+		if print_notation(print).name() == self.print() {
+			return;
+		}
+		self.remember();
+		let braille = self.linked.text(Side::First).to_string();
+		self.linked = Linked::new(self.linked.parsed(Side::First).notation, print_notation(print), Options::default());
+		self.linked.set_text(Side::First, &braille);
+	}
+
+	/// Puts an expression given in LaTeX, such as an example, in the print, in
+	/// the print notation.
+	pub fn set_latex(&mut self, latex: &str) -> String {
+		let print = parse(latex, Notation::Latex, self.linked.options())
+			.render(self.linked.parsed(Side::Second).notation, self.linked.options())
+			.text;
+		self.set_text(false, &print)
+	}
+
+	/// The braille, or the print.
 	pub fn text(&self, braille: bool) -> String {
 		self.linked.text(side(braille)).to_string()
 	}
@@ -100,10 +141,10 @@ impl Editor {
 	}
 
 	/// Puts back both texts, as a link to the page has them.
-	pub fn restore(&mut self, code: &str, braille: &str, latex: &str) -> String {
+	pub fn restore(&mut self, code: &str, print_notation: &str, braille: &str, print: &str) -> String {
 		self.remember();
-		self.linked = linked(code);
-		name(self.linked.restore(braille, latex))
+		self.linked = linked(code, print_notation);
+		name(self.linked.restore(braille, print))
 	}
 
 	/// Takes back the last change. False if there is none.
@@ -154,11 +195,11 @@ impl Editor {
 		problems
 	}
 
-	/// True if the braille is just what the LaTeX translates to, so that a link
-	/// needs only the LaTeX.
+	/// True if the braille is just what the print translates to, so that a link
+	/// needs only the print.
 	pub fn braille_follows(&self) -> bool {
-		let latex = self.linked.parsed(Side::Second);
-		latex.render(self.linked.parsed(Side::First).notation, self.linked.options()).text == self.text(true)
+		let print = self.linked.parsed(Side::Second);
+		print.render(self.linked.parsed(Side::First).notation, self.linked.options()).text == self.text(true)
 	}
 
 	/// The expression in MathML, as one of the texts has it.
@@ -178,7 +219,7 @@ mod tests {
 
 	#[test]
 	fn both_texts_can_be_edited() {
-		let mut editor = Editor::new("nemeth");
+		let mut editor = Editor::new("nemeth", "latex");
 		assert_eq!(editor.set_text(false, r"\dfrac{1}{2}"), "merged");
 		assert_eq!(editor.text(true), "⠹⠂⠌⠆⠼");
 		assert_eq!(editor.set_text(true, "⠹⠂⠌⠒⠼"), "merged");
@@ -191,7 +232,7 @@ mod tests {
 
 	#[test]
 	fn positions_are_in_utf16() {
-		let mut editor = Editor::new("nemeth");
+		let mut editor = Editor::new("nemeth", "latex");
 		editor.set_text(false, r"\frac{1}{2}");
 		assert_eq!(editor.locate(true, 2), 7);
 		assert_eq!(editor.locate(false, 7), 2);
@@ -203,7 +244,7 @@ mod tests {
 
 	#[test]
 	fn a_change_can_be_undone_and_made_again() {
-		let mut editor = Editor::new("nemeth");
+		let mut editor = Editor::new("nemeth", "latex");
 		assert!(!editor.undo());
 		editor.set_text(false, "x");
 		editor.set_text(false, "x");
@@ -217,8 +258,38 @@ mod tests {
 
 	#[test]
 	fn one_fault_is_reported_once() {
-		let mut editor = Editor::new("nemeth");
+		let mut editor = Editor::new("nemeth", "latex");
 		editor.set_text(false, r"\mathrm{d}");
 		assert_eq!(editor.problems(false).len(), 1);
+	}
+
+	#[test]
+	fn the_print_can_be_in_another_notation() {
+		let mut editor = Editor::new("nemeth", "asciimath");
+		assert_eq!(editor.print(), "asciimath");
+		editor.set_text(false, "1/2");
+		assert_eq!(editor.text(true), "⠹⠂⠌⠆⠼");
+		// The braille stays, and the print is written anew.
+		editor.set_text(true, "⠹⠂⠌⠆⠼⠀");
+		editor.set_print("mathml");
+		assert_eq!(editor.text(true), "⠹⠂⠌⠆⠼⠀");
+		assert_eq!(
+			editor.text(false),
+			r#"<math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"#
+		);
+		editor.set_print("latex");
+		assert_eq!(editor.text(false), r"\frac{1}{2}");
+		assert!(editor.undo());
+		assert_eq!(editor.print(), "mathml");
+		// An example is given in LaTeX.
+		editor.set_print("asciimath");
+		editor.set_latex(r"\sqrt{x}");
+		assert_eq!(editor.text(false), "sqrt(x)");
+		// The space typed at the end of the braille is its own, and stays.
+		assert_eq!(editor.text(true), "⠜⠭⠻⠀");
+		// A link puts back both.
+		editor.restore("ueb", "mathml", "⠭", "<math> <mi>x</mi> </math>");
+		assert_eq!((editor.code().as_str(), editor.print().as_str()), ("ueb", "mathml"));
+		assert_eq!(editor.text(false), "<math> <mi>x</mi> </math>");
 	}
 }

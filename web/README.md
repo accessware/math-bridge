@@ -1,7 +1,8 @@
 # The web page
 
-An editor with two boxes, the braille and the LaTeX of one expression. Either can be
-edited, and the other follows. It is a static page: the library runs in the browser, as
+An editor with two boxes, the braille and the print of one expression. The braille is
+Nemeth or UEB, and the print is LaTeX, AsciiMath, or MathML. Either can be edited, and
+the other follows. It is a static page: the library runs in the browser, as
 WebAssembly, and nothing that is typed is sent anywhere.
 
 - `src/lib.rs` is what the page uses of the library.
@@ -30,8 +31,9 @@ browser.
 ## Links
 
 A link can carry an expression, after the `#`, which browsers do not send to the server:
-`#code=ueb&latex=\frac{1}{2}`. `code` is `nemeth` or `ueb`, and there can be `latex`, `braille`, or
-both. The page leaves the braille out when it is just the translation of the LaTeX.
+`#code=ueb&latex=\frac{1}{2}`. `code` is `nemeth` or `ueb`. The print is under the name of its
+notation, `latex`, `asciimath`, or `mathml`, and there can be the print, `braille`, or both. The page
+leaves the braille out when it is just the translation of the print.
 
 ## Publishing it
 

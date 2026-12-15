@@ -151,7 +151,7 @@ math-bridge = { git = "https://github.com/accessware/math-bridge", default-featu
 ```
 
 A notation that is left out is reported as unsupported. The web page leaves out
-AsciiMath and Office Math, which takes its WebAssembly from 625 KB to 519 KB.
+Office Math, which takes its WebAssembly from 625 KB to 582 KB.
 
 ### From Python, Swift, and Kotlin
 
