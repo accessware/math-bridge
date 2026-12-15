@@ -10,7 +10,8 @@ The most valuable next step is not code. Certified transcribers, and braille
 readers who use Nemeth or UEB for mathematics, should look at the output for the
 current subset, at the judgements listed in `docs/limitations.md`, and at
 how unfinished input is presented. Their corrections come before
-everything below.
+everything below. The web page in `web/` is there to make that easy: it needs no installation, and
+a link to it can carry an expression.
 
 ## Widening the subset
 

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Write mathematics in braille and in LaTeX at the same time. Edit either one, and the other follows.">
+<title>MathBridge: braille and LaTeX, side by side</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+<h1>MathBridge</h1>
+<p>Write mathematics in braille or in LaTeX. Edit either one, and the other follows.</p>
+<p><strong>This is an experiment.</strong> No certified transcriber has reviewed its braille, and much notation is missing, such as matrices. Please do not use it to make braille that someone will study or work from.</p>
+</header>
+<main>
+<noscript><p>This page needs JavaScript.</p></noscript>
+<p id="failed" role="alert" hidden></p>
+
+<div class="settings">
+<p>
+<label for="code">Braille code</label>
+<select id="code" disabled>
+<option value="nemeth">Nemeth</option>
+<option value="ueb">UEB</option>
+</select>
+</p>
+<p>
+<input type="checkbox" id="six-keys">
+<label for="six-keys">Type braille with the keys S D F J K L</label>
+</p>
+</div>
+
+<div class="boxes">
+<div>
+<label for="braille">Braille</label>
+<textarea id="braille" rows="3" disabled spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" translate="no" aria-describedby="jump"></textarea>
+</div>
+<div>
+<label for="latex">LaTeX</label>
+<textarea id="latex" rows="3" disabled spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" translate="no" aria-describedby="jump"></textarea>
+</div>
+</div>
+<p id="jump">Control+Enter goes to the same place in the other box.</p>
+<p id="status" role="status"></p>
+
+<section aria-labelledby="preview-heading">
+<h2 id="preview-heading">Preview</h2>
+<div id="preview" tabindex="-1"></div>
+</section>
+
+<section aria-labelledby="notes-heading">
+<h2 id="notes-heading">Notes</h2>
+<p id="no-notes">None.</p>
+<ul id="notes"></ul>
+</section>
+
+<section aria-labelledby="more-heading">
+<h2 id="more-heading">Examples and sharing</h2>
+<p>
+<label for="example">Example</label>
+<select id="example" disabled>
+<option value="\frac{1}{2}+\frac{1}{3}=\frac{5}{6}">Adding fractions</option>
+<option value="x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}">The quadratic formula</option>
+<option value="\sin^2\theta+\cos^2\theta=1">A trigonometric identity</option>
+<option value="\sum_{k=1}^n k=\frac{n(n+1)}{2}">A sum</option>
+<option value="\lim_{x\to0}\frac{\sin x}{x}=1">A limit</option>
+<option value="\int_0^1 x^2 dx=\frac{1}{3}">An integral</option>
+<option value="\frac{1}{\sqrt{x">A fraction that is not finished</option>
+</select>
+<button type="button" id="load" disabled>Load example</button>
+</p>
+<p>
+<button type="button" id="copy" disabled>Copy a link to this expression</button>
+<a id="report" href="https://github.com/accessware/math-bridge/issues/new">Report a problem with this expression on GitHub</a>
+</p>
+</section>
+
+<section aria-labelledby="help-heading">
+<h2 id="help-heading">How it works</h2>
+<ul>
+<li>The braille box shows Unicode braille. You can type into it from a braille display, in ASCII braille (<kbd>?1/2#</kbd> is one half in Nemeth), or with six keys, if you check the box above. F, D, and S are dots 1, 2, and 3, and J, K, and L are dots 4, 5, and 6.</li>
+<li>An expression does not have to be finished. If a fraction is open in one box, it is open in the other.</li>
+<li>An edit changes only the matching part of the other box. What you wrote there yourself, such as extra spaces, stays. If that cannot be done, the other box is written anew, and the page says so.</li>
+<li>Notes say what is missing, what can be read in two ways, and what is not supported. Only what is wrong or not supported is spoken while you type.</li>
+<li>Control+Z takes back the last change in both boxes, and Control+Y makes it again. On a Mac, use Command.</li>
+<li>What you type stays in your browser, unless you share a link or report a problem.</li>
+</ul>
+</section>
+</main>
+<footer>
+<p><a href="https://github.com/accessware/math-bridge">MathBridge on GitHub</a>. See <a href="https://github.com/accessware/math-bridge/blob/main/docs/coverage.md">what it can read and write</a> and <a href="https://github.com/accessware/math-bridge/blob/main/docs/limitations.md">its limitations</a>.</p>
+</footer>
+</body>
+</html>

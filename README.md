@@ -32,6 +32,10 @@ those two things in from the start:
   `ambiguous`, `unsupported`, or `malformed`, so an editor can tell
   "keep typing" from "this is wrong".
 
+- **Both sides can be edited.** `Linked` keeps two texts of one expression, and
+  carries an edit to either over to the other without disturbing how the rest of
+  it was written. The web page in [`web/`](web/README.md) is an editor made with it.
+
 ## What it handles
 
 Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and `= ≠

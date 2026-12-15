@@ -1,0 +1,24 @@
+[package]
+name = "math-bridge-web"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "The web page on which math-bridge can be tried: an editor with the braille and the LaTeX of one expression."
+
+# Its own workspace, so that wasm-bindgen stays out of the library's build and
+# lock file.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+math-bridge = { path = "../crates/math-bridge" }
+# The wasm-bindgen program that is run on the result has to be the same version.
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

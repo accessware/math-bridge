@@ -1,0 +1,259 @@
+// The page. The two texts and everything about them are kept by `Editor`, which
+// is the library in WebAssembly; this connects it to the boxes.
+
+import { SixKeys, endOfChange, toUnicode } from "./input.js";
+import init, { Editor } from "./pkg/math_bridge_web.js";
+
+const $ = (id) => document.getElementById(id);
+const boxes = { braille: $("braille"), latex: $("latex") };
+const names = { braille: "braille", latex: "LaTeX" };
+const otherOf = (side) => (side === "braille" ? "latex" : "braille");
+
+// How long to wait after the last key before something is said.
+const PAUSE = 1200;
+
+/** A message of the library as a sentence. */
+const sentence = (message) => `${message[0].toUpperCase()}${message.slice(1)}.`;
+
+const MATHML = "http://www.w3.org/1998/Math/MathML";
+const ATTRIBUTES = new Set(["accent", "accentunder", "display", "fence", "form", "linethickness", "lspace", "mathvariant", "movablelimits", "rspace", "separator", "stretchy"]);
+
+let editor;
+/** The box that was edited last, which the notes and the preview are about. */
+let edited = "latex";
+let timer;
+let said = "";
+
+function say(message) {
+	clearTimeout(timer);
+	$("status").textContent = message;
+}
+
+/** Shows the text of a box, and leaves the box alone if it shows it already. */
+function show(side) {
+	const text = editor.text(side === "braille");
+	if (boxes[side].value !== text) boxes[side].value = text;
+}
+
+/** Copies an element of MathML, and nothing that is not MathML. */
+function safeMathml(element) {
+	if (element.namespaceURI !== MATHML) return document.createTextNode(element.textContent);
+	const copy = document.createElementNS(MATHML, element.localName);
+	for (const { name, value } of element.attributes) {
+		if (ATTRIBUTES.has(name)) copy.setAttribute(name, value);
+	}
+	for (const child of element.childNodes) {
+		copy.append(child.nodeType === Node.ELEMENT_NODE ? safeMathml(child) : document.createTextNode(child.data ?? ""));
+	}
+	return copy;
+}
+
+function showPreview() {
+	const preview = $("preview");
+	preview.replaceChildren();
+	if (boxes[edited].value.trim() === "") return;
+	const { documentElement } = new DOMParser().parseFromString(editor.mathml(edited === "braille"), "application/xml");
+	const math = safeMathml(documentElement);
+	if (math.nodeType === Node.ELEMENT_NODE) math.setAttribute("display", "block");
+	preview.append(math);
+}
+
+function showNotes() {
+	const side = edited;
+	const problems = editor.problems(side === "braille").map(({ class: kind, message, start, end }) => ({ kind, message, start, end }));
+	const items = problems.map(({ message, start, end }) => {
+		const item = document.createElement("li");
+		const button = document.createElement("button");
+		button.type = "button";
+		button.textContent = `Go to character ${start + 1} of the ${names[side]}`;
+		button.addEventListener("click", () => {
+			boxes[side].focus();
+			boxes[side].setSelectionRange(start, end);
+		});
+		item.append(`${sentence(message)} `, button);
+		return item;
+	});
+	$("notes").replaceChildren(...items);
+	$("no-notes").hidden = items.length > 0;
+	return problems;
+}
+
+function link() {
+	const values = new URLSearchParams({ code: editor.code(), braille: boxes.braille.value, latex: boxes.latex.value });
+	return `${location.origin}${location.pathname}#${values}`;
+}
+
+function showReport() {
+	const body = [
+		"What is wrong, and what did you expect?",
+		"",
+		"",
+		"",
+		`Braille code: ${editor.code()}`,
+		`Braille: ${boxes.braille.value}`,
+		`LaTeX: \`${boxes.latex.value}\``,
+		`Link: ${link()}`,
+	];
+	$("report").href = `https://github.com/accessware/math-bridge/issues/new?${new URLSearchParams({ body: body.join("\n") })}`;
+}
+
+/** Brings the page in line with the editor. `change` is what became of the other box. */
+function update(change) {
+	show("braille");
+	show("latex");
+	$("code").value = editor.code();
+	showPreview();
+	showReport();
+	const problems = showNotes().filter(({ kind }) => kind === "unsupported" || kind === "malformed");
+
+	// Said once typing pauses, and not again while it stays the same.
+	clearTimeout(timer);
+	const messages = problems.map(({ message }) => sentence(message));
+	if (change === "rewritten") {
+		messages.unshift(`The ${names[otherOf(edited)]} was written anew. Control+Z takes it back.`);
+	}
+	const message = messages.join(" ");
+	if (message === "") {
+		said = "";
+		$("status").textContent = "";
+	} else if (message !== said) {
+		timer = setTimeout(() => {
+			said = message;
+			$("status").textContent = message;
+		}, PAUSE);
+	}
+}
+
+/** Takes over what is in a box that was typed into. */
+function take(side) {
+	const box = boxes[side];
+	// The expression is one line, and the braille is Unicode braille. Neither
+	// changes the length, so the cursor can stay.
+	const text = side === "braille" ? toUnicode(box.value) : box.value.replace(/\n/g, " ");
+	if (text !== box.value) {
+		const { selectionStart, selectionEnd } = box;
+		box.value = text;
+		box.setSelectionRange(selectionStart, selectionEnd);
+	}
+	edited = side;
+	const change = editor.set_text(side === "braille", text);
+	update(change);
+}
+
+/** Puts the cursor in the other box where it is in this one. */
+function jump(from) {
+	const to = boxes[otherOf(from)];
+	const offset = editor.locate(from === "braille", boxes[from].selectionStart);
+	to.focus();
+	to.setSelectionRange(offset, offset);
+}
+
+function travel(side, step) {
+	const before = boxes[side].value;
+	if (!step()) return;
+	edited = side;
+	update("merged");
+	const at = endOfChange(before, boxes[side].value);
+	boxes[side].setSelectionRange(at, at);
+}
+
+function connect(side) {
+	const box = boxes[side];
+	box.addEventListener("input", (event) => {
+		if (!event.isComposing) take(side);
+	});
+	box.addEventListener("compositionend", () => take(side));
+	box.addEventListener("beforeinput", (event) => {
+		const step = { historyUndo: () => editor.undo(), historyRedo: () => editor.redo() }[event.inputType];
+		if (!step) return;
+		event.preventDefault();
+		travel(side, step);
+	});
+	box.addEventListener("keydown", (event) => {
+		if (event.isComposing || event.altKey) return;
+		const command = event.ctrlKey || event.metaKey;
+		const key = event.key.toLowerCase();
+		if (event.key === "Enter") {
+			event.preventDefault();
+			if (command) jump(side);
+		} else if (command && key === "z") {
+			event.preventDefault();
+			travel(side, () => (event.shiftKey ? editor.redo() : editor.undo()));
+		} else if (command && key === "y") {
+			event.preventDefault();
+			travel(side, () => editor.redo());
+		}
+	});
+}
+
+function connectSixKeys() {
+	const keys = new SixKeys();
+	const box = boxes.braille;
+	box.addEventListener("keydown", (event) => {
+		if (!$("six-keys").checked || event.ctrlKey || event.metaKey || event.altKey) return;
+		// Any other letter or sign would be one of ASCII braille.
+		if (keys.press(event.code) || (event.key.length === 1 && event.key !== " ")) event.preventDefault();
+	});
+	box.addEventListener("keyup", (event) => {
+		const cell = keys.release(event.code);
+		if (cell === null) return;
+		box.setRangeText(cell, box.selectionStart, box.selectionEnd, "end");
+		take("braille");
+	});
+	box.addEventListener("blur", () => keys.clear());
+}
+
+function restoreFromLink() {
+	const values = new URLSearchParams(location.hash.slice(1));
+	if (!values.has("braille") && !values.has("latex")) return;
+	const code = values.get("code") === "ueb" ? "ueb" : "nemeth";
+	edited = "latex";
+	let change = "none";
+	if (values.has("braille")) {
+		edited = "braille";
+		change = editor.restore(code, toUnicode(values.get("braille")), values.get("latex") ?? "");
+	} else {
+		editor.set_code(code);
+		editor.set_text(false, values.get("latex"));
+	}
+	// A link with only one of the texts asks for the other.
+	update(values.has("latex") ? change : "merged");
+}
+
+async function start() {
+	await init();
+	editor = new Editor("nemeth");
+	connect("braille");
+	connect("latex");
+	connectSixKeys();
+	$("code").addEventListener("change", () => {
+		edited = "latex";
+		editor.set_code($("code").value);
+		update("merged");
+	});
+	$("load").addEventListener("click", () => {
+		edited = "latex";
+		editor.set_text(false, $("example").value);
+		update("merged");
+		say("Loaded.");
+	});
+	$("copy").addEventListener("click", async () => {
+		try {
+			await navigator.clipboard.writeText(link());
+			say("Link copied.");
+		} catch {
+			history.replaceState(null, "", link());
+			say("The browser did not allow copying. The link is in the address bar.");
+		}
+	});
+	addEventListener("hashchange", restoreFromLink);
+	for (const id of ["code", "braille", "latex", "example", "load", "copy"]) $(id).disabled = false;
+	update("none");
+	restoreFromLink();
+}
+
+start().catch((error) => {
+	console.error(error);
+	$("failed").textContent = "The editor could not be loaded. It needs a browser with WebAssembly.";
+	$("failed").hidden = false;
+});
