@@ -246,8 +246,10 @@ fn carry(
 	if before.text == after.text {
 		return (Change::None, None);
 	}
-	if other.source == before.text {
-		// The author of this text has no spelling of their own to keep.
+	// The author of this text has no spelling of their own to keep. An empty
+	// text is not always the translation of an empty one: MathML writes its
+	// root element even then.
+	if other.source == before.text || other.source.trim().is_empty() {
 		return (Change::Merged, Some(parse(&after.text, other.notation, options)));
 	}
 	let goal = Goal::new(after, edited, other, options);

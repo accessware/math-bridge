@@ -244,3 +244,26 @@ fn the_texts_agree_after_any_edits() {
 		}
 	}
 }
+
+#[test]
+fn an_empty_text_takes_the_whole_translation() {
+	// MathML and Office Math write their root element even for nothing, so an
+	// empty text is not the translation of an empty one.
+	for (print, expected) in [
+		(
+			Notation::MathMl,
+			r#"<math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"#,
+		),
+		(Notation::Latex, r"\frac{1}{2}"),
+	] {
+		let mut linked = Linked::new(Nemeth, print, Options::default());
+		assert_eq!(linked.set_text(BRAILLE, &cells("?1/2#")), Change::Merged);
+		assert_eq!(linked.text(PRINT), expected);
+		// And an edit after that keeps it.
+		linked.set_text(BRAILLE, &cells("?1/3#"));
+		assert_eq!(linked.text(PRINT), expected.replace('2', "3"));
+	}
+	let mut linked = Linked::new(Nemeth, Notation::Omml, Options::default());
+	linked.set_text(BRAILLE, &cells("x"));
+	assert!(linked.text(PRINT).starts_with("<m:oMath"), "{}", linked.text(PRINT));
+}
