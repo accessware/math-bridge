@@ -6,11 +6,18 @@
 //! [`render`](crate::render) call the right one for a
 //! [`Notation`](crate::Notation).
 
+#[cfg(feature = "asciimath")]
 pub mod asciimath;
+#[cfg(feature = "latex")]
 pub mod latex;
+#[cfg(feature = "mathml")]
 pub mod mathml;
+#[cfg(feature = "nemeth")]
 pub mod nemeth;
+#[cfg(feature = "omml")]
 pub mod omml;
+#[cfg(feature = "ueb")]
 pub mod ueb;
 
+pub(crate) mod options;
 pub(crate) mod read_back;

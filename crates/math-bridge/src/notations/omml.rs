@@ -14,6 +14,7 @@
 mod parser;
 mod render;
 
+pub use super::options::OmmlOptions;
 use crate::{Options, Parsed, Rendered, symbols as sym, tree::Node};
 
 /// The namespace of Office Math.
@@ -21,21 +22,6 @@ pub const NAMESPACE: &str = "http://schemas.openxmlformats.org/officeDocument/20
 
 /// The namespace of the rest of a Word document.
 const WORD_NAMESPACE: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-
-/// Settings for reading and writing Office Math.
-#[derive(Clone, Debug)]
-pub struct OmmlOptions {
-	/// Whether the `<m:oMath>` element that is written declares the namespace
-	/// of its prefix. True by default; turn it off for an equation that goes
-	/// into a document that declares it, as a Word document does.
-	pub xmlns: bool,
-}
-
-impl Default for OmmlOptions {
-	fn default() -> Self {
-		OmmlOptions { xmlns: true }
-	}
-}
 
 pub(crate) fn parse(input: &str, options: &Options) -> Parsed {
 	parser::parse(input, options)

@@ -14,7 +14,7 @@ description = "The web page on which math-bridge can be tried: an editor with th
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-math-bridge = { path = "../crates/math-bridge" }
+math-bridge = { path = "../crates/math-bridge", default-features = false, features = ["latex", "mathml", "nemeth", "ueb"] }
 # The wasm-bindgen program that is run on the result has to be the same version.
 wasm-bindgen = "=0.2.130"
 

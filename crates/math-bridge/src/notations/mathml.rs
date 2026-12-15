@@ -14,25 +14,11 @@
 mod parser;
 mod render;
 
+pub use super::options::MathMlOptions;
 use crate::{Options, Parsed, Rendered, tree::Node};
 
 /// The MathML namespace.
 pub const NAMESPACE: &str = "http://www.w3.org/1998/Math/MathML";
-
-/// Settings for reading and writing MathML.
-#[derive(Clone, Debug)]
-pub struct MathMlOptions {
-	/// Whether the `<math>` element that is written declares the MathML
-	/// namespace. True by default; turn it off for MathML embedded in HTML,
-	/// where the declaration is unnecessary.
-	pub xmlns: bool,
-}
-
-impl Default for MathMlOptions {
-	fn default() -> Self {
-		MathMlOptions { xmlns: true }
-	}
-}
 
 pub(crate) fn parse(input: &str, options: &Options) -> Parsed {
 	parser::parse(input, options)

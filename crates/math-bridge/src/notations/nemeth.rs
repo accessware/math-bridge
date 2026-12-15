@@ -26,28 +26,8 @@ mod parser;
 mod render;
 pub(crate) mod symbols;
 
-use crate::{Options, Parsed, Rendered, Unclosed, braille::BrailleEncoding, tree::Node};
-
-/// Settings for reading and writing Nemeth.
-#[derive(Clone, Debug)]
-pub struct NemethOptions {
-	/// How the braille being parsed is encoded. `None`, the default, treats
-	/// the input as Unicode braille if it contains any braille pattern and
-	/// as ASCII braille otherwise.
-	pub input: Option<BrailleEncoding>,
-	/// How to encode the braille that is written. Unicode by default.
-	pub output: BrailleEncoding,
-	/// What to do about fractions and radicals the source left open. The
-	/// default, [`Unclosed::AsTyped`], writes no closing indicator, so that
-	/// a braille reader sees exactly how far the expression has got.
-	pub unclosed: Unclosed,
-}
-
-impl Default for NemethOptions {
-	fn default() -> Self {
-		NemethOptions { input: None, output: BrailleEncoding::Unicode, unclosed: Unclosed::AsTyped }
-	}
-}
+pub use super::options::NemethOptions;
+use crate::{Options, Parsed, Rendered, tree::Node};
 
 /// One step away from the baseline: down into a subscript or up into a
 /// superscript. A level is a sequence of steps (Rule 14).

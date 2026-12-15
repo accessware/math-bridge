@@ -40,8 +40,30 @@
 //! All offsets are UTF-8 byte offsets on character boundaries. See [`text`]
 //! for conversion to UTF-16 units and braille cells, and [`map`] for how a
 //! position in one notation relates to a position in another.
+//!
+//! # Features
+//!
+//! Each notation has a feature of its own, named as [`Notation::name`] gives
+//! it, and all six are on by default. A build that needs only some of them
+//! can leave the others out, to be smaller, with `default-features = false`
+//! and `features = ["latex", "nemeth", "ueb"]`, say. [`parse`] and [`render`]
+//! report a notation that is left out as unsupported.
+
+// The helpers that the notations share are not all used by each of them.
+#![cfg_attr(
+	not(all(
+		feature = "latex",
+		feature = "mathml",
+		feature = "nemeth",
+		feature = "ueb",
+		feature = "asciimath",
+		feature = "omml"
+	)),
+	allow(dead_code, unused_imports)
+)]
 
 pub mod braille;
+#[cfg(any(feature = "mathml", feature = "omml"))]
 mod delimiters;
 pub mod diag;
 pub mod linked;
@@ -62,6 +84,7 @@ mod modified;
 mod quotes;
 mod sink;
 mod words;
+#[cfg(any(feature = "mathml", feature = "omml"))]
 mod xml;
 
 /// Compiles and runs the Rust example in the repository's README as a
@@ -73,7 +96,18 @@ struct ReadmeExamples;
 pub use diag::{Diagnostic, DiagnosticClass, DiagnosticCode};
 pub use linked::{Change, Linked, Side};
 pub use map::{MapKind, MappedOffset, OffsetOutOfRange, Part, Segment, SourceMap};
-use notations::{asciimath, latex, mathml, nemeth, omml, ueb};
+#[cfg(feature = "asciimath")]
+use notations::asciimath;
+#[cfg(feature = "latex")]
+use notations::latex;
+#[cfg(feature = "mathml")]
+use notations::mathml;
+#[cfg(feature = "nemeth")]
+use notations::nemeth;
+#[cfg(feature = "omml")]
+use notations::omml;
+#[cfg(feature = "ueb")]
+use notations::ueb;
 pub use session::{Edit, EditError, Session};
 pub use text::{Affinity, OffsetUnit, Span};
 pub use tree::{Node, NodeId, NodeKind, Slot};
@@ -172,17 +206,17 @@ pub struct Options {
 	/// Resource bounds.
 	pub limits: Limits,
 	/// LaTeX settings.
-	pub latex: latex::LatexOptions,
+	pub latex: notations::options::LatexOptions,
 	/// MathML settings.
-	pub mathml: mathml::MathMlOptions,
+	pub mathml: notations::options::MathMlOptions,
 	/// Nemeth settings.
-	pub nemeth: nemeth::NemethOptions,
+	pub nemeth: notations::options::NemethOptions,
 	/// UEB settings.
-	pub ueb: ueb::UebOptions,
+	pub ueb: notations::options::UebOptions,
 	/// AsciiMath settings.
-	pub asciimath: asciimath::AsciiMathOptions,
+	pub asciimath: notations::options::AsciiMathOptions,
 	/// Office Math settings.
-	pub omml: omml::OmmlOptions,
+	pub omml: notations::options::OmmlOptions,
 }
 
 /// The result of parsing: the tree, plus everything needed to relate it back
@@ -297,18 +331,27 @@ impl Translation {
 ///
 /// This never fails and never panics. Input that is incomplete, ambiguous,
 /// unsupported, or wrong still yields a tree, with [`Parsed::diagnostics`]
-/// saying which of those it was and where.
+/// saying which of those it was and where. A notation that this build leaves
+/// out (see the crate's features) is kept whole and reported as unsupported.
 pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 	if input.len() > options.limits.max_input_bytes {
 		return sink::too_long(input, notation, &options.limits);
 	}
 	match notation {
+		#[cfg(feature = "latex")]
 		Notation::Latex => latex::parse(input, options),
+		#[cfg(feature = "mathml")]
 		Notation::MathMl => mathml::parse(input, options),
+		#[cfg(feature = "nemeth")]
 		Notation::Nemeth => nemeth::parse(input, options),
+		#[cfg(feature = "ueb")]
 		Notation::Ueb => ueb::parse(input, options),
+		#[cfg(feature = "asciimath")]
 		Notation::AsciiMath => asciimath::parse(input, options),
+		#[cfg(feature = "omml")]
 		Notation::Omml => omml::parse(input, options),
+		#[allow(unreachable_patterns, reason = "reached when a feature is off")]
+		_ => sink::not_built(input, notation, &options.limits),
 	}
 }
 
@@ -319,18 +362,30 @@ pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 /// listed in [`Rendered::diagnostics`].
 ///
 /// What was written is also read again, and anything that would be read as
-/// something different is reported.
+/// something different is reported. A notation that this build leaves out
+/// is written as nothing, and that is reported.
 pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
-	let (mut rendered, read): (Rendered, fn(&str, &Options) -> Parsed) = match notation {
+	type Read = fn(&str, &Options) -> Parsed;
+	let (mut rendered, read): (Rendered, Option<Read>) = match notation {
 		// These two compare what they wrote themselves.
-		Notation::Nemeth => return nemeth::render(tree, options),
-		Notation::Ueb => return ueb::render(tree, options),
-		Notation::Latex => (latex::render(tree, options), latex::parse),
-		Notation::MathMl => (mathml::render(tree, options), mathml::parse),
-		Notation::AsciiMath => (asciimath::render(tree, options), asciimath::parse),
-		Notation::Omml => (omml::render(tree, options), omml::parse),
+		#[cfg(feature = "nemeth")]
+		Notation::Nemeth => (nemeth::render(tree, options), None),
+		#[cfg(feature = "ueb")]
+		Notation::Ueb => (ueb::render(tree, options), None),
+		#[cfg(feature = "latex")]
+		Notation::Latex => (latex::render(tree, options), Some(latex::parse)),
+		#[cfg(feature = "mathml")]
+		Notation::MathMl => (mathml::render(tree, options), Some(mathml::parse)),
+		#[cfg(feature = "asciimath")]
+		Notation::AsciiMath => (asciimath::render(tree, options), Some(asciimath::parse)),
+		#[cfg(feature = "omml")]
+		Notation::Omml => (omml::render(tree, options), Some(omml::parse)),
+		#[allow(unreachable_patterns, reason = "reached when a feature is off")]
+		_ => (sink::not_built_render(tree, notation), None),
 	};
-	notations::read_back::read_back_print(tree, &mut rendered, options, read);
+	if let Some(read) = read {
+		notations::read_back::read_back_print(tree, &mut rendered, options, read);
+	}
 	rendered
 }
 
@@ -345,6 +400,24 @@ pub fn translate(input: &str, from: Notation, to: Notation, options: &Options) -
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	/// Run with the `omml` feature off: `cargo test --lib
+	/// --no-default-features --features latex`.
+	#[test]
+	#[cfg(not(feature = "omml"))]
+	fn a_notation_left_out_is_unsupported() {
+		let options = Options::default();
+		let parsed = parse("<m:oMath/>", Notation::Omml, &options);
+		assert_eq!(parsed.diagnostics.len(), 1);
+		assert_eq!(parsed.diagnostics[0].code.class(), diag::DiagnosticClass::Unsupported);
+		assert!(parsed.diagnostics[0].message.contains("Office Math"));
+		map::check_coverage(&parsed.segments, parsed.source.len()).unwrap();
+		let rendered = parsed.render(Notation::Omml, &options);
+		assert_eq!(rendered.text, "");
+		assert_eq!(rendered.diagnostics[0].code.class(), diag::DiagnosticClass::Unsupported);
+		let empty = parse("", Notation::Omml, &options);
+		map::check_coverage(&empty.segments, 0).unwrap();
+	}
 
 	#[test]
 	fn notation_names_round_trip() {

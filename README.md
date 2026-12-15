@@ -143,6 +143,16 @@ cargo run -p math-bridge --example typing
 
 The library has no dependencies and forbids unsafe code.
 
+Each notation is a feature, and all six are on by default. A program that needs
+only some of them can leave the rest out of its build, which makes it smaller:
+
+```toml
+math-bridge = { git = "https://github.com/accessware/math-bridge", default-features = false, features = ["latex", "nemeth", "ueb"] }
+```
+
+A notation that is left out is reported as unsupported. The web page leaves out
+AsciiMath and Office Math, which takes its WebAssembly from 625 KB to 519 KB.
+
 ## The command-line tool
 
 ```text

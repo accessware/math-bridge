@@ -200,6 +200,7 @@ impl<'a> Sink<'a> {
 	/// `at` is where in the node's text it begins. A run of white space is
 	/// one character there, and stands for nothing. Returns where the next
 	/// character goes.
+	#[cfg(any(feature = "asciimath", feature = "mathml"))]
 	pub(crate) fn text_segs(&mut self, span: Span, node: NodeId, mut at: u32, label: &'static str) -> u32 {
 		let source = self.source;
 		let mut in_space = false;
@@ -376,6 +377,47 @@ pub(crate) fn too_long(input: &str, notation: Notation, limits: &Limits) -> Pars
 	sink.finish(root)
 }
 
+/// The message for a notation that this build leaves out.
+#[allow(dead_code, reason = "used only when a notation is left out")]
+fn not_built_message(notation: Notation) -> String {
+	let shown = match notation {
+		Notation::Latex => "LaTeX",
+		Notation::MathMl => "MathML",
+		Notation::Nemeth => "Nemeth",
+		Notation::Ueb => "UEB",
+		Notation::AsciiMath => "AsciiMath",
+		Notation::Omml => "Office Math",
+	};
+	format!("this build of math-bridge leaves out {shown}, which its `{}` feature puts in", notation.name())
+}
+
+/// What is read for a notation that this build leaves out: the input whole,
+/// as one unknown node, reported as unsupported.
+#[allow(dead_code, reason = "used only when a notation is left out")]
+pub(crate) fn not_built(input: &str, notation: Notation, limits: &Limits) -> Parsed {
+	let mut sink = Sink::new(input, notation, limits);
+	let all = Span::new(0, input.len());
+	let root_id = sink.fresh();
+	let mut items = Vec::new();
+	if !input.is_empty() {
+		let unknown = sink.node(NodeKind::Unknown { notation, text: input.to_string() }, all);
+		sink.seg(all, unknown.id, Part::Atom, "input in a notation left out of this build");
+		items.push(unknown);
+	}
+	sink.diag(DiagnosticCode::UnsupportedConstruct, all, not_built_message(notation));
+	let root = sink.node_with(root_id, NodeKind::Row(items), all);
+	sink.finish(root)
+}
+
+/// What is written for a notation that this build leaves out: nothing, and
+/// that reported.
+#[allow(dead_code, reason = "used only when a notation is left out")]
+pub(crate) fn not_built_render(tree: &Node, notation: Notation) -> Rendered {
+	let mut writer = Writer::new();
+	writer.diag(DiagnosticCode::UnsupportedConstruct, tree.id, not_built_message(notation));
+	writer.finish(notation)
+}
+
 /// Collects what a renderer produces.
 pub(crate) struct Writer {
 	pub(crate) text: String,
@@ -399,6 +441,7 @@ impl Writer {
 	}
 
 	/// Appends `text` one character at a time, as the characters of a number.
+	#[cfg(any(feature = "asciimath", feature = "mathml", feature = "omml"))]
 	pub(crate) fn push_chars(&mut self, text: &str, node: NodeId, label: &'static str) {
 		let mut buf = [0u8; 4];
 		for (i, ch) in text.chars().enumerate() {
@@ -467,6 +510,7 @@ mod tests {
 	}
 
 	#[test]
+	#[cfg(any(feature = "asciimath", feature = "mathml", feature = "omml"))]
 	fn writer_tracks_spans() {
 		let mut w = Writer::new();
 		w.push("", NodeId(0), Part::Extra, "nothing");

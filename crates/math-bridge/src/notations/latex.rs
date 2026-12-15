@@ -14,29 +14,13 @@
 mod parser;
 mod render;
 
+pub use super::options::LatexOptions;
 use crate::{
-	Options, Parsed, Rendered, Unclosed,
+	Options, Parsed, Rendered,
 	faces::Face,
 	symbols as sym,
 	tree::{Node, Slot},
 };
-
-/// Settings for reading and writing LaTeX.
-#[derive(Clone, Debug)]
-pub struct LatexOptions {
-	/// What to do about braces the source left open. The default,
-	/// [`Unclosed::Close`], writes them, because unbalanced braces make the
-	/// output useless to anything that typesets LaTeX. A missing
-	/// parenthesis is never supplied: it is part of the mathematics, not of
-	/// the markup.
-	pub unclosed: Unclosed,
-}
-
-impl Default for LatexOptions {
-	fn default() -> Self {
-		LatexOptions { unclosed: Unclosed::Close }
-	}
-}
 
 pub(crate) fn parse(input: &str, options: &Options) -> Parsed {
 	parser::parse(input, options)

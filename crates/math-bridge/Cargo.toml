@@ -13,6 +13,19 @@ categories = ["accessibility", "parser-implementations", "text-processing"]
 # docs/architecture.md ("Dependencies").
 [dependencies]
 
+# Each notation can be left out of a build, to make it smaller: a page that
+# only needs LaTeX and Nemeth, say, can take `default-features = false,
+# features = ["latex", "nemeth"]`. One that is left out is reported as
+# unsupported by `parse` and `render`.
+[features]
+default = ["latex", "mathml", "nemeth", "ueb", "asciimath", "omml"]
+latex = []
+mathml = []
+nemeth = []
+ueb = []
+asciimath = []
+omml = []
+
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
 

@@ -64,6 +64,15 @@ common (`letters.rs`), the rule for telling a left vertical bar from a right
 one (`bars.rs`), and two small helpers that collect segments and diagnostics
 while parsing and rendering (`sink.rs`).
 
+Because they do not refer to each other, each notation can be a Cargo feature,
+and `parse` and `render` are the only places that name them all. A notation
+whose feature is off is not compiled; reading it keeps the input whole as one
+unknown node, writing it gives nothing, and both report it as unsupported. The
+settings of every notation stay in `Options` in every build
+(`notations/options.rs`), so that code which sets them compiles whatever
+features it is built with. The XML reader is built only with MathML or Office
+Math.
+
 Translation is `parse`, then `render`, then pairing the two segment lists.
 There is no translation code for any particular pair of notations.
 
@@ -663,7 +672,8 @@ that does not exist (`EditError`, `OffsetOutOfRange`).
 
 ## Dependencies
 
-The library has none. The command-line tool depends only on the library.
+The library has none, and its features (one for each notation) turn on no
+dependencies. The command-line tool depends only on the library.
 `proptest` is a development dependency of the library, used by the
 property tests. MathCAT is used as an optional test oracle by a separate
 tool in `tools/mathcat-diff`, which is its own workspace so that MathCAT's

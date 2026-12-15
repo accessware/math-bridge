@@ -38,6 +38,26 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
+  # Each notation is a feature. A build with only some of them has to compile
+  # cleanly too, and report the others as unsupported.
+  features:
+    name: Features
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - name: Clippy and the unit tests, for each notation alone, none, and some together
+        run: |
+          for features in latex mathml nemeth ueb asciimath omml "" latex,nemeth,ueb latex,mathml,nemeth,ueb; do
+            echo "::group::features: [$features]"
+            cargo clippy -p math-bridge --lib --tests --no-default-features --features "$features" --locked -- -D warnings
+            cargo test -p math-bridge --lib --no-default-features --features "$features" --locked
+            echo "::endgroup::"
+          done
+
   format:
     name: Format
     runs-on: ubuntu-latest

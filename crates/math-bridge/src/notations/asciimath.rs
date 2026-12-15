@@ -15,26 +15,11 @@ mod lexer;
 mod parser;
 mod render;
 
+pub use super::options::AsciiMathOptions;
 use crate::{
-	Options, Parsed, Rendered, Unclosed, faces, symbols as sym,
+	Options, Parsed, Rendered, faces, symbols as sym,
 	tree::{Node, Slot},
 };
-
-/// Settings for reading and writing AsciiMath.
-#[derive(Clone, Debug)]
-pub struct AsciiMathOptions {
-	/// What to do about the brackets around an argument, such as those of
-	/// `sqrt(x)`, that the source left open. The default,
-	/// [`Unclosed::Close`], writes them. A missing bracket that is part of
-	/// the mathematics is never supplied.
-	pub unclosed: Unclosed,
-}
-
-impl Default for AsciiMathOptions {
-	fn default() -> Self {
-		AsciiMathOptions { unclosed: Unclosed::Close }
-	}
-}
 
 pub(crate) fn parse(input: &str, options: &Options) -> Parsed {
 	parser::parse(input, options)
