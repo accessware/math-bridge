@@ -1,0 +1,74 @@
+"""Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath,
+MathML, and Office Math, that keeps working on unfinished input.
+
+Offsets are counted as Python counts the characters of a str."""
+
+from typing import Literal, Optional
+
+NOTATIONS: tuple[str, ...]
+
+class MathBridgeError(ValueError):
+	"""An unknown notation or side, or an offset outside the text. Bad math is
+	never an error: it is reported in the problems of the result."""
+
+class Problem:
+	"""One problem that was found in reading or writing."""
+
+	kind: Literal["incomplete", "ambiguous", "unsupported", "malformed"]
+	code: str
+	message: str
+	start: Optional[int]
+	end: Optional[int]
+	alternatives: list[str]
+
+class Translation:
+	"""A translation of one text, with the problems found and a map between
+	positions in the two texts."""
+
+	@property
+	def text(self) -> str: ...
+	@property
+	def source(self) -> str: ...
+	@property
+	def problems(self) -> list[Problem]: ...
+	@property
+	def is_clean(self) -> bool: ...
+	def to_target(self, offset: int, after: bool = False) -> int: ...
+	def to_source(self, offset: int, after: bool = False) -> int: ...
+
+def translate(
+	text: str,
+	from_notation: str,
+	to_notation: str,
+	*,
+	ascii_braille: bool = False,
+	close_unfinished: Optional[bool] = None,
+	ueb_grade1: bool = False,
+	omit_namespaces: bool = False,
+) -> Translation: ...
+
+Change = Literal["none", "merged", "rewritten"]
+
+class Editor:
+	"""Two texts of one expression, kept in step. A side is named "first" or
+	"second", or by its notation when the two notations differ."""
+
+	def __init__(
+		self,
+		first: str,
+		second: str,
+		*,
+		ascii_braille: bool = False,
+		close_unfinished: Optional[bool] = None,
+		ueb_grade1: bool = False,
+		omit_namespaces: bool = False,
+	) -> None: ...
+	@property
+	def notations(self) -> tuple[str, str]: ...
+	def text(self, side: str) -> str: ...
+	def set_text(self, side: str, text: str) -> Change: ...
+	def replace(self, side: str, start: int, end: int, text: str) -> Change: ...
+	def restore(self, first: str, second: str) -> Change: ...
+	def problems(self, side: str) -> list[Problem]: ...
+	def locate(self, side: str, offset: int) -> int: ...
+	def render(self, side: str, notation: str) -> str: ...

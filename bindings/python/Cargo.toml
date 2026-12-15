@@ -1,0 +1,24 @@
+[package]
+name = "math-bridge-python"
+description = "The Python module of math-bridge."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "mathbridge"
+crate-type = ["cdylib"]
+
+[dependencies]
+math-bridge-api = { path = "../api" }
+# One build works with every Python from 3.9, which matters to a program
+# such as NVDA that brings its own.
+pyo3 = { version = "0.30", features = ["abi3-py39"] }
+
+[features]
+# Set by maturin, which builds the module.
+extension-module = ["pyo3/extension-module"]
+
+[lints]
+workspace = true

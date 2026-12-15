@@ -153,6 +153,13 @@ math-bridge = { git = "https://github.com/accessware/math-bridge", default-featu
 A notation that is left out is reported as unsupported. The web page leaves out
 AsciiMath and Office Math, which takes its WebAssembly from 625 KB to 519 KB.
 
+### From Python
+
+`bindings/python` is a Python module, `mathbridge`, with the same translation and
+the same two-sided editing, and offsets counted in characters as Python counts them.
+One build works with every Python from 3.9 on, 32-bit or 64-bit, so an NVDA add-on can
+use it. See its [README](bindings/python/README.md).
+
 ## The command-line tool
 
 ```text

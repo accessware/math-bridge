@@ -1,0 +1,40 @@
+# mathbridge
+
+Python bindings of [math-bridge](https://github.com/accessware/math-bridge):
+translation between Nemeth braille, UEB, LaTeX, AsciiMath, MathML, and Office
+Math, that keeps working on unfinished input.
+
+```python
+import mathbridge
+
+t = mathbridge.translate(r"\frac{1}{2}", "latex", "nemeth")
+t.text        # '⠹⠂⠌⠆⠼'
+t.is_clean    # True
+
+t = mathbridge.translate("⠹⠂⠌", "nemeth", "latex")
+t.text        # '\\frac{1}{}'
+t.problems    # [<Problem incomplete missing_denominator at 3..3: ...>]
+
+# Two texts of one expression, kept in step.
+editor = mathbridge.Editor("nemeth", "latex")
+editor.set_text("latex", r"\frac{1}{2}")
+editor.replace("nemeth", 1, 2, "⠒")   # the numerator
+editor.text("latex")                  # '\\frac{3}{2}'
+```
+
+Offsets are counted as Python counts the characters of a `str`. Bad math is
+never an exception: it is reported in `problems`. `MathBridgeError`, a
+`ValueError`, is raised only for an unknown notation or side, or an offset
+outside the text.
+
+One build works with every Python from 3.9 on, including the one NVDA brings.
+
+## Building
+
+With [maturin](https://www.maturin.rs/):
+
+```text
+maturin build --release
+pip install target/wheels/mathbridge-*.whl
+python -m unittest discover -s tests
+```

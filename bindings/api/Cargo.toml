@@ -1,0 +1,13 @@
+[package]
+name = "math-bridge-api"
+description = "What every binding of math-bridge needs: notations by name, settings as plain fields, and offsets counted as the host language counts them."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+math-bridge = { path = "../../crates/math-bridge" }
+
+[lints]
+workspace = true

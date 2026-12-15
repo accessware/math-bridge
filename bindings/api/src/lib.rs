@@ -1,0 +1,432 @@
+//! What every binding of math-bridge needs, in plain Rust: notations named by
+//! strings, the settings as plain fields, and offsets counted in the unit that
+//! the host language counts in. Python counts characters, and Swift, Kotlin,
+//! and JavaScript count UTF-16 units; the library itself counts UTF-8 bytes.
+//!
+//! Each binding wraps this thinly, so that what they offer is the same, and
+//! is written once. Nothing here panics on any input.
+
+use std::fmt;
+
+pub use math_bridge::text::OffsetUnit;
+use math_bridge::{
+	Affinity, Diagnostic, Edit, Linked, Notation, Options, Unclosed, braille::BrailleEncoding, text::convert_offset,
+};
+
+/// What went wrong in a call. Bad input to the library itself is never an
+/// error: it is reported in the problems of the result.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Error {
+	/// No notation has this name.
+	UnknownNotation(String),
+	/// An offset is past the end of its text, or inside a character.
+	BadOffset {
+		/// The offset given.
+		offset: usize,
+		/// The length of the text, in the same unit.
+		len: usize,
+	},
+	/// The start of a range is after its end.
+	BadRange {
+		/// The start given.
+		start: usize,
+		/// The end given.
+		end: usize,
+	},
+}
+
+impl fmt::Display for Error {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		match self {
+			Error::UnknownNotation(name) => {
+				write!(f, "no notation is called {name:?}; the notations are {}", notation_names().join(", "))
+			}
+			Error::BadOffset { offset, len } => {
+				write!(f, "offset {offset} is past the end of the text, which is {len} long, or inside a character")
+			}
+			Error::BadRange { start, end } => write!(f, "the range starts at {start}, after its end at {end}"),
+		}
+	}
+}
+
+impl std::error::Error for Error {}
+
+/// The names of the notations: `latex`, `mathml`, `nemeth`, `ueb`,
+/// `asciimath`, and `omml`.
+pub fn notation_names() -> Vec<&'static str> {
+	Notation::ALL.iter().map(|n| n.name()).collect()
+}
+
+/// The notation with this name, ignoring case.
+pub fn notation(name: &str) -> Result<Notation, Error> {
+	Notation::from_name(name).ok_or_else(|| Error::UnknownNotation(name.to_string()))
+}
+
+/// The settings, as plain fields. The default is the library's.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Settings {
+	/// Write braille in North American Braille ASCII, not Unicode braille.
+	/// Braille that is read may be either, whatever this says.
+	pub ascii_braille: bool,
+	/// Whether to write the closing signs of what the input left open.
+	/// `None` leaves it to each notation: the braille codes write what was
+	/// typed, and LaTeX and AsciiMath close their braces and brackets.
+	pub close_unfinished: Option<bool>,
+	/// Whether grade 1 mode is in effect around UEB already, as in a work
+	/// without contractions.
+	pub ueb_grade1: bool,
+	/// Whether to leave the namespace declaration off the MathML and the
+	/// Office Math that are written, for a document that declares it.
+	pub omit_namespaces: bool,
+}
+
+impl Settings {
+	/// The library's options for these settings.
+	pub fn options(&self) -> Options {
+		let mut options = Options::default();
+		let encoding = if self.ascii_braille { BrailleEncoding::Ascii } else { BrailleEncoding::Unicode };
+		options.nemeth.output = encoding;
+		options.ueb.output = encoding;
+		options.ueb.grade1 = self.ueb_grade1;
+		options.mathml.xmlns = !self.omit_namespaces;
+		options.omml.xmlns = !self.omit_namespaces;
+		if let Some(close) = self.close_unfinished {
+			let unclosed = if close { Unclosed::Close } else { Unclosed::AsTyped };
+			options.nemeth.unclosed = unclosed;
+			options.ueb.unclosed = unclosed;
+			options.latex.unclosed = unclosed;
+			options.asciimath.unclosed = unclosed;
+		}
+		options
+	}
+}
+
+/// One problem that was found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+	/// `incomplete`, `ambiguous`, `unsupported`, or `malformed`.
+	pub class: &'static str,
+	/// What exactly, in snake case, such as `missing_denominator`. Codes may
+	/// be added.
+	pub code: String,
+	/// A sentence for people. The wording may change; match on `code`.
+	pub message: String,
+	/// Where it begins in the text that was read, if that is known.
+	pub start: Option<usize>,
+	/// Where it ends.
+	pub end: Option<usize>,
+	/// For an ambiguous reading, the readings that were not chosen.
+	pub alternatives: Vec<String>,
+}
+
+/// The name of a diagnostic code, such as `missing_denominator`.
+fn code_name(diagnostic: &Diagnostic) -> String {
+	let mut name = String::new();
+	for c in format!("{:?}", diagnostic.code).chars() {
+		if c.is_ascii_uppercase() && !name.is_empty() {
+			name.push('_');
+		}
+		name.push(c.to_ascii_lowercase());
+	}
+	name
+}
+
+/// Counts a library offset, in UTF-8 bytes, in `unit`. The library's
+/// offsets are always on character boundaries.
+fn out(text: &str, offset: usize, unit: OffsetUnit) -> usize {
+	convert_offset(text, offset, OffsetUnit::Utf8, unit).unwrap_or_else(|| length(text, unit))
+}
+
+/// Counts an offset given in `unit` in UTF-8 bytes.
+fn into(text: &str, offset: usize, unit: OffsetUnit) -> Result<usize, Error> {
+	convert_offset(text, offset, unit, OffsetUnit::Utf8).ok_or(Error::BadOffset { offset, len: length(text, unit) })
+}
+
+/// The length of `text` in `unit`.
+fn length(text: &str, unit: OffsetUnit) -> usize {
+	match unit {
+		OffsetUnit::Utf8 => text.len(),
+		OffsetUnit::Utf16 => text.encode_utf16().count(),
+		OffsetUnit::Scalar => text.chars().count(),
+	}
+}
+
+fn problems<'a>(diagnostics: impl Iterator<Item = &'a Diagnostic>, text: &str, unit: OffsetUnit) -> Vec<Problem> {
+	diagnostics
+		.map(|d| Problem {
+			class: d.class().name(),
+			code: code_name(d),
+			message: d.message.clone(),
+			start: d.span.map(|s| out(text, s.start, unit)),
+			end: d.span.map(|s| out(text, s.end, unit)),
+			alternatives: d.alternatives.clone(),
+		})
+		.collect()
+}
+
+/// A translation of one text.
+#[derive(Clone, Debug)]
+pub struct Translation {
+	inner: math_bridge::Translation,
+	unit: OffsetUnit,
+}
+
+impl Translation {
+	/// The text that was written.
+	pub fn text(&self) -> &str {
+		self.inner.text()
+	}
+
+	/// The text that was read.
+	pub fn source(&self) -> &str {
+		&self.inner.parsed.source
+	}
+
+	/// What was found in reading the source, and then what could not be
+	/// written. All of the positions are in the source.
+	pub fn problems(&self) -> Vec<Problem> {
+		problems(self.inner.diagnostics(), self.source(), self.unit)
+	}
+
+	/// True if nothing was found: the only case in which the translation can
+	/// be taken at face value.
+	pub fn is_clean(&self) -> bool {
+		self.inner.is_clean()
+	}
+
+	/// Where a position in the source is in the text that was written. With
+	/// `after`, a position between two things goes with the one after it.
+	pub fn to_target(&self, offset: usize, after: bool) -> Result<usize, Error> {
+		let at = into(self.source(), offset, self.unit)?;
+		let mapped = self.inner.to_target(at, affinity(after)).map_err(|_| self.bad(self.source(), offset))?;
+		Ok(out(self.text(), mapped.offset, self.unit))
+	}
+
+	/// Where a position in the text that was written is in the source.
+	pub fn to_source(&self, offset: usize, after: bool) -> Result<usize, Error> {
+		let at = into(self.text(), offset, self.unit)?;
+		let mapped = self.inner.to_source(at, affinity(after)).map_err(|_| self.bad(self.text(), offset))?;
+		Ok(out(self.source(), mapped.offset, self.unit))
+	}
+
+	fn bad(&self, text: &str, offset: usize) -> Error {
+		Error::BadOffset { offset, len: length(text, self.unit) }
+	}
+}
+
+fn affinity(after: bool) -> Affinity {
+	if after { Affinity::After } else { Affinity::Before }
+}
+
+/// Translates `text` from one notation to another, with offsets counted in
+/// `unit`.
+pub fn translate(
+	text: &str,
+	from: &str,
+	to: &str,
+	settings: &Settings,
+	unit: OffsetUnit,
+) -> Result<Translation, Error> {
+	let (from, to) = (notation(from)?, notation(to)?);
+	Ok(Translation { inner: math_bridge::translate(text, from, to, &settings.options()), unit })
+}
+
+/// One of the two texts of an [`Editor`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+	/// The first.
+	First,
+	/// The second.
+	Second,
+}
+
+impl From<Side> for math_bridge::Side {
+	fn from(side: Side) -> Self {
+		match side {
+			Side::First => math_bridge::Side::First,
+			Side::Second => math_bridge::Side::Second,
+		}
+	}
+}
+
+/// What an edit to one text did to the other.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Change {
+	/// Nothing.
+	None,
+	/// It was changed where the edit made a difference, and kept as it was
+	/// written everywhere else.
+	Merged,
+	/// It was translated again as a whole.
+	Rewritten,
+}
+
+impl Change {
+	/// `none`, `merged`, or `rewritten`.
+	pub fn name(self) -> &'static str {
+		match self {
+			Change::None => "none",
+			Change::Merged => "merged",
+			Change::Rewritten => "rewritten",
+		}
+	}
+}
+
+impl From<math_bridge::Change> for Change {
+	fn from(change: math_bridge::Change) -> Self {
+		match change {
+			math_bridge::Change::None => Change::None,
+			math_bridge::Change::Merged => Change::Merged,
+			math_bridge::Change::Rewritten => Change::Rewritten,
+		}
+	}
+}
+
+/// Two texts of one expression, such as its braille and its LaTeX, kept in
+/// step: an edit to either is carried to the other.
+#[derive(Clone, Debug)]
+pub struct Editor {
+	linked: Linked,
+	unit: OffsetUnit,
+}
+
+impl Editor {
+	/// Two empty texts, in these notations.
+	pub fn new(first: &str, second: &str, settings: &Settings, unit: OffsetUnit) -> Result<Editor, Error> {
+		let (first, second) = (notation(first)?, notation(second)?);
+		Ok(Editor { linked: Linked::new(first, second, settings.options()), unit })
+	}
+
+	/// The name of the notation of `side`.
+	pub fn notation(&self, side: Side) -> &'static str {
+		self.linked.parsed(side.into()).notation.name()
+	}
+
+	/// The text of `side`.
+	pub fn text(&self, side: Side) -> &str {
+		self.linked.text(side.into())
+	}
+
+	/// Replaces the text of `side`, and carries the difference to the other.
+	pub fn set_text(&mut self, side: Side, text: &str) -> Change {
+		self.linked.set_text(side.into(), text).into()
+	}
+
+	/// Replaces what is between `start` and `end` in the text of `side` with
+	/// `text`, and carries that to the other. On error nothing changes.
+	pub fn replace(&mut self, side: Side, start: usize, end: usize, text: &str) -> Result<Change, Error> {
+		if start > end {
+			return Err(Error::BadRange { start, end });
+		}
+		let current = self.text(side);
+		let range = into(current, start, self.unit)?..into(current, end, self.unit)?;
+		let edit = Edit::replace(range, text);
+		// The offsets were checked, so this cannot fail.
+		Ok(self.linked.apply(side.into(), &edit).map_or(Change::None, Change::from))
+	}
+
+	/// Sets both texts as they were, as when a document is opened again. The
+	/// second is kept if it still says the same as the first, and translated
+	/// again if not.
+	pub fn restore(&mut self, first: &str, second: &str) -> Change {
+		self.linked.restore(first, second).into()
+	}
+
+	/// What was found in reading the text of `side`, and then what could not
+	/// be carried to the other. All of the positions are in the text of
+	/// `side`.
+	pub fn problems(&self, side: Side) -> Vec<Problem> {
+		problems(self.linked.diagnostics(side.into()).iter(), self.text(side), self.unit)
+	}
+
+	/// Where a cursor at `offset` in the text of `side` belongs in the other,
+	/// so that typing there does what typing here would.
+	pub fn locate(&self, side: Side, offset: usize) -> Result<usize, Error> {
+		let at = into(self.text(side), offset, self.unit)?;
+		let other = side_other(side);
+		let mapped = self
+			.linked
+			.locate(side.into(), at)
+			.map_err(|_| Error::BadOffset { offset, len: length(self.text(side), self.unit) })?;
+		Ok(out(self.text(other), mapped.offset, self.unit))
+	}
+
+	/// The text of `side` in another notation, such as MathML for a screen
+	/// reader to speak.
+	pub fn render(&self, side: Side, to: &str) -> Result<String, Error> {
+		let to = notation(to)?;
+		Ok(self.linked.parsed(side.into()).render(to, self.linked.options()).text)
+	}
+}
+
+fn side_other(side: Side) -> Side {
+	match side {
+		Side::First => Side::Second,
+		Side::Second => Side::First,
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn translates_and_counts_offsets_in_the_host_unit() {
+		let t = translate(r"\frac{1}{2}", "latex", "nemeth", &Settings::default(), OffsetUnit::Scalar).unwrap();
+		assert_eq!(t.text(), "⠹⠂⠌⠆⠼");
+		assert!(t.is_clean());
+		// The end of the LaTeX is the end of the braille: five cells.
+		assert_eq!(t.to_target(11, false), Ok(5));
+		assert_eq!(t.to_source(5, false), Ok(11));
+		assert_eq!(t.to_target(12, false), Err(Error::BadOffset { offset: 12, len: 11 }));
+		let utf8 = translate(r"\frac{1}{2}", "latex", "nemeth", &Settings::default(), OffsetUnit::Utf8).unwrap();
+		assert_eq!(utf8.to_target(11, false), Ok(15));
+	}
+
+	#[test]
+	fn problems_have_names_and_positions() {
+		let t = translate("⠹⠂⠌", "nemeth", "latex", &Settings::default(), OffsetUnit::Scalar).unwrap();
+		assert_eq!(t.text(), r"\frac{1}{}");
+		let problems = t.problems();
+		assert!(!problems.is_empty());
+		assert!(problems.iter().all(|p| p.class == "incomplete"), "{problems:?}");
+		assert!(problems.iter().all(|p| p.end.is_some_and(|end| end <= 3)), "{problems:?}");
+		assert!(problems.iter().all(|p| p.code.chars().all(|c| c.is_ascii_lowercase() || c == '_')));
+	}
+
+	#[test]
+	fn settings_reach_the_library() {
+		let settings = Settings { ascii_braille: true, ..Settings::default() };
+		let t = translate(r"\frac{1}{2}", "LaTeX", "ueb", &settings, OffsetUnit::Scalar).unwrap();
+		assert_eq!(t.text(), "#a/b");
+		let settings = Settings { omit_namespaces: true, ..Settings::default() };
+		let t = translate("x", "latex", "mathml", &settings, OffsetUnit::Scalar).unwrap();
+		assert!(!t.text().contains("xmlns"));
+		let closed = Settings { close_unfinished: Some(true), ..Settings::default() };
+		let t = translate("⠹⠂⠌⠆", "nemeth", "nemeth", &closed, OffsetUnit::Scalar).unwrap();
+		assert_eq!(t.text(), "⠹⠂⠌⠆⠼");
+	}
+
+	#[test]
+	fn unknown_notations_are_errors() {
+		let error = translate("x", "latex", "klingon", &Settings::default(), OffsetUnit::Scalar).unwrap_err();
+		assert_eq!(error, Error::UnknownNotation("klingon".into()));
+		assert!(error.to_string().contains("nemeth"));
+	}
+
+	#[test]
+	fn an_editor_keeps_two_texts_in_step() {
+		let mut editor = Editor::new("nemeth", "latex", &Settings::default(), OffsetUnit::Utf16).unwrap();
+		assert_eq!(editor.notation(Side::First), "nemeth");
+		editor.set_text(Side::Second, r"\frac{1}{2}");
+		assert_eq!(editor.text(Side::First), "⠹⠂⠌⠆⠼");
+		// Change the numerator in the braille: cell 1 of 5.
+		assert_eq!(editor.replace(Side::First, 1, 2, "⠒"), Ok(Change::Merged));
+		assert_eq!(editor.text(Side::Second), r"\frac{3}{2}");
+		assert_eq!(editor.locate(Side::First, 2), Ok(7));
+		assert_eq!(editor.replace(Side::First, 2, 1, ""), Err(Error::BadRange { start: 2, end: 1 }));
+		assert_eq!(editor.replace(Side::First, 0, 9, ""), Err(Error::BadOffset { offset: 9, len: 5 }));
+		assert!(editor.problems(Side::First).is_empty());
+		assert!(editor.render(Side::Second, "mathml").unwrap().contains("<mfrac>"));
+	}
+}
