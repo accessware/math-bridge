@@ -490,6 +490,16 @@ spell out. Each could turn out to be wrong.
   clusters are not considered. Within the subset every character is one
   scalar value, so this does not yet matter.
 
+## Two texts of one expression
+
+- `Linked` keeps what an author wrote where an edit to the other text does not touch it.
+  Where it does, such as a space beside what was deleted, what stays is a guess.
+- Braces that print nothing are not in the tree. After `\mathbb{R}`, which is not supported,
+  what is added in braille goes after the brace, and what is added inside cannot be told from that.
+- If no way to merge an edit says the right thing, the other text is written anew, and what
+  was its author's own is lost. `Change::Rewritten` reports it. This happens mostly around input that is not supported.
+- It is for two texts in one program. It does not merge edits that two people make at the same time.
+
 ## MathML
 
 - The reader is not a conforming XML parser. It does not process document
@@ -576,7 +586,8 @@ spell out. Each could turn out to be wrong.
 ## Other
 
 - The API is unstable and will change.
-- There are no bindings for other languages.
+- There are no bindings for other languages. The web page in `web/` has what it needs for
+  itself, and no more.
 - The tests run on Linux, macOS, and Windows in continuous integration.
   The library has no dependencies, forbids unsafe code, and uses nothing
   specific to an operating system. It is also compiled there for
