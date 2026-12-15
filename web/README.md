@@ -31,7 +31,7 @@ browser.
 
 A link can carry an expression, after the `#`, which browsers do not send to the server:
 `#code=ueb&latex=\frac{1}{2}`. `code` is `nemeth` or `ueb`, and there can be `latex`, `braille`, or
-both.
+both. The page leaves the braille out when it is just the translation of the LaTeX.
 
 ## Publishing it
 

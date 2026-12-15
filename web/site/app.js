@@ -79,7 +79,9 @@ function showNotes() {
 }
 
 function link() {
-	const values = new URLSearchParams({ code: editor.code(), braille: boxes.braille.value, latex: boxes.latex.value });
+	// The braille only if it is not just the translation, which makes most links much shorter.
+	const values = new URLSearchParams({ code: editor.code(), latex: boxes.latex.value });
+	if (!editor.braille_follows()) values.set("braille", boxes.braille.value);
 	return `${location.origin}${location.pathname}#${values}`;
 }
 
