@@ -847,12 +847,8 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 	let mut word = false;
 	// Its indicator has still to be written.
 	let mut begins_word = false;
-	let mut numeric = false;
-	// How many braille grouping indicators are open.
-	let mut groupings = 0usize;
 	for (i, token) in tokens.iter().enumerate() {
 		if begins {
-			numeric = false;
 			word = !passage && !options.ueb.grade1 && count(sequences[sequence]) > 1;
 			begins_word = word;
 			begins = false;
@@ -879,27 +875,11 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 				begins = true;
 				sequence += 1;
 			}
-			Kind::NumericIndicator => numeric = true,
-			// RUEB 5.6.2.
-			Kind::Hyphen | Kind::Dash => numeric = false,
-			Kind::Open if token.cells == [ueb::GROUPING_OPEN] => groupings += 1,
-			Kind::Close if token.cells == [ueb::GROUPING_CLOSE] => groupings = groupings.saturating_sub(1),
 			Kind::Letter { greek, .. } => {
 				if greek {
 					cells.insert(0, ueb::DOTS46);
 				}
 				cells.splice(0..0, std::iter::repeat_n(ueb::CAPITAL, capitals[i]));
-			}
-			Kind::Function(name) if !grade1 && !numeric => {
-				// The groupsign `ar` is also the closing grouping indicator,
-				// so a name that begins with it is spelled out where one is
-				// still to come.
-				let contracted = ueb::CONTRACTED_NAMES.iter().find(|(full, _)| *full == name);
-				if let Some(contracted) = contracted.map(|(_, braille)| ueb::cells(braille))
-					&& (groupings == 0 || contracted.first() != Some(&ueb::GROUPING_CLOSE))
-				{
-					cells = contracted;
-				}
 			}
 			Kind::EmptyItem if tokens[i + 1..].iter().any(|t| !t.cells.is_empty()) => {
 				cells = vec![ueb::GROUPING_OPEN, ueb::GROUPING_CLOSE];

@@ -180,6 +180,31 @@ fn typefaces() {
 /// The signs in a circle, put together as GTM 14.3.1 puts the circled plus,
 /// and the closed integral of GTM 11.1.
 #[test]
+fn function_names_are_written_in_full() {
+	// The 2025 revision of GTM 1.7 says that function names are not words,
+	// and writes `sin` in full where GTM 9 (2014) contracts it. Both are read.
+	let options = ascii_options();
+	for (latex, braille, contracted) in [
+		(r"\sin\theta", "sin.?", "s9.?"),
+		(r"x\sin 60", ";x sin#fj", ";x s9#fj"),
+		(r"\sinh x", "sinh ;x", "s9h ;x"),
+		(r"\cosh x", "cosh ;x", "co% ;x"),
+		(r"\arctan x", "arctan ;x", ">ctan ;x"),
+		(r"\arg z", "arg ;z", ">g ;z"),
+	] {
+		let t = translate(latex, Notation::Latex, Notation::Ueb, &options);
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let print = parse(latex, Notation::Latex, &options);
+		for input in [braille, contracted] {
+			let read = parse(input, Notation::Ueb, &options);
+			assert!(read.tree.same_structure(&print.tree), "{input} was read as {}", read.tree);
+			assert!(read.diagnostics.is_empty(), "{input}: {:?}", read.diagnostics);
+		}
+	}
+}
+
+#[test]
 fn signs_in_a_circle_and_the_closed_integral() {
 	let options = ascii_options();
 	for (latex, braille) in [

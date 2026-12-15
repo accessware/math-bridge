@@ -495,7 +495,7 @@ exactly, unless the table says otherwise.
 | GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, a subscript before a superscript, and left scripts. | 15, and 5 read only |
 | GTM 7.9 | What is directly under and over an item, each after its indicator, the lower first: limits, labels, and arrows other than `→`. A sum is written as a capital sigma. | 2 in GTM 1.7.9, 1 in 3.1.3, and 2 read only |
 | GTM 8.1, 8.2 | Square roots, and roots with an index. | 5, and 3 read only |
-| GTM 9.3 to 9.5 | Function names: contracted outside grade 1 mode and spelled out in it, and the spaces beside them. | 9, and 6 read only |
+| GTM 9.3 to 9.5 | Function names, written in full as the 2025 revision of GTM 1.7 has them ("not considered words"), and the spaces beside them. The contractions of GTM 9 (2014), such as `s9` for `sin`, are read. | 6, and 9 read only |
 | GTM 10 | The signs of set notation, the empty set, and `∧ ∨ ¬`. | 5, and 1 read only |
 | GTM 11.5.5 | The quantifiers. | 1 read only, since print has a space before the second one |
 | GTM 13, RUEB 3.2 | Arrows, as signs of comparison. They need grade 1 mode. | 2 in GTM 1.7.9, 1 read only, and 10 on their own (tested separately) |
@@ -531,7 +531,7 @@ the first, as in `x9y:`, and as `malformed` if not.
 | Tests | What they establish |
 |---|---|
 | `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 456 examples from the code book, in both directions. Seventeen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 163 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-five, whose grade 1 indicators or spaces are placed in some other way, are read the same, and 18 outside the subset are reported. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 160 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-eight, whose grade 1 indicators or spaces are placed in some other way or whose function names are contracted as GTM 9 (2014) has them, are read the same, and 18 outside the subset are reported. |
 | `tests/asciimath_spec.rs` | The tables, examples, special cases, and grammar of the AsciiMath site are read as they say, and so are the rules found by reading the reference implementation. The comparison with that program's output, described below, is not among the tests. |
 | `tests/omml_spec.rs` | Examples from ECMA-376, section 22.1, and its defaults, are read as they say; what is outside the subset is kept and reported; and the XML written for each structure is the intended one. |
 | `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the first five notations, and through Office Math and back; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
@@ -681,10 +681,10 @@ writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 171 examples from the UEB documents that are written exactly, and 549
+Over the 168 examples from the UEB documents that are written exactly, and 549
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 560 of 720, and for 156 of the 171 published examples.
-The 160 differences are these:
+the same braille for 537 of 717, and for 153 of the 168 published examples.
+The 180 differences are these:
 
 - **Quotation marks** (17). This library writes marks of one cell, as RUEB 7.6.1 and the
   published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them.
@@ -709,6 +709,9 @@ The 160 differences are these:
   capitalised word indicator. One of these is the published example that
   differs, the chemical equation in GTM 1.7.9, which this library writes as the
   GTM does.
+- **Function names** (20). This library writes them in full, as the 2025 revision of
+  GTM 1.7 has them. MathCAT 0.7.8 writes the contractions of GTM 9 (2014), such as `s9`
+  for `sin` and `>ctan` for `arctan`.
 - **A function name as a superscript** (1). This library spells it out in
   grouping indicators. MathCAT contracts `sin` and uses none.
 - **Letters in a typeface** (6). This library writes a typeform symbol indicator
@@ -793,8 +796,8 @@ since, so the first column has fewer expressions than the sections above. `tools
   `Na₂CO₃`.
 - Twenty-three in UEB are new, all for one reason: function names are no longer contracted.
   The commit that changed this (`927bccbc`) cites the note in the 2025 edition of GTM 1.7.5
-  that they are not words. This library reads that note as being about where grade 1
-  indicators go, since GTM 9.3 still writes `sin θ` as `s9.?`. That is a judgement.
+  that they are not words. This library now writes them in full too, so these are no
+  longer differences.
 
 **Braille it reads.** That branch also reads Nemeth and UEB. It was given the code-book
 examples and 187 examples from the UEB documents, then every beginning of each, as

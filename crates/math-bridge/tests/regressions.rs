@@ -868,9 +868,9 @@ fn ueb_writing() {
 		("x^2a", "x;9#b;a"),
 		("x^{0^0,a}", ";;x9<#j9#j1;a>"),
 		// A capitalised word indicator would reach the function name.
-		(r"A\Sigma\sin", ",a,.ss9"),
+		(r"A\Sigma\sin", ",a,.ssin"),
 		// A letter that stands alone inside a script's brackets.
-		(r"x^{(\sin b)}", r#"x;9"<s9 ;b">"#),
+		(r"x^{(\sin b)}", r#"x;9"<sin ;b">"#),
 		// One double prime is one symbol, and a triple prime is two.
 		("x''", "x;77"),
 		("x'''", ";;x777"),

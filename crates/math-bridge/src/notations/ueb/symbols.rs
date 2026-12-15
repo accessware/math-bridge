@@ -327,9 +327,11 @@ pub(crate) fn is_contraction(braille: &[Cell]) -> bool {
 }
 
 /// Function names as contracted braille spells them, for those it spells
-/// differently. GTM 9.3 writes `s9` for `sin`; the rest follow from the
-/// same rules, which use these groupsigns wherever their letters come
-/// (RUEB 10.4.1 for `ar`, `sh`, and `th`, 10.6.8 for `in`).
+/// differently. GTM 9.3 (2014) writes `s9` for `sin`; the rest follow from
+/// the same rules, which use these groupsigns wherever their letters come
+/// (RUEB 10.4.1 for `ar`, `sh`, and `th`, 10.6.8 for `in`). They are only
+/// read: the 2025 revision of GTM 1.7 says that function names are not
+/// words, and they are written in full.
 pub(crate) static CONTRACTED_NAMES: &[(&str, &str)] = &[
 	("arccos", ">ccos"),
 	("arcsin", ">cs9"),

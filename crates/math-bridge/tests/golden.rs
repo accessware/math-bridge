@@ -234,7 +234,7 @@ const COMPLETE_UEB: &[&str] = &[
 	r#"x;5#a"6x5#b"#,
 	";;x5i9#b",
 	r#";;a5<n"6#a>"#,
-	r#"s9;9#bx"6cos9#bx "7 #a"#,
+	r#"sin;9#bx"6cos9#bx "7 #a"#,
 	r#"log;5#aj#a1jjj "7 #c"#,
 	r#""<;x1 ;y"> "7 "<#a1 #b">"#,
 	r#"f"<x;5#a1 x;5#b">"#,

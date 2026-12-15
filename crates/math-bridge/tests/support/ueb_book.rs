@@ -127,11 +127,8 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	// GTM 9, functions.
 	("GTM 9.3.1", r"4\cos 5x", "#d;cos#ex"),
 	("GTM 9.3.2", r"\log y", "log ;y"),
-	("GTM 9.3.2", r"\sin\theta", "s9.?"),
 	("GTM 9.3.2", r"\log(x+y)", r#"log"<x"6y">"#),
-	("GTM 9.3.3", r"x\sin 60", ";x s9#fj"),
 	("GTM 9.3.3", r"X\log y", ";,x log ;y"),
-	("GTM 9.3.3", r"\sin 2\beta=2\sin\beta\cos\beta", r##"s9#b.b "7 #bsin.bcos.b"##),
 	("GTM 9.5", r"3\log x", "#clog ;x"),
 	("GTM 9.5", r"\ln e=1", r#"ln ;e "7 #a"#),
 	// GTM 10, sets.
@@ -203,10 +200,15 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 
 /// Examples whose grade 1 indicators are placed in some other way that the
 /// rules also allow, or allowed before the 2025 revision of GTM 1.7, or
-/// that are spaced for clarity, as GTM 14.3.1 allows. They
+/// that are spaced for clarity, as GTM 14.3.1 allows, or that contract
+/// `sin`, as GTM 9 (2014) does. The 2025 revision of GTM 1.7 says that
+/// function names are not words, and the library writes them in full. They
 /// must be read as the same print and without any diagnostic. What is
 /// written for that print is different.
 pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
+	("GTM 9.3.2", r"\sin\theta", "s9.?"),
+	("GTM 9.3.3", r"x\sin 60", ";x s9#fj"),
+	("GTM 9.3.3", r"\sin 2\beta=2\sin\beta\cos\beta", r##"s9#b.b "7 #bsin.bcos.b"##),
 	("GTM 14.1.1", r"\triangle ABC", ";$#c ,,abc"),
 	("GTM 14.3.1", r"2\oplus 3=3\oplus 2", r#"#b ;$=["6 #c "7 #c ;$=["6 #b"#),
 	("GTM 1.7.9, 'rather than'", "x_a=x_b=x_c=x_d", r#"x;5a "7 x;5b "7 x;5c "7 x;5d"#),

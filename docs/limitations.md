@@ -444,11 +444,16 @@ spell out. Each could turn out to be wrong.
   with a sign of set notation.
 - **No space after a comma in a script.** GTM 3.1.3 leaves out the spaces
   around signs of comparison there. The library treats commas the same way.
-- **Contracted function names.** GTM 9.3 writes `sin` as `s9`. The library
-  extends that to `sinh`, `cosh`, `coth`, `arg`, `arcsin`, `arccos`, and
-  `arctan`, which have groupsigns in them by the general rules (RUEB 10.4 and
-  10.6). The GTM has no example of these outside grade 1 mode. MathCAT writes
-  all of them the same way.
+- **Function names in full.** The 2025 revision of GTM 1.7 says, in 1.7.5,
+  that "mathematical function abbreviations such as sin, arctan and min are
+  not considered words", and its example `x√sin θ` writes `sin` in full. GTM 9
+  (2014), which has not been revised, writes `sin` as `s9`, as RUEB 10.12.2
+  would for an abbreviation. The note can be read as being only about where
+  grade 1 indicators go, but the library takes it, as MathCAT's author does,
+  to mean that function names are never contracted: `x sin 60` is
+  `;x sin#fj`, where GTM 9.3.3 has `;x s9#fj`. The contracted forms of `sin`,
+  `sinh`, `cosh`, `coth`, `arg`, `arcsin`, `arccos`, and `arctan` are still
+  read.
 - **A triple prime** is counted as two symbols, a double prime and a prime,
   when grade 1 indicators are chosen. UEB lists only those two.
 - **Primes without a grade 1 indicator.** GTM 11.3 says that the prime sign

@@ -679,6 +679,33 @@ mod tests {
 			&["Na_2CO_3", r"CH_4+4Cl_2\to CCl_4+4HCl"],
 		),
 		(
+			"Function names in full. The 2025 revision of GTM 1.7 says that function names are not words, and \
+			 math-bridge writes them without contractions: `sin`, `sinh`, `arctan`. MathCAT writes the \
+			 contractions of GTM 9 (2014): `s9`, `s9h`, `>ctan`.",
+			&[
+				r"(\sin x, \cos x)",
+				r"(\sin)",
+				r"\arccos x",
+				r"\arcsin x",
+				r"\arctan x",
+				r"\arg z",
+				r"\cosh x",
+				r"\coth x",
+				r"\lim_{x\to0} \frac{\cos x}{\sin x-3}",
+				r"\log\sin x",
+				r"\sin 1",
+				r"\sin \pi/3",
+				r"\sin a\cos y",
+				r"\sin x",
+				r"\sin x+y",
+				r"\sin x, \cos x",
+				r"\sin(x)",
+				r"\sin^2 2x",
+				r"\sinh x",
+				r"\sin|x|",
+			],
+		),
+		(
 			"A function name as a superscript. math-bridge writes it as several letters in grouping indicators. \
 			 MathCAT writes the contraction for `sin` with none.",
 			&[r"x^{\sin}y"],
