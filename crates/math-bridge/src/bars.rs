@@ -134,12 +134,20 @@ fn ending(node: &Node) -> Option<bool> {
 /// as well be paired differently. `|a|b|c|` is the product of `|a|`, `b`,
 /// and `|c|`, or the absolute value of `a|b|c`. That needs an operand
 /// standing directly against the bars on both of its sides.
+///
+/// Only the last [`LOOK_BACK`] items are looked at, so that a row of many
+/// bars and no pairs is not gone through again for each of them.
 pub(crate) fn could_pair_otherwise(before: &[Node]) -> bool {
-	let Some(last) = before.iter().rposition(is_any_bar_group) else { return false };
+	let near = &before[before.len().saturating_sub(LOOK_BACK)..];
+	let Some(last) = near.iter().rposition(is_any_bar_group) else { return false };
 	let mut place = Place::default();
-	before[last..].iter().for_each(|item| place.pass(item));
+	near[last..].iter().for_each(|item| place.pass(item));
 	place.doubtful()
 }
+
+/// How far back [`could_pair_otherwise`] looks for a pair of bars. Nothing
+/// that people write has this many items between two bars.
+const LOOK_BACK: usize = 256;
 
 /// Which sign each single bar among `items` is by where it stands, and
 /// whether that is certain. `in_braces` is true for what curly brackets

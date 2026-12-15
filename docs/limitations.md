@@ -615,9 +615,12 @@ spell out. Each could turn out to be wrong.
 - The whole input is reparsed after every edit. That is fast for single
   expressions and has not been measured for anything larger.
 - The time to read is in proportion to the length, with exceptions: tens of thousands
-  of vertical bars with no partner take time in proportion to the square of their number.
-  So do as many primes in a row in UEB, and as many upright letters in a row in Office
-  Math that are not a word.
+  of primes in a row in UEB take time in proportion to the square of their number, and
+  so do as many upright letters in a row in Office Math that are not a word.
+- At the deepest nesting it reads, the library takes up to about 270 KB of stack when
+  it is optimised, a quarter of the 1 MB that Windows gives a program's main thread
+  and that WebAssembly has. Without optimisation the LaTeX reader takes more than 1 MB,
+  so a debug build may need a thread with a larger stack.
 - Each writer reads back what it wrote, and reports it if it would be read as
   something else. Except in UEB, that is not done for what nests too deeply to be read
   at the limit that the caller set.
