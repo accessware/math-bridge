@@ -538,6 +538,7 @@ the first, as in `x9y:`, and as `malformed` if not.
 | Unit tests in `src/` | The pieces: offsets, the tree, the source map, the XML tokenizer, and each parser and renderer. |
 | `tools/omml-check` | The validator of Microsoft's Open XML SDK accepts the Office Math written for 36 sample formulas and 4,000 generated ones. It checks the structure against the schema, not what Word shows. |
 | `tools/mathcat-diff` | Agreement with MathCAT; see below. |
+| `examples/corpus.rs` | Writes the published examples in the tables above as one JSON file (`cargo run -p math-bridge --example corpus`), with their sources, so that other translators can be tested against the same examples. The braille is the publishers'; see the file's own notes. |
 
 Round-trip tests state which equivalence they check; the levels are
 defined in `docs/architecture.md`. In short: the code-book and golden

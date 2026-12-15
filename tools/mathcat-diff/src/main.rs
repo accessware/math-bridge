@@ -17,6 +17,7 @@
 //! ```
 
 #[path = "../../../crates/math-bridge/tests/support/code_book.rs"]
+#[allow(dead_code)]
 mod code_book;
 #[path = "../../../crates/math-bridge/tests/support/ueb_book.rs"]
 #[allow(dead_code)]

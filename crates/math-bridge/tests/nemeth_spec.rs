@@ -25,99 +25,20 @@
 #[path = "support/code_book.rs"]
 mod code_book;
 
-use code_book::{DOUBTFUL_LEFT_SCRIPTS, DOUBTFUL_QUOTATIONS, DOUBTFUL_SHAPES, DOUBTFUL_WORDS, EXAMPLES};
+use code_book::{
+	DIAGONAL_FRACTIONS, DOUBTFUL_LEFT_SCRIPTS, DOUBTFUL_QUOTATIONS, DOUBTFUL_SHAPES, DOUBTFUL_WORDS, EXAMPLES,
+	LONE_SIGNS, LOOKALIKES, SPACED_SHAPES, UNSPACED_FUNCTION_NAMES,
+};
 use math_bridge::{
 	DiagnosticClass, Notation, Options,
 	braille::{BrailleEncoding, ascii_to_unicode},
 	parse, render, translate,
 };
 
-/// Examples that are a sign on its own. The sign must be written and read
-/// as the book has it; that it has nothing on either side is reported, and
-/// that is all that may be reported.
-const LONE_SIGNS: &[(&str, &str, &str)] = &[
-	("21-1", r"\ne", "/.k"),
-	("21-3", r"\notin", "/`e"),
-	("22-4", r"\to", "$o"),
-	("22-6", r"\leftarrow", "$[33"),
-	("22-7", r"\leftrightarrow", "$[33o"),
-	("22-8", r"\uparrow", "$<33o"),
-	("22-9", r"\downarrow", "$%33o"),
-	("22-10", r"\updownarrow", "$<[33o"),
-	("22-19", r"\Rightarrow", "$77o"),
-	("22-20", r"\Leftarrow", "$[77"),
-	("22-21", r"\Leftrightarrow", "$[77o"),
-	("14-94", r"\int_{u=a}", "!;u ;.k a"),
-	("15-71", r"\widehat{=}", r#"".k<_<]"#),
-	("15-82", r"\mathring{=}", r#"".k<.*]"#),
-	("15-83", r"\overset{?}{=}", r#"".k<_8]"#),
-	("15-84", r"\underset{?}{=}", r#"".k%_8]"#),
-];
-
-/// Examples with a diagonal fraction line inside fraction indicators (Rule
-/// 13.2.2). They are read as fractions with a horizontal line, which is
-/// reported as unsupported, so they are checked in one direction only.
-const DIAGONAL_FRACTIONS: &[(&str, &str, &str)] = &[
-	("13-6", r"\frac{a+b}{c+d}", "?a+b_/c+d#"),
-	("13-7", r"3\frac{x}{y}", "#3?x_/y#"),
-	("13-9", r"2\frac{3}{4}x", "#2_?3_/4_#x"),
-	("13-19", r"4\frac{3}{8}", "#4_?3_/8_#"),
-	("13-21", r"x\frac{3}{8}", "x?3_/8#"),
-	("13-26", r"\frac{\frac{2}{3}}{\frac{3}{2}}", ",??2_/3#,/?3_/2#,#"),
-];
-
-/// Examples of constructs outside the subset whose cells could be taken
-/// for something inside it. They must be reported as unsupported and must
-/// not be reported as mistakes in the braille.
-const LOOKALIKES: &[(&str, &str, &str)] = &[
-	("15-43", "(n%k)", "a binomial coefficient"),
-	("15-44", r#"(g;j"%a;j")"#, "a binomial coefficient"),
-	("19-38", "(n+k%k)", "a binomial coefficient"),
-	("15-60", r#"",a,b<$[33*]"#, "an arrow with a dot for a right end, over letters"),
-	("15-61", r#"",a,b<$*33*]"#, "a line with a dot at each end, over letters"),
-	("15-63", r#"",a,b<$*33]"#, "a line with a dot at the left end, over letters"),
-	("15-64", r#"",a,b<$*33o]"#, "an arrow with a dot for a left end, over letters"),
-	("15-65", r#"",a,b<$33*]"#, "a line with a dot at the right end, over letters"),
-	("24-4", "#t1e4", "a numeral with letters for digits"),
-	("22-1", "$<_[33o", "a boldface arrow"),
-	("22-2", "$&33y", "an arrow with curved heads"),
-	("22-3", "$~=77", "a spear with a blunted head"),
-	("22-17", "$59o", "a curved arrow"),
-	("22-18", "$[59", "a curved arrow"),
-	("22-22", "$3o", "a short arrow"),
-	("22-24", "$[3o", "a short arrow"),
-	("22-25", "$333o", "a long arrow"),
-	("22-26", "$[333", "a long arrow"),
-	("22-27", "$[333o", "a long arrow"),
-	("22-28", "$_33o", "a boldface arrow"),
-	("22-31", "$33=", "an arrow with a blunted head"),
-	("22-45", "$,[33,o", "an arrow with half barbs"),
-	("22-50", "$[33`o", "an arrow with half a barb on the right"),
-];
-
-/// Examples whose braille has a function name with no space after it, so
-/// that the letters could as well be letters side by side (Rule 18.1). They
-/// must be written exactly, and read back to the same tree with nothing
-/// reported but that ambiguity.
-const UNSPACED_FUNCTION_NAMES: &[(&str, &str, &str)] = &[
-	("18-20", r"1/\cos-\cos=\tan\cdot\sin", "#1_/cos -cos .k tan *sin"),
-	("18-21", r"\frac{1}{\cos}-\cos=\tan\cdot\sin", "?1/cos#-cos .k tan *sin"),
-];
-
 /// What quotation marks have in them in an example that is otherwise outside
 /// the subset: a radical sign on its own. The marks must be read as that all
 /// the same, and the rest reported.
 const QUOTATION_MARKS: &[(&str, &str)] = &[("8-16, the mathematics", "8>_0")];
-
-/// Examples of a shape that stands for something other than a sign of
-/// operation, and is spaced as that would be (Rule 17.10.2). They must be
-/// read with nothing reported.
-const SPACED_SHAPES: &[(&str, &str, &str)] = &[
-	("6-19", r"x\square y", "x $4 y"),
-	("17-51", r"1\text{ day}=24\lozenge", "#1 day .k #24 $d"),
-	("17-53", r"2+4\triangle 7", "#2+4 $t #7"),
-	("21-25", r"x\square y", "x $4 y"),
-];
 
 /// Shapes this crate does not read: with a plural ending, with a change to
 /// their structure, or with something inside them. Each must be kept whole.
