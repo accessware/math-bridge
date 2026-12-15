@@ -7,7 +7,17 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-math-bridge = { path = "../../crates/math-bridge" }
+math-bridge = { path = "../../crates/math-bridge", default-features = false }
+
+# The notations, as in the library: a binding can leave some out.
+[features]
+default = ["latex", "mathml", "nemeth", "ueb", "asciimath", "omml"]
+latex = ["math-bridge/latex"]
+mathml = ["math-bridge/mathml"]
+nemeth = ["math-bridge/nemeth"]
+ueb = ["math-bridge/ueb"]
+asciimath = ["math-bridge/asciimath"]
+omml = ["math-bridge/omml"]
 
 [lints]
 workspace = true

@@ -209,24 +209,7 @@ struct Editor {
 
 impl Editor {
 	fn side(&self, name: &str) -> PyResult<Side> {
-		match name {
-			"first" => return Ok(Side::First),
-			"second" => return Ok(Side::Second),
-			_ => {}
-		}
-		let matching: Vec<Side> = [Side::First, Side::Second]
-			.into_iter()
-			.filter(|&s| self.inner.notation(s).eq_ignore_ascii_case(name))
-			.collect();
-		match matching[..] {
-			[side] => Ok(side),
-			[] => Err(MathBridgeError::new_err(format!(
-				"no side is called {name:?}; the sides are \"first\" ({}) and \"second\" ({})",
-				self.inner.notation(Side::First),
-				self.inner.notation(Side::Second)
-			))),
-			_ => Err(MathBridgeError::new_err(format!("both sides are {name}; name them \"first\" and \"second\""))),
-		}
+		self.inner.side_named(name).map_err(error)
 	}
 }
 

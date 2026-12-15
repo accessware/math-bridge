@@ -1,11 +1,13 @@
 # Bindings
 
 math-bridge from other languages. This is a Cargo workspace of its own, so that
-pyo3 and UniFFI stay out of the library's build: the library has no dependencies.
+pyo3, UniFFI, and wasm-bindgen stay out of the library's build: the library has no
+dependencies.
 
 | Folder | What it is |
 | --- | --- |
 | `api` | What every binding needs, in plain Rust: notations by name, the settings as plain fields, and offsets counted as the host language counts them. The others wrap it. |
+| `js` | The npm package `math-bridge`: one ES module with the WebAssembly in it, for browsers, Node, Deno, and Bun. Offsets count UTF-16 units, as string indices do. See its [README](js/README.md). |
 | `python` | The Python module `mathbridge`, built with pyo3 and maturin. Offsets count characters. See its [README](python/README.md). |
 | `uniffi` | The library for Swift and Kotlin, through [UniFFI](https://mozilla.github.io/uniffi-rs/). Offsets count UTF-16 units, as Kotlin strings and Swift's `utf16` view do. |
 | `uniffi-bindgen` | UniFFI's tool, at the version `uniffi` is built with, which writes the Swift and the Kotlin. |
@@ -20,7 +22,8 @@ All of them offer the same things:
   to either is carried to the other, which changes only where it makes a difference.
 
 Bad math is never an error: it is reported in the problems. Errors are only for
-offsets outside the text, and, in Python, for unknown notations.
+offsets outside the text, and, in Python and JavaScript, for unknown notations and
+sides.
 
 ## Kotlin and Swift by hand
 

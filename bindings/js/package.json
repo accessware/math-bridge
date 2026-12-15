@@ -1,0 +1,39 @@
+{
+	"name": "math-bridge",
+	"version": "0.1.0",
+	"description": "Translation between Nemeth braille, UEB, LaTeX, AsciiMath, MathML, and Office Math, that keeps working on unfinished input.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/accessware/math-bridge.git",
+		"directory": "bindings/js"
+	},
+	"keywords": [
+		"braille",
+		"nemeth",
+		"ueb",
+		"latex",
+		"asciimath",
+		"mathml",
+		"math",
+		"accessibility"
+	],
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/math-bridge.d.ts",
+			"default": "./dist/math-bridge.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"sideEffects": false,
+	"scripts": {
+		"build": "node build.mjs",
+		"test": "node --test test/*.test.js"
+	},
+	"engines": {
+		"node": ">=22"
+	}
+}

@@ -33,6 +33,15 @@ pub enum Error {
 		/// The end given.
 		end: usize,
 	},
+	/// No side of an [`Editor`] has this name.
+	UnknownSide {
+		/// The name given.
+		name: String,
+		/// The notations of the two sides.
+		notations: [&'static str; 2],
+	},
+	/// Both sides of an [`Editor`] are in the notation given as a side.
+	SameNotation(&'static str),
 }
 
 impl fmt::Display for Error {
@@ -45,6 +54,10 @@ impl fmt::Display for Error {
 				write!(f, "offset {offset} is past the end of the text, which is {len} long, or inside a character")
 			}
 			Error::BadRange { start, end } => write!(f, "the range starts at {start}, after its end at {end}"),
+			Error::UnknownSide { name, notations: [first, second] } => {
+				write!(f, "no side is called {name:?}; the sides are \"first\" ({first}) and \"second\" ({second})")
+			}
+			Error::SameNotation(name) => write!(f, "both sides are {name}; name them \"first\" and \"second\""),
 		}
 	}
 }
@@ -297,6 +310,23 @@ impl Editor {
 		Ok(Editor { linked: Linked::new(first, second, settings.options()), unit })
 	}
 
+	/// The side with this name: `first` or `second`, or the name of its
+	/// notation if the two sides are in different notations.
+	pub fn side_named(&self, name: &str) -> Result<Side, Error> {
+		match name {
+			"first" => return Ok(Side::First),
+			"second" => return Ok(Side::Second),
+			_ => {}
+		}
+		let notations = [self.notation(Side::First), self.notation(Side::Second)];
+		match notations.map(|n| n.eq_ignore_ascii_case(name)) {
+			[true, true] => Err(Error::SameNotation(notations[0])),
+			[true, false] => Ok(Side::First),
+			[false, true] => Ok(Side::Second),
+			[false, false] => Err(Error::UnknownSide { name: name.to_string(), notations }),
+		}
+	}
+
 	/// The name of the notation of `side`.
 	pub fn notation(&self, side: Side) -> &'static str {
 		self.linked.parsed(side.into()).notation.name()
@@ -428,5 +458,10 @@ mod tests {
 		assert_eq!(editor.replace(Side::First, 0, 9, ""), Err(Error::BadOffset { offset: 9, len: 5 }));
 		assert!(editor.problems(Side::First).is_empty());
 		assert!(editor.render(Side::Second, "mathml").unwrap().contains("<mfrac>"));
+		assert_eq!(editor.side_named("LaTeX"), Ok(Side::Second));
+		assert_eq!(editor.side_named("first"), Ok(Side::First));
+		assert!(matches!(editor.side_named("ueb"), Err(Error::UnknownSide { .. })));
+		let same = Editor::new("ueb", "ueb", &Settings::default(), OffsetUnit::Utf16).unwrap();
+		assert_eq!(same.side_named("ueb"), Err(Error::SameNotation("ueb")));
 	}
 }

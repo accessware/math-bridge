@@ -153,7 +153,7 @@ math-bridge = { git = "https://github.com/accessware/math-bridge", default-featu
 A notation that is left out is reported as unsupported. The web page leaves out
 Office Math, which takes its WebAssembly from 625 KB to 582 KB.
 
-### From Python, Swift, and Kotlin
+### From JavaScript, Python, Swift, and Kotlin
 
 `bindings/python` is a Python module, `mathbridge`, with the same translation and
 the same two-sided editing, and offsets counted in characters as Python counts them.
@@ -162,6 +162,11 @@ use it. See its [README](bindings/python/README.md).
 
 `bindings/uniffi` offers the same to Swift and Kotlin, through UniFFI, with offsets in
 UTF-16 units. See [bindings/README.md](bindings/README.md).
+
+`bindings/js` is an npm package, `math-bridge`: one ES module with the WebAssembly
+inside, so it needs no bundler setting and nothing started before it is used, in
+browsers, Node, Deno, and Bun. A page can import it only when braille is wanted. See
+its [README](bindings/js/README.md).
 
 ## The command-line tool
 

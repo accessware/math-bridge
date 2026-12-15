@@ -139,7 +139,9 @@ impl From<api::Error> for MathBridgeError {
 			api::Error::BadOffset { offset, len } => {
 				MathBridgeError::BadOffset { offset: count(offset), length: count(len) }
 			}
-			api::Error::UnknownNotation(_) => unreachable!("a Notation always has a name"),
+			api::Error::UnknownNotation(_) | api::Error::UnknownSide { .. } | api::Error::SameNotation(_) => {
+				unreachable!("notations and sides are enums here")
+			}
 		}
 	}
 }

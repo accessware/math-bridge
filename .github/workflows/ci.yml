@@ -143,6 +143,40 @@ jobs:
       - name: Build the library, write its Swift, and test it
         run: bindings/swift/test.sh
 
+  # The npm package: one ES module with the WebAssembly in it.
+  javascript:
+    name: JavaScript
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bindings/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      # It has to be the version that the package is built with.
+      - name: Install wasm-bindgen
+        run: |
+          version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p' Cargo.toml)
+          cargo install wasm-bindgen-cli --locked --version "$version"
+      - name: Build and test the package
+        run: |
+          node build.mjs
+          npm test
+      - name: Size
+        run: |
+          echo "math-bridge.js: $(wc -c < dist/math-bridge.js) bytes, $(gzip -9 -c dist/math-bridge.js | wc -c) with gzip" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: math-bridge-js
+          path: bindings/js/dist/
+
   format:
     name: Format
     runs-on: ubuntu-latest

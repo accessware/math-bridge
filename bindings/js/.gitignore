@@ -1,0 +1,3 @@
+dist/
+.bindgen/
+node_modules/
