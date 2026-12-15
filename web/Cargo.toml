@@ -19,6 +19,7 @@ math-bridge = { path = "../crates/math-bridge" }
 wasm-bindgen = "=0.2.130"
 
 [profile.release]
-opt-level = "s"
+# The smallest code: the page is downloaded before it can be used.
+opt-level = "z"
 lto = true
 codegen-units = 1
