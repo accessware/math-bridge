@@ -63,8 +63,9 @@ it is called supported.
 - Run the tests on WebAssembly, Android, and iOS, where the library is so
   far only compiled.
 - Fuzzing that runs for long and by itself. The targets are in `fuzz/`.
-- Bindings: Python is in `bindings/python`. Swift and Kotlin with UniFFI, and a C
-  API, would go beside it, on the same layer in `bindings/api`.
+- Bindings: Python, Swift, and Kotlin are in `bindings/`. A C API would go beside
+  them, on the same layer in `bindings/api`. None is published to a package registry
+  yet.
 - A larger comparison corpus for the MathCAT tool, and a second oracle.
 - The comparison with the AsciiMath reference implementation as a tool that can
   be run again, as the one for MathCAT can.

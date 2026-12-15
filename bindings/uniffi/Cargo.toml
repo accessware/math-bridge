@@ -1,0 +1,19 @@
+[package]
+name = "math-bridge-uniffi"
+description = "math-bridge for Swift and Kotlin, through UniFFI."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "mathbridge_uniffi"
+# A shared library for Kotlin on the JVM and Android, a static one for Swift.
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[dependencies]
+math-bridge-api = { path = "../api" }
+uniffi = "0.33"
+
+[lints]
+workspace = true

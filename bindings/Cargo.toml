@@ -3,7 +3,7 @@
 # file: the library itself has no dependencies.
 [workspace]
 resolver = "2"
-members = ["api", "python"]
+members = ["api", "python", "uniffi", "uniffi-bindgen"]
 
 [workspace.package]
 version = "0.0.0"

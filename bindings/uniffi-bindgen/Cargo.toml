@@ -1,0 +1,13 @@
+[package]
+name = "uniffi-bindgen"
+description = "Writes the Swift and Kotlin of math-bridge-uniffi: cargo run -p uniffi-bindgen -- generate --library <the built library> --language swift --out-dir <dir>."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+uniffi = { version = "0.33", features = ["cli"] }
+
+[lints]
+workspace = true
