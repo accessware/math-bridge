@@ -7,7 +7,9 @@ Math, that keeps working on unfinished input.
 ```python
 import mathbridge
 
-t = mathbridge.translate(r"\frac{1}{2}", "latex", "nemeth")
+from mathbridge import Notation
+
+t = mathbridge.translate(r"\frac{1}{2}", Notation.LATEX, Notation.NEMETH)
 t.text        # '⠹⠂⠌⠆⠼'
 t.is_clean    # True
 
@@ -22,7 +24,9 @@ editor.replace("nemeth", 1, 2, "⠒")   # the numerator
 editor.text("latex")                  # '\\frac{3}{2}'
 ```
 
-Offsets are counted as Python counts the characters of a `str`. Bad math is
+`Notation`, `ProblemKind`, and `Change` are `StrEnum`s (before Python 3.11, enums of
+`str` that work the same), so a plain string such as `"latex"` does as well as
+`Notation.LATEX`. Offsets are counted as Python counts the characters of a `str`. Bad math is
 never an exception: it is reported in `problems`. `MathBridgeError`, a
 `ValueError`, is raised only for an unknown notation or side, or an offset
 outside the text.

@@ -4,7 +4,13 @@
 //! Offsets are counted as Python counts the characters of a `str`.
 
 use math_bridge_api::{self as api, OffsetUnit, Settings, Side};
-use pyo3::{create_exception, exceptions::PyValueError, prelude::*, types::PyTuple};
+use pyo3::{
+	create_exception,
+	exceptions::PyValueError,
+	prelude::*,
+	sync::PyOnceLock,
+	types::{PyDict, PyString, PyTuple},
+};
 
 create_exception!(
 	mathbridge,
@@ -21,25 +27,71 @@ fn error(e: api::Error) -> PyErr {
 /// Python counts characters.
 const UNIT: OffsetUnit = OffsetUnit::Scalar;
 
+/// The enums of fixed names, made when the module is loaded. Each member is
+/// also a `str`, so a plain string can be given wherever one is taken.
+static NOTATION: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+static PROBLEM_KIND: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+static CHANGE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+
+/// A `StrEnum` from Python 3.11 on, and before that an `Enum` of `str` that
+/// prints as one.
+fn str_enum<'py>(py: Python<'py>, name: &str, doc: &str, values: &[&str]) -> PyResult<Bound<'py, PyAny>> {
+	let module = py.import("enum")?;
+	let members: Vec<(String, &str)> = values.iter().map(|&v| (v.to_ascii_uppercase(), v)).collect();
+	let options = PyDict::new(py);
+	options.set_item("module", "mathbridge")?;
+	let class = match module.getattr("StrEnum") {
+		Ok(str_enum) => str_enum.call((name, members), Some(&options))?,
+		Err(_) => {
+			let str_type = py.get_type::<PyString>();
+			options.set_item("type", &str_type)?;
+			let class = module.getattr("Enum")?.call((name, members), Some(&options))?;
+			class.setattr("__str__", str_type.getattr("__str__")?)?;
+			class.setattr("__format__", str_type.getattr("__format__")?)?;
+			class
+		}
+	};
+	class.setattr("__doc__", doc)?;
+	Ok(class)
+}
+
+/// The member of an enum with this value.
+fn member(py: Python<'_>, class: &PyOnceLock<Py<PyAny>>, value: &str) -> PyResult<Py<PyAny>> {
+	match class.get(py) {
+		Some(class) => Ok(class.bind(py).call1((value,))?.unbind()),
+		None => Ok(PyString::new(py, value).into_any().unbind()),
+	}
+}
+
 /// One problem that was found in reading or writing.
-#[pyclass(frozen, module = "mathbridge", get_all)]
+#[pyclass(frozen, module = "mathbridge")]
 struct Problem {
-	/// "incomplete", "ambiguous", "unsupported", or "malformed".
 	kind: &'static str,
 	/// What exactly, such as "missing_denominator". Codes may be added.
+	#[pyo3(get)]
 	code: String,
 	/// A sentence for people. The wording may change; match on code.
+	#[pyo3(get)]
 	message: String,
 	/// Where it begins in the text that was read, or None.
+	#[pyo3(get)]
 	start: Option<usize>,
 	/// Where it ends, or None.
+	#[pyo3(get)]
 	end: Option<usize>,
 	/// For an ambiguous reading, the readings that were not chosen.
+	#[pyo3(get)]
 	alternatives: Vec<String>,
 }
 
 #[pymethods]
 impl Problem {
+	/// A ProblemKind: incomplete, ambiguous, unsupported, or malformed.
+	#[getter]
+	fn kind(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+		member(py, &PROBLEM_KIND, self.kind)
+	}
+
 	fn __repr__(&self) -> String {
 		let at = match (self.start, self.end) {
 			(Some(start), Some(end)) => format!(" at {start}..{end}"),
@@ -199,7 +251,9 @@ impl Editor {
 	/// The notations of the two sides.
 	#[getter]
 	fn notations<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
-		PyTuple::new(py, [self.inner.notation(Side::First), self.inner.notation(Side::Second)])
+		let first = member(py, &NOTATION, self.inner.notation(Side::First))?;
+		let second = member(py, &NOTATION, self.inner.notation(Side::Second))?;
+		PyTuple::new(py, [first, second])
 	}
 
 	/// The text of a side.
@@ -208,25 +262,27 @@ impl Editor {
 	}
 
 	/// Replaces the text of a side, and carries the difference to the other.
-	/// Returns what happened to the other: "none", "merged" (changed only
-	/// where the edit made a difference), or "rewritten" (translated again).
-	fn set_text(&mut self, side: &str, text: &str) -> PyResult<&'static str> {
+	/// Returns a Change, what happened to the other: NONE, MERGED (changed
+	/// only where the edit made a difference), or REWRITTEN (translated
+	/// again).
+	fn set_text(&mut self, py: Python<'_>, side: &str, text: &str) -> PyResult<Py<PyAny>> {
 		let side = self.side(side)?;
-		Ok(self.inner.set_text(side, text).name())
+		member(py, &CHANGE, self.inner.set_text(side, text).name())
 	}
 
 	/// Replaces text[start:end] of a side, and carries that to the other.
 	/// Returns what happened to the other, as set_text() does. On error
 	/// nothing changes.
-	fn replace(&mut self, side: &str, start: usize, end: usize, text: &str) -> PyResult<&'static str> {
+	fn replace(&mut self, py: Python<'_>, side: &str, start: usize, end: usize, text: &str) -> PyResult<Py<PyAny>> {
 		let side = self.side(side)?;
-		Ok(self.inner.replace(side, start, end, text).map_err(error)?.name())
+		let change = self.inner.replace(side, start, end, text).map_err(error)?;
+		member(py, &CHANGE, change.name())
 	}
 
 	/// Sets both texts as they were saved. The second is kept if it still
 	/// says the same as the first, and translated again if not.
-	fn restore(&mut self, first: &str, second: &str) -> &'static str {
-		self.inner.restore(first, second).name()
+	fn restore(&mut self, py: Python<'_>, first: &str, second: &str) -> PyResult<Py<PyAny>> {
+		member(py, &CHANGE, self.inner.restore(first, second).name())
 	}
 
 	/// What was found in reading the text of a side, and then what could not
@@ -267,6 +323,28 @@ fn mathbridge(m: &Bound<'_, PyModule>) -> PyResult<()> {
 	m.add_class::<Problem>()?;
 	m.add_class::<Editor>()?;
 	m.add("MathBridgeError", m.py().get_type::<MathBridgeError>())?;
-	m.add("NOTATIONS", PyTuple::new(m.py(), api::notation_names())?)?;
+	let py = m.py();
+	let names = api::notation_names();
+	let notation = str_enum(py, "Notation", "A notation. Each is also a str: Notation.LATEX == \"latex\".", &names)?;
+	let kind = str_enum(
+		py,
+		"ProblemKind",
+		"The four kinds of problem. Each is also a str.",
+		&["incomplete", "ambiguous", "unsupported", "malformed"],
+	)?;
+	let change = str_enum(
+		py,
+		"Change",
+		"What an edit to one text did to the other. Each is also a str.",
+		&["none", "merged", "rewritten"],
+	)?;
+	m.add("Notation", &notation)?;
+	m.add("ProblemKind", &kind)?;
+	m.add("Change", &change)?;
+	let members: Vec<Bound<'_, PyAny>> = names.iter().map(|&n| notation.call1((n,))).collect::<PyResult<_>>()?;
+	m.add("NOTATIONS", PyTuple::new(py, members)?)?;
+	let _ = NOTATION.set(py, notation.unbind());
+	let _ = PROBLEM_KIND.set(py, kind.unbind());
+	let _ = CHANGE.set(py, change.unbind());
 	Ok(())
 }

@@ -3,9 +3,41 @@ MathML, and Office Math, that keeps working on unfinished input.
 
 Offsets are counted as Python counts the characters of a str."""
 
-from typing import Literal, Optional
+import sys
+from enum import Enum
+from typing import Optional
 
-NOTATIONS: tuple[str, ...]
+if sys.version_info >= (3, 11):
+	from enum import StrEnum
+else:
+	class StrEnum(str, Enum): ...
+
+class Notation(StrEnum):
+	"""A notation. Each is also a str: Notation.LATEX == "latex"."""
+
+	LATEX = "latex"
+	MATHML = "mathml"
+	NEMETH = "nemeth"
+	UEB = "ueb"
+	ASCIIMATH = "asciimath"
+	OMML = "omml"
+
+class ProblemKind(StrEnum):
+	"""The four kinds of problem. Each is also a str."""
+
+	INCOMPLETE = "incomplete"
+	AMBIGUOUS = "ambiguous"
+	UNSUPPORTED = "unsupported"
+	MALFORMED = "malformed"
+
+class Change(StrEnum):
+	"""What an edit to one text did to the other. Each is also a str."""
+
+	NONE = "none"
+	MERGED = "merged"
+	REWRITTEN = "rewritten"
+
+NOTATIONS: tuple[Notation, ...]
 
 class MathBridgeError(ValueError):
 	"""An unknown notation or side, or an offset outside the text. Bad math is
@@ -14,7 +46,8 @@ class MathBridgeError(ValueError):
 class Problem:
 	"""One problem that was found in reading or writing."""
 
-	kind: Literal["incomplete", "ambiguous", "unsupported", "malformed"]
+	@property
+	def kind(self) -> ProblemKind: ...
 	code: str
 	message: str
 	start: Optional[int]
@@ -47,8 +80,6 @@ def translate(
 	omit_namespaces: bool = False,
 ) -> Translation: ...
 
-Change = Literal["none", "merged", "rewritten"]
-
 class Editor:
 	"""Two texts of one expression, kept in step. A side is named "first" or
 	"second", or by its notation when the two notations differ."""
@@ -64,7 +95,7 @@ class Editor:
 		omit_namespaces: bool = False,
 	) -> None: ...
 	@property
-	def notations(self) -> tuple[str, str]: ...
+	def notations(self) -> tuple[Notation, Notation]: ...
 	def text(self, side: str) -> str: ...
 	def set_text(self, side: str, text: str) -> Change: ...
 	def replace(self, side: str, start: int, end: int, text: str) -> Change: ...

@@ -50,6 +50,30 @@ class Translate(unittest.TestCase):
 
 	def test_notations(self):
 		self.assertEqual(mathbridge.NOTATIONS, ("latex", "mathml", "nemeth", "ueb", "asciimath", "omml"))
+		self.assertEqual(mathbridge.NOTATIONS, tuple(mathbridge.Notation))
+
+
+class Enums(unittest.TestCase):
+	def test_members_are_strings(self):
+		Notation = mathbridge.Notation
+		self.assertEqual(Notation.LATEX, "latex")
+		self.assertIsInstance(Notation.ASCIIMATH, str)
+		self.assertEqual(str(Notation.UEB), "ueb")
+		self.assertEqual(f"{Notation.OMML}", "omml")
+		self.assertIs(Notation("nemeth"), Notation.NEMETH)
+		self.assertTrue(repr(Notation.MATHML).startswith("<Notation.MATHML"))
+		self.assertEqual(Notation.__module__, "mathbridge")
+
+	def test_they_are_taken_and_given(self):
+		Notation, Change = mathbridge.Notation, mathbridge.Change
+		t = mathbridge.translate("⠹⠂⠌", Notation.NEMETH, Notation.LATEX)
+		self.assertEqual(t.text, r"\frac{1}{}")
+		self.assertIs(t.problems[0].kind, mathbridge.ProblemKind.INCOMPLETE)
+		editor = mathbridge.Editor(Notation.NEMETH, Notation.LATEX)
+		self.assertEqual(editor.notations, (Notation.NEMETH, Notation.LATEX))
+		self.assertIs(editor.notations[0], Notation.NEMETH)
+		self.assertIs(editor.set_text(Notation.LATEX, "x"), Change.MERGED)
+		self.assertIs(editor.set_text("latex", "x"), Change.NONE)
 
 
 class EditorTests(unittest.TestCase):
