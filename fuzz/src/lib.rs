@@ -15,7 +15,7 @@ pub mod equivalence;
 const MAX_LEN: usize = 400;
 
 /// The letter for each notation, in the order of [`Notation::ALL`].
-const LETTERS: &[u8] = b"lmnuao";
+const LETTERS: &[u8] = b"lmnuaow";
 
 pub fn letter(notation: Notation) -> char {
 	let at = Notation::ALL.iter().position(|n| *n == notation).unwrap_or(0);
@@ -37,6 +37,7 @@ pub fn decode(data: &[u8]) -> Option<(Notation, Options, &str)> {
 	if on(1) {
 		options.latex.unclosed = Unclosed::AsTyped;
 		options.asciimath.unclosed = Unclosed::AsTyped;
+		options.unicodemath.unclosed = Unclosed::AsTyped;
 	}
 	if on(2) {
 		options.nemeth.output = BrailleEncoding::Ascii;
