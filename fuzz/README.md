@@ -22,7 +22,7 @@ The library has no unsafe code, so `-s none`, which leaves out the address sanit
 faster, loses little.
 
 An input is a letter for the notation (`l` LaTeX, `m` MathML, `n` Nemeth, `u` UEB, `a`
-AsciiMath, `o` Office Math), a character for the options (`@` for the default ones), and the
+AsciiMath, `o` Office Math, `w` UnicodeMath), a character for the options (`@` for the default ones), and the
 text: `l@x^2`. To see what is wrong with some inputs, with the shortest first:
 
 ```text
