@@ -751,6 +751,8 @@ impl<'a> Parser<'a> {
 		}
 		// A zero-width space is white space too, as converters use it.
 		let content = decoded.trim_matches(|c: char| c.is_whitespace() || c == '\u{200B}');
+		// The masculine ordinal indicator, `º`, stands in for a degree sign.
+		let content = if content == "\u{00BA}" { DEGREE } else { content };
 		// Converters put signs and punctuation in tokens: a minus sign in a number, as in `<mn>−2</mn>`, and the comma or the full stop of a sentence after it, as in `<mn>2, </mn>` and `<mi>P.</mi>`. They are read as signs of their own, as they would be in `<mo>`.
 		let simple = texts.len() == 1 && !raw.contains('&');
 		// The characters of the content, each with the text it comes from.
@@ -1071,7 +1073,7 @@ fn element_for<'a>(local: &'a str, content: &str) -> &'a str {
 const SIGNS_BEFORE: &[char] = &['\u{2212}', '-', '\u{2013}', '+', '\u{00B1}', '\u{2213}', '$'];
 
 /// The signs and marks of punctuation that converters put after a number.
-const PUNCTUATION: &[char] = &[',', '.', ':', ';', '?', '!', '%', '\u{00B0}'];
+const PUNCTUATION: &[char] = &[',', '.', ':', ';', '?', '!', '%', '\u{00B0}', '\u{00BA}'];
 
 /// What a sign split off a token is, as it would be in `<mo>`.
 fn sign_kind(sign: &str) -> NodeKind {

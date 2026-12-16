@@ -241,7 +241,7 @@ The structures above, with nothing about fonts. A part that is missing is an emp
 | `<mtext>` | Words. Quotation marks and dashes in it are operators, as they are in `<mo>`. Low lines are a blank to be filled in, also in `<mo>` and `<mi>`. |
 | What converters put in tokens | What the content is decides how a token is read, whatever its element: a numeral in `<mo>`, `<mi>`, or `<mtext>` is a number; a `<mn>` with no digits is a letter or a sign; a letter in `<mo>` is a letter; a function name in `<mtext>` is one, unless it has a `mathvariant` or is `min` or `sec` after a number with nothing after it to apply to (`5 min`); and one letter in `<mtext>` in a typeface, as in `<mstyle mathvariant="bold"><mtext>v</mtext></mstyle>`, is a letter in it. A sign before a number (`<mn>−2</mn>`, also with a hyphen or an en dash, `±`, or `$`) is a sign of its own, and so are punctuation, `%`, and `°` after a number or a name (`<mn>2,</mn>`, `<mi>P.</mi>`, `<mn>45°</mn>`). A point after a number is split off only at the end of the expression, where it is read as a full stop and reported as perhaps a decimal point. A zero-width space is white space. |
 | `′`, `″`, `‴`, in `<mo>` | Primes: one, two, or three. After something, they are a superscript on it, as `<msup>` would make them. |
-| `°`, in `<mo>` or `<mi>` | A degree: a ring in a superscript on what is before it, as `<msup>` with `∘` is, or on nothing, also inside brackets. On its own, as a script, it is the ring. |
+| `°`, in `<mo>` or `<mi>`, and `º`, which converters use for it | A degree: a ring in a superscript on what is before it, as `<msup>` with `∘` is, or on nothing, also inside brackets. On its own, as a script, it is the ring. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
@@ -575,7 +575,7 @@ Over the 193 examples from the UEB documents that are written exactly, and 558 f
 - Words (12). MathCAT contracts them, as GTM 1.7.6 prefers. This library contracts only the 160 words it has a form for, and spells these out, with grade 1 indicators. That includes `1 in.`, which RUEB 10.12.2 spells out, as this library does.
 - `yrs` (1). This library writes a grade 1 indicator before it, as RUEB 10.12.2 does, since it would be read as a shortform. MathCAT does not.
 - An exponent on a unit (9), as in `6 m²`. This library writes it straight after the unit, as GTM 7.2 does (`#f m;9#b`). MathCAT puts grouping indicators around the unit.
-- Signs of operation after a unit (6). This library spaces them, as GTM 3.1.5 (2018) does. MathCAT does not.
+- Signs of operation after a unit (6). This library spaces them, as GTM 3.1.5 (2018) does. MathCAT does so only with its `UseSpacesAroundAllOperators` option, which spaces every sign of operation and is meant for these; the comparison leaves the option off.
 - Double arrows (3). This library writes two cells for the double shaft, as GTM 13.2 does for `⇒`. MathCAT writes one.
 - A long arrow (1). MathCAT 0.7.8 has no braille for `⟹`, and writes its code point.
 - A shape at the end (7). This library writes no shape terminator there, as before a space (GTM 14.1.1). MathCAT always writes it, and 0.7.8 has no braille for `●`.

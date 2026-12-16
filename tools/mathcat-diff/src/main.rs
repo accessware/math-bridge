@@ -835,7 +835,7 @@ mod tests {
 		),
 		(
 			"Quantities with units. math-bridge spaces the signs of operation between them, as both examples in GTM 3.1.5 \
-			 (2018) do. MathCAT does not.",
+			 (2018) do. MathCAT does so with its UseSpacesAroundAllOperators option, which this comparison leaves off.",
 			&[
 				r"2\text{ ft}+4\text{ ft}=6\text{ ft}",
 				r"57.2\text{ mm}\div10=.572\text{ cm}",

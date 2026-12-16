@@ -635,6 +635,8 @@ pub fn canonical_operator(op: &str) -> &str {
 		"\u{25C7}" => DIAMOND,
 		"\u{25B4}" => SOLID_TRIANGLE,
 		"\u{25FC}" => SOLID_SQUARE,
+		// The masculine ordinal indicator, which converters use for a degree sign.
+		"\u{00BA}" => DEGREE,
 		_ if is_blank_line(op) => BLANK,
 		// A sign and U+0338, the long solidus over it.
 		other => other.strip_suffix('\u{338}').and_then(negated).unwrap_or(other),

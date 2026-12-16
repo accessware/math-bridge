@@ -2048,6 +2048,8 @@ fn mathml_as_converters_write_it() {
 		("<mn>4:</mn>", "4:"),
 		("<mn>1.15%</mn>", r"1.15\%"),
 		("<mn>45°</mn>", r"45^\circ"),
+		("<mn>45</mn><mo>º</mo>", r"45^\circ"),
+		("<mn>45º</mn>", r"45^\circ"),
 		("<mi>cos</mi><mo>(</mo><mn>90°</mn><mo>)</mo>", r"\cos(90^\circ)"),
 		("<mi>cos</mi><mo>(</mo><mn>90</mn><mo>°</mo><mo>)</mo>", r"\cos(90^\circ)"),
 		("<mn>3.</mn><mo>+</mo><mn>4</mn>", "3.+4"),
