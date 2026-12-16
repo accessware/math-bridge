@@ -150,8 +150,8 @@ only some of them can leave the rest out of its build, which makes it smaller:
 math-bridge = { git = "https://github.com/accessware/math-bridge", default-features = false, features = ["latex", "nemeth", "ueb"] }
 ```
 
-A notation that is left out is reported as unsupported. The web page leaves out
-Office Math, which takes its WebAssembly from 684 KB to 638 KB.
+A notation that is left out is reported as unsupported. The web page has all seven, and
+its WebAssembly is 702 KB; with only LaTeX, Nemeth, and UEB it would be 476 KB.
 
 ### From JavaScript, Python, Swift, and Kotlin
 

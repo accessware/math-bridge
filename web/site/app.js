@@ -6,7 +6,7 @@ import init, { Editor } from "./pkg/math_bridge_web.js";
 
 const $ = (id) => document.getElementById(id);
 const boxes = { braille: $("braille"), print: $("print") };
-const PRINT_NAMES = { latex: "LaTeX", asciimath: "AsciiMath", unicodemath: "UnicodeMath", mathml: "MathML" };
+const PRINT_NAMES = { latex: "LaTeX", asciimath: "AsciiMath", unicodemath: "UnicodeMath", mathml: "MathML", omml: "Office Math" };
 const otherOf = (side) => (side === "braille" ? "print" : "braille");
 /** What a box is called, as in "the LaTeX". */
 const nameOf = (side) => (side === "braille" ? "braille" : PRINT_NAMES[editor.print()]);

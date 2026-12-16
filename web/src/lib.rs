@@ -1,7 +1,7 @@
 //! What the web page needs of `math-bridge`, in terms that JavaScript has.
 //!
 //! The page has two texts of one expression: the braille, in Nemeth or UEB, and
-//! the print, in LaTeX, AsciiMath, UnicodeMath, or MathML. Positions in them are counted as
+//! the print, in LaTeX, AsciiMath, UnicodeMath, MathML, or Office Math. Positions in them are counted as
 //! JavaScript counts them, in UTF-16 units.
 
 use math_bridge::{
@@ -44,12 +44,13 @@ fn code_notation(code: &str) -> Notation {
 }
 
 /// The print notations the page offers, by name: `latex`, `asciimath`,
-/// `unicodemath`, or `mathml`. Anything else is LaTeX.
+/// `unicodemath`, `mathml`, or `omml`. Anything else is LaTeX.
 fn print_notation(print: &str) -> Notation {
 	match print {
 		"asciimath" => Notation::AsciiMath,
 		"unicodemath" => Notation::UnicodeMath,
 		"mathml" => Notation::MathMl,
+		"omml" => Notation::Omml,
 		_ => Notation::Latex,
 	}
 }
@@ -70,7 +71,7 @@ fn name(change: Change) -> String {
 #[wasm_bindgen]
 impl Editor {
 	/// Two empty texts. `code` is `nemeth` or `ueb`, and `print` is `latex`,
-	/// `asciimath`, `unicodemath`, or `mathml`.
+	/// `asciimath`, `unicodemath`, `mathml`, or `omml`.
 	#[wasm_bindgen(constructor)]
 	pub fn new(code: &str, print: &str) -> Editor {
 		Editor { linked: linked(code, print), past: Vec::new(), future: Vec::new() }
@@ -89,7 +90,7 @@ impl Editor {
 		self.linked.parsed(Side::First).notation.name().to_string()
 	}
 
-	/// The print notation, `latex`, `asciimath`, `unicodemath`, or `mathml`.
+	/// The print notation, `latex`, `asciimath`, `unicodemath`, `mathml`, or `omml`.
 	pub fn print(&self) -> String {
 		self.linked.parsed(Side::Second).notation.name().to_string()
 	}
@@ -295,6 +296,13 @@ mod tests {
 		editor.set_text(false, "(a+b)/2");
 		// The brackets around a numerator are not printed.
 		assert_eq!(editor.text(true), "⠹⠁⠬⠃⠌⠆⠼⠀");
+		// And Office Math, the XML in a Word document.
+		editor.set_print("omml");
+		assert_eq!(editor.print(), "omml");
+		assert!(editor.text(false).starts_with("<m:oMath "), "{}", editor.text(false));
+		assert!(editor.text(false).contains("<m:f>"));
+		editor.set_text(false, &editor.text(false).replace("<m:t>2</m:t>", "<m:t>3</m:t>"));
+		assert_eq!(editor.text(true), "⠹⠁⠬⠃⠌⠒⠼⠀");
 		// A link puts back both.
 		editor.restore("ueb", "mathml", "⠭", "<math> <mi>x</mi> </math>");
 		assert_eq!((editor.code().as_str(), editor.print().as_str()), ("ueb", "mathml"));
