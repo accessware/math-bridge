@@ -582,7 +582,9 @@ fn deep_nesting_is_bounded() {
 	];
 	for (notation, input) in cases {
 		let label = format!("{notation} input beginning {:?}", input.chars().take(12).collect::<String>());
-		within(20, &label, || {
+		// Each is written in all seven notations, which takes a debug build on
+		// a slow runner some twenty seconds. Quadratic work would take minutes.
+		within(40, &label, || {
 			let parsed = checked_parse(&input, notation, &options);
 			assert!(parsed.diagnostics.len() <= 256, "{label}: {} diagnostics", parsed.diagnostics.len());
 			for to in Notation::ALL {
