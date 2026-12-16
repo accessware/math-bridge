@@ -18,7 +18,10 @@
 mod modifiers;
 mod words;
 
-use super::symbols::{self as ueb, BRACKETS, Misreading, PUNCTUATION, SIGNS, Sign, cells, misreading, sign_for};
+use super::{
+	contractions,
+	symbols::{self as ueb, BRACKETS, Misreading, PUNCTUATION, SIGNS, Sign, cells, misreading, sign_for},
+};
 use crate::{
 	Notation, Options, Rendered, Unclosed,
 	bars::{ends_operand, such_that_is_due},
@@ -90,6 +93,9 @@ enum Kind {
 		capital: bool,
 	},
 	Function(&'static str),
+	/// A piece of a contracted word: its letters. Where grade 1 mode is in
+	/// effect it is written as those letters.
+	Contracted(&'static str),
 	/// A sign that stands for a thing, as the empty set does, or one that
 	/// comes before what it applies to, as a quantifier does.
 	Symbol,
@@ -817,18 +823,20 @@ struct Need {
 
 fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Writer) {
 	tidy(&mut tokens);
+	spell_out(&mut tokens, options.ueb.grade1);
 	lengthen_quotes(&mut tokens);
 	terminate_shapes(&mut tokens);
 	let needs = needs(&tokens);
 	let capitals = capitals(&tokens);
-	let sequences: Vec<&[Need]> = {
+	let (sequences, contracted): (Vec<&[Need]>, Vec<bool>) = {
 		let mut sequences = Vec::new();
 		let mut start = 0;
 		for end in (0..=tokens.len()).filter(|&i| i == tokens.len() || tokens[i].kind == Kind::Space) {
-			sequences.push(&needs[start..end]);
+			let contracted = tokens[start..end].iter().any(|t| matches!(t.kind, Kind::Contracted(_)));
+			sequences.push((&needs[start..end], contracted));
 			start = (end + 1).min(needs.len());
 		}
-		sequences
+		sequences.into_iter().unzip()
 	};
 	let count = |sequence: &[Need]| sequence.iter().map(|n| n.grade1).sum::<usize>();
 	// GTM 1.7.3 (b).
@@ -849,7 +857,11 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 	let mut begins_word = false;
 	for (i, token) in tokens.iter().enumerate() {
 		if begins {
-			word = !passage && !options.ueb.grade1 && count(sequences[sequence]) > 1;
+			// GTM 1.7.5 (a) keeps the contracted words of a symbols-sequence
+			// and puts a symbol indicator before each sign that needs one,
+			// where a word indicator would have them spelled out.
+			let symbols = contracted[sequence] && sequences[sequence].iter().all(|n| n.grade1 <= 1);
+			word = !passage && !options.ueb.grade1 && count(sequences[sequence]) > 1 && !symbols;
 			begins_word = word;
 			begins = false;
 		}
@@ -868,6 +880,12 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 		}
 		if needs[i].after_digit || (needs[i].grade1 > 0 && !grade1) {
 			write(writer, &[ueb::GRADE1], token.node, Part::Extra, "grade 1 symbol indicator");
+		}
+		if let (Kind::Contracted(letters), Part::Char(at), true) = (token.kind, token.part, grade1) {
+			for (k, letter) in letters.bytes().enumerate() {
+				write(writer, &[Cell::ascii(letter)], token.node, Part::Char(at + k as u32), token.label);
+			}
+			continue;
 		}
 		let mut cells = token.cells.clone();
 		match token.kind {
@@ -890,6 +908,50 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 	}
 	if passage {
 		write(writer, &[ueb::GRADE1, ueb::TERMINATOR], root, Part::Extra, "grade 1 terminator");
+	}
+}
+
+/// Spells out the contracted words that may not be contracted where they
+/// are: all of them in grade 1 mode, and elsewhere those whose contraction is
+/// used only where the word stands alone (RUEB 2.6), where it does not.
+fn spell_out(tokens: &mut Vec<Token>, grade1: bool) {
+	let contracted = |t: &Token| matches!(t.kind, Kind::Contracted(_));
+	let mut i = 0;
+	while i < tokens.len() {
+		if !contracted(&tokens[i]) {
+			i += 1;
+			continue;
+		}
+		let end = i + tokens[i..].iter().take_while(|t| contracted(t)).count();
+		let word: String = tokens[i..end]
+			.iter()
+			.filter_map(|t| if let Kind::Contracted(l) = t.kind { Some(l) } else { None })
+			.collect();
+		let before = tokens[..i].iter().rev().map(|t| t.kind).find(|&k| k != Kind::ItemEnd);
+		let after = tokens[end..].iter().map(|t| t.kind).take_while(|&k| k != Kind::Space);
+		let alone = before.is_none_or(|k| matches!(k, Kind::Space | Kind::OpenBracket | Kind::OpenQuote))
+			&& after.clone().all(may_follow_alone);
+		if !grade1 && (alone || !contractions::ALONE.contains(&word.as_str())) {
+			i = end;
+			continue;
+		}
+		let letters: Vec<Token> = tokens[i..end]
+			.iter()
+			.flat_map(|t| {
+				let (Kind::Contracted(letters), Part::Char(at)) = (t.kind, t.part) else { unreachable!() };
+				letters.bytes().enumerate().map(move |(k, letter)| Token {
+					kind: Kind::Letter { greek: false, capital: false },
+					cells: vec![Cell::ascii(letter)],
+					node: t.node,
+					part: Part::Char(at + k as u32),
+					label: t.label,
+					face: None,
+				})
+			})
+			.collect();
+		let count = letters.len();
+		tokens.splice(i..end, letters);
+		i += count;
 	}
 }
 

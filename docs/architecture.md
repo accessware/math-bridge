@@ -499,7 +499,10 @@ says only what is over and under what.
 space, as the Nemeth reader does, with a rule that is shorter because UEB puts fewer
 spaces in mathematics. The two share the lists and not the code, since what explains a
 space differs. The tree keeps letters and never contractions, so contracted words,
-when they come, will concern only the UEB reader and writer.
+when they came, concerned only the UEB reader and writer: the writer gives each
+piece of a word a token that can still be written as its letters, once it is known
+whether grade 1 mode is in effect, and the reader looks for the listed forms before
+it looks for letters.
 
 **AsciiMath, later.** The tree did not change. The reader can tell what is over a fraction line only afterwards, which the segments had to allow for:
 a bracket is first the group's and then the fraction's. One fault came to light in

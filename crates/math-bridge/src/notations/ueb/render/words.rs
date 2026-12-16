@@ -1,16 +1,19 @@
-//! Words and abbreviations in UEB, spelled out.
+//! Words and abbreviations in UEB.
 //!
 //! GTM 1.7.6 prefers words "in their usual contracted form". Which
 //! contractions a word takes depends on how it is divided and pronounced
-//! (RUEB 10.7.3, 10.11), which its letters do not say, so this crate uses
-//! none. That is correct braille in grade 1 mode, as in the passages of GTM
-//! 1.7.5 (c), and wherever no contraction could be used, as in most units.
+//! (RUEB 10.7.3, 10.11), which its letters do not say, so this crate
+//! contracts only the words it has a form for (see
+//! [`crate::ueb::contractions`]). Every other word is spelled out, which is
+//! correct braille in grade 1 mode, as in the passages of GTM 1.7.5 (c), and
+//! wherever no contraction could be used, as in most units.
 
 use super::{Kind, Linearizer, Token};
 use crate::{
 	braille::Cell,
 	letters,
 	map::Part,
+	notations::ueb::contractions,
 	symbols::{self as sym, OperatorClass, operator_class},
 	tree::{Node, NodeKind},
 	ueb::symbols::{self as ueb, PUNCTUATION, sign_for},
@@ -35,8 +38,16 @@ impl Linearizer {
 				self.space(node.id);
 			}
 		}
-		for (i, c) in text.chars().enumerate() {
+		let chars: Vec<char> = text.chars().collect();
+		let mut i = 0;
+		while i < chars.len() {
+			let c = chars[i];
 			let part = Part::Char(i as u32);
+			if let Some(end) = self.contracted(node, &chars, i) {
+				i = end;
+				continue;
+			}
+			i += 1;
 			if let Some(letter) = letters::letter_spelling(c) {
 				let kind = Kind::Letter { greek: false, capital: letter.capital };
 				self.push(kind, vec![letter.cell], node.id, part, "text");
@@ -60,6 +71,36 @@ impl Linearizer {
 				self.push(Kind::Symbol, vec![ueb::TERMINATOR], node.id, part, "apostrophe");
 			}
 		}
+	}
+
+	/// Writes the word that begins at `chars[i]` contracted, if it has a
+	/// contracted form and may have it here, and says where it ends.
+	fn contracted(&mut self, node: &Node, chars: &[char], i: usize) -> Option<usize> {
+		let letter = |j: usize| chars.get(j).is_some_and(char::is_ascii_alphabetic);
+		if !self.baseline || !letter(i) || (i > 0 && letter(i - 1)) {
+			return None;
+		}
+		let end = (i..chars.len()).find(|&j| !letter(j)).unwrap_or(chars.len());
+		let word: String = chars[i..end].iter().collect();
+		// `it's` and `don't` are contracted otherwise (RUEB 10.2.3), and the
+		// reader joins the words of `one-to-one` only where they are letters.
+		let joined = |c: Option<&char>| matches!(c, Some('\'' | '-'));
+		let before = i.checked_sub(1).and_then(|j| chars.get(j));
+		if joined(before) || joined(chars.get(end)) || !word.bytes().all(|b| b.is_ascii_lowercase()) {
+			return None;
+		}
+		let begins = match before {
+			None => self.last().is_none_or(|k| matches!(k, Kind::Space | Kind::OpenBracket | Kind::OpenQuote)),
+			Some(&c) => c == ' ',
+		};
+		let form = contractions::form(&word, begins)?;
+		let mut at = i;
+		for piece in contractions::pieces(form) {
+			let kind = Kind::Contracted(piece.letters);
+			self.push(kind, ueb::cells(piece.braille), node.id, Part::Char(at as u32), "text");
+			at += piece.letters.len();
+		}
+		Some(end)
 	}
 }
 

@@ -24,7 +24,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Punctuation | `,`, `:`, `;`, `.`, and `?`. |
 | Something left out | A blank to be filled in, `_` in the tree, whatever its length in print, and a `?` where an operand would be. |
 | Quotation marks and dashes | `“ ”`, `‘ ’`, `« »`, `–`, and `—`, each a sign of its own. Two marks that go together are not a group. |
-| Words | Words and abbreviations: English letters, with single spaces, full stops, hyphens, and apostrophes. Spelled out in UEB. |
+| Words | Words and abbreviations: English letters, with single spaces, full stops, hyphens, and apostrophes. In UEB, 160 words are contracted and the rest spelled out. |
 | Other signs | `∅`; `!` (factorial) and `%` after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
 | Groups | `( )`, `[ ]`, `{ }`, a pair of vertical bars (an absolute value), and a pair of double ones `‖ ‖`, closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
@@ -509,7 +509,7 @@ The authorities are these, cited by the abbreviations in front:
   (Braille Authority of North America, May 2026), by example number.
 
 Only the mathematics is read and written, with the same subset as Nemeth
-except for contracted words, and for marks that the GTM has no sign for: a hat upside down, an
+except for contracted words other than the 160 the library has a form for, and for marks that the GTM has no sign for: a hat upside down, an
 arc under something or curving up, and horizontal braces and brackets. Those are
 reported as `unsupported` and left out.
 The braille around it is taken to be contracted, which decides where grade 1
@@ -533,7 +533,7 @@ exactly, unless the table says otherwise.
 | RUEB 7.6, 5.7.1, 10.9.7 | Quotation marks: double, single, and angle. The opening one goes before a grade 1 indicator (7.6.9). Where one cell would be a question mark (7.6.7) or a word (7.6.8), both of the pair have two, and a single one that would be a word takes a grade 1 indicator (7.6.10). | 4, and parts of 10 read only |
 | RUEB 7.2, 6.3.1, 7.5.4 | The dash, which ends numeric mode, and the long dash if print has both lengths. | 5, and 2 read only |
 | GTM 3, 3.1.1, 3.2 | Ratio, unspaced, and proportion, spaced. | 2, and 2 with a second reading (tested separately) |
-| GTM 1.7.5, 1.7.9, 2.10, 7.2, RUEB 10.12.2 | Words and units, spelled out, in grade 1 mode if they could be contracted, and spaced from what is next to them. | 15, and 1 read only |
+| GTM 1.7.5, 1.7.6, 1.7.9, 2.10, 7.2, RUEB 10.12.2 | Words and units, contracted where the library has a form for the word and spelled out otherwise, in grade 1 mode if they could be contracted, and spaced from what is next to them. | 16, and 1 read only |
 | GTM 3.1.5 | Signs of operation after a unit, spaced. | 2 |
 | GTM 3.1.1, 3.1.3 | Signs of operation unspaced, and signs of comparison spaced, except in a script or a limit. A tilde after an operand is a sign of comparison, and any other means "not", unspaced. | 22 |
 | GTM 3.6, RUEB 7.2.3, 7.5.2 to 7.5.4 | Something left out: one low line for a blank of any length, and a question mark, with a grade 1 indicator where it stands alone or after a space or an opening bracket. | 2 |
@@ -561,11 +561,11 @@ exactly, unless the table says otherwise.
 
 ### Read and reported, on purpose
 
-Twenty examples of notation outside the subset must be kept and reported,
+Nineteen examples of notation outside the subset must be kept and reported,
 and not taken for something else: other arrows, angle
 brackets, a radical sign on its own, shapes with something inside them or made up by the
 transcriber, enlarged brackets, a
-numeral with spaces, a function name with a capital, and contracted words.
+numeral with spaces, and a function name with a capital.
 
 ### Input that breaks the rules
 
@@ -581,7 +581,7 @@ the first, as in `x9y:`, and as `malformed` if not.
 | Tests | What they establish |
 |---|---|
 | `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 456 examples from the code book, in both directions. Seventeen more, each a sign on its own, do too, and 62 that are outside the subset or have more than one reading are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 160 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-eight, whose grade 1 indicators or spaces are placed in some other way or whose function names are contracted as GTM 9 (2014) has them, are read the same, and 18 outside the subset are reported. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 161 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-eight, whose grade 1 indicators or spaces are placed in some other way or whose function names are contracted as GTM 9 (2014) has them, are read the same, and 17 outside the subset are reported. |
 | `tests/asciimath_spec.rs` | The tables, examples, special cases, and grammar of the AsciiMath site are read as they say, and so are the rules found by reading the reference implementation. The comparison with that program's output, described below, is not among the tests. |
 | `tests/omml_spec.rs` | Examples from ECMA-376, section 22.1, and its defaults, are read as they say; what is outside the subset is kept and reported; and the XML written for each structure is the intended one. |
 | `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the first five notations, and through Office Math and back; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |

@@ -1551,16 +1551,17 @@ fn signs_ueb_cannot_tell_apart_are_reported() {
 	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
 }
 
-/// Words in UEB are spelled out, with grade 1 indicators where they could
-/// have been contracted (GTM 1.7.5), and units are spaced (GTM 3.1.5).
+/// Words in UEB are contracted where the crate has a form for them, and
+/// otherwise spelled out, with grade 1 indicators where they could have been
+/// contracted (GTM 1.7.5). Units are spaced (GTM 3.1.5).
 #[test]
 fn words_in_ueb() {
 	for (latex, braille) in [
 		(r"x=2\text{ or }3", r#";x "7 #b or #c"#),
-		(r"x=2\text{ and }x=3", r#";;;x "7 #b and x "7 #c;'"#),
+		(r"x=2\text{ and }x=3", r#";x "7 #b & ;x "7 #c"#),
 		(r"x\text{ if }x>0", ";x if ;x @> #j"),
 		(r"P(A\text{ or }B)", r#",p"<,a or ;,b">"#),
-		(r"x,\text{where }y=2", r#";;;x1 where y "7 #b;'"#),
+		(r"x,\text{where }y=2", r#";x1 ": ;y "7 #b"#),
 		(r"60\text{ mi.}/\text{hr.}", "#fj mi4_/hr4"),
 		(r"10.5\text{ m.p.h.}", "#aj4e m4p4h4"),
 		(r"5\text{ min}", "#e ;;min"),
@@ -1581,6 +1582,34 @@ fn words_in_ueb() {
 	}
 }
 
+/// Words are contracted where the crate has a form for them (GTM 1.7.6), but
+/// not in a grade 1 passage, in a script, beside a hyphen, or where a
+/// shortform or a strong wordsign does not stand alone (RUEB 2.6).
+#[test]
+fn contracted_words_in_ueb() {
+	for (latex, braille) in [
+		(r"\text{the sum of }x\text{ and }y", "! sum ( ;x & ;y"),
+		(r"x_a=x_b=x_c\text{ and }y", r#";;;x5a "7 x5b "7 x5c and y;'"#),
+		(r"x_{\text{time}}", ";;x5<time>"),
+		(r"\frac{\text{time}}{2}", r#";("t./#b)"#),
+		(r"(\text{for }x>0)", r#""<= ;x @> #j">"#),
+		(r"5\text{ pounds}", "#e p.ds"),
+		(r"\text{the year}", "! ye>"),
+		(r"\text{The year}", ";;,the ye>"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Ueb, Ueb, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{braille}: {}", back.parsed.tree);
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+	assert_eq!(translate(r"\text{one-to-one}", Latex, Ueb, &ascii()).text(), ";;one-to-one");
+	let mut options = ascii();
+	options.ueb.grade1 = true;
+	assert_eq!(translate(r"\text{the sum of }x", Latex, Ueb, &options).text(), "the sum of x");
+}
+
 /// What UEB writes the same is reported: a short word or a product, a label
 /// or a function name, and initials or points.
 #[test]
@@ -1595,8 +1624,9 @@ fn words_ueb_cannot_tell_apart_are_reported() {
 		assert!(read.diagnostics.is_empty(), "{braille}: {:?}", read.diagnostics);
 		read.tree.walk(&mut |node| assert!(!matches!(node.kind, math_bridge::NodeKind::Text(_)), "{braille}"));
 	}
-	// Contracted words are not read, and not passed over.
-	for braille in [r#"spe$ "7 #e"#, "#e m9utes", r#""w "7 #e"#] {
+	// Contracted words the crate has no form for are not read, and not
+	// passed over.
+	for braille in [r#"*air "7 #e"#, "#e h\\rly", r#""k "7 #e"#] {
 		assert!(!codes(&translate(braille, Ueb, Latex, &ascii())).is_empty(), "{braille}");
 	}
 }

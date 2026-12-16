@@ -1,4 +1,4 @@
-//! Words and abbreviations in UEB, spelled out.
+//! Words and abbreviations in UEB.
 //!
 //! The letters of a word are the same cells as those letters multiplied
 //! together, as in Nemeth. But UEB puts spaces in mathematics in few places
@@ -7,8 +7,10 @@
 //! are taken for a word if they spell one (see [`crate::words`]), and the
 //! other reading is reported unless nobody would take it for that.
 //!
-//! Contracted words are not read. A word with a contraction in it is not
-//! taken for one, and its cells are reported where they are not letters.
+//! Contracted words are read where they are written as this crate writes
+//! them (see [`crate::ueb::contractions`]), outside grade 1 mode. Any other
+//! word with a contraction in it is not taken for one, and its cells are
+//! reported where they are not letters.
 
 use super::{Capitals, Open, Parser};
 use crate::{
@@ -16,6 +18,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	letters::cell_letter,
 	map::Part,
+	notations::ueb::contractions,
 	symbols::{self as sym, FUNCTION_NAMES},
 	text::Span,
 	tree::{Node, NodeKind},
@@ -39,6 +42,8 @@ pub(super) struct Word {
 	end: usize,
 	/// The other reading, where nothing but the spelling decides.
 	doubt: Option<&'static str>,
+	/// It was written contracted.
+	contracted: bool,
 }
 
 /// The longest word that marks are added to, which bounds the work for each
@@ -136,6 +141,37 @@ impl Parser<'_> {
 		(!expected).then_some(j)
 	}
 
+	/// The contracted word at `pos`, if there is one.
+	pub(super) fn contracted_word(&self) -> Option<Word> {
+		if self.capitals != Capitals::Off || self.in_grade1() || self.letter_end == Some(self.pos) {
+			return None;
+		}
+		let at = |i: usize, cells: &[Cell]| cells.iter().enumerate().all(|(k, &cell)| self.at(i + k, cell));
+		let reading = contractions::readings().iter().find(|reading| {
+			let end = self.pos + reading.cells.len();
+			at(self.pos, &reading.cells)
+				&& self.cell(end).and_then(cell_letter).is_none()
+				&& self.word_ends(end)
+				&& (!reading.alone || (self.only_brackets && self.alone_after(end)))
+		})?;
+		let mut word = Word {
+			text: reading.word.to_string(),
+			cells: Vec::with_capacity(reading.word.len()),
+			end: self.pos + reading.cells.len(),
+			doubt: None,
+			contracted: true,
+		};
+		let mut from = self.pos;
+		for &(letters, cells) in &reading.pieces {
+			word.cells.push((from, from + cells));
+			from += cells;
+			// The letters after the first have no cells of their own.
+			word.cells.extend(std::iter::repeat_n((from, from), letters - 1));
+		}
+		self.join_marks(&mut word, reading.word.len());
+		Some(word)
+	}
+
 	/// The word or abbreviation at `pos`, if there is one. With `gap`, there
 	/// is a space before it that nothing accounts for yet.
 	pub(super) fn word_at(&self, items: &[Node], gap: bool) -> Option<Word> {
@@ -145,12 +181,16 @@ impl Parser<'_> {
 		if self.at(self.pos, ueb::HYPHEN) {
 			return self.after_hyphen(items, gap);
 		}
+		if let Some(word) = self.contracted_word() {
+			return Some(word);
+		}
 		if self.letter_end == Some(self.pos) {
 			return None;
 		}
 		let run = self.run_at(self.pos)?;
 		let count = run.letters.len();
-		let mut word = Word { text: run.letters.clone(), cells: run.cells, end: run.end, doubt: None };
+		let mut word =
+			Word { text: run.letters.clone(), cells: run.cells, end: run.end, doubt: None, contracted: false };
 		self.join_marks(&mut word, count);
 		if !self.word_ends(word.end) {
 			return None;
@@ -302,6 +342,7 @@ impl Parser<'_> {
 			cells: std::iter::once((self.pos, self.pos + 1)).chain(run.cells).collect(),
 			end: run.end,
 			doubt: None,
+			contracted: false,
 		};
 		self.join_marks(&mut word, run.letters.len());
 		let name = FUNCTION_NAMES.contains(&run.letters.as_str());
@@ -315,7 +356,9 @@ impl Parser<'_> {
 		let only_brackets = self.only_brackets;
 		let grade1 = self.begin_symbol();
 		let letters_end = word.text.find(|c: char| !c.is_ascii_alphabetic()).map_or(word.end, |i| word.cells[i].0);
-		self.check_alone(start, letters_end, only_brackets, grade1);
+		if !word.contracted {
+			self.check_alone(start, letters_end, only_brackets, grade1);
+		}
 		if word.text.contains('-') {
 			// RUEB 5.6.2.
 			self.numeric = false;
@@ -332,7 +375,7 @@ impl Parser<'_> {
 			}
 			_ => (self.sink.fresh(), word.text, 0, span),
 		};
-		for (k, &(from, to)) in word.cells.iter().enumerate() {
+		for (k, &(from, to)) in word.cells.iter().enumerate().filter(|(_, (from, to))| from < to) {
 			self.sink.seg(self.span(from, to), id, Part::Char((at + k) as u32), "text");
 		}
 		self.pos = word.end;

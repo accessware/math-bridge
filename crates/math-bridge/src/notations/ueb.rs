@@ -9,13 +9,14 @@
 //! Only the mathematics is handled, on one braille line. The text around it
 //! is taken to be contracted (grade 2) braille, which is what decides where
 //! grade 1 indicators go, unless [`UebOptions::grade1`] says otherwise.
-//! Words are spelled out. Contractions are not read or written, with one
-//! exception: function names such as `sin`, which the GTM contracts outside
-//! grade 1.
+//! The words in `contractions` are written and read contracted; every other
+//! word is spelled out. The contractions of function names such as `sin`,
+//! which GTM 9 (2014) has outside grade 1, are read.
 //!
 //! # Structure
 //!
 //! * `symbols`: tables of signs, as data.
+//! * `contractions`: the words that are contracted, and their forms.
 //! * `parser`: braille to tree, by recursive descent. UEB brackets what it
 //!   encloses (fractions, radicals, and anything more than one item in a
 //!   script), so its structure nests as the tree does.
@@ -23,6 +24,7 @@
 //!   into signs; then the capitals and grade 1 indicators, which depend on
 //!   everything between two spaces, are worked out and written.
 
+mod contractions;
 mod parser;
 mod render;
 pub(crate) mod symbols;

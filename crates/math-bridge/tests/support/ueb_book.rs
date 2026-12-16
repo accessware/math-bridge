@@ -31,6 +31,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 1.7.3 (a)", "x^2", "x;9#b"),
 	("GTM 1.7.3 (a)", r"\frac{x}{y}", ";;(x./y)"),
 	("GTM 1.7.3 (b)", "x_a=x_b=x_c", r#";;;x5a "7 x5b "7 x5c;'"#),
+	("GTM 1.7.5 (a)", r"\text{speed}=\frac{\text{distance}}{\text{time}}", r#"spe$ "7 ;(di/.e./"t;)"#),
 	("GTM 1.7.9", "y=x", r#";y "7 ;x"#),
 	("GTM 1.7.9", r"\sqrt{25}=5", r#";%#be+ "7 #e"#),
 	("GTM 1.7.9", r"\sqrt{x}=7", r#";;%x+ "7 #g"#),
@@ -284,7 +285,6 @@ pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
 /// unsupported, or, where what is there could be part of something in the
 /// subset, as ambiguous or incomplete.
 pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
-	("GTM 1.7.5 (a)", "spe$ \"7 ;(di/.e./\"t;)", "contracted words"),
 	("GTM 5", "@<,t;5n@>", "angle brackets"),
 	("GTM 8.3", "\"% sign", "a radical sign on its own"),
 	("GTM 14.2", "@$sf", "a shape the transcriber has made up"),

@@ -396,6 +396,7 @@ impl Parser<'_> {
 				continue;
 			}
 			if self.contracted_name().is_none()
+				&& self.contracted_word().is_none()
 				&& let Some((close, count)) = self.close_at(self.pos)
 			{
 				if self.ends_row(close, &items) {

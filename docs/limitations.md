@@ -25,8 +25,9 @@ Not supported in any notation:
 - An apostrophe or a hyphen outside a word, quotation marks of other shapes (`„`,
   `‹`, and ones that do not say which way they face, where braille has a sign for
   that), and an exclamation point that is not a factorial sign.
-- Contracted words in UEB. Words are written spelled out (see the judgements below),
-  and contracted ones in the input are reported and kept as unknown braille.
+- Contracted words in UEB, apart from the 160 on the library's list (see the
+  judgements below). Other words are written spelled out, and other contracted ones
+  in the input are reported and kept as unknown braille.
 - Text with anything in it but English letters, spaces, the marks `, ; : ?`, full
   stops, hyphens, and apostrophes, in braille: `\text{1st}` is reported and left
   out. So are possessives of letters (`x's`) and the degree sign.
@@ -77,8 +78,9 @@ Not supported in any notation:
   Nemeth and UEB, with the indicators that mark the switch, is outside the
   library.
 - Any braille code other than Nemeth and UEB.
-- Contracted UEB, apart from function names. Words and punctuation around
-  the mathematics are kept and reported.
+- Contracted UEB, apart from function names and the words on the library's
+  list. Other words and punctuation around the mathematics are kept and
+  reported.
 
 ## Judgements where the code book does not decide
 
@@ -399,15 +401,34 @@ spell out. Each could turn out to be wrong.
 - **Grade 1 indicators before marks.** `^:` and `":` are contractions and take one,
   as `:` does in the GTM. The marks that go under begin with dot 6, and take none,
   as in GTM 15.6 (`p,:`).
-- **Words are spelled out.** GTM 1.7.6 prefers them contracted, "where possible". But
-  which contractions a word takes depends on how it is divided and pronounced
-  (RUEB 10.7.3 and 10.11), which its letters do not say, and the library would rather
-  write correct grade 1 than guess. So a word that could have a contraction
-  counts as needing grade 1 mode: `5 min` is `#e ;;min`, where a transcriber would
-  write `#e m9`. Words and units that have none, such as `cm`, `ft`, and `is`, are the
+- **Only listed words are contracted.** GTM 1.7.6 prefers words contracted, "where
+  possible". But which contractions a word takes depends on how it is divided and
+  pronounced (RUEB 10.7.3 and 10.11), which its letters do not say, and the library
+  would rather write correct grade 1 than guess. So it contracts the 160 words in
+  `src/notations/ueb/contractions.rs`, whose forms were worked out by hand from RUEB
+  10 and checked against its examples where it has them, and reads them back in the
+  same forms. A word not on the list that could have a contraction counts as
+  needing grade 1 mode: `5 min` is `#e ;;min`, where a transcriber would write
+  `#e m9`. Words and units that have none, such as `cm`, `ft`, and `is`, are the
   same either way. The library looks for letters that some rule contracts, and does
   not ask whether the rule applies, so it sometimes writes an indicator that is not
   needed, which is correct (RUEB 5.10).
+- **Which words are left spelled out.** Words whose contraction is a letter, as `x`
+  is for `it`, or letters, as `ab` is for `about`, since in mathematics those are
+  taken for letters that stand for quantities. Words in a script, as GTM 1.7.9 has
+  `cone` in `V_cone`. Words with a capital, an apostrophe, or a hyphen. Shortforms
+  and strong wordsigns, such as `2c` for `because` and `(` for `of`, where they do
+  not stand alone (RUEB 2.6). And every word in a symbols-sequence or a passage that
+  is in grade 1 mode.
+- **Symbol indicators rather than a word indicator.** Where a symbols-sequence has
+  contracted words in it and only signs that take a symbol indicator each, those
+  indicators are written and the words kept contracted, as GTM 1.7.5 (a) has
+  `spe$ "7 ;(di/.e./"t;)`. With any more, the sequence takes a word indicator
+  and its words are spelled out.
+- **`con` and `dis` after an indicator.** RUEB 10.10.4 uses the lower groupsigns where
+  the letters begin a word, as in `4t.e` for `distance`. GTM 1.7.5 (a) does not after
+  an opening fraction indicator (`;(di/.e`), so the library uses them only after a
+  space or an opening bracket or quotation mark.
 - **Words or letters side by side, in UEB.** As in Nemeth, the cells are the same. A
   space that nothing else accounts for shows a word. Without one, the reader goes by
   the spelling, and reports a word of fewer than five letters, unless another word
