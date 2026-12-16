@@ -2,36 +2,18 @@
 //!
 //! # Segments
 //!
-//! A parser cuts its whole input into [`Segment`]s, and a renderer cuts its
-//! whole output the same way. Every byte belongs to exactly one segment, so
-//! the segment list is also the lossless record of the text. Each segment says
-//! which tree node it belongs to and which [`Part`] of that node it writes:
-//! the node's own text, its opening or closing delimiter, the mark that
-//! introduces one of its children, or something the notation needs but the
-//! tree does not record ([`Part::Extra`]: whitespace, a numeric indicator, a
-//! baseline indicator, an XML tag around a leaf).
+//! A parser cuts its whole input into [`Segment`]s, and a renderer cuts its whole output the same way. Every byte belongs to exactly one segment, so the segment list is also the lossless record of the text. Each segment says which tree node it belongs to and which [`Part`] of that node it writes: the node's own text, its opening or closing delimiter, the mark that introduces one of its children, or something the notation needs but the tree does not record ([`Part::Extra`]: whitespace, a numeric indicator, a baseline indicator, an XML tag around a leaf).
 //!
 //! # Correspondence
 //!
-//! Two segments, one on each side, correspond when they write the same part
-//! of the same node. That is the whole mapping; there is no arithmetic on
-//! offsets. It follows that the mapping is not a function from integers to
-//! integers:
+//! Two segments, one on each side, correspond when they write the same part of the same node. That is the whole mapping; there is no arithmetic on offsets. It follows that the mapping is not a function from integers to integers:
 //!
-//! * A segment may have no counterpart. The Nemeth numeric indicator has none
-//!   in LaTeX, and a LaTeX `{` has none in Nemeth.
-//! * Order may differ. LaTeX allows `x^2_1`; Nemeth writes the subscript
-//!   first.
-//! * A boundary between two source segments can correspond to a stretch of
-//!   target text, when the target has segments in between that the source
-//!   lacks. [`Affinity`] chooses an end of that stretch.
-//! * A position inside an indivisible symbol (`\alpha`, `⠨⠁`) has no exact
-//!   image. It is moved to the nearer end and reported as
-//!   [`MapKind::Interior`].
+//! * A segment may have no counterpart. The Nemeth numeric indicator has none in LaTeX, and a LaTeX `{` has none in Nemeth.
+//! * Order may differ. LaTeX allows `x^2_1`; Nemeth writes the subscript first.
+//! * A boundary between two source segments can correspond to a stretch of target text, when the target has segments in between that the source lacks. [`Affinity`] chooses an end of that stretch.
+//! * A position inside an indivisible symbol (`\alpha`, `⠨⠁`) has no exact image. It is moved to the nearer end and reported as [`MapKind::Interior`].
 //!
-//! [`SourceMap::to_target`] and [`SourceMap::to_source`] always return an
-//! offset that is safe to slice at, together with a [`MapKind`] saying how
-//! much to trust it.
+//! [`SourceMap::to_target`] and [`SourceMap::to_source`] always return an offset that is safe to slice at, together with a [`MapKind`] saying how much to trust it.
 
 use crate::{
 	text::{Affinity, Span},
@@ -41,23 +23,19 @@ use crate::{
 /// The part of a node that a piece of text writes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Part {
-	/// The whole text of an indivisible leaf: an identifier, an operator, or
-	/// unknown input.
+	/// The whole text of an indivisible leaf: an identifier, an operator, or unknown input.
 	Atom,
-	/// The `n`th character of a number or of text (counting from 0). Both map
-	/// character by character.
+	/// The `n`th character of a number or of text (counting from 0). Both map character by character.
 	Char(u32),
 	/// What opens the node: `(`, `\frac`, `⠹`, `<mfrac>`.
 	Open,
 	/// What closes the node: `)`, the last `}` of `\frac{}{}`, `⠼`, `</mfrac>`.
 	Close,
-	/// What introduces a child: the fraction line before a denominator, the
-	/// `^` or level indicator before a superscript.
+	/// What introduces a child: the fraction line before a denominator, the `^` or level indicator before a superscript.
 	Before(Slot),
 	/// What ends a child, where the notation has such a thing.
 	After(Slot),
-	/// Text with no counterpart in other notations: whitespace, indicators
-	/// that follow from context, markup around a leaf.
+	/// Text with no counterpart in other notations: whitespace, indicators that follow from context, markup around a leaf.
 	Extra,
 }
 
@@ -84,26 +62,20 @@ pub struct Segment {
 	pub node: NodeId,
 	/// Which part of the node it writes.
 	pub part: Part,
-	/// A short name for what the text is in its own notation, for example
-	/// `"numeric indicator"` or `"fraction line"`. For people; not stable.
+	/// A short name for what the text is in its own notation, for example `"numeric indicator"` or `"fraction line"`. For people; not stable.
 	pub label: &'static str,
 }
 
 /// How a mapped offset was arrived at.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MapKind {
-	/// The position is an end of a segment that has a counterpart, and the
-	/// result is the same end of that counterpart.
+	/// The position is an end of a segment that has a counterpart, and the result is the same end of that counterpart.
 	Exact,
-	/// The position was inside an indivisible segment. The result is the
-	/// nearer end of its counterpart.
+	/// The position was inside an indivisible segment. The result is the nearer end of its counterpart.
 	Interior,
-	/// The position touched only text with no counterpart. The result is the
-	/// edge of the nearest text that has one, searching in the direction of
-	/// the affinity first.
+	/// The position touched only text with no counterpart. The result is the edge of the nearest text that has one, searching in the direction of the affinity first.
 	Snapped,
-	/// Nothing on this side corresponds to anything on the other side. The
-	/// result is a safe default position.
+	/// Nothing on this side corresponds to anything on the other side. The result is a safe default position.
 	Unmapped,
 }
 
@@ -147,10 +119,7 @@ pub struct SourceMap {
 }
 
 impl SourceMap {
-	/// Builds the map from the segments of a parse and of a rendering of the
-	/// same tree. Both lists must be sorted and cover their text without gaps,
-	/// which is what [`crate::Parsed::segments`] and
-	/// [`crate::Rendered::segments`] guarantee.
+	/// Builds the map from the segments of a parse and of a rendering of the same tree. Both lists must be sorted and cover their text without gaps, which is what [`crate::Parsed::segments`] and [`crate::Rendered::segments`] guarantee.
 	pub fn new(source: &[Segment], source_len: usize, target: &[Segment], target_len: usize) -> Self {
 		use std::collections::HashMap;
 		let mut by_key: HashMap<(NodeId, Part), usize> = HashMap::new();
@@ -178,10 +147,7 @@ impl SourceMap {
 
 	/// Maps a source offset to the target text.
 	///
-	/// The only error is an offset past the end. An offset that falls
-	/// inside a character is treated as one inside an indivisible symbol:
-	/// the result is still on a character boundary of the target, and its
-	/// kind is not [`MapKind::Exact`].
+	/// The only error is an offset past the end. An offset that falls inside a character is treated as one inside an indivisible symbol: the result is still on a character boundary of the target, and its kind is not [`MapKind::Exact`].
 	pub fn to_target(&self, offset: usize, affinity: Affinity) -> Result<MappedOffset, OffsetOutOfRange> {
 		if offset > self.source_len {
 			return Err(OffsetOutOfRange { offset, len: self.source_len });
@@ -189,8 +155,7 @@ impl SourceMap {
 		Ok(map_offset(&self.source, &self.to_target, &self.target, offset, affinity))
 	}
 
-	/// Maps a target offset back to the source text. See
-	/// [`to_target`](Self::to_target).
+	/// Maps a target offset back to the source text. See [`to_target`](Self::to_target).
 	pub fn to_source(&self, offset: usize, affinity: Affinity) -> Result<MappedOffset, OffsetOutOfRange> {
 		if offset > self.target_len {
 			return Err(OffsetOutOfRange { offset, len: self.target_len });
@@ -198,17 +163,12 @@ impl SourceMap {
 		Ok(map_offset(&self.target, &self.to_source, &self.source, offset, affinity))
 	}
 
-	/// The target text that corresponds to a stretch of source text. The
-	/// result can be empty (nothing in the stretch has a counterpart) or have
-	/// several pieces (the target writes those parts in a different order or
-	/// with other text in between). Pieces are sorted, and touching pieces are
-	/// merged.
+	/// The target text that corresponds to a stretch of source text. The result can be empty (nothing in the stretch has a counterpart) or have several pieces (the target writes those parts in a different order or with other text in between). Pieces are sorted, and touching pieces are merged.
 	pub fn target_spans(&self, source: Span) -> Vec<Span> {
 		collect_spans(&self.source, &self.to_target, &self.target, source)
 	}
 
-	/// The source text that corresponds to a stretch of target text. See
-	/// [`SourceMap::target_spans`].
+	/// The source text that corresponds to a stretch of target text. See [`SourceMap::target_spans`].
 	pub fn source_spans(&self, target: Span) -> Vec<Span> {
 		collect_spans(&self.target, &self.to_source, &self.source, target)
 	}
@@ -254,9 +214,7 @@ pub(crate) fn map_offset(
 	let Some(i) = anchor else {
 		return MappedOffset { offset: default_position(to), kind: MapKind::Unmapped };
 	};
-	// Which way to look for mapped text if the anchor itself has none. If the
-	// preferred side had no segment at all (start or end of text), the anchor
-	// came from the other side, and the search starts in that direction.
+	// Which way to look for mapped text if the anchor itself has none. If the preferred side had no segment at all (start or end of text), the anchor came from the other side, and the search starts in that direction.
 	let backward_first = match affinity {
 		Affinity::Before => before.is_some(),
 		Affinity::After => after.is_none(),
@@ -275,16 +233,10 @@ pub(crate) fn map_offset(
 		return MappedOffset { offset: if nearer_start { t.start } else { t.end }, kind: MapKind::Interior };
 	}
 
-	// The anchor has no counterpart. Find the nearest text on each side
-	// that has one.
+	// The anchor has no counterpart. Find the nearest text on each side that has one.
 	let backward = (0..i).rev().find(|&k| pairs[k].is_some());
 	let forward = (i + 1..from.len()).find(|&k| pairs[k].is_some());
-	// Text with no counterpart is still in a node, and in all that the node
-	// is in: the tags around a MathML token, the braces of a LaTeX argument,
-	// an indicator before a closing sign. If one of those nodes goes on to
-	// the mapped text on one side, and stops short of the mapped text on the
-	// other, the position stays in it, whatever the affinity. What is in a
-	// node is all that is between the first and the last of its own text.
+	// Text with no counterpart is still in a node, and in all that the node is in: the tags around a MathML token, the braces of a LaTeX argument, an indicator before a closing sign. If one of those nodes goes on to the mapped text on one side, and stops short of the mapped text on the other, the position stays in it, whatever the affinity. What is in a node is all that is between the first and the last of its own text.
 	let stays_back = encloses(&from[i..forward.unwrap_or(from.len())], backward.map_or(&[], |k| &from[..=k]), {
 		forward.map_or(&[], |k| &from[k..])
 	});
@@ -296,12 +248,7 @@ pub(crate) fn map_offset(
 		(false, true) => false,
 		_ => backward_first,
 	};
-	// A mark that introduces a part has that part after it, and a mark that
-	// ends one has it before. A position on the inner side of such a mark
-	// is at the edge of the part, so it goes with the part: after the `_`
-	// of `x^2_1` is the start of the subscript, wherever the other notation
-	// writes it. A position within the mark goes the same way: in the
-	// middle of `</mfrac>` is still in the fraction.
+	// A mark that introduces a part has that part after it, and a mark that ends one has it before. A position on the inner side of such a mark is at the edge of the part, so it goes with the part: after the `_` of `x^2_1` is the start of the subscript, wherever the other notation writes it. A position within the mark goes the same way: in the middle of `</mfrac>` is still in the fraction.
 	let backward_first = match from[i].part {
 		Part::Open | Part::Before(_) if offset > from[i].span.start => false,
 		Part::Close | Part::After(_) if offset < from[i].span.end => true,
@@ -316,12 +263,10 @@ pub(crate) fn map_offset(
 	}
 }
 
-/// True if some node has text in `here` and in `inside`, and none in
-/// `outside`.
+/// True if some node has text in `here` and in `inside`, and none in `outside`.
 fn encloses(here: &[Segment], inside: &[Segment], outside: &[Segment]) -> bool {
 	let has = |segments: &[Segment], node| segments.iter().any(|s| s.node == node);
-	// There are seldom more than one or two. If there is a long stretch of
-	// text with no counterpart, its ends are enough to go by.
+	// There are seldom more than one or two. If there is a long stretch of text with no counterpart, its ends are enough to go by.
 	let (near, far) = here.split_at(here.len().min(8));
 	let far = &far[far.len().saturating_sub(8)..];
 	let mut seen = None;
@@ -331,8 +276,7 @@ fn encloses(here: &[Segment], inside: &[Segment], outside: &[Segment]) -> bool {
 	})
 }
 
-/// Where to put a cursor when nothing corresponds: just inside the wrapper if
-/// the text is wrapped (`<math>` ... `</math>`), otherwise at the start.
+/// Where to put a cursor when nothing corresponds: just inside the wrapper if the text is wrapped (`<math>` ... `</math>`), otherwise at the start.
 fn default_position(to: &[Segment]) -> usize {
 	match (to.first(), to.last()) {
 		(Some(first), Some(last)) if to.len() >= 2 && first.part == Part::Open && last.part == Part::Close => {
@@ -360,8 +304,7 @@ fn collect_spans(from: &[Segment], pairs: &[Option<usize>], to: &[Segment], rang
 	merged
 }
 
-/// Checks that `segments` are sorted, non-empty, do not overlap, and together
-/// cover exactly `0..len`. Parsers and renderers uphold this; tests call it.
+/// Checks that `segments` are sorted, non-empty, do not overlap, and together cover exactly `0..len`. Parsers and renderers uphold this; tests call it.
 pub fn check_coverage(segments: &[Segment], len: usize) -> Result<(), String> {
 	let mut at = 0;
 	for seg in segments {
@@ -423,8 +366,7 @@ mod tests {
 	#[test]
 	fn a_boundary_can_map_to_a_stretch() {
 		let m = example();
-		// Between `}` and `+` in the source. In the target the baseline
-		// indicator sits there, and affinity picks a side of it.
+		// Between `}` and `+` in the source. In the target the baseline indicator sits there, and affinity picks a side of it.
 		let before = m.to_target(5, Affinity::Before).unwrap();
 		let after = m.to_target(5, Affinity::After).unwrap();
 		assert_eq!(before, MappedOffset { offset: 3, kind: MapKind::Snapped });
@@ -434,18 +376,13 @@ mod tests {
 	#[test]
 	fn unmatched_text_snaps_to_its_neighbours() {
 		let m = example();
-		// Target offset 4 is after the baseline indicator, which has no
-		// source counterpart. The indicator belongs to the plus sign, so a
-		// cursor attached to it goes with the plus sign: after the brace
-		// that ends the superscript, not inside it. What is typed there
-		// lands on the baseline in both notations.
+		// Target offset 4 is after the baseline indicator, which has no source counterpart. The indicator belongs to the plus sign, so a cursor attached to it goes with the plus sign: after the brace that ends the superscript, not inside it. What is typed there lands on the baseline in both notations.
 		assert_eq!(m.to_source(4, Affinity::Before).unwrap(), MappedOffset { offset: 5, kind: MapKind::Snapped });
 		assert_eq!(m.to_source(4, Affinity::After).unwrap(), MappedOffset { offset: 5, kind: MapKind::Exact });
 		// Before the indicator, a cursor attached to the `2` stays with it.
 		assert_eq!(m.to_source(3, Affinity::Before).unwrap(), MappedOffset { offset: 4, kind: MapKind::Exact });
 		assert_eq!(m.to_source(3, Affinity::After).unwrap(), MappedOffset { offset: 5, kind: MapKind::Snapped });
-		// Inside the source's `{`, which belongs to the scripts node as the
-		// `^` before it does.
+		// Inside the source's `{`, which belongs to the scripts node as the `^` before it does.
 		assert_eq!(m.to_target(3, Affinity::Before).unwrap(), MappedOffset { offset: 2, kind: MapKind::Snapped });
 	}
 

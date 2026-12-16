@@ -1,31 +1,16 @@
 //! Two texts of one expression, either of which can be edited.
 //!
-//! A [`Session`](crate::Session) has one text, and what it translates to is
-//! written anew each time. [`Linked`] has two, in two notations, and an edit to
-//! either is carried to the other. What the author of the other text wrote
-//! stays as they wrote it: an edit to the braille of `\dfrac{1}{2} + x` that
-//! makes the `x` a `y` gives `\dfrac{1}{2} + y`, and not `\frac{1}{2}+y`.
+//! A [`Session`](crate::Session) has one text, and what it translates to is written anew each time. [`Linked`] has two, in two notations, and an edit to either is carried to the other. What the author of the other text wrote stays as they wrote it: an edit to the braille of `\dfrac{1}{2} + x` that makes the `x` a `y` gives `\dfrac{1}{2} + y`, and not `\frac{1}{2}+y`.
 //!
 //! # How an edit is carried over
 //!
-//! The text that was edited is translated as it was before the edit and as it
-//! is after. The difference between the two translations is what has to happen
-//! to the other text, which may be spelled differently from either. So the three
-//! are merged, piece by piece, in the way that version control merges two
-//! changes to one file. The pieces are the [segments](crate::map) of the texts, and two
-//! of them match if they write the same part of the same kind of node, however
-//! they are spelled.
+//! The text that was edited is translated as it was before the edit and as it is after. The difference between the two translations is what has to happen to the other text, which may be spelled differently from either. So the three are merged, piece by piece, in the way that version control merges two changes to one file. The pieces are the [segments](crate::map) of the texts, and two of them match if they write the same part of the same kind of node, however they are spelled.
 //!
-//! A merge can go wrong, so its result is read again, and is used only if it says
-//! the same as the new translation. If nothing that was tried does, the
-//! other text is replaced by the new translation, and [`Change::Rewritten`]
-//! says so.
+//! A merge can go wrong, so its result is read again, and is used only if it says the same as the new translation. If nothing that was tried does, the other text is replaced by the new translation, and [`Change::Rewritten`] says so.
 //!
 //! # Unfinished input
 //!
-//! A fraction that is open in one text is open in the other. So LaTeX and
-//! AsciiMath are written as far as the expression has got, whatever
-//! [`Options`] says. MathML and Office Math have no way to leave one open.
+//! A fraction that is open in one text is open in the other. So LaTeX and AsciiMath are written as far as the expression has got, whatever [`Options`] says. MathML and Office Math have no way to leave one open.
 
 use crate::{
 	Notation, Options, Parsed, Rendered, Unclosed,
@@ -61,12 +46,9 @@ impl Side {
 pub enum Change {
 	/// Nothing. The edit makes no difference there.
 	None,
-	/// It was changed where the edit made a difference, and is otherwise as
-	/// its author wrote it.
+	/// It was changed where the edit made a difference, and is otherwise as its author wrote it.
 	Merged,
-	/// It was replaced by a new translation. Spacing and spelling that were its
-	/// author's own are gone, and so is anything in it that could not be
-	/// translated.
+	/// It was replaced by a new translation. Spacing and spelling that were its author's own are gone, and so is anything in it that could not be translated.
 	Rewritten,
 }
 
@@ -89,9 +71,7 @@ impl Linked {
 		Linked { first: parse("", first, &options), second: parse("", second, &options), options }
 	}
 
-	/// Puts back two texts that were linked before. If they do not say the same,
-	/// `second` is replaced by a translation of `first`, and the result is
-	/// [`Change::Rewritten`].
+	/// Puts back two texts that were linked before. If they do not say the same, `second` is replaced by a translation of `first`, and the result is [`Change::Rewritten`].
 	pub fn restore(&mut self, first: &str, second: &str) -> Change {
 		let options = &self.options;
 		self.first = parse(first, self.first.notation, options);
@@ -125,8 +105,7 @@ impl Linked {
 		&self.options
 	}
 
-	/// Edits the text of `side`, and carries the edit to the other. On error
-	/// nothing changes.
+	/// Edits the text of `side`, and carries the edit to the other. On error nothing changes.
 	pub fn apply(&mut self, side: Side, edit: &Edit) -> Result<Change, EditError> {
 		let text = apply_edit(self.text(side), edit)?;
 		Ok(self.set_text(side, &text))
@@ -152,10 +131,7 @@ impl Linked {
 
 	/// Where a cursor at `offset` in the text of `side` belongs in the other.
 	///
-	/// A cursor is between two things, and what is there in the other text can
-	/// be several characters long. This takes the place next to the letter, sign, or
-	/// digit that the cursor is next to, so that typing there does what typing
-	/// here would.
+	/// A cursor is between two things, and what is there in the other text can be several characters long. This takes the place next to the letter, sign, or digit that the cursor is next to, so that typing there does what typing here would.
 	pub fn locate(&self, side: Side, offset: usize) -> Result<MappedOffset, OffsetOutOfRange> {
 		let (this, that) = (self.parsed(side), self.parsed(side.other()));
 		let is_leaf = |s: &Segment| matches!(s.part, Part::Atom | Part::Char(_));
@@ -187,8 +163,7 @@ impl Linked {
 		Ok(mapped)
 	}
 
-	/// What was found in reading the text of `side`, and then what could not be
-	/// carried to the other. All of the positions are in the text of `side`.
+	/// What was found in reading the text of `side`, and then what could not be carried to the other. All of the positions are in the text of `side`.
 	pub fn diagnostics(&self, side: Side) -> Vec<Diagnostic> {
 		let parsed = self.parsed(side);
 		let rendered = parsed.render(self.parsed(side.other()).notation, &self.options);
@@ -217,9 +192,7 @@ impl Goal {
 
 	/// True if `text` says the same as the new translation.
 	///
-	/// It is enough if the two are the same in one of the notations. What one
-	/// side has and the other cannot express, such as a typeface, is not in
-	/// the translation, and is no reason to take it from the author.
+	/// It is enough if the two are the same in one of the notations. What one side has and the other cannot express, such as a typeface, is not in the translation, and is no reason to take it from the author.
 	fn is_met_by(&self, text: &Parsed, options: &Options) -> bool {
 		text.source == self.read.source
 			|| faults(text) <= self.faults
@@ -234,8 +207,7 @@ fn faults(parsed: &Parsed) -> usize {
 	parsed.diagnostics.iter().filter(|d| counts(d.class())).count()
 }
 
-/// Makes the change from `before` to `after` in `other`. `None` if it stays as
-/// it is.
+/// Makes the change from `before` to `after` in `other`. `None` if it stays as it is.
 fn carry(
 	before: &Rendered,
 	after: &Rendered,
@@ -246,9 +218,7 @@ fn carry(
 	if before.text == after.text {
 		return (Change::None, None);
 	}
-	// The author of this text has no spelling of their own to keep. An empty
-	// text is not always the translation of an empty one: MathML writes its
-	// root element even then.
+	// The author of this text has no spelling of their own to keep. An empty text is not always the translation of an empty one: MathML writes its root element even then.
 	if other.source == before.text || other.source.trim().is_empty() {
 		return (Change::Merged, Some(parse(&after.text, other.notation, options)));
 	}
@@ -327,13 +297,10 @@ fn key(kind: &NodeKind, part: Part) -> Key {
 	}
 }
 
-/// The most comparisons made to match two texts. Beyond it, only what they
-/// begin and end with is matched.
+/// The most comparisons made to match two texts. Beyond it, only what they begin and end with is matched.
 const MAX_COMPARISONS: usize = 1 << 20;
 
-/// Matches the items of two lists, in order, as many as can be. For each of the
-/// `a` items of the first, the one of the `b` items of the second that it
-/// goes with.
+/// Matches the items of two lists, in order, as many as can be. For each of the `a` items of the first, the one of the `b` items of the second that it goes with.
 fn matching(a: usize, b: usize, same: impl Fn(usize, usize) -> bool) -> Vec<Option<usize>> {
 	let mut found = vec![None; a];
 	let start = (0..a.min(b)).take_while(|&i| same(i, i)).count();
@@ -349,8 +316,7 @@ fn matching(a: usize, b: usize, same: impl Fn(usize, usize) -> bool) -> Vec<Opti
 	if rows == 0 || columns == 0 || rows.saturating_mul(columns) > MAX_COMPARISONS {
 		return found;
 	}
-	// The longest common subsequence of what is left: `best` has its length from
-	// each pair of positions on.
+	// The longest common subsequence of what is left: `best` has its length from each pair of positions on.
 	let at = |i: usize, j: usize| i * (columns + 1) + j;
 	let mut best = vec![0u32; (rows + 1) * (columns + 1)];
 	for i in (0..rows).rev() {
@@ -380,9 +346,7 @@ fn matching(a: usize, b: usize, same: impl Fn(usize, usize) -> bool) -> Vec<Opti
 /// Matches the pieces of a translation with those of a text that says the same.
 fn pair_up(from: &Pieces, to: &Pieces) -> Vec<Option<usize>> {
 	let mut pairs = matching(from.len(), to.len(), |i, j| from.keys[i] == to.keys[j]);
-	// Two signs can be one sign in the other notation, so that what comes
-	// back is not what its author wrote: `\varepsilon` is `\epsilon` then. If as
-	// many leaves are left over on each side between two matches, they go together.
+	// Two signs can be one sign in the other notation, so that what comes back is not what its author wrote: `\varepsilon` is `\epsilon` then. If as many leaves are left over on each side between two matches, they go together.
 	let is_leaf = |key: &Key| matches!(key, Key::Leaf(..));
 	let (mut i, mut j) = (0, 0);
 	while i <= from.len() {
@@ -404,19 +368,16 @@ fn pair_up(from: &Pieces, to: &Pieces) -> Vec<Option<usize>> {
 /// A stretch of the merged text.
 enum Stretch {
 	Settled(String),
-	/// Changed by the edit where the author has something of their own. The
-	/// ways to write it, the likeliest first.
+	/// Changed by the edit where the author has something of their own. The ways to write it, the likeliest first.
 	Open(Vec<String>),
 }
 
 /// The most ways of merging that are tried.
 const MAX_MERGES: usize = 200;
 
-/// The ways to make the change from `before` to `after` in `other`, the likeliest
-/// first.
+/// The ways to make the change from `before` to `after` in `other`, the likeliest first.
 fn merges(before: &Rendered, after: &Rendered, other: &Parsed, options: &Options) -> Vec<String> {
-	// The trees of the translations are not at hand here, but reading them gives
-	// trees like them, and is what `other` is compared by anyway.
+	// The trees of the translations are not at hand here, but reading them gives trees like them, and is what `other` is compared by anyway.
 	let (old, new) = (parse(&before.text, before.notation, options), parse(&after.text, after.notation, options));
 	let base = Pieces::of(&old.source, &old.segments, &old);
 	let theirs = Pieces::of(&new.source, &new.segments, &new);
@@ -440,8 +401,7 @@ fn merges(before: &Rendered, after: &Rendered, other: &Parsed, options: &Options
 		let replacement = theirs.texts[t..to_t].concat();
 		let own = mine.texts[m..to_m].concat();
 		stretches.push(if !edited {
-			// The author did without something here, such as braces around a single
-			// sign. After an edit nearby it can be needed.
+			// The author did without something here, such as braces around a single sign. After an edit nearby it can be needed.
 			match to_mine[b..i].iter().any(Option::is_none) && own != replacement {
 				true => Stretch::Open(vec![own, replacement]),
 				false => Stretch::Settled(own),
@@ -451,8 +411,7 @@ fn merges(before: &Rendered, after: &Rendered, other: &Parsed, options: &Options
 		} else {
 			// Those of the author's pieces that the edit takes away.
 			let gone: Vec<usize> = to_mine[b..i].iter().flatten().copied().collect();
-			// What both translations have and the author does without, such as the
-			// braces of `^{\\circ}`, is not part of the edit.
+			// What both translations have and the author does without, such as the braces of `^{\\circ}`, is not part of the edit.
 			let spared = |j: &usize| (b..i).any(|k| to_theirs[k] == Some(*j) && to_mine[k].is_none());
 			let new: String = (t..to_t).filter(|j| !spared(j)).map(|j| theirs.texts[j]).collect();
 			let mut all = ways(&mine, m..to_m, &gone, &new);
@@ -473,14 +432,12 @@ fn merges(before: &Rendered, after: &Rendered, other: &Parsed, options: &Options
 	combine(&stretches)
 }
 
-/// The ways to put `replacement` where the author has `range`, of which the
-/// pieces in `gone` go.
+/// The ways to put `replacement` where the author has `range`, of which the pieces in `gone` go.
 fn ways(mine: &Pieces, range: std::ops::Range<usize>, gone: &[usize], replacement: &str) -> Vec<String> {
 	let (before, after) = match (gone.iter().min(), gone.iter().max()) {
 		(Some(&first), Some(&last)) => (range.start..first, last + 1..range.end),
 		_ => {
-			// A `}` here closes something before the edit, and a space at the end of
-			// the text waits for what is written now.
+			// A `}` here closes something before the edit, and a space at the end of the text waits for what is written now.
 			let closes = |i: &usize| mine.texts[*i].starts_with('}');
 			let split = match range.end == mine.len() {
 				true => range.end,
@@ -500,8 +457,7 @@ fn ways(mine: &Pieces, range: std::ops::Range<usize>, gone: &[usize], replacemen
 		replacement.to_string(),
 	];
 	if replacement.is_empty() && !own {
-		// Only spaces and braces were around what has gone, and one side of them
-		// is enough.
+		// Only spaces and braces were around what has gone, and one side of them is enough.
 		ways.rotate_right(3);
 	}
 	let mut seen = std::collections::HashSet::new();
@@ -537,8 +493,7 @@ fn combine(stretches: &[Stretch]) -> Vec<String> {
 	choices.into_iter().map(write).collect()
 }
 
-/// Adds to `found` the ways to take one of each of `sizes` so that the positions
-/// of what is taken add up to `total`, after those in `taken`.
+/// Adds to `found` the ways to take one of each of `sizes` so that the positions of what is taken add up to `total`, after those in `taken`.
 fn choose(sizes: &[usize], total: usize, taken: &mut Vec<usize>, found: &mut Vec<Vec<usize>>) {
 	if found.len() >= MAX_MERGES {
 		return;

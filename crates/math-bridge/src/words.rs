@@ -1,12 +1,6 @@
 //! Words and abbreviations.
 //!
-//! In print a typeface shows that `ft` is feet and not f times t. Braille
-//! has the same cells for both, so a reader goes by what is around them and
-//! by whether they spell something. The two lists here serve the second.
-//! They were drawn up for this crate from the words in the code book's
-//! examples, units of measurement, and words that are common in mathematics.
-//! They are not part of any braille code, and a reading that rests on them
-//! alone is reported as ambiguous.
+//! In print a typeface shows that `ft` is feet and not f times t. Braille has the same cells for both, so a reader goes by what is around them and by whether they spell something. The two lists here serve the second. They were drawn up for this crate from the words in the code book's examples, units of measurement, and words that are common in mathematics. They are not part of any braille code, and a reading that rests on them alone is reported as ambiguous.
 
 use crate::{
 	symbols::{OperatorClass, operator_class},
@@ -303,8 +297,7 @@ const WORDS: &[&str] = &[
 	"zero",
 ];
 
-/// Function names that are not abbreviated (Nemeth Rule 18.1). A letter
-/// after one is its argument.
+/// Function names that are not abbreviated (Nemeth Rule 18.1). A letter after one is its argument.
 const FUNCTION_WORDS: &[&str] =
 	&["cosecant", "cosine", "cotangent", "logarithm", "secant", "sine", "tangent", "limit", "maximum", "minimum"];
 
@@ -346,8 +339,7 @@ pub(crate) fn spells(letters: &str) -> Spells {
 	if word_like { Spells::Perhaps } else { Spells::Nothing }
 }
 
-/// True if `letters` spell a word of a length that nobody would take for a
-/// product.
+/// True if `letters` spell a word of a length that nobody would take for a product.
 pub(crate) fn is_plainly_a_word(letters: &str) -> bool {
 	match spells(letters) {
 		Spells::Known => letters.len() >= 5,
@@ -356,8 +348,7 @@ pub(crate) fn is_plainly_a_word(letters: &str) -> bool {
 	}
 }
 
-/// True if letters with nothing else to show what they are would be taken
-/// for a word: one in the lists, or a longer one that looks like a word.
+/// True if letters with nothing else to show what they are would be taken for a word: one in the lists, or a longer one that looks like a word.
 pub(crate) fn reads_as_word(letters: &str) -> bool {
 	match spells(letters) {
 		Spells::Known => letters.len() >= 4,
@@ -366,8 +357,7 @@ pub(crate) fn reads_as_word(letters: &str) -> bool {
 	}
 }
 
-/// True if `word`, one word as printed, is an abbreviation, which takes
-/// spaces where a whole word does not (Nemeth Rules 10.6 and 20.1).
+/// True if `word`, one word as printed, is an abbreviation, which takes spaces where a whole word does not (Nemeth Rules 10.6 and 20.1).
 pub(crate) fn is_abbreviation(word: &str) -> bool {
 	let letters: String = word.chars().filter(char::is_ascii_alphabetic).collect();
 	// `time.` is a word and the end of a sentence.
@@ -381,8 +371,7 @@ pub(crate) fn is_function_word(word: &str) -> bool {
 	FUNCTION_WORDS.contains(&word.to_ascii_lowercase().as_str())
 }
 
-/// Text with one space between words and none around them. The spaces
-/// around text say only how print sets it.
+/// Text with one space between words and none around them. The spaces around text say only how print sets it.
 pub(crate) fn tidy(text: &str) -> String {
 	text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -399,8 +388,7 @@ pub(crate) fn ends_in_text(node: &Node) -> bool {
 	}
 }
 
-/// Whether print needs a space before and after `items[i]`, if it is text.
-/// Signs make their own space, and an operand does not.
+/// Whether print needs a space before and after `items[i]`, if it is text. Signs make their own space, and an operand does not.
 pub(crate) fn printed_spaces(items: &[Node], i: usize) -> (bool, bool) {
 	let text = match &items[i].kind {
 		NodeKind::Text(text) => Some(text),

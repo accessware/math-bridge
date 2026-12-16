@@ -17,8 +17,7 @@ fn with_print(code: Notation, print: &str) -> Linked {
 	linked
 }
 
-/// Starts with `print`, replaces `from` in its braille by `to`, and gives what that
-/// makes of the print.
+/// Starts with `print`, replaces `from` in its braille by `to`, and gives what that makes of the print.
 fn edit_braille(code: Notation, print: &str, from: &str, to: &str) -> (Change, String) {
 	let mut linked = with_print(code, print);
 	let braille = linked.text(BRAILLE).to_string();
@@ -223,8 +222,7 @@ fn the_texts_agree_after_any_edits() {
 			let change = linked.set_text(side, &text);
 			assert_eq!(linked.text(side), text, "what was typed is kept");
 			if change == Change::None {
-				// This says nothing that the other text has to follow, though that may
-				// have things of its own which cannot be said here.
+				// This says nothing that the other text has to follow, though that may have things of its own which cannot be said here.
 				assert_eq!(linked.text(side.other()), before);
 				continue;
 			}
@@ -247,8 +245,7 @@ fn the_texts_agree_after_any_edits() {
 
 #[test]
 fn an_empty_text_takes_the_whole_translation() {
-	// MathML and Office Math write their root element even for nothing, so an
-	// empty text is not the translation of an empty one.
+	// MathML and Office Math write their root element even for nothing, so an empty text is not the translation of an empty one.
 	for (print, expected) in [
 		(
 			Notation::MathMl,

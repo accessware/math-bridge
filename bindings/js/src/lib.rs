@@ -1,7 +1,4 @@
-//! math-bridge for JavaScript. Offsets count UTF-16 code units, as the
-//! indices of JavaScript strings do. Bad math is never an error: it is
-//! reported in the problems. A notation, side, or offset that does not exist
-//! throws a RangeError.
+//! math-bridge for JavaScript. Offsets count UTF-16 code units, as the indices of JavaScript strings do. Bad math is never an error: it is reported in the problems. A notation, side, or offset that does not exist throws a RangeError.
 
 use js_sys::{Array, Object, RangeError, Reflect};
 use math_bridge_api::{self as api, OffsetUnit, Side};
@@ -104,8 +101,7 @@ pub fn notation_names() -> Array {
 	api::notation_names().into_iter().map(JsValue::from).collect()
 }
 
-/// A translation of one text, with the problems found and a map between
-/// positions in the two texts.
+/// A translation of one text, with the problems found and a map between positions in the two texts.
 #[wasm_bindgen]
 pub struct Translation(api::Translation);
 
@@ -123,22 +119,19 @@ impl Translation {
 		self.0.source().to_string()
 	}
 
-	/// What was found in reading the source, and then what could not be
-	/// written. All of the positions are in the source.
+	/// What was found in reading the source, and then what could not be written. All of the positions are in the source.
 	#[wasm_bindgen(getter, unchecked_return_type = "Problem[]")]
 	pub fn problems(&self) -> Result<Array, JsValue> {
 		problems(self.0.problems())
 	}
 
-	/// True if nothing was found: the only case in which the translation can
-	/// be taken at face value.
+	/// True if nothing was found: the only case in which the translation can be taken at face value.
 	#[wasm_bindgen(getter, js_name = isClean)]
 	pub fn is_clean(&self) -> bool {
 		self.0.is_clean()
 	}
 
-	/// Where a position in the source is in the text that was written. With
-	/// `after`, a position between two things goes with the one after it.
+	/// Where a position in the source is in the text that was written. With `after`, a position between two things goes with the one after it.
 	#[wasm_bindgen(js_name = toTarget)]
 	pub fn to_target(&self, offset: f64, after: Option<bool>) -> Result<usize, JsValue> {
 		self.0.to_target(self::offset(offset)?, after.unwrap_or(false)).map_err(thrown)
@@ -163,8 +156,7 @@ pub fn translate(
 	api::translate(text, from, to, &settings, UNIT).map(Translation).map_err(thrown)
 }
 
-/// Two texts in two notations, kept saying the same thing as either is
-/// edited, each keeping its own spelling where it can.
+/// Two texts in two notations, kept saying the same thing as either is edited, each keeping its own spelling where it can.
 #[wasm_bindgen]
 pub struct Editor(api::Editor);
 
@@ -207,8 +199,7 @@ impl Editor {
 		Ok(self.0.set_text(side, text).name().to_string())
 	}
 
-	/// Replaces what is between `start` and `end` in the text of a side, and
-	/// carries that to the other. If it throws, nothing changed.
+	/// Replaces what is between `start` and `end` in the text of a side, and carries that to the other. If it throws, nothing changed.
 	#[wasm_bindgen(unchecked_return_type = "Change")]
 	pub fn replace(
 		&mut self,
@@ -222,23 +213,19 @@ impl Editor {
 		Ok(change.name().to_string())
 	}
 
-	/// Sets both texts as they were, as when a document is opened again. The
-	/// second is kept if it still says the same as the first, and translated
-	/// again if not.
+	/// Sets both texts as they were, as when a document is opened again. The second is kept if it still says the same as the first, and translated again if not.
 	#[wasm_bindgen(unchecked_return_type = "Change")]
 	pub fn restore(&mut self, first: &str, second: &str) -> String {
 		self.0.restore(first, second).name().to_string()
 	}
 
-	/// What was found in reading the text of a side, and then what could not
-	/// be carried to the other. All of the positions are in that text.
+	/// What was found in reading the text of a side, and then what could not be carried to the other. All of the positions are in that text.
 	#[wasm_bindgen(unchecked_return_type = "Problem[]")]
 	pub fn problems(&self, #[wasm_bindgen(unchecked_param_type = "SideName")] side: &str) -> Result<Array, JsValue> {
 		problems(self.0.problems(self.side(side)?))
 	}
 
-	/// Where a cursor at `offset` in the text of a side belongs in the other,
-	/// so that typing there does what typing here would.
+	/// Where a cursor at `offset` in the text of a side belongs in the other, so that typing there does what typing here would.
 	pub fn locate(
 		&self,
 		#[wasm_bindgen(unchecked_param_type = "SideName")] side: &str,
@@ -247,8 +234,7 @@ impl Editor {
 		self.0.locate(self.side(side)?, self::offset(offset)?).map_err(thrown)
 	}
 
-	/// The text of a side in another notation, such as MathML for a screen
-	/// reader to speak.
+	/// The text of a side in another notation, such as MathML for a screen reader to speak.
 	pub fn render(
 		&self,
 		#[wasm_bindgen(unchecked_param_type = "SideName")] side: &str,

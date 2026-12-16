@@ -1,7 +1,6 @@
 //! What the fuzz targets share.
 //!
-//! An input is one letter for the notation, one for the options, and then the
-//! text. Seeds and crashes can therefore be read, and typed by hand.
+//! An input is one letter for the notation, one for the options, and then the text. Seeds and crashes can therefore be read, and typed by hand.
 
 use math_bridge::{Notation, Options, Unclosed, braille::BrailleEncoding};
 
@@ -10,8 +9,7 @@ pub mod checks;
 #[path = "../../crates/math-bridge/tests/support/equivalence.rs"]
 pub mod equivalence;
 
-/// The longest text that is tried. Every position in it is mapped to every
-/// notation, so long ones are slow, and find nothing that short ones do not.
+/// The longest text that is tried. Every position in it is mapped to every notation, so long ones are slow, and find nothing that short ones do not.
 const MAX_LEN: usize = 400;
 
 /// The letter for each notation, in the order of [`Notation::ALL`].

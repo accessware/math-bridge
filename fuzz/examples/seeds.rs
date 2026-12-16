@@ -1,5 +1,4 @@
-//! Writes the inputs that fuzzing starts from to the directories named:
-//! a few expressions in every notation.
+//! Writes the inputs that fuzzing starts from to the directories named: a few expressions in every notation.
 //!
 //! ```text
 //! cargo run --example seeds corpus/text corpus/round_trip

@@ -1,13 +1,8 @@
 //! Quotation marks and dashes in print.
 //!
-//! In the tree each is a sign of its own, as it is in braille. Print often
-//! has them inside text, as in `\text{the “rate” is}`, so once a notation
-//! that is printed has been read, its text is taken apart at them. Which way
-//! a straight quotation mark faces, and whether a right single one is an
-//! apostrophe, is settled at the same time, by what came before it.
+//! In the tree each is a sign of its own, as it is in braille. Print often has them inside text, as in `\text{the “rate” is}`, so once a notation that is printed has been read, its text is taken apart at them. Which way a straight quotation mark faces, and whether a right single one is an apostrophe, is settled at the same time, by what came before it.
 //!
-//! The braille codes do this for themselves: their marks show which way they
-//! face.
+//! The braille codes do this for themselves: their marks show which way they face.
 
 use std::collections::HashMap;
 
@@ -23,8 +18,7 @@ use crate::{
 /// The straight double quotation mark, which faces neither way.
 const STRAIGHT: &str = "\"";
 
-/// Settles the quotation marks and dashes in a tree that was read from
-/// print.
+/// Settles the quotation marks and dashes in a tree that was read from print.
 pub(crate) fn settle_quotes(root: &mut Node, sink: &mut Sink) {
 	let mut found = false;
 	root.walk(&mut |node| {
@@ -128,8 +122,7 @@ impl Quotes<'_, '_> {
 		out.push(item);
 	}
 
-	/// Notes the quotation mark `op`, and which way it faces if it is a
-	/// straight one.
+	/// Notes the quotation mark `op`, and which way it faces if it is a straight one.
 	fn face(&mut self, op: &str) -> Option<&'static str> {
 		let open = match op {
 			STRAIGHT if self.open.contains(&sym::OPEN_QUOTE) => sym::OPEN_QUOTE,
@@ -225,8 +218,7 @@ impl Quotes<'_, '_> {
 		pieces
 	}
 
-	/// Puts the pieces of the text `id` in its place. The first of them
-	/// keeps its id.
+	/// Puts the pieces of the text `id` in its place. The first of them keeps its id.
 	fn take_apart(&mut self, id: NodeId, pieces: Vec<Piece>, out: &mut Vec<Node>) {
 		let whole = self.sink.span(id);
 		let segments = self.segments.remove(&id).unwrap_or_default();
@@ -284,8 +276,7 @@ impl Quotes<'_, '_> {
 	}
 }
 
-/// Adds the words between two marks, which begin at `from` in the text. Marks
-/// of punctuation that a mark comes before belong to no word of theirs.
+/// Adds the words between two marks, which begin at `from` in the text. Marks of punctuation that a mark comes before belong to no word of theirs.
 fn push_words(pieces: &mut Vec<Piece>, words: &str, from: usize) {
 	let mut from = from;
 	let mut rest = words;

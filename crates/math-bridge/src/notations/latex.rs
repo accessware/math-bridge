@@ -1,14 +1,9 @@
 //! LaTeX mathematics.
 //!
-//! This reads and writes what goes between the `$` signs: a subset of plain
-//! LaTeX math with the `amsmath` spellings of fractions. It is not a TeX
-//! engine. There is no macro expansion, and a command this crate does not
-//! know is kept as written and reported. `docs/coverage.md` lists what is
-//! supported.
+//! This reads and writes what goes between the `$` signs: a subset of plain LaTeX math with the `amsmath` spellings of fractions. It is not a TeX engine. There is no macro expansion, and a command this crate does not know is kept as written and reported. `docs/coverage.md` lists what is supported.
 //!
 //! * This file: the options and the command table, as data.
-//! * `parser`: recursive descent. LaTeX nests with explicit braces, so the
-//!   grammar is the program.
+//! * `parser`: recursive descent. LaTeX nests with explicit braces, so the grammar is the program.
 //! * `render`: a tree walk.
 
 mod parser;
@@ -59,51 +54,31 @@ pub(crate) enum CommandKind {
 	Root,
 	/// A command that puts a sign over or under its one argument.
 	Accent(Slot, &'static str),
-	/// `\underaccent`, whose first argument is the command for an accent,
-	/// which goes under the second.
+	/// `\underaccent`, whose first argument is the command for an accent, which goes under the second.
 	UnderAccent,
-	/// `\overset`, `\underset`, and `\stackrel`, whose first argument goes
-	/// over or under their second.
+	/// `\overset`, `\underset`, and `\stackrel`, whose first argument goes over or under their second.
 	Place(Slot),
-	/// A function name with a bar over or under it: the bar of an upper or a
-	/// lower limit.
+	/// A function name with a bar over or under it: the bar of an upper or a lower limit.
 	Limit(Slot),
-	/// `\limits` and `\nolimits`, which say whether the scripts of the
-	/// operator before them go over and under it.
+	/// `\limits` and `\nolimits`, which say whether the scripts of the operator before them go over and under it.
 	Limits(bool),
 	/// `\text`, whose argument is words and not mathematics.
 	Text,
 	/// `\not`, which puts a stroke through the sign after it.
 	Not,
-	/// `\left` and `\right`, which size the delimiter after them, and say
-	/// which way it faces if it is a bar.
+	/// `\left` and `\right`, which size the delimiter after them, and say which way it faces if it is a bar.
 	Sizing(Side),
 	/// Explicit spacing, which is not notation.
 	Spacing,
-	/// `\mathbf` and its like, which put the letters of their one argument
-	/// in a typeface.
+	/// `\mathbf` and its like, which put the letters of their one argument in a typeface.
 	Face(Face),
-	/// `\mathrm`: upright letters, which are a word or a unit if there are
-	/// several and nothing else, as in `\mathrm{cm}`, and plain letters
-	/// otherwise, as in `\mathrm{d}x` and `\mathrm{H_2O}`.
+	/// `\mathrm`: upright letters, which are a word or a unit if there are several and nothing else, as in `\mathrm{cm}`, and plain letters otherwise, as in `\mathrm{d}x` and `\mathrm{H_2O}`.
 	Upright,
 }
 
-/// The commands this crate knows, by name without the backslash. Where
-/// several commands give the same character, the first is the one the
-/// renderer writes.
+/// The commands this crate knows, by name without the backslash. Where several commands give the same character, the first is the one the renderer writes.
 ///
-/// Sources: the LaTeX2e kernel's math symbol declarations (`fontmath.ltx`)
-/// for the symbols and its "log-like" function names (`ltmath.dtx`), and
-/// `amsmath` for `\dfrac`, `\tfrac`, and `\text`, with the `\lt`-style
-/// aliases being MathJax and KaTeX extensions. The commands for what goes over and
-/// under are from the kernel and `amsmath`, apart from `\overbracket` and
-/// `\underbracket`, which are from `mathtools`. `\epsilon` is the lunate
-/// form U+03F5 and `\varepsilon` is U+03B5; `\phi` is U+03D5 and `\varphi`
-/// is U+03C6, following the `unicode-math` symbol table. `\varnothing`,
-/// `\smallsetminus`, `\nsubseteq`, and `\nsupseteq` are from `amssymb`, and
-/// `\implies` and `\impliedby` from `amsmath`. They are read, and what is
-/// written needs no package.
+/// Sources: the LaTeX2e kernel's math symbol declarations (`fontmath.ltx`) for the symbols and its "log-like" function names (`ltmath.dtx`), and `amsmath` for `\dfrac`, `\tfrac`, and `\text`, with the `\lt`-style aliases being MathJax and KaTeX extensions. The commands for what goes over and under are from the kernel and `amsmath`, apart from `\overbracket` and `\underbracket`, which are from `mathtools`. `\epsilon` is the lunate form U+03F5 and `\varepsilon` is U+03B5; `\phi` is U+03D5 and `\varphi` is U+03C6, following the `unicode-math` symbol table. `\varnothing`, `\smallsetminus`, `\nsubseteq`, and `\nsupseteq` are from `amssymb`, and `\implies` and `\impliedby` from `amsmath`. They are read, and what is written needs no package.
 pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("alpha", CommandKind::Identifier("α")),
 	("beta", CommandKind::Identifier("β")),
@@ -299,8 +274,7 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("Diamond", CommandKind::Identifier("\u{25CA}")),
 	("blacktriangle", CommandKind::Identifier("\u{25B2}")),
 	("blacksquare", CommandKind::Identifier("\u{25A0}")),
-	// Where a command is for one letter and another is for something wider,
-	// the one for a letter comes first.
+	// Where a command is for one letter and another is for something wider, the one for a letter comes first.
 	("bar", CommandKind::Accent(Slot::Over, sym::MACRON)),
 	("overline", CommandKind::Accent(Slot::Over, sym::MACRON)),
 	("underline", CommandKind::Accent(Slot::Under, sym::MACRON)),
@@ -334,8 +308,7 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("nolimits", CommandKind::Limits(false)),
 	("emptyset", CommandKind::Identifier("\u{2205}")),
 	("varnothing", CommandKind::Identifier("\u{2205}")),
-	// The function names of `crate::symbols::FUNCTION_NAMES`. Each command
-	// has the name of its function.
+	// The function names of `crate::symbols::FUNCTION_NAMES`. Each command has the name of its function.
 	("arccos", CommandKind::Function("arccos")),
 	("arcsin", CommandKind::Function("arcsin")),
 	("arctan", CommandKind::Function("arctan")),
@@ -418,8 +391,7 @@ pub(crate) fn command_for_identifier(c: &str) -> Option<&'static str> {
 	COMMANDS.iter().find(|(_, kind)| matches!(kind, CommandKind::Identifier(i) if *i == c)).map(|&(n, _)| n)
 }
 
-/// The command that puts a letter in `face`. `\mathbf` does nothing to a
-/// Greek letter, so a bold one is written with `\boldsymbol`.
+/// The command that puts a letter in `face`. `\mathbf` does nothing to a Greek letter, so a bold one is written with `\boldsymbol`.
 pub(crate) fn command_for_face(face: Face, greek: bool) -> &'static str {
 	if face == Face::Bold && greek {
 		return "boldsymbol";
@@ -432,8 +404,7 @@ pub(crate) fn command_for_operator(c: &str) -> Option<&'static str> {
 	COMMANDS.iter().find(|(_, kind)| matches!(kind, CommandKind::Operator(o) if *o == c)).map(|&(n, _)| n)
 }
 
-/// The command that puts `sign` over or under its argument. With `letter`,
-/// the argument is one letter or digit.
+/// The command that puts `sign` over or under its argument. With `letter`, the argument is one letter or digit.
 pub(crate) fn command_for_accent(place: Slot, sign: &str, letter: bool) -> Option<&'static str> {
 	let mut names = COMMANDS
 		.iter()

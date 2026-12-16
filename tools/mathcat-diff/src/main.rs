@@ -1,14 +1,8 @@
-//! Compares the braille written by math-bridge with the braille written by
-//! MathCAT for the same expression, in Nemeth and in UEB.
+//! Compares the braille written by math-bridge with the braille written by MathCAT for the same expression, in Nemeth and in UEB.
 //!
-//! Each expression starts as LaTeX. math-bridge reads it and writes it
-//! twice: as braille, and as Presentation MathML. MathCAT is given that
-//! MathML and asked for the same braille code. The two brailles are then
-//! compared, cell for cell, as ASCII braille.
+//! Each expression starts as LaTeX. math-bridge reads it and writes it twice: as braille, and as Presentation MathML. MathCAT is given that MathML and asked for the same braille code. The two brailles are then compared, cell for cell, as ASCII braille.
 //!
-//! For the examples taken from the code books there is a third braille to
-//! compare with: the book's own. Where the two programs differ, the book
-//! decides which is right; this tool only reports.
+//! For the examples taken from the code books there is a third braille to compare with: the book's own. Where the two programs differ, the book decides which is right; this tool only reports.
 //!
 //! ```text
 //! cargo run            the full report
@@ -29,8 +23,7 @@ use math_bridge::{
 	translate,
 };
 
-/// Expressions with no code-book example behind them. These exercise
-/// nesting that the book's examples for a single rule do not.
+/// Expressions with no code-book example behind them. These exercise nesting that the book's examples for a single rule do not.
 const EXTRA: &[&str] = &[
 	// Shapes that no example in the tests has.
 	"▲+■+●",
@@ -77,8 +70,7 @@ const EXTRA: &[&str] = &[
 	"(x_1^2+1)^3",
 	r"A=\pi r^2",
 	r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}",
-	// Commas and function names where the code book leaves the spacing
-	// or an indicator to judgement (see docs/limitations.md).
+	// Commas and function names where the code book leaves the spacing or an indicator to judgement (see docs/limitations.md).
 	r"(\sin)",
 	r"(a, \cos)",
 	r"\sqrt{\sin}",
@@ -142,9 +134,7 @@ pub struct Row {
 	pub latex: &'static str,
 	/// The MathML given to MathCAT.
 	pub mathml: String,
-	/// The book's braille, if this is a code-book example. ASCII braille
-	/// has two characters for some cells (`^` and `~` are both dots 4-5);
-	/// this is respelled the way math-bridge spells it.
+	/// The book's braille, if this is a code-book example. ASCII braille has two characters for some cells (`^` and `~` are both dots 4-5); this is respelled the way math-bridge spells it.
 	pub book: Option<String>,
 	pub ours: String,
 	/// MathCAT's braille, or its error message.
@@ -190,8 +180,7 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 	.into_iter()
 	.flatten()
 	.map(|&(id, latex, braille)| (id, latex, braille));
-	// For UEB the expressions of the Nemeth code book are there too, as
-	// expressions: more of them than the UEB documents have.
+	// For UEB the expressions of the Nemeth code book are there too, as expressions: more of them than the UEB documents have.
 	let book: Vec<(&str, &str, Option<&str>)> = if code == Notation::Ueb {
 		let own = ueb_book::EXAMPLES.iter().map(|&(id, latex, braille)| (id, latex, Some(braille)));
 		own.chain(nemeth_book.map(|(_, latex, _)| ("", latex, None))).collect()
@@ -207,12 +196,10 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 		let ours = translate(latex, Notation::Latex, code, &options);
 		let mathml = translate(latex, Notation::Latex, Notation::MathMl, &options);
 		if code == Notation::Ueb && book.is_none() && !ours.rendered.diagnostics.is_empty() {
-			// Borrowed from the Nemeth book, and ambiguous in UEB: the decimal
-			// point that ends `3.` may be a full stop.
+			// Borrowed from the Nemeth book, and ambiguous in UEB: the decimal point that ends `3.` may be a full stop.
 			continue;
 		}
-		// That braille or print has another reading is no reason to leave an
-		// expression out.
+		// That braille or print has another reading is no reason to leave an expression out.
 		let fails = |t: &Translation| t.diagnostics().any(|d| d.class() != DiagnosticClass::Ambiguous);
 		if fails(&ours) || fails(&mathml) {
 			return Err(format!("{latex} did not translate cleanly; it does not belong in this comparison"));
@@ -230,8 +217,7 @@ fn label(row: &Row) -> String {
 }
 
 fn main() {
-	// `mathml <math>...</math> ...`: what MathCAT writes for each in Nemeth, to
-	// look at something this crate does not support yet. `ueb-mathml` for UEB.
+	// `mathml <math>...</math> ...`: what MathCAT writes for each in Nemeth, to look at something this crate does not support yet. `ueb-mathml` for UEB.
 	let mut args = std::env::args().skip(1);
 	let code = match args.next().as_deref() {
 		Some("mathml") => Some(Notation::Nemeth),
@@ -291,9 +277,7 @@ fn report(code: Notation, rows: &[Row], brief: bool) {
 mod tests {
 	use super::*;
 
-	/// The expressions for which the two programs are known to differ,
-	/// each with the reason. A change to this list, in either direction,
-	/// is something to look into and then record here.
+	/// The expressions for which the two programs are known to differ, each with the reason. A change to this list, in either direction, is something to look into and then record here.
 	const OMITTED_SIGN: &str = "A square that stands for a sign of operation that was left out. The book writes it without \
 	                            spaces (Rule 17.10.2), and so does math-bridge, which reports that print does not show \
 	                            what it stands for. MathCAT writes a space after it.";
@@ -587,9 +571,7 @@ mod tests {
 	const SUCH_THAT: &str = "A vertical bar that means \"such that\". The book puts a space on each side of it (Rules \
 		 21.7 and 21.13), and so does math-bridge. MathCAT, given <mo>∣</mo>, writes none.";
 
-	/// The same for UEB, with one reason for each group of expressions. One
-	/// is a published example, the chemical equation. Most are judgements, which
-	/// `docs/limitations.md` explains.
+	/// The same for UEB, with one reason for each group of expressions. One is a published example, the chemical equation. Most are judgements, which `docs/limitations.md` explains.
 	const UEB_DIFFERENCES: &[(&str, &[&str])] = &[
 		(
 			"A degree sign with nothing before it. math-bridge writes the degree sign, as RUEB 3.11.1 does for \
@@ -911,8 +893,7 @@ mod tests {
 	fn the_differences_are_the_recorded_ones() {
 		let nemeth = rows(Notation::Nemeth);
 		let ueb = rows(Notation::Ueb);
-		// MathCAT installs a panic hook of its own that prints nothing.
-		// Put the default one back so that a failure here can be read.
+		// MathCAT installs a panic hook of its own that prints nothing. Put the default one back so that a failure here can be read.
 		drop(std::panic::take_hook());
 		let nemeth = nemeth.expect("MathCAT starts and every expression translates");
 		let ueb = ueb.expect("MathCAT starts and every expression translates");
@@ -929,8 +910,7 @@ mod tests {
 		found.sort_unstable();
 		assert_eq!(found, known);
 
-		// The books outrank both programs. math-bridge's own tests hold it
-		// to them; this confirms the rows here are those same rows.
+		// The books outrank both programs. math-bridge's own tests hold it to them; this confirms the rows here are those same rows.
 		for row in nemeth.iter().chain(&ueb) {
 			if let Some(book) = &row.book {
 				assert_eq!(&row.ours, book, "{} example {}", row.code, row.id);

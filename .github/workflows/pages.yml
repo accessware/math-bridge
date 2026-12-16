@@ -1,5 +1,4 @@
-# Publishes the web page in web/ with GitHub Pages. In the settings of the
-# repository, the source of Pages has to be "GitHub Actions".
+# Publishes the web page in web/ with GitHub Pages. In the settings of the repository, the source of Pages has to be "GitHub Actions".
 name: Web page
 
 on:

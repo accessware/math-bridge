@@ -1,8 +1,6 @@
 //! Reading back what a renderer wrote.
 //!
-//! Braille has fewer signs than print has meanings, and a reader settles
-//! what is left by context. Where that goes wrong is hard to foresee case
-//! by case, so a renderer can have its output read and compared instead.
+//! Braille has fewer signs than print has meanings, and a reader settles what is left by context. Where that goes wrong is hard to foresee case by case, so a renderer can have its output read and compared instead.
 
 use crate::{
 	Limits, Notation, Options, Parsed, Rendered,
@@ -13,17 +11,14 @@ use crate::{
 	tree::{Node, NodeId, NodeKind},
 };
 
-/// What to do where the braille is read as it was meant, but with a notice
-/// that it has another reading.
+/// What to do where the braille is read as it was meant, but with a notice that it has another reading.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Notices {
 	Report,
 	Ignore,
 }
 
-/// Reads what was written with `parse`, and reports it if that does not
-/// give `tree` again for certain. What is reported already is not reported
-/// again.
+/// Reads what was written with `parse`, and reports it if that does not give `tree` again for certain. What is reported already is not reported again.
 pub(crate) fn read_back(
 	tree: &Node,
 	rendered: &mut Rendered,
@@ -31,8 +26,7 @@ pub(crate) fn read_back(
 	notices: Notices,
 	parse: impl Fn(&str, &Options) -> Parsed,
 ) {
-	// What was written in UEB nests a little deeper than the tree: a base in
-	// grouping indicators is one more thing to read. Nemeth has none.
+	// What was written in UEB nests a little deeper than the tree: a base in grouping indicators is one more thing to read. Nemeth has none.
 	let depth = match rendered.notation {
 		Notation::Ueb => options.limits.max_depth.saturating_mul(2).saturating_add(2),
 		_ => options.limits.max_depth,
@@ -82,9 +76,7 @@ pub(crate) fn read_back(
 	}
 }
 
-/// `tree` without what print does not show either, which Nemeth then has no
-/// way to write and no need to: that a script is on several items and not on
-/// the last of them (`{ab}^2`), and that a numeral is two side by side.
+/// `tree` without what print does not show either, which Nemeth then has no way to write and no need to: that a script is on several items and not on the last of them (`{ab}^2`), and that a numeral is two side by side.
 fn as_printed(tree: &Node) -> Node {
 	let mut tree = tree.clone();
 	settle_as_printed(&mut tree);
@@ -145,9 +137,7 @@ fn push_as_printed(out: &mut Vec<Node>, mut item: Node) {
 	out.push(item);
 }
 
-/// Does the same for what was written in print, where a finished tree has to
-/// come back as it was. One with something still open does not, since most
-/// print is closed for the reader's sake.
+/// Does the same for what was written in print, where a finished tree has to come back as it was. One with something still open does not, since most print is closed for the reader's sake.
 pub(crate) fn read_back_print(
 	tree: &Node,
 	rendered: &mut Rendered,
@@ -174,9 +164,7 @@ pub(crate) fn read_back_print(
 	);
 }
 
-/// True if what was written nests too deeply to be read at the caller's own
-/// limit, so that there is nothing to compare. Reading it at a higher one
-/// could take more of the stack than the caller allowed for.
+/// True if what was written nests too deeply to be read at the caller's own limit, so that there is nothing to compare. Reading it at a higher one could take more of the stack than the caller allowed for.
 fn is_too_deep(read: &Parsed) -> bool {
 	read.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep)
 }
@@ -201,8 +189,7 @@ fn is_finished(tree: &Node) -> bool {
 	finished
 }
 
-/// A tree as a list of what is in it, leaving out the differences that
-/// braille does not write and other diagnostics or the documentation cover.
+/// A tree as a list of what is in it, leaving out the differences that braille does not write and other diagnostics or the documentation cover.
 fn outline(node: &Node, notation: Notation, out: &mut Vec<(String, NodeId)>) {
 	let head = match &node.kind {
 		NodeKind::Row(_) => "row".to_string(),
@@ -212,8 +199,7 @@ fn outline(node: &Node, notation: Notation, out: &mut Vec<(String, NodeId)>) {
 			None => text.clone(),
 		},
 		NodeKind::Text(text) => {
-			// A mark of punctuation after a word is the same whether the
-			// tree has it as part of the text or on its own.
+			// A mark of punctuation after a word is the same whether the tree has it as part of the text or on its own.
 			let mut rest = text.as_str();
 			while let Some(at) = rest.find(['.', ',', ';', ':', '?']) {
 				if !rest[..at].trim().is_empty() {

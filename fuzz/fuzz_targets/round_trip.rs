@@ -1,5 +1,4 @@
-//! What was read without any complaint is the same after it is written and
-//! read again, in each notation and through each of the others.
+//! What was read without any complaint is the same after it is written and read again, in each notation and through each of the others.
 
 #![no_main]
 
@@ -12,8 +11,7 @@ use math_bridge_fuzz::{
 
 fuzz_target!(|data: &[u8]| -> Corpus {
 	let Some((notation, mut options, text)) = decode(data) else { return Corpus::Reject };
-	// What is written can be nested more deeply than a low limit lets the
-	// reader go, and nothing is wrong with that.
+	// What is written can be nested more deeply than a low limit lets the reader go, and nothing is wrong with that.
 	options.limits = Limits::default();
 	let parsed = parse(text, notation, &options);
 	if parsed.diagnostics.is_empty() {

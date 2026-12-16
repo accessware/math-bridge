@@ -1,9 +1,6 @@
 //! Plain-text reports about a parse or a translation.
 //!
-//! Everything here is written one item per line with words, not layout, so
-//! that it reads well with a screen reader or on a braille display.
-//! Positions are counted in characters (Unicode scalar values), which for
-//! braille are cells; the library itself counts in UTF-8 bytes.
+//! Everything here is written one item per line with words, not layout, so that it reads well with a screen reader or on a braille display. Positions are counted in characters (Unicode scalar values), which for braille are cells; the library itself counts in UTF-8 bytes.
 
 use std::{collections::HashMap, fmt::Write};
 
@@ -46,9 +43,7 @@ fn quoted(text: &str) -> String {
 	out
 }
 
-/// One line for a diagnostic. Diagnostics from rendering have no position
-/// of their own; they are placed at the source text of the node they are
-/// about.
+/// One line for a diagnostic. Diagnostics from rendering have no position of their own; they are placed at the source text of the node they are about.
 pub fn diagnostic(d: &Diagnostic, parsed: &Parsed) -> String {
 	let span = d.span.or_else(|| d.node.and_then(|id| parsed.span_of(id)));
 	let mut line = d.class().name().to_string();
@@ -62,8 +57,7 @@ pub fn diagnostic(d: &Diagnostic, parsed: &Parsed) -> String {
 	line
 }
 
-/// A few words on the state of things: `complete`, or the classes of the
-/// diagnostics present.
+/// A few words on the state of things: `complete`, or the classes of the diagnostics present.
 pub fn status<'a>(diagnostics: impl Iterator<Item = &'a Diagnostic>) -> String {
 	let mut present: Vec<DiagnosticClass> = Vec::new();
 	for d in diagnostics {
@@ -77,8 +71,7 @@ pub fn status<'a>(diagnostics: impl Iterator<Item = &'a Diagnostic>) -> String {
 	present.iter().map(|c| c.name()).collect::<Vec<_>>().join(", ")
 }
 
-/// `label: text`, and for Unicode braille a second line with the same cells
-/// as ASCII braille.
+/// `label: text`, and for Unicode braille a second line with the same cells as ASCII braille.
 pub fn text_lines(notation: Notation, text: &str) -> String {
 	let mut out = format!("{notation}: {text}\n");
 	let braille = matches!(notation, Notation::Nemeth | Notation::Ueb);
@@ -206,8 +199,7 @@ fn kind_name(kind: MapKind) -> &'static str {
 	}
 }
 
-/// Where a cursor at byte `offset` of the source is in the translation, for
-/// one affinity.
+/// Where a cursor at byte `offset` of the source is in the translation, for one affinity.
 pub fn cursor(t: &Translation, offset: usize, affinity: Affinity) -> String {
 	match t.to_target(offset, affinity) {
 		Ok(mapped) => format!("{} ({})", char_offset(&t.rendered.text, mapped.offset), kind_name(mapped.kind)),

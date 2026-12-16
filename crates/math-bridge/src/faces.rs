@@ -1,12 +1,6 @@
-//! Letters in a typeface: bold, double-struck, script, Fraktur, and sans
-//! serif.
+//! Letters in a typeface: bold, double-struck, script, Fraktur, and sans serif.
 //!
-//! The tree holds such a letter as its character in Unicode's Mathematical
-//! Alphanumeric Symbols, `𝐯` or `ℝ`, which is how MathML writes it too, so
-//! that the face is part of the letter wherever the letter goes. Italic is
-//! not a face here: letters in mathematics are italic anyway, and the Nemeth
-//! Code (Rule 7.4.3) and UEB (RUEB 9.1.1) both say to leave that out. An
-//! italic letter is read as the plain one, a bold italic one as bold.
+//! The tree holds such a letter as its character in Unicode's Mathematical Alphanumeric Symbols, `𝐯` or `ℝ`, which is how MathML writes it too, so that the face is part of the letter wherever the letter goes. Italic is not a face here: letters in mathematics are italic anyway, and the Nemeth Code (Rule 7.4.3) and UEB (RUEB 9.1.1) both say to leave that out. An italic letter is read as the plain one, a bold italic one as bold.
 
 /// A typeface that braille can show.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -31,8 +25,7 @@ impl Face {
 	}
 }
 
-/// Where each style of Latin letters begins: 52 code points each, A to Z
-/// and then a to z.
+/// Where each style of Latin letters begins: 52 code points each, A to Z and then a to z.
 const LATIN: u32 = 0x1D400;
 
 /// The styles of Latin letters, in Unicode's order.
@@ -66,8 +59,7 @@ const GREEK_ORDER: [char; 58] = [
 	'υ', 'φ', 'χ', 'ψ', 'ω', '∂', 'ϵ', 'ϑ', 'ϰ', 'ϕ', 'ϱ', 'ϖ',
 ];
 
-/// Letters that Unicode had before it had the block, and that stand in for
-/// the holes in it.
+/// Letters that Unicode had before it had the block, and that stand in for the holes in it.
 const EARLIER: [(char, Style, char); 24] = [
 	('ℎ', Style::Italic, 'h'),
 	('ℬ', Style::Face(Face::Script), 'B'),
@@ -127,8 +119,7 @@ fn decompose(c: char) -> Option<(Style, char)> {
 	None
 }
 
-/// The face and the plain letter of a letter in one of the faces, if it is
-/// one.
+/// The face and the plain letter of a letter in one of the faces, if it is one.
 pub(crate) fn split(c: char) -> Option<(Face, char)> {
 	match decompose(c)? {
 		(Style::Face(face) | Style::Italic2(face), plain) => Some((face, plain)),
@@ -155,8 +146,7 @@ pub(crate) fn styled(face: Face, c: char) -> Option<char> {
 	char::from_u32(LATIN + 52 * style + index)
 }
 
-/// The letter that `c` is read as, if not itself: an italic letter is the
-/// plain one, and a letter in italic and a face is the letter in the face.
+/// The letter that `c` is read as, if not itself: an italic letter is the plain one, and a letter in italic and a face is the letter in the face.
 pub(crate) fn normalize(c: char) -> Option<char> {
 	match decompose(c)? {
 		(Style::Italic, plain) => Some(plain),

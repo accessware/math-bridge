@@ -1,5 +1,4 @@
-//! Homework of every kind (`tests/support/homework.rs`), through every
-//! notation and back.
+//! Homework of every kind (`tests/support/homework.rs`), through every notation and back.
 
 #[path = "support/homework.rs"]
 mod homework;
@@ -17,8 +16,7 @@ const NOTATIONS: [Notation; 7] = [
 	Notation::UnicodeMath,
 ];
 
-/// Each is read without a problem, written in every notation without a
-/// problem, and read back from each as the same tree.
+/// Each is read without a problem, written in every notation without a problem, and read back from each as the same tree.
 #[test]
 fn homework_goes_through_every_notation_and_back() {
 	let options = Options::default();

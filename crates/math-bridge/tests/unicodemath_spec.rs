@@ -1,18 +1,13 @@
 //! UnicodeMath against Unicode Technical Note 28, version 3.3.
 //!
-//! The expectations were worked out by reading the note, section by section,
-//! and UnicodeMathML, the reference implementation it links to, where the
-//! note leaves something open. Word's own behaviour, which is what people
-//! will use, has still to be compared.
+//! The expectations were worked out by reading the note, section by section, and UnicodeMathML, the reference implementation it links to, where the note leaves something open. Word's own behaviour, which is what people will use, has still to be compared.
 //!
-//! What UnicodeMath is read as is given in LaTeX, whose braces show what is
-//! in what.
+//! What UnicodeMath is read as is given in LaTeX, whose braces show what is in what.
 
 use Notation::{Latex, UnicodeMath};
 use math_bridge::{DiagnosticClass, Notation, Options, parse, translate};
 
-/// Checks that each UnicodeMath is read as the LaTeX beside it, with
-/// nothing to report.
+/// Checks that each UnicodeMath is read as the LaTeX beside it, with nothing to report.
 fn check(cases: &[(&str, &str)]) {
 	let options = Options::default();
 	for &(input, latex) in cases {
@@ -22,8 +17,7 @@ fn check(cases: &[(&str, &str)]) {
 	}
 }
 
-/// Section 2.1. An operand is letters and digits side by side, and brackets
-/// that are all there is of one are not printed, unless there are two pairs.
+/// Section 2.1. An operand is letters and digits side by side, and brackets that are all there is of one are not printed, unless there are two pairs.
 #[test]
 fn fractions() {
 	check(&[
@@ -39,9 +33,7 @@ fn fractions() {
 	]);
 }
 
-/// Section 2.2. A script is an operand, or what brackets hold; scripts go
-/// from right to left; and a comma or a full stop with a letter or a digit
-/// after it is part of a subscript.
+/// Section 2.2. A script is an operand, or what brackets hold; scripts go from right to left; and a comma or a full stop with a letter or a digit after it is part of a subscript.
 #[test]
 fn scripts() {
 	check(&[
@@ -68,8 +60,7 @@ fn unicode_scripts() {
 	check(&[("x²+y²=z²", "x^2+y^2=z^2"), ("a₁₂", "a_{12}"), ("eⁿ", "e^n")]);
 }
 
-/// Section 3.14: a comma between digits has the spacing of text. Before
-/// three digits it groups those of one numeral.
+/// Section 3.14: a comma between digits has the spacing of text. Before three digits it groups those of one numeral.
 #[test]
 fn commas_between_digits() {
 	check(&[("1,000,000", "1{,}000{,}000"), ("[0,1]", "[0,1]"), ("(1,234,5)", "(1{,}234,5)")]);
@@ -83,8 +74,7 @@ fn spaces() {
 	check(&[("\\alpha x", r"\alpha x"), ("a b", "ab"), ("x^2 y^2", "x^2y^2")]);
 }
 
-/// Section 3.1. Brackets need not match, and `├` and `┤` make what follows
-/// them a left or a right one, or none.
+/// Section 3.1. Brackets need not match, and `├` and `┤` make what follows them a left or a right one, or none.
 #[test]
 fn delimiters() {
 	check(&[
@@ -117,8 +107,7 @@ fn prescripts_and_limits() {
 	]);
 }
 
-/// Section 3.4: n-ary operators, with `▒` or a space before what they apply
-/// to.
+/// Section 3.4: n-ary operators, with `▒` or a space before what they apply to.
 #[test]
 fn nary_operators() {
 	check(&[
@@ -129,8 +118,7 @@ fn nary_operators() {
 	]);
 }
 
-/// Section 3.5: function names, with U+2061, a space, or brackets after
-/// them, and scripts on them.
+/// Section 3.5: function names, with U+2061, a space, or brackets after them, and scripts on them.
 #[test]
 fn functions() {
 	check(&[
@@ -157,8 +145,7 @@ fn roots() {
 	]);
 }
 
-/// Sections 3.8 and 3.10: brackets over and under an expression, bars, and
-/// accents.
+/// Sections 3.8 and 3.10: brackets over and under an expression, bars, and accents.
 #[test]
 fn marks() {
 	check(&[
@@ -173,8 +160,7 @@ fn marks() {
 	]);
 }
 
-/// Section 3.11: the double-struck italic letters of calculus are the
-/// letters.
+/// Section 3.11: the double-struck italic letters of calculus are the letters.
 #[test]
 fn differentials() {
 	check(&[("ⅆx", "dx"), ("ⅇ^x", "e^x")]);
@@ -186,8 +172,7 @@ fn text() {
 	check(&[(r#""if "x>0"#, r"\text{if }x>0"), (r#""an x" y"#, r"\text{an x }y")]);
 }
 
-/// Sections 3.11 and 4.1: shorthands for signs, and `/` before a sign,
-/// which puts a stroke through it.
+/// Sections 3.11 and 4.1: shorthands for signs, and `/` before a sign, which puts a stroke through it.
 #[test]
 fn shorthands() {
 	check(&[
@@ -218,8 +203,7 @@ fn keywords() {
 	assert!(partial.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Incomplete));
 }
 
-/// What Word writes when an equation is copied as text: letters in math
-/// italic, U+2212 for minus, U+2061 after a function name, and `▒`.
+/// What Word writes when an equation is copied as text: letters in math italic, U+2212 for minus, U+2061 after a function name, and `▒`.
 #[test]
 fn as_word_writes_it() {
 	check(&[
@@ -233,8 +217,7 @@ fn as_word_writes_it() {
 	]);
 }
 
-/// What the tree has nothing for is kept as it is written and reported, and
-/// written back the same.
+/// What the tree has nothing for is kept as it is written and reported, and written back the same.
 #[test]
 fn unsupported_structures_are_kept() {
 	let options = Options::default();
@@ -285,8 +268,7 @@ fn written_from_latex() {
 	}
 }
 
-/// Letters side by side that spell a function name are kept apart by a
-/// space with no width, so that they are not read as the name.
+/// Letters side by side that spell a function name are kept apart by a space with no width, so that they are not read as the name.
 #[test]
 fn letters_that_spell_a_name() {
 	let options = Options::default();
@@ -295,8 +277,7 @@ fn letters_that_spell_a_name() {
 	assert_eq!(translate(t.text(), UnicodeMath, Latex, &options).text(), "sin");
 }
 
-/// Trees that the property tests found written wrong, each now read back as
-/// it was.
+/// Trees that the property tests found written wrong, each now read back as it was.
 #[test]
 fn found_by_the_property_tests() {
 	let options = Options::default();

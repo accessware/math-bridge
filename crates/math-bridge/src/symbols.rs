@@ -1,14 +1,8 @@
 //! Symbols every notation shares.
 //!
-//! The tree stores a symbol as its Unicode character, and each notation keeps
-//! its own table from that character to its own spelling (`\times`, `⠈⠡`,
-//! `&#xD7;`). This module holds what is common to all of them: the canonical
-//! characters and what role each plays in a row.
+//! The tree stores a symbol as its Unicode character, and each notation keeps its own table from that character to its own spelling (`\times`, `⠈⠡`, `&#xD7;`). This module holds what is common to all of them: the canonical characters and what role each plays in a row.
 //!
-//! The roles matter in two places. Renderers need them for spacing (Nemeth
-//! puts a space on each side of a comparison sign and none around an
-//! operation sign), and the completeness check needs them to tell `1+` (the
-//! plus lacks an operand) from `-1` (a sign needs nothing before it).
+//! The roles matter in two places. Renderers need them for spacing (Nemeth puts a space on each side of a comparison sign and none around an operation sign), and the completeness check needs them to tell `1+` (the plus lacks an operand) from `-1` (a sign needs nothing before it).
 
 /// `+`
 pub const PLUS: &str = "+";
@@ -38,12 +32,9 @@ pub const LESS_EQUAL: &str = "\u{2264}";
 pub const GREATER_EQUAL: &str = "\u{2265}";
 /// `≠` NOT EQUAL TO, U+2260.
 pub const NOT_EQUAL: &str = "\u{2260}";
-/// `′` PRIME, U+2032. In the tree a prime is a superscript, as in TeX:
-/// `x′` is a [`Scripts`](crate::NodeKind::Scripts) node whose superscript
-/// begins with it, and `x′²` has the superscript `′2`.
+/// `′` PRIME, U+2032. In the tree a prime is a superscript, as in TeX: `x′` is a [`Scripts`](crate::NodeKind::Scripts) node whose superscript begins with it, and `x′²` has the superscript `′2`.
 pub const PRIME: &str = "\u{2032}";
-/// `″` DOUBLE PRIME, U+2033, as MathML may give it. Parsers of other
-/// notations give two [`PRIME`]s.
+/// `″` DOUBLE PRIME, U+2033, as MathML may give it. Parsers of other notations give two [`PRIME`]s.
 pub const DOUBLE_PRIME: &str = "\u{2033}";
 /// `‴` TRIPLE PRIME, U+2034.
 pub const TRIPLE_PRIME: &str = "\u{2034}";
@@ -51,19 +42,11 @@ pub const TRIPLE_PRIME: &str = "\u{2034}";
 pub const FACTORIAL: &str = "!";
 /// `…` HORIZONTAL ELLIPSIS, U+2026, which stands for terms left out.
 pub const ELLIPSIS: &str = "\u{2026}";
-/// `⋯` MIDLINE HORIZONTAL ELLIPSIS, U+22EF. Nemeth writes it as it writes
-/// [`ELLIPSIS`] (Rule 8.8), so it does not survive a trip through braille.
+/// `⋯` MIDLINE HORIZONTAL ELLIPSIS, U+22EF. Nemeth writes it as it writes [`ELLIPSIS`] (Rule 8.8), so it does not survive a trip through braille.
 pub const MIDLINE_ELLIPSIS: &str = "\u{22EF}";
-/// `|` VERTICAL LINE. A pair of them is a [`Group`](crate::NodeKind::Group)
-/// that opens and closes with it, as in an absolute value. One on its own is
-/// an operator: "divides", "given", and, with scripts, "evaluated at". No
-/// space goes around it, which is how it differs from [`SUCH_THAT`].
+/// `|` VERTICAL LINE. A pair of them is a [`Group`](crate::NodeKind::Group) that opens and closes with it, as in an absolute value. One on its own is an operator: "divides", "given", and, with scripts, "evaluated at". No space goes around it, which is how it differs from [`SUCH_THAT`].
 pub const BAR: &str = "|";
-/// `∣` DIVIDES, U+2223. In the tree this is the bar that is a sign of
-/// comparison, "such that", with a space on each side in braille. (Unicode
-/// names the character after another use, but it is what `\mid` and MathML
-/// give for a bar that is spaced as a relation.) Print seldom shows which
-/// of the two a bar is, so the readers of print go by where it stands.
+/// `∣` DIVIDES, U+2223. In the tree this is the bar that is a sign of comparison, "such that", with a space on each side in braille. (Unicode names the character after another use, but it is what `\mid` and MathML give for a bar that is spaced as a relation.) Print seldom shows which of the two a bar is, so the readers of print go by where it stands.
 pub const SUCH_THAT: &str = "\u{2223}";
 /// `∪` UNION, U+222A.
 pub const UNION: &str = "\u{222A}";
@@ -95,21 +78,17 @@ pub const SUPERSET_EQUAL: &str = "\u{2287}";
 pub const NOT_SUBSET_EQUAL: &str = "\u{2288}";
 /// `⊉` NEITHER A SUPERSET OF NOR EQUAL TO, U+2289.
 pub const NOT_SUPERSET_EQUAL: &str = "\u{2289}";
-/// `∅` EMPTY SET, U+2205. It stands for a thing and not for a relation or
-/// an operation, so in the tree it is an identifier.
+/// `∅` EMPTY SET, U+2205. It stands for a thing and not for a relation or an operation, so in the tree it is an identifier.
 pub const EMPTY_SET: &str = "\u{2205}";
 /// `∀` FOR ALL, U+2200.
 pub const FOR_ALL: &str = "\u{2200}";
-/// `∃` THERE EXISTS, U+2203. Followed by `!` ([`FACTORIAL`]) it is "there
-/// exists exactly one"; the tree keeps the two signs, as print does.
+/// `∃` THERE EXISTS, U+2203. Followed by `!` ([`FACTORIAL`]) it is "there exists exactly one"; the tree keeps the two signs, as print does.
 pub const EXISTS: &str = "\u{2203}";
 /// `∄` THERE DOES NOT EXIST, U+2204.
 pub const NOT_EXISTS: &str = "\u{2204}";
 /// `¬` NOT SIGN, U+00AC. The Nemeth Code has no symbol for it.
 pub const NOT: &str = "\u{00AC}";
-/// `∼` TILDE OPERATOR, U+223C. After an operand it is a sign of comparison,
-/// "is related to". With nothing before it to relate, it means "not". See
-/// [`tilde_means_not`].
+/// `∼` TILDE OPERATOR, U+223C. After an operand it is a sign of comparison, "is related to". With nothing before it to relate, it means "not". See [`tilde_means_not`].
 pub const TILDE: &str = "\u{223C}";
 /// `∧` LOGICAL AND, U+2227.
 pub const AND: &str = "\u{2227}";
@@ -143,8 +122,7 @@ pub const NOT_IDENTICAL: &str = "\u{2262}";
 pub const APPROXIMATE: &str = "\u{2248}";
 /// `≉` NOT ALMOST EQUAL TO, U+2249.
 pub const NOT_APPROXIMATE: &str = "\u{2249}";
-/// `≅` APPROXIMATELY EQUAL TO, U+2245: a tilde over an equals sign,
-/// which geometry reads as "is congruent to".
+/// `≅` APPROXIMATELY EQUAL TO, U+2245: a tilde over an equals sign, which geometry reads as "is congruent to".
 pub const CONGRUENT: &str = "\u{2245}";
 /// `≇` NEITHER APPROXIMATELY NOR ACTUALLY EQUAL TO, U+2247.
 pub const NOT_CONGRUENT: &str = "\u{2247}";
@@ -168,8 +146,7 @@ pub const SUBSET_OVER_EQUAL: &str = "\u{2AC5}";
 pub const SUPERSET_OVER_EQUAL: &str = "\u{2AC6}";
 /// `≐` APPROACHES THE LIMIT, U+2250: a dot over an equals sign.
 pub const DOT_EQUAL: &str = "\u{2250}";
-/// `≑` GEOMETRICALLY EQUAL TO, U+2251: a dot over and a dot under an
-/// equals sign.
+/// `≑` GEOMETRICALLY EQUAL TO, U+2251: a dot over and a dot under an equals sign.
 pub const DOTS_EQUAL: &str = "\u{2251}";
 /// `≗` RING EQUAL TO, U+2257.
 pub const RING_EQUAL: &str = "\u{2257}";
@@ -183,8 +160,7 @@ pub const PROPORTIONAL: &str = "\u{221D}";
 pub const PARALLEL: &str = "\u{2225}";
 /// `∦` NOT PARALLEL TO, U+2226.
 pub const NOT_PARALLEL: &str = "\u{2226}";
-/// `⟂` PERPENDICULAR, U+27C2. U+22A5 UP TACK, which print draws alike, is
-/// normalised to this.
+/// `⟂` PERPENDICULAR, U+27C2. U+22A5 UP TACK, which print draws alike, is normalised to this.
 pub const PERPENDICULAR: &str = "\u{27C2}";
 /// `≮` NOT LESS-THAN, U+226E.
 pub const NOT_LESS: &str = "\u{226E}";
@@ -220,8 +196,7 @@ pub const NORTH_WEST_ARROW: &str = "\u{2196}";
 pub const SOUTH_WEST_ARROW: &str = "\u{2199}";
 /// `⇄` RIGHTWARDS ARROW OVER LEFTWARDS ARROW, U+21C4.
 pub const RIGHT_OVER_LEFT_ARROW: &str = "\u{21C4}";
-/// `⇌` RIGHTWARDS HARPOON OVER LEFTWARDS HARPOON, U+21CC: a reaction that
-/// goes both ways.
+/// `⇌` RIGHTWARDS HARPOON OVER LEFTWARDS HARPOON, U+21CC: a reaction that goes both ways.
 pub const HARPOONS: &str = "\u{21CC}";
 /// `⇋` LEFTWARDS HARPOON OVER RIGHTWARDS HARPOON, U+21CB.
 pub const HARPOONS_LEFT_OVER_RIGHT: &str = "\u{21CB}";
@@ -253,17 +228,13 @@ pub const NOT_RIGHT_DOUBLE_ARROW: &str = "\u{21CF}";
 pub const NOT_LEFT_DOUBLE_ARROW: &str = "\u{21CD}";
 /// `⇎` LEFT RIGHT DOUBLE ARROW WITH STROKE, U+21CE.
 pub const NOT_TWO_WAY_DOUBLE_ARROW: &str = "\u{21CE}";
-/// `_` LOW LINE: a blank to be filled in, however long print draws it. A run
-/// of them is normalised to one.
+/// `_` LOW LINE: a blank to be filled in, however long print draws it. A run of them is normalised to one.
 pub const BLANK: &str = "_";
-/// `‖` DOUBLE VERTICAL LINE, U+2016: the bars of a norm, or a sign between
-/// two things. [`PARALLEL`] is another sign.
+/// `‖` DOUBLE VERTICAL LINE, U+2016: the bars of a norm, or a sign between two things. [`PARALLEL`] is another sign.
 pub const DOUBLE_BAR: &str = "\u{2016}";
-/// `,` used as a mark of punctuation between items. A comma inside a
-/// numeral (`1,000`) is part of the numeral, not an operator.
+/// `,` used as a mark of punctuation between items. A comma inside a numeral (`1,000`) is part of the numeral, not an operator.
 pub const COMMA: &str = ",";
-/// `:` COLON, a mark of punctuation, as in `f: X→Y`. Print draws the ratio
-/// sign the same way; see [`RATIO`].
+/// `:` COLON, a mark of punctuation, as in `f: X→Y`. Print draws the ratio sign the same way; see [`RATIO`].
 pub const COLON: &str = ":";
 /// `∶` RATIO, U+2236: "is to", a sign of comparison.
 pub const RATIO: &str = "\u{2236}";
@@ -275,8 +246,7 @@ pub const SEMICOLON: &str = ";";
 pub const PERIOD: &str = ".";
 /// `?` QUESTION MARK, as a mark of punctuation.
 pub const QUESTION: &str = "?";
-/// `“` LEFT DOUBLE QUOTATION MARK, U+201C. Print's straight `"` is made
-/// this or [`CLOSE_QUOTE`], by where it stands.
+/// `“` LEFT DOUBLE QUOTATION MARK, U+201C. Print's straight `"` is made this or [`CLOSE_QUOTE`], by where it stands.
 pub const OPEN_QUOTE: &str = "\u{201C}";
 /// `”` RIGHT DOUBLE QUOTATION MARK, U+201D.
 pub const CLOSE_QUOTE: &str = "\u{201D}";
@@ -284,20 +254,16 @@ pub const CLOSE_QUOTE: &str = "\u{201D}";
 pub const OPEN_SINGLE_QUOTE: &str = "\u{2018}";
 /// `’` RIGHT SINGLE QUOTATION MARK, U+2019.
 pub const CLOSE_SINGLE_QUOTE: &str = "\u{2019}";
-/// `«` LEFT-POINTING DOUBLE ANGLE QUOTATION MARK, U+00AB. Nemeth writes it
-/// as it writes [`OPEN_QUOTE`] (Rule 8 list).
+/// `«` LEFT-POINTING DOUBLE ANGLE QUOTATION MARK, U+00AB. Nemeth writes it as it writes [`OPEN_QUOTE`] (Rule 8 list).
 pub const OPEN_ANGLE_QUOTE: &str = "\u{00AB}";
 /// `»` RIGHT-POINTING DOUBLE ANGLE QUOTATION MARK, U+00BB.
 pub const CLOSE_ANGLE_QUOTE: &str = "\u{00BB}";
 /// `–` EN DASH, U+2013, as in `6.5–7.5`.
 pub const DASH: &str = "\u{2013}";
-/// `—` EM DASH, U+2014. Nemeth has one sign for it and for [`DASH`], and so
-/// has UEB unless print uses both (RUEB 7.2.4). The long dash of Nemeth,
-/// which stands for something left out, is another sign and not this one.
+/// `—` EM DASH, U+2014. Nemeth has one sign for it and for [`DASH`], and so has UEB unless print uses both (RUEB 7.2.4). The long dash of Nemeth, which stands for something left out, is another sign and not this one.
 pub const EM_DASH: &str = "\u{2014}";
 
-/// `¯` MACRON, U+00AF: in the tree, a bar directly over or under something,
-/// of whatever length. Two in a row are a double bar.
+/// `¯` MACRON, U+00AF: in the tree, a bar directly over or under something, of whatever length. Two in a row are a double bar.
 pub const MACRON: &str = "\u{00AF}";
 /// `^` CIRCUMFLEX ACCENT: a hat over something.
 pub const HAT: &str = "^";
@@ -323,8 +289,7 @@ pub const BRACE_UNDER: &str = "\u{23DF}";
 pub const BRACKET_OVER: &str = "\u{23B4}";
 /// `⎵` BOTTOM SQUARE BRACKET, U+23B5.
 pub const BRACKET_UNDER: &str = "\u{23B5}";
-/// `∞` INFINITY, U+221E. Like [`EMPTY_SET`], it is an identifier in the
-/// tree.
+/// `∞` INFINITY, U+221E. Like [`EMPTY_SET`], it is an identifier in the tree.
 pub const INFINITY: &str = "\u{221E}";
 /// `∂` PARTIAL DIFFERENTIAL, U+2202. An identifier, like [`INFINITY`].
 pub const PARTIAL: &str = "\u{2202}";
@@ -332,12 +297,9 @@ pub const PARTIAL: &str = "\u{2202}";
 pub const NABLA: &str = "\u{2207}";
 /// `%` PERCENT SIGN, written after what it applies to.
 pub const PERCENT: &str = "%";
-/// `°` DEGREE SIGN, U+00B0. It is not in the tree: as in TeX, a degree is a
-/// superscript [`RING`], which every reader gives for this sign.
+/// `°` DEGREE SIGN, U+00B0. It is not in the tree: as in TeX, a degree is a superscript [`RING`], which every reader gives for this sign.
 pub const DEGREE: &str = "\u{B0}";
-/// `$` DOLLAR SIGN. This and the other currency signs are identifiers in the
-/// tree, like [`INFINITY`]: they stand for something, before or after a
-/// numeral, as print has it (RUEB 3.10.1).
+/// `$` DOLLAR SIGN. This and the other currency signs are identifiers in the tree, like [`INFINITY`]: they stand for something, before or after a numeral, as print has it (RUEB 3.10.1).
 pub const DOLLAR: &str = "$";
 /// `¢` CENT SIGN, U+00A2.
 pub const CENT: &str = "\u{A2}";
@@ -356,9 +318,7 @@ pub const NAIRA: &str = "\u{20A6}";
 pub fn is_currency(text: &str) -> bool {
 	matches!(text, DOLLAR | CENT | POUND | YEN | EURO | FRANC | NAIRA)
 }
-/// `∠` ANGLE, U+2220. This and the shapes after it are identifiers in the
-/// tree: each names something (`△ABC`), or stands for something left out
-/// (`2+□=5`).
+/// `∠` ANGLE, U+2220. This and the shapes after it are identifiers in the tree: each names something (`△ABC`), or stands for something left out (`2+□=5`).
 pub const ANGLE: &str = "\u{2220}";
 /// `△` WHITE UP-POINTING TRIANGLE, U+25B3.
 pub const TRIANGLE: &str = "\u{25B3}";
@@ -413,9 +373,7 @@ pub const CIRCLED_TIMES: &str = "\u{2297}";
 /// `⊙` CIRCLED DOT OPERATOR, U+2299.
 pub const CIRCLED_DOT: &str = "\u{2299}";
 
-/// The large operators whose limits are printed under and over them in a
-/// displayed formula, each with the letter or sign of ordinary size that
-/// has the same shape. The Nemeth Code ignores the size (Rule 20.4).
+/// The large operators whose limits are printed under and over them in a displayed formula, each with the letter or sign of ordinary size that has the same shape. The Nemeth Code ignores the size (Rule 20.4).
 pub(crate) const LARGE: &[(&str, &str)] = &[
 	(SUM, "\u{03A3}"),
 	(PRODUCT, "\u{03A0}"),
@@ -430,20 +388,14 @@ pub fn is_integral(op: &str) -> bool {
 	matches!(op, INTEGRAL | DOUBLE_INTEGRAL | TRIPLE_INTEGRAL | CONTOUR_INTEGRAL)
 }
 
-/// True for an integral sign, or for a sum, a product, or another large
-/// operator that applies to everything after it.
+/// True for an integral sign, or for a sum, a product, or another large operator that applies to everything after it.
 pub fn is_large_operator(op: &str) -> bool {
 	is_integral(op) || LARGE.iter().any(|(large, _)| *large == op)
 }
 
-/// The function names the tree knows: an [`Identifier`] whose text is one
-/// of these is a function name, written upright in print, and not a
-/// letter.
+/// The function names the tree knows: an [`Identifier`] whose text is one of these is a function name, written upright in print, and not a letter.
 ///
-/// They are the abbreviated function names in the list at the head of Rule
-/// 18 of the Nemeth Code that LaTeX has a command for, together with
-/// `arcsin`, `arccos`, and `arctan`, which the code writes as `arc` joined
-/// to the name that follows (Rule 18.4.2).
+/// They are the abbreviated function names in the list at the head of Rule 18 of the Nemeth Code that LaTeX has a command for, together with `arcsin`, `arccos`, and `arctan`, which the code writes as `arc` joined to the name that follows (Rule 18.4.2).
 ///
 /// [`Identifier`]: crate::NodeKind::Identifier
 pub const FUNCTION_NAMES: &[&str] = &[
@@ -451,12 +403,10 @@ pub const FUNCTION_NAMES: &[&str] = &[
 	"max", "min", "sec", "sin", "sinh", "sup", "tan", "tanh",
 ];
 
-/// The function name that has a bar over or under it for an upper or a
-/// lower limit (Nemeth Rule 18.3).
+/// The function name that has a bar over or under it for an upper or a lower limit (Nemeth Rule 18.3).
 pub(crate) const LIMIT: &str = "lim";
 
-/// The names in [`FUNCTION_NAMES`] whose limits are printed under them in a
-/// displayed formula.
+/// The names in [`FUNCTION_NAMES`] whose limits are printed under them in a displayed formula.
 pub fn takes_limits(name: &str) -> bool {
 	matches!(name, "det" | "inf" | LIMIT | "max" | "min" | "sup")
 }
@@ -471,15 +421,11 @@ pub fn is_function_name(text: &str) -> bool {
 pub enum OperatorClass {
 	/// `+ − ± ∓`: stands between two operands, or before one as a sign.
 	Sign,
-	/// `× ⋅ ÷ / ∪ ∩ ∖ ∧ ∨` and the single bar `|`: stands between two
-	/// operands.
+	/// `× ⋅ ÷ / ∪ ∩ ∖ ∧ ∨` and the single bar `|`: stands between two operands.
 	Operation,
-	/// `= < > ≤ ≥ ≠ ∼`, the signs of membership and inclusion, arrows, and
-	/// the bar that means "such that": stands between two expressions. So do
-	/// `∴` and `∵`, which may also come first.
+	/// `= < > ≤ ≥ ≠ ∼`, the signs of membership and inclusion, arrows, and the bar that means "such that": stands between two expressions. So do `∴` and `∵`, which may also come first.
 	Comparison,
-	/// `∀ ∃ ¬ ∑ ∏ ∫ ⋂ ⋃`: stands before what it applies to. So does `∼`
-	/// where it means "not", which its class does not show.
+	/// `∀ ∃ ¬ ∑ ∏ ∫ ⋂ ⋃`: stands before what it applies to. So does `∼` where it means "not", which its class does not show.
 	Prefix,
 	/// An opening delimiter that is not paired into a group.
 	Open,
@@ -487,8 +433,7 @@ pub enum OperatorClass {
 	Close,
 	/// An invisible operator (U+2061 to U+2064). It has no printed form.
 	Invisible,
-	/// `,`, `:`, `;`, `.`, `–`, and `—`: marks of punctuation. They need
-	/// nothing on either side, and are not operands.
+	/// `,`, `:`, `;`, `.`, `–`, and `—`: marks of punctuation. They need nothing on either side, and are not operands.
 	Separator,
 	/// `“`, `‘`, and `«`: stand before what they enclose.
 	OpenQuote,
@@ -504,8 +449,7 @@ pub enum OperatorClass {
 	Other,
 }
 
-/// The role of `op`. Characters this crate does not know are
-/// [`OperatorClass::Other`].
+/// The role of `op`. Characters this crate does not know are [`OperatorClass::Other`].
 pub fn operator_class(op: &str) -> OperatorClass {
 	match op {
 		PLUS | MINUS | PLUS_MINUS | MINUS_PLUS => OperatorClass::Sign,
@@ -541,14 +485,12 @@ pub fn operator_class(op: &str) -> OperatorClass {
 	}
 }
 
-/// True for the marks of punctuation other than the comma, which has rules
-/// of its own.
+/// True for the marks of punctuation other than the comma, which has rules of its own.
 pub(crate) fn is_punctuation(op: &str) -> bool {
 	matches!(op, COLON | SEMICOLON | PERIOD | QUESTION) || is_dash(op) || is_quote(op)
 }
 
-/// True for a letter, or a numeral up to twenty, in a circle: `Ⓐ`, `ⓐ`,
-/// `①`.
+/// True for a letter, or a numeral up to twenty, in a circle: `Ⓐ`, `ⓐ`, `①`.
 pub fn is_circled(text: &str) -> bool {
 	single_char(text).is_some_and(|c| matches!(c, '\u{24B6}'..='\u{24E9}' | '\u{2460}'..='\u{2473}' | '\u{24EA}'))
 }
@@ -574,9 +516,7 @@ pub fn is_shape(text: &str) -> bool {
 		)
 }
 
-/// True if `node` is a shape other than an angle sign, or one with scripts:
-/// something that may stand for a number that was left out, and have a unit
-/// after it.
+/// True if `node` is a shape other than an angle sign, or one with scripts: something that may stand for a number that was left out, and have a unit after it.
 pub(crate) fn may_be_omission(node: &crate::Node) -> bool {
 	match &node.kind {
 		crate::NodeKind::Identifier(text) => is_shape(text) && text != ANGLE && !is_circled(text),
@@ -585,8 +525,7 @@ pub(crate) fn may_be_omission(node: &crate::Node) -> bool {
 	}
 }
 
-/// True for the signs that are identifiers in the tree though they are not
-/// letters: `∅ ∞ ∂ ∇`, the shapes, and the currency signs.
+/// True for the signs that are identifiers in the tree though they are not letters: `∅ ∞ ∂ ∇`, the shapes, and the currency signs.
 pub fn is_sign_identifier(text: &str) -> bool {
 	matches!(text, EMPTY_SET | INFINITY | PARTIAL | NABLA) || is_shape(text) || is_currency(text)
 }
@@ -611,8 +550,7 @@ pub(crate) fn closing_quote(open: &str) -> Option<&'static str> {
 	}
 }
 
-/// Long arrows, each with the arrow of ordinary length it is a longer form
-/// of.
+/// Long arrows, each with the arrow of ordinary length it is a longer form of.
 const LONG_ARROWS: &[(&str, &str)] = &[
 	("\u{27F6}", RIGHT_ARROW),
 	("\u{27F5}", LEFT_ARROW),
@@ -665,24 +603,17 @@ pub fn is_arrow(op: &str) -> bool {
 	ordinary.contains(&ordinary_length(op))
 }
 
-/// The arrow of ordinary length that a long arrow is a form of, and
-/// anything else unchanged. Braille shows the length of an arrow only where
-/// it means something (Nemeth Rule 22.5.3; *Guidelines for Technical
-/// Material* 13.2 for UEB), which print alone does not say, so `⟹` and `⇒`
-/// are written the same.
+/// The arrow of ordinary length that a long arrow is a form of, and anything else unchanged. Braille shows the length of an arrow only where it means something (Nemeth Rule 22.5.3; *Guidelines for Technical Material* 13.2 for UEB), which print alone does not say, so `⟹` and `⇒` are written the same.
 pub fn ordinary_length(op: &str) -> &str {
 	LONG_ARROWS.iter().find(|(long, _)| *long == op).map_or(op, |&(_, ordinary)| ordinary)
 }
 
-/// True if a tilde that comes after `before` in a row means "not": there is
-/// nothing there for it to relate to what follows (Nemeth Rules 20.9 and
-/// 21.6).
+/// True if a tilde that comes after `before` in a row means "not": there is nothing there for it to relate to what follows (Nemeth Rules 20.9 and 21.6).
 pub fn tilde_means_not(before: &[crate::Node]) -> bool {
 	!crate::bars::ends_operand(before)
 }
 
-/// Maps the alternative spellings of an operator to the canonical character
-/// the tree uses, and returns anything else unchanged.
+/// Maps the alternative spellings of an operator to the canonical character the tree uses, and returns anything else unchanged.
 pub fn canonical_operator(op: &str) -> &str {
 	match op {
 		"-" => MINUS,
@@ -753,8 +684,7 @@ pub(crate) fn without_negation(op: &str) -> Option<&'static str> {
 	NEGATIONS.iter().find(|(_, negated)| *negated == op).map(|&(plain, _)| plain)
 }
 
-/// How many primes `op` is: 1 for `′`, 2 for `″`, 3 for `‴`, and 0 for
-/// anything else.
+/// How many primes `op` is: 1 for `′`, 2 for `″`, 3 for `‴`, and 0 for anything else.
 pub fn prime_count(op: &str) -> usize {
 	match op {
 		PRIME => 1,
@@ -769,8 +699,7 @@ pub fn leading_primes(script: &[crate::Node]) -> usize {
 	script.iter().take_while(|n| matches!(&n.kind, crate::NodeKind::Operator(op) if prime_count(op) > 0)).count()
 }
 
-/// True if `script` is a ring and nothing else. As a superscript, that is
-/// a degree sign.
+/// True if `script` is a ring and nothing else. As a superscript, that is a degree sign.
 pub(crate) fn is_degree(script: &crate::Node) -> bool {
 	let ring = |node: &crate::Node| matches!(&node.kind, crate::NodeKind::Operator(op) if op == RING);
 	match script.row_items() {
@@ -780,8 +709,7 @@ pub(crate) fn is_degree(script: &crate::Node) -> bool {
 	}
 }
 
-/// True if a degree sign straight after `node` is on it. After a sign of
-/// operation or comparison, or an opening bracket, it is on nothing: `1+°C`.
+/// True if a degree sign straight after `node` is on it. After a sign of operation or comparison, or an opening bracket, it is on nothing: `1+°C`.
 pub(crate) fn bears_degree(node: &crate::Node) -> bool {
 	let crate::NodeKind::Operator(op) = &node.kind else { return true };
 	!matches!(
@@ -811,8 +739,7 @@ pub fn is_close_delimiter(s: &str) -> bool {
 	operator_class(s) == OperatorClass::Close
 }
 
-/// True if `text` is a numeral this crate can translate: ASCII digits with at
-/// most one decimal point, and at least one digit.
+/// True if `text` is a numeral this crate can translate: ASCII digits with at most one decimal point, and at least one digit.
 pub fn is_plain_number(text: &str) -> bool {
 	let mut digits = 0;
 	let mut points = 0;
@@ -826,9 +753,7 @@ pub fn is_plain_number(text: &str) -> bool {
 	digits > 0 && points <= 1
 }
 
-/// True if `text` is a numeral as [`is_plain_number`] has it, or one whose
-/// whole part is also grouped by commas: every comma stands between two
-/// digits and before the decimal point, as in `1,000,000` and `12,345.5`.
+/// True if `text` is a numeral as [`is_plain_number`] has it, or one whose whole part is also grouped by commas: every comma stands between two digits and before the decimal point, as in `1,000,000` and `12,345.5`.
 pub fn is_grouped_number(text: &str) -> bool {
 	let bytes = text.as_bytes();
 	let digit_at = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_digit);
@@ -840,9 +765,7 @@ pub fn is_grouped_number(text: &str) -> bool {
 	commas_group_the_whole_part && is_plain_number(&text.replace(',', ""))
 }
 
-/// True if `text` is what is left of the beginning of a numeral when the
-/// digits after it have a bar or a dot over or under them: a numeral, a
-/// decimal point alone, or digits that end in a comma that groups them.
+/// True if `text` is what is left of the beginning of a numeral when the digits after it have a bar or a dot over or under them: a numeral, a decimal point alone, or digits that end in a comma that groups them.
 pub(crate) fn is_numeral_start(text: &str) -> bool {
 	is_grouped_number(&format!("{text}0")) && !text.is_empty()
 }

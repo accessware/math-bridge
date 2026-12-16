@@ -1,11 +1,8 @@
-// Checks equations in Office Math with the validator of Microsoft's Open XML
-// SDK, which knows the schema of Word's files and some rules beyond it.
+// Checks equations in Office Math with the validator of Microsoft's Open XML SDK, which knows the schema of Word's files and some rules beyond it.
 //
 //   omml-check [--docx FILE] < formulas
 //
-// Each line of the input is one <m:oMath> element, with a name for it before
-// a tab if wanted. The exit status is 1 if any of them is not valid. With
-// --docx, they are also written to a Word document, to be looked at in Word.
+// Each line of the input is one <m:oMath> element, with a name for it before a tab if wanted. The exit status is 1 if any of them is not valid. With --docx, they are also written to a Word document, to be looked at in Word.
 //
 // This says whether a file is well made. It does not say what Word shows.
 

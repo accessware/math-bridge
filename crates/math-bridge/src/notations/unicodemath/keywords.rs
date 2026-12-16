@@ -1,12 +1,6 @@
-// Generated from the table in Appendix B of Unicode Technical Note 28,
-// version 3.3, together with the keywords that UnicodeMathML adds. Where the
-// two differ, the note is followed, except in four places where the note
-// has a typing error: `\bigcup` is U+22C3, `\dag` U+2020, `\nsupseteq`
-// U+2289, and `\rightangle` U+221F. `\not` is `/`, which negates the sign
-// after it (section 4.1).
+// Generated from the table in Appendix B of Unicode Technical Note 28, version 3.3, together with the keywords that UnicodeMathML adds. Where the two differ, the note is followed, except in four places where the note has a typing error: `\bigcup` is U+22C3, `\dag` U+2020, `\nsupseteq` U+2289, and `\rightangle` U+221F. `\not` is `/`, which negates the sign after it (section 4.1).
 
-/// The keywords, `\alpha` and the like, each with the character it stands
-/// for, sorted for a binary search.
+/// The keywords, `\alpha` and the like, each with the character it stands for, sorted for a binary search.
 pub(super) const KEYWORDS: &[(&str, char)] = &[
 	("Bar", '\u{033F}'),
 	("Cap", '\u{22D2}'),

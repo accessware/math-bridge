@@ -2,18 +2,10 @@
 //!
 //! Rendering happens in two steps.
 //!
-//! 1. [`Linearizer`] flattens the tree into [`Token`]s, one per sign, and
-//!    decides everything that depends on structure: which fractions are
-//!    simple numeric ones, where braille grouping indicators go, and where
-//!    there are spaces.
-//! 2. [`emit`] writes the tokens out and adds the capitals indicators and
-//!    the grade 1 indicators. GTM 1.7.3 chooses the latter by counting:
-//!    how many symbols need one in each symbols-sequence (what stands
-//!    between two spaces), and in how many symbols-sequences any does.
+//! 1. [`Linearizer`] flattens the tree into [`Token`]s, one per sign, and decides everything that depends on structure: which fractions are simple numeric ones, where braille grouping indicators go, and where there are spaces.
+//! 2. [`emit`] writes the tokens out and adds the capitals indicators and the grade 1 indicators. GTM 1.7.3 chooses the latter by counting: how many symbols need one in each symbols-sequence (what stands between two spaces), and in how many symbols-sequences any does.
 //!
-//! What was written is then read back. If it would be read as something
-//! else, or the reader would have to guess, the output says so. That finds
-//! every such case, where foreseeing them one by one would miss some.
+//! What was written is then read back. If it would be read as something else, or the reader would have to guess, the output says so. That finds every such case, where foreseeing them one by one would miss some.
 
 mod modifiers;
 mod words;
@@ -65,8 +57,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	let Linearizer { tokens, problems, incomplete, .. } = lin;
 	let mut writer = Writer::new();
 	emit(tokens, tree.id, options, &mut writer);
-	// What was closed for the sake of the display is not the tree that was
-	// given, so there is nothing to compare.
+	// What was closed for the sake of the display is not the tree that was given, so there is nothing to compare.
 	let lossless = problems.is_empty() && (!incomplete || options.ueb.unclosed == Unclosed::AsTyped);
 	for (code, node, message) in problems {
 		writer.diag(code, node, message);
@@ -93,11 +84,9 @@ enum Kind {
 		capital: bool,
 	},
 	Function(&'static str),
-	/// A piece of a contracted word: its letters. Where grade 1 mode is in
-	/// effect it is written as those letters.
+	/// A piece of a contracted word: its letters. Where grade 1 mode is in effect it is written as those letters.
 	Contracted(&'static str),
-	/// A sign that stands for a thing, as the empty set does, or one that
-	/// comes before what it applies to, as a quantifier does.
+	/// A sign that stands for a thing, as the empty set does, or one that comes before what it applies to, as a quantifier does.
 	Symbol,
 	NumericIndicator,
 	/// A digit, or a point, comma, or fraction line in a numeral.
@@ -126,8 +115,7 @@ enum Kind {
 	CloseBracket,
 	OpenBar,
 	CloseBar,
-	/// A fraction, radical, or grouping indicator. Each is also a
-	/// contraction.
+	/// A fraction, radical, or grouping indicator. Each is also a contraction.
 	Open,
 	Close,
 	FractionLine,
@@ -140,11 +128,9 @@ enum Kind {
 	/// One, two, or three integral signs.
 	Integral,
 	Space,
-	/// Nothing: the end of a script that is one item, so that the letter
-	/// after it is not taken to be next to the letter in it.
+	/// Nothing: the end of a script that is one item, so that the letter after it is not taken to be next to the letter in it.
 	ItemEnd,
-	/// Nothing, or a pair of grouping indicators if something follows: a
-	/// script with nothing in it.
+	/// Nothing, or a pair of grouping indicators if something follows: a script with nothing in it.
 	EmptyItem,
 	/// Cells kept from braille that was not understood.
 	Unknown,
@@ -196,8 +182,7 @@ struct Token {
 	node: NodeId,
 	part: Part,
 	label: &'static str,
-	/// The typeface of a letter, whose indicator goes before everything
-	/// else that is written for it.
+	/// The typeface of a letter, whose indicator goes before everything else that is written for it.
 	face: Option<Face>,
 }
 
@@ -206,19 +191,15 @@ struct Linearizer {
 	problems: Vec<(DiagnosticCode, NodeId, String)>,
 	/// Something in the tree is unfinished.
 	incomplete: bool,
-	/// Not inside a script or an index. GTM 3.1.3: comparison signs are
-	/// unspaced when they are not on the baseline, and commas are written
-	/// the same way here.
+	/// Not inside a script or an index. GTM 3.1.3: comparison signs are unspaced when they are not on the baseline, and commas are written the same way here.
 	baseline: bool,
 	/// Nothing will be written after the node being written.
 	tail: bool,
 	/// What is being written comes after an operand in its row.
 	after_operand: bool,
-	/// The item before the one written next is a numeral, or the beginning
-	/// of one.
+	/// The item before the one written next is a numeral, or the beginning of one.
 	after_number: bool,
-	/// The item after the one written next is digits with something over or
-	/// under them.
+	/// The item after the one written next is digits with something over or under them.
 	digits_follow: bool,
 	/// How many tokens there were after the last word, or its scripts.
 	after_word: Option<usize>,
@@ -269,22 +250,16 @@ impl Linearizer {
 					| Kind::Dash
 					| Kind::Hyphen
 			));
-		// The last token itself, not the last one that writes something: a
-		// level indicator already separates a function name from what
-		// follows its script (GTM 9.5, `log5bx`).
+		// The last token itself, not the last one that writes something: a level indicator already separates a function name from what follows its script (GTM 9.5, `log5bx`).
 		let directly_after = self.tokens.last().map(|t| t.kind);
 		let separate = match kind {
 			// GTM 9.3.3: a space between a letter and a function name.
 			Kind::Function(_) => {
 				self.last().is_some_and(|k| k.is_latin_letter()) || matches!(directly_after, Some(Kind::Function(_)))
 			}
-			// GTM 9.3.2: a space between a function name and a lower-case
-			// Latin letter.
+			// GTM 9.3.2: a space between a function name and a lower-case Latin letter.
 			Kind::Letter { greek: false, capital: false } => matches!(directly_after, Some(Kind::Function(_))),
-			// RUEB 7.3.1: an ellipsis is spaced from what is next to it
-			// where print does not settle it. Signs of operation are not
-			// spaced (GTM 3.1.1). After a digit or a comma the space is
-			// also what keeps the first dots out of the numeral.
+			// RUEB 7.3.1: an ellipsis is spaced from what is next to it where print does not settle it. Signs of operation are not spaced (GTM 3.1.1). After a digit or a comma the space is also what keeps the first dots out of the numeral.
 			Kind::Ellipsis => self.last().is_some_and(|k| !(k.opens() || matches!(k, Kind::Operation | Kind::Dash))),
 			// RUEB 7.6.7: an opening quotation mark begins a word.
 			Kind::OpenQuote => self.baseline && self.last().is_some_and(Kind::is_operand),
@@ -310,8 +285,7 @@ impl Linearizer {
 		self.tail = tail;
 	}
 
-	/// True if `script`, written after `before`, will be read as a script on
-	/// it. It mirrors what the parser takes for a base.
+	/// True if `script`, written after `before`, will be read as a script on it. It mirrors what the parser takes for a base.
 	fn takes_script(&self, before: &Node, script: &Node) -> bool {
 		match &before.kind {
 			// A subscript and then a superscript are simultaneous.
@@ -361,8 +335,7 @@ impl Linearizer {
 				let message = "with no partner, this left bar will be read as a single one".to_string();
 				self.problems.push((DiagnosticCode::AmbiguousSymbol, item.id, message));
 			}
-			// Nothing will be written that shows it is not the first of a
-			// pair.
+			// Nothing will be written that shows it is not the first of a pair.
 			let single = matches!(&item.kind, NodeKind::Operator(op) if op == sym::BAR);
 			// The second half of a double bar is the first one's concern.
 			let half = i > 0 && items[i - 1].id == item.id;
@@ -399,8 +372,7 @@ impl Linearizer {
 					&& let Some(denominator) = denominator
 					&& let (Some(above), Some(below)) = (numeral(numerator), numeral(denominator))
 				{
-					// GTM 6.1: a simple numeric fraction. Its numeric
-					// indicator is all the opening it has.
+					// GTM 6.1: a simple numeric fraction. Its numeric indicator is all the opening it has.
 					let label = "numeric indicator";
 					self.push(Kind::NumericIndicator, vec![ueb::NUMERIC], node.id, Part::Open, label);
 					self.number(above.0, above.1, false);
@@ -427,9 +399,7 @@ impl Linearizer {
 			NodeKind::Radical { index, radicand, closed } => {
 				self.push(Kind::Open, vec![ueb::RADICAL_OPEN], node.id, Part::Open, "open radical");
 				if let Some(index) = index {
-					// GTM 8.2: the index is written as a superscript.
-					// With nothing after it, the index is as open as what it
-					// ends in: its closing sign would close that instead.
+					// GTM 8.2: the index is written as a superscript. With nothing after it, the index is as open as what it ends in: its closing sign would close that instead.
 					let last = !closed && radicand.is_empty_row();
 					let open = last && self.tail && index.ends_open();
 					self.followed(!last, |lin| lin.script(node.id, index, Slot::Index, !open, height));
@@ -545,8 +515,7 @@ impl Linearizer {
 		} else if op == sym::BLANK {
 			self.sign(Kind::Symbol, &ueb::BLANK_LINE, id, Part::Atom);
 		} else if let Some(sign) = sign_for(PUNCTUATION, op).filter(|_| op == sym::QUESTION && !self.after_operand) {
-			// GTM 3.6. It stands for something left out, and is spaced as
-			// that would be.
+			// GTM 3.6. It stands for something left out, and is spaced as that would be.
 			self.sign(Kind::Symbol, sign, id, Part::Atom);
 		} else if class == OperatorClass::Ellipsis {
 			self.push(Kind::Ellipsis, vec![ueb::POINT; 3], id, Part::Atom, "ellipsis");
@@ -577,8 +546,7 @@ impl Linearizer {
 			let long = self.two_dashes && op == sym::EM_DASH;
 			self.sign(Kind::Dash, &ueb::DASHES[usize::from(long)], id, Part::Atom);
 		} else if op == sym::RATIO {
-			// GTM 3.1.1: "it is best treated as an operation sign for
-			// purposes of spacing".
+			// GTM 3.1.1: "it is best treated as an operation sign for purposes of spacing".
 			self.push(Kind::Punctuation, vec![ueb::COLON], id, Part::Atom, "ratio sign");
 		} else if let Some(sign) = sign_for(PUNCTUATION, op) {
 			let mut before = self.tokens.iter().rev().filter(|t| t.kind != Kind::Space);
@@ -589,8 +557,7 @@ impl Linearizer {
 				self.problems.push((DiagnosticCode::AmbiguousSymbol, id, message));
 			}
 			self.sign(Kind::Punctuation, sign, id, Part::Atom);
-			// RUEB 7.1.1 follows print, which the tree does not keep. A
-			// space is what tells a colon from a ratio sign.
+			// RUEB 7.1.1 follows print, which the tree does not keep. A space is what tells a colon from a ratio sign.
 			if self.baseline {
 				self.space(id);
 			}
@@ -634,8 +601,7 @@ impl Linearizer {
 		}
 	}
 
-	/// Writes a sign of comparison that UEB has no sign for as the sign
-	/// it is made of, with what is under and over it.
+	/// Writes a sign of comparison that UEB has no sign for as the sign it is made of, with what is under and over it.
 	fn compound(&mut self, id: NodeId, (base, under, over): (&str, Option<&str>, Option<&str>)) {
 		let ids = &mut NodeIds::default();
 		let row = |ids: &mut NodeIds, sign: Option<&str>| {
@@ -700,15 +666,12 @@ impl Linearizer {
 
 	fn scripts(&mut self, node: &Node, base: &Node, scripts: [Option<&Node>; 2], open: Option<Slot>, height: usize) {
 		let [sub, sup] = scripts;
-		// A base that is several items, or that has scripts these would
-		// seem to belong with, is made one item with braille grouping
-		// indicators. The GTM does that for what a bar covers (12.1).
+		// A base that is several items, or that has scripts these would seem to belong with, is made one item with braille grouping indicators. The GTM does that for what a bar covers (12.1).
 		let merges = match &base.kind {
 			NodeKind::Row(items) => !items.is_empty(),
 			NodeKind::Scripts { sup: None, .. } => true,
 			NodeKind::Scripts { sup: Some(sup), .. } => sup.is_empty_row() || is_primes(sup) || is_degree(sup),
-			// GTM 12.2. A prime is a sign and not an indicator, but after an
-			// indicator and its item it would seem to belong to that.
+			// GTM 12.2. A prime is a sign and not an indicator, but after an indicator and its item it would seem to belong to that.
 			NodeKind::Modified { under, over, .. } => {
 				let marks = under.iter().chain(over).all(|row| modifiers::is_marks(row));
 				sub.is_some() || !sup.is_some_and(is_primes) || !marks
@@ -722,8 +685,7 @@ impl Linearizer {
 		}
 		// GTM 7.7: from bottom to top.
 		if let Some(sub) = sub {
-			// An open subscript has to be last, and a superscript cannot go
-			// before it here, so then it is closed.
+			// An open subscript has to be last, and a superscript cannot go before it here, so then it is closed.
 			let closed = open != Some(Slot::Subscript) || sup.is_some();
 			self.followed(sup.is_some(), |lin| lin.script(node.id, sub, Slot::Subscript, closed, height));
 		}
@@ -753,8 +715,7 @@ impl Linearizer {
 		self.script_items(owner, row.row_items().unwrap_or_default(), slot, closed, height);
 	}
 
-	/// Writes a level indicator and its item (GTM 7.1). An item that is not
-	/// `closed` gets an opening grouping indicator and no closing one.
+	/// Writes a level indicator and its item (GTM 7.1). An item that is not `closed` gets an opening grouping indicator and no closing one.
 	fn script_items(&mut self, owner: NodeId, items: &[Node], slot: Slot, closed: bool, height: usize) {
 		let (indicator, label) = level(slot);
 		let kind = if indicator.len() > 1 { Kind::Place } else { Kind::Level };
@@ -765,8 +726,7 @@ impl Linearizer {
 				self.incomplete = true;
 				self.push(Kind::EmptyItem, Vec::new(), owner, Part::After(slot), "");
 			}
-			// While an item is being typed its opening sign alone makes it
-			// one, if there is nothing after it that it must be kept from.
+			// While an item is being typed its opening sign alone makes it one, if there is nothing after it that it must be kept from.
 			[item] if closed && (is_item(item) || (self.tail && begins_item(item))) => self.node(item, height + 2),
 			_ => {
 				let label = "opening braille grouping indicator";
@@ -793,8 +753,7 @@ fn level(slot: Slot) -> (Vec<Cell>, &'static str) {
 	}
 }
 
-/// The cells for a sum, a product, or another large operator that is not an
-/// integral sign: those of the letter or the sign of ordinary size.
+/// The cells for a sum, a product, or another large operator that is not an integral sign: those of the letter or the sign of ordinary size.
 fn large(op: &str) -> Option<Vec<Cell>> {
 	let &(_, small) = sym::LARGE.iter().find(|(large, _)| *large == op)?;
 	if let Some(sign) = sign_for(SIGNS, small) {
@@ -812,8 +771,7 @@ fn numeral(row: &Node) -> Option<(&Node, &str)> {
 	}
 }
 
-/// True if `node` is one item by the definition in GTM 7.1, so that a level
-/// indicator applies to all of it without grouping indicators.
+/// True if `node` is one item by the definition in GTM 7.1, so that a level indicator applies to all of it without grouping indicators.
 fn is_item(node: &Node) -> bool {
 	match &node.kind {
 		NodeKind::Number(text) => is_grouped_number(text),
@@ -833,8 +791,7 @@ fn is_item(node: &Node) -> bool {
 		),
 		NodeKind::Fraction { denominator, closed, .. } => *closed && denominator.is_some(),
 		NodeKind::Radical { closed, .. } => *closed,
-		// "Matching pairs of round parentheses, square brackets or curly
-		// braces". Vertical bars are not in the list.
+		// "Matching pairs of round parentheses, square brackets or curly braces". Vertical bars are not in the list.
 		NodeKind::Group { open, close, .. } => {
 			matches!((open.as_str(), close.as_deref()), ("(", Some(")")) | ("[", Some("]")) | ("{", Some("}")))
 		}
@@ -851,15 +808,12 @@ fn begins_item(node: &Node) -> bool {
 	}
 }
 
-/// What is needed to keep a token from being read as a contraction or a
-/// digit.
+/// What is needed to keep a token from being read as a contraction or a digit.
 #[derive(Clone, Copy, Default)]
 struct Need {
-	/// How many symbols here need grade 1 mode (GTM 1.7.3). Two where only
-	/// a word indicator will do.
+	/// How many symbols here need grade 1 mode (GTM 1.7.3). Two where only a word indicator will do.
 	grade1: usize,
-	/// A letter from a to j after a digit (RUEB 6.5.2). It takes its own
-	/// indicator whatever mode is in effect, and is not counted.
+	/// A letter from a to j after a digit (RUEB 6.5.2). It takes its own indicator whatever mode is in effect, and is not counted.
 	after_digit: bool,
 }
 
@@ -888,8 +842,7 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 		let text: String = cells.iter().map(|&cell| encoding.encode(cell)).collect();
 		writer.push(&text, node, part, label);
 	};
-	// RUEB 7.6.9: the opening quotation mark goes before a grade 1 indicator,
-	// and would be read as a question mark after it.
+	// RUEB 7.6.9: the opening quotation mark goes before a grade 1 indicator, and would be read as a question mark after it.
 	let mut begins_passage = passage;
 	let mut sequence = 0;
 	let mut begins = true;
@@ -899,9 +852,7 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 	let mut begins_word = false;
 	for (i, token) in tokens.iter().enumerate() {
 		if begins {
-			// GTM 1.7.5 (a) keeps the contracted words of a symbols-sequence
-			// and puts a symbol indicator before each sign that needs one,
-			// where a word indicator would have them spelled out.
+			// GTM 1.7.5 (a) keeps the contracted words of a symbols-sequence and puts a symbol indicator before each sign that needs one, where a word indicator would have them spelled out.
 			let symbols = contracted[sequence] && sequences[sequence].iter().all(|n| n.grade1 <= 1);
 			word = !passage && !options.ueb.grade1 && count(sequences[sequence]) > 1 && !symbols;
 			begins_word = word;
@@ -953,11 +904,7 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 	}
 }
 
-/// Spells out the contracted words that may not be contracted where they
-/// are: all of them in grade 1 mode, and elsewhere those whose contraction is
-/// used only where the word stands alone (RUEB 2.6) or a space comes after
-/// it, where that is not so. Those that have another form for there are
-/// written in it instead.
+/// Spells out the contracted words that may not be contracted where they are: all of them in grade 1 mode, and elsewhere those whose contraction is used only where the word stands alone (RUEB 2.6) or a space comes after it, where that is not so. Those that have another form for there are written in it instead.
 fn spell_out(tokens: &mut Vec<Token>, grade1: bool) {
 	let contracted = |t: &Token| matches!(t.kind, Kind::Contracted(_));
 	let mut i = 0;
@@ -1037,8 +984,7 @@ fn tidy(tokens: &mut Vec<Token>) {
 			continue;
 		}
 		let spaced = kept.last().is_some_and(|t| t.kind == Kind::Space);
-		// The space after a mark of punctuation comes after the last of
-		// several.
+		// The space after a mark of punctuation comes after the last of several.
 		let mark = |t: &Token| matches!(t.kind, Kind::Punctuation | Kind::Comma);
 		// A time of day (GTM 2.4).
 		let time = token.kind == Kind::NumericIndicator
@@ -1062,8 +1008,7 @@ fn tidy(tokens: &mut Vec<Token>) {
 	*tokens = kept;
 }
 
-/// Ends each shape that has something other than a space after it (GTM
-/// 14.1.2).
+/// Ends each shape that has something other than a space after it (GTM 14.1.2).
 fn terminate_shapes(tokens: &mut [Token]) {
 	let mut followed = false;
 	let mut last = true;
@@ -1083,16 +1028,13 @@ fn terminate_shapes(tokens: &mut [Token]) {
 	}
 }
 
-/// Writes quotation marks with two cells where one would be read as a
-/// question mark (RUEB 7.6.7) or as a word (7.6.8), and those that go with
-/// them.
+/// Writes quotation marks with two cells where one would be read as a question mark (RUEB 7.6.7) or as a word (7.6.8), and those that go with them.
 fn lengthen_quotes(tokens: &mut [Token]) {
 	let quote = |token: &Token| {
 		matches!(token.kind, Kind::OpenQuote | Kind::CloseQuote)
 			&& (token.cells == [ueb::QUOTE] || token.cells == cells("0"))
 	};
-	// For each token, whether nothing but closing signs comes between it and
-	// the next space.
+	// For each token, whether nothing but closing signs comes between it and the next space.
 	let mut ends = vec![true; tokens.len() + 1];
 	for (i, token) in tokens.iter().enumerate().rev() {
 		ends[i] = match token.kind {
@@ -1140,8 +1082,7 @@ fn lengthen(token: &mut Token) {
 	}
 }
 
-/// What can come between something that stands alone and the space after it
-/// (RUEB 2.6.3).
+/// What can come between something that stands alone and the space after it (RUEB 2.6.3).
 fn may_follow_alone(kind: Kind) -> bool {
 	matches!(
 		kind,
@@ -1167,10 +1108,7 @@ fn capitals(tokens: &[Token]) -> Vec<usize> {
 			counts[i] = 1;
 			i += 1;
 		}
-		// RUEB 8.4: one capitalised word indicator for several capitals,
-		// unless lower-case letters come next, which it would also cover.
-		// With a script on the last of them, GTM 16.2 writes each with its
-		// own (`,c,h5#d`).
+		// RUEB 8.4: one capitalised word indicator for several capitals, unless lower-case letters come next, which it would also cover. With a script on the last of them, GTM 16.2 writes each with its own (`,c,h5#d`).
 		let next = tokens.get(i).map(|t| t.kind);
 		if i > start + 1
 			&& !matches!(
@@ -1185,15 +1123,12 @@ fn capitals(tokens: &[Token]) -> Vec<usize> {
 	counts
 }
 
-/// Finds what needs a grade 1 indicator when the text around it is
-/// contracted.
+/// Finds what needs a grade 1 indicator when the text around it is contracted.
 fn needs(tokens: &[Token]) -> Vec<Need> {
 	let mut needs = vec![Need::default(); tokens.len()];
-	// The last token that writes something, before the current one and in
-	// its symbols-sequence.
+	// The last token that writes something, before the current one and in its symbols-sequence.
 	let mut previous: Option<usize> = None;
-	// The numeric indicator sets grade 1 mode for the rest of the
-	// symbols-sequence (RUEB 6.5.1).
+	// The numeric indicator sets grade 1 mode for the rest of the symbols-sequence (RUEB 6.5.1).
 	let mut numeric = false;
 	// Nothing but opening brackets yet (RUEB 2.6.2).
 	let mut only_brackets = true;
@@ -1230,16 +1165,14 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 		let grade1 = match token.kind {
 			_ if numeric => 0,
 			Kind::Open | Kind::Close | Kind::Level => 1,
-			// GTM 11.3.
-			// The closed integral sign begins with a prefix, and is no contraction.
+			// GTM 11.3. The closed integral sign begins with a prefix, and is no contraction.
 			Kind::Integral => token.cells.iter().take_while(|&&c| c == ueb::INTEGRAL).count(),
 			Kind::Mark => usize::from(ueb::is_contraction(&token.cells)),
 			// GTM 13.1.
 			Kind::Comparison if token.cells.first() == Some(&ueb::ARROW) => 1,
 			// GTM 11.3.
 			Kind::Comparison if token.cells == cells(ueb::THEREFORE) => 1,
-			// GTM 11.3. A double prime is one symbol (RUEB 3.15), and a
-			// triple prime is written as a double and a single one.
+			// GTM 11.3. A double prime is one symbol (RUEB 3.15), and a triple prime is written as a double and a single one.
 			Kind::Prime if before != Some(Kind::Prime) => {
 				let run = tokens[i..].iter().take_while(|t| t.kind == Kind::Prime);
 				run.map(|t| t.cells.len()).sum::<usize>().div_ceil(2)
@@ -1282,9 +1215,7 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 						.all(may_follow_alone);
 				let letters =
 					|| run.iter().flat_map(|t| &t.cells).map(|c| c.to_ascii().to_ascii_lowercase()).collect::<String>();
-				// In mathematics letters side by side are never contracted (GTM
-				// 1.6), but a word that is spelled out could have been. Letters
-				// that are pronounced one by one could not (RUEB 10.12.1).
+				// In mathematics letters side by side are never contracted (GTM 1.6), but a word that is spelled out could have been. Letters that are pronounced one by one could not (RUEB 10.12.1).
 				let initials =
 					run.len() > 1 && run.iter().all(|t| matches!(t.kind, Kind::Letter { capital: true, .. }));
 				if matches!(token.part, Part::Char(_)) && run.len() > 1 && !initials {

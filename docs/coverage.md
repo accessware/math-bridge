@@ -1,14 +1,8 @@
 # Notation coverage
 
-This document says exactly what MathBridge reads and writes in each
-notation, which rules of the braille codes it implements, and which tests
-stand behind each of them. Anything not listed here is not supported.
-Unsupported input is never dropped silently: it is kept in the tree as an
-unknown node and reported with a diagnostic of class `unsupported`.
+This document says exactly what MathBridge reads and writes in each notation, which rules of the braille codes it implements, and which tests stand behind each of them. Anything not listed here is not supported. Unsupported input is never dropped silently: it is kept in the tree as an unknown node and reported with a diagnostic of class `unsupported`.
 
-The subset is small on purpose. See `docs/limitations.md` for what is
-missing and for the places where the library's reading of a rule is its
-own, and `docs/roadmap.md` for what might come next.
+The subset is small on purpose. See `docs/limitations.md` for what is missing and for the places where the library's reading of a rule is its own, and `docs/roadmap.md` for what might come next.
 
 ## What the shared tree can hold
 
@@ -101,42 +95,17 @@ own, and `docs/roadmap.md` for what might come next.
 | Spaces, `\,` `\:` `\;` `\!` `\ ` `\quad` `\qquad` | Passed over. |
 | `$ ... $`, `$$ ... $$` around the whole input | Passed over. |
 
-Print does not show which kind a single vertical bar is. The first one
-directly inside braces, after an operand, is read as "such that", so is one
-straight after what `∃` introduces (`∃x∣`, `∃x∈A∣`), and every
-other as the unspaced bar ("divides", "given"). The reading is reported as
-`ambiguous` if it is in doubt: in braces, if no condition seems to follow;
-elsewhere, if a sign of comparison does. A bar whose partner could still come
-is reported as `ambiguous` too. MathML is read the same way.
+Print does not show which kind a single vertical bar is. The first one directly inside braces, after an operand, is read as "such that", so is one straight after what `∃` introduces (`∃x∣`, `∃x∈A∣`), and every other as the unspaced bar ("divides", "given"). The reading is reported as `ambiguous` if it is in doubt: in braces, if no condition seems to follow; elsewhere, if a sign of comparison does. A bar whose partner could still come is reported as `ambiguous` too. MathML is read the same way.
 
-Anything else is reported. A command that is not known is `unsupported`,
-unless the input ends with it and it is the beginning of a known command,
-in which case it is `incomplete`.
+Anything else is reported. A command that is not known is `unsupported`, unless the input ends with it and it is the beginning of a known command, in which case it is `incomplete`.
 
 ### Written
 
-`\frac` and `\sqrt` always have braces. A script is written without braces
-only when it is a single digit, letter, or Greek-letter command. `≤`, `≥`,
-and `≠` are written `\le`, `\ge`, and `\ne`. A function name is written as
-its command, followed by a space when what comes next is a letter, a digit,
-or a command (`\sin x`, `\sin^2 x`). A comma inside a numeral is written
-`{,}`. A single vertical bar of either kind is written `\mid`, and `|` where it
-has scripts; if print would be read as the other kind, that is reported. A
-colon is written `\colon` where `:` would be read as a ratio sign or be in doubt,
-and a full stop after a numeral `{.}`. Quotation marks and dashes are written as text,
-with TeX's ligatures (``\text{``}``, `\text{--}`), and `«` and `»` as themselves. A
-negated sign is written with `\not`, except for `\ne` and `\notin`. Primes that begin a superscript are written `'`.
-Vertical bars are written `|`, or `\lvert` and `\rvert` where `|` would be
-read as facing the other way or is still without its partner. Double ones are written `\|`, or `\lVert` and
-`\rVert` in the same way. A blank is written `\_\_\_`. By default, braces that the
-source left open are closed (`Unclosed::Close`); parentheses never are.
+`\frac` and `\sqrt` always have braces. A script is written without braces only when it is a single digit, letter, or Greek-letter command. `≤`, `≥`, and `≠` are written `\le`, `\ge`, and `\ne`. A function name is written as its command, followed by a space when what comes next is a letter, a digit, or a command (`\sin x`, `\sin^2 x`). A comma inside a numeral is written `{,}`. A single vertical bar of either kind is written `\mid`, and `|` where it has scripts; if print would be read as the other kind, that is reported. A colon is written `\colon` where `:` would be read as a ratio sign or be in doubt, and a full stop after a numeral `{.}`. Quotation marks and dashes are written as text, with TeX's ligatures (``\text{``}``, `\text{--}`), and `«` and `»` as themselves. A negated sign is written with `\not`, except for `\ne` and `\notin`. Primes that begin a superscript are written `'`. Vertical bars are written `|`, or `\lvert` and `\rvert` where `|` would be read as facing the other way or is still without its partner. Double ones are written `\|`, or `\lVert` and `\rVert` in the same way. A blank is written `\_\_\_`. By default, braces that the source left open are closed (`Unclosed::Close`); parentheses never are.
 
 ## AsciiMath
 
-The language is the one described at <https://asciimath.org>. Where that leaves
-something open, the reader does what the reference implementation,
-`ASCIIMathML.js` 2.5.2, does. See [below](#comparison-with-asciimathmljs) for how far
-the two agree.
+The language is the one described at <https://asciimath.org>. Where that leaves something open, the reader does what the reference implementation, `ASCIIMathML.js` 2.5.2, does. See [below](#comparison-with-asciimathmljs) for how far the two agree.
 
 ### Read
 
@@ -176,35 +145,17 @@ the two agree.
 | `and`, `or`, `if` | Words. |
 | The characters themselves, such as `≤` or `α` | The same signs and letters. |
 
-These are kept and reported as `unsupported`: matrices and determinants (the
-brackets and commas are read as such), the typefaces `tt`, `bbsf`, `bbfr`, `bbcc`, `sfit`,
-`bbit`, and `bbsfit`, `color`, `cancel`, `floor`,
-`ceil`, the angle brackets `(: :)`, and every symbol of the site that is not in
-the tree, such as `ox` and `gcd`.
+These are kept and reported as `unsupported`: matrices and determinants (the brackets and commas are read as such), the typefaces `tt`, `bbsf`, `bbfr`, `bbcc`, `sfit`, `bbit`, and `bbsfit`, `color`, `cancel`, `floor`, `ceil`, the angle brackets `(: :)`, and every symbol of the site that is not in the tree, such as `ox` and `gcd`.
 
-A few things are not read as the reference implementation prints them, because what it
-prints cannot have been meant. `x^2_1` is read as `x_1^2`, `y'/2` as a
-fraction with the whole of `y'` over the line, and `^2` with nothing before it as
-a script with no base. Each is reported.
+A few things are not read as the reference implementation prints them, because what it prints cannot have been meant. `x^2_1` is read as `x_1^2`, `y'/2` as a fraction with the whole of `y'` over the line, and `^2` with nothing before it as a script with no base. Each is reported.
 
 ### Written
 
-As few spaces and brackets as will be read back the same: `x^2`, `a_(n+1)`,
-`(a+b)/c`, `2 pi r`. Names in letters (`xx`, `in`, `nn`) and arrows
-have a space on both sides. Roots and marks always have brackets (`sqrt(x)`).
-A single vertical bar is `|` if it is the only one within the brackets around it, and
-`:|:` otherwise. `{: :}` goes around what would be taken by a function name before it or
-could not carry a script (`sin{:x/2:}`, `{:1/2:}^2`), and an empty
-pair goes before brackets within brackets that would be printed as a matrix
-(`({::}(a,b))`). A sign with no name is written as the character itself. What the source left open is
-closed by default; `Unclosed::AsTyped` leaves it open.
+As few spaces and brackets as will be read back the same: `x^2`, `a_(n+1)`, `(a+b)/c`, `2 pi r`. Names in letters (`xx`, `in`, `nn`) and arrows have a space on both sides. Roots and marks always have brackets (`sqrt(x)`). A single vertical bar is `|` if it is the only one within the brackets around it, and `:|:` otherwise. `{: :}` goes around what would be taken by a function name before it or could not carry a script (`sin{:x/2:}`, `{:1/2:}^2`), and an empty pair goes before brackets within brackets that would be printed as a matrix (`({::}(a,b))`). A sign with no name is written as the character itself. What the source left open is closed by default; `Unclosed::AsTyped` leaves it open.
 
 ## UnicodeMath
 
-UnicodeMath is the linear format of Word's equation editor, the text that is typed
-before it is built up: Unicode Technical Note 28, version 3.3. Where the note leaves
-something open, the reader does what UnicodeMathML, the implementation it points to,
-does.
+UnicodeMath is the linear format of Word's equation editor, the text that is typed before it is built up: Unicode Technical Note 28, version 3.3. Where the note leaves something open, the reader does what UnicodeMathML, the implementation it points to, does.
 
 ### Read
 
@@ -237,23 +188,15 @@ does.
 | `ⅆ ⅇ ⅈ ⅉ ⅅ` | The letters d, e, i, j, D. |
 | Math italic letters, U+2212 | Letters and a minus sign, as Word writes them. |
 
-Kept as they are written and reported as unsupported: matrices (`■`), equation arrays
-(`█`), boxes (`□`, `▭`), phantoms and smashes, colour, sizes, `#` labels, and keywords
-that are not in the appendix.
+Kept as they are written and reported as unsupported: matrices (`■`), equation arrays (`█`), boxes (`□`, `▭`), phantoms and smashes, colour, sizes, `#` labels, and keywords that are not in the appendix.
 
 ### Written
 
-As few spaces and brackets as will be read back the same: `x^2`, `x_(n+1)`, `(a+b)/2`,
-`x^2 y`. `∛` and `∜` for those indices, `√(n&x)` for others. A fraction after a function
-name is in `〖 〗`. The signs of the shorthands, a solidus, and bars that would be
-read otherwise are written with a backslash. Letters that would spell a function
-name have a space of no width between them. What the source left open is closed by
-default; `Unclosed::AsTyped` leaves it open.
+As few spaces and brackets as will be read back the same: `x^2`, `x_(n+1)`, `(a+b)/2`, `x^2 y`. `∛` and `∜` for those indices, `√(n&x)` for others. A fraction after a function name is in `〖 〗`. The signs of the shorthands, a solidus, and bars that would be read otherwise are written with a backslash. Letters that would spell a function name have a space of no width between them. What the source left open is closed by default; `Unclosed::AsTyped` leaves it open.
 
 ## Office Math
 
-Office Math, or OMML, is the XML in which Word keeps an equation: section 22.1 of
-ECMA-376 Part 1 (ISO/IEC 29500-1). One `<m:oMath>` is read and written. Files are not.
+Office Math, or OMML, is the XML in which Word keeps an equation: section 22.1 of ECMA-376 Part 1 (ISO/IEC 29500-1). One `<m:oMath>` is read and written. Files are not.
 
 ### Read
 
@@ -275,21 +218,13 @@ ECMA-376 Part 1 (ISO/IEC 29500-1). One `<m:oMath>` is read and written. Files ar
 | `<m:acc>`, `<m:bar>`, `<m:groupChr>`, `<m:limLow>`, `<m:limUpp>` | Something over or under an expression. |
 | `<m:box>` | What is in it. |
 
-An element of Word's own in a formula is passed over if it marks a place (a bookmark or
-a comment). An insertion that is being tracked is read, and a deletion is left
-out and reported. Properties that only concern looks, such as fonts and alignment, are
-passed over silently.
+An element of Word's own in a formula is passed over if it marks a place (a bookmark or a comment). An insertion that is being tracked is read, and a deletion is left out and reported. Properties that only concern looks, such as fonts and alignment, are passed over silently.
 
-Kept and reported as unsupported: matrices, arrays of equations, boxes with lines,
-phantoms, and fractions with a slanted line or no line.
+Kept and reported as unsupported: matrices, arrays of equations, boxes with lines, phantoms, and fractions with a slanted line or no line.
 
 ### Written
 
-The structures above, with nothing about fonts. A part that is missing is an empty
-element, which the standard calls an empty argument. An unclosed group is an
-`<m:d>` with an empty right delimiter. Marks other than accents, bars, braces,
-and arrows are written with `<m:limLow>` and `<m:limUpp>`. How far a sum, an integral, or a
-function goes is decided by the rule in `docs/architecture.md`.
+The structures above, with nothing about fonts. A part that is missing is an empty element, which the standard calls an empty argument. An unclosed group is an `<m:d>` with an empty right delimiter. Marks other than accents, bars, braces, and arrows are written with `<m:limLow>` and `<m:limUpp>`. How far a sum, an integral, or a function goes is decided by the rule in `docs/architecture.md`.
 
 ## Presentation MathML
 
@@ -313,50 +248,27 @@ function goes is decided by the rule in `docs/architecture.md`.
 | `<mmultiscripts>`, with `<mprescripts/>` and `<none/>` | Scripts on either side. Several pairs on one side are scripts that are not simultaneous. A script that is an empty row is not there. |
 | `<munder>`, `<mover>`, `<munderover>` | Something over or under an expression. The spacing and combining forms of a mark are read as one, and so are two dots and `¨`. |
 
-Namespace prefixes are ignored. Character references (`&#x3B1;`,
-`&#945;`) and the entity names in the table in `mathml.rs` (the
-predefined XML entities and the names for the characters in this subset)
-are decoded. All attributes other than the two on `<mfrac>` above are
-ignored, except `mathvariant` on `<mstyle>`.
+Namespace prefixes are ignored. Character references (`&#x3B1;`, `&#945;`) and the entity names in the table in `mathml.rs` (the predefined XML entities and the names for the characters in this subset) are decoded. All attributes other than the two on `<mfrac>` above are ignored, except `mathvariant` on `<mstyle>`.
 
-Reported as unsupported: `<ms>`, `<mglyph>`,
-`<mfenced>`, `<menclose>`, `<merror>`, `<mtable>`, `<mtr>`, `<mlabeledtr>`, `<mtd>`,
-`<maction>`, and `<annotation>` and `<annotation-xml>` outside `<semantics>`. Any
-other element name is reported as unknown. Content MathML is not read.
+Reported as unsupported: `<ms>`, `<mglyph>`, `<mfenced>`, `<menclose>`, `<merror>`, `<mtable>`, `<mtr>`, `<mlabeledtr>`, `<mtd>`, `<maction>`, and `<annotation>` and `<annotation-xml>` outside `<semantics>`. Any other element name is reported as unknown. Content MathML is not read.
 
-The reader is tolerant: input may stop anywhere, including inside a tag.
-It is not a conforming XML parser (see `docs/limitations.md`).
+The reader is tolerant: input may stop anywhere, including inside a tag. It is not a conforming XML parser (see `docs/limitations.md`).
 
 ### Written
 
-Always well formed. The root is `<math>` with the MathML namespace (an
-option turns the attribute off). A group is `<mrow><mo>(</mo>...<mo>)</mo></mrow>`.
-A part that is missing is written as an empty `<mrow>`. Words that are a function name, such as `sec` for seconds, are written `<mtext mathvariant="normal">`, so that they are not read as the name.
+Always well formed. The root is `<math>` with the MathML namespace (an option turns the attribute off). A group is `<mrow><mo>(</mo>...<mo>)</mo></mrow>`. A part that is missing is written as an empty `<mrow>`. Words that are a function name, such as `sec` for seconds, are written `<mtext mathvariant="normal">`, so that they are not read as the name.
 
 ## Nemeth
 
-The authority is *The Nemeth Braille Code for Mathematics and Science
-Notation 2022* (Braille Authority of North America), with the errata
-approved in October 2025. Rule and example numbers below are that book's.
-The braille is read and written without the opening and closing Nemeth
-Code indicators that surround Nemeth inside UEB text; switching between
-codes is outside this library.
+The authority is *The Nemeth Braille Code for Mathematics and Science Notation 2022* (Braille Authority of North America), with the errata approved in October 2025. Rule and example numbers below are that book's. The braille is read and written without the opening and closing Nemeth Code indicators that surround Nemeth inside UEB text; switching between codes is outside this library.
 
-Braille may be given as Unicode braille patterns or as ASCII braille, and
-is written as either.
+Braille may be given as Unicode braille patterns or as ASCII braille, and is written as either.
 
 ### Rules implemented, and the examples that test them
 
-Each row names a rule, what the library does about it, and the code-book
-examples in the test suite that exercise it. The examples are the table in
-`crates/math-bridge/tests/support/code_book.rs`. For every one of them the
-tests in `tests/nemeth_spec.rs` require that the print is written as
-exactly the book's braille, that the book's braille is read as exactly
-that print, and that neither direction gives any diagnostic.
+Each row names a rule, what the library does about it, and the code-book examples in the test suite that exercise it. The examples are the table in `crates/math-bridge/tests/support/code_book.rs`. For every one of them the tests in `tests/nemeth_spec.rs` require that the print is written as exactly the book's braille, that the book's braille is read as exactly that print, and that neither direction gives any diagnostic.
 
-The section given for each example is the section of the book it appears
-under, found by a script over the book's text. If a section number here is
-wrong, the script is wrong; the example number is the reference.
+The section given for each example is the section of the book it appears under, found by a script over the book's text. If a section number here is wrong, the script is wrong; the example number is the reference.
 
 | Rule | What is implemented | Examples tested |
 |---|---|---|
@@ -454,32 +366,15 @@ wrong, the script is wrong; the example number is the reference.
 
 Notes:
 
-- **The English-letter indicator.** Within the subset a letter stands
-  alone only next to punctuation, next to a word, or when it is the whole expression. The first
-  case is tested by Examples 6-8 and 6-30. The second is implemented from
-  the text of the rule; the book's examples of it are letters in running
-  text, which the library does not read.
-- **Function names.** The names are those on the book's list at the head
-  of Rule 18 that LaTeX has a command for. The upper and the lower limit (18.3)
-  are read and written, as `\varlimsup` and `\varliminf`; `\limsup` and
-  `\liminf` are not supported.
-- **Arrows and Rule 15.** Arrows with a dot for an end (Examples 15-60 to 15-65)
-  and carets that point left or right (15-73 and 15-74) are not supported, and
-  are reported.
-- **`≥`, `⊃`, `⊆`, `⊇`, the negations of the set signs, `∗`, `≈`, `≅`, `≃`, `≪`, `≫`, and the
-  negated signs other than `≠`, `∉`, and `∦`.** The cells are
-  from the symbol list of Rule 21 and, for the negations, Rule 21.1. No example
-  in the tests has them, so they are checked only in round trips and in
-  `tests/regressions.rs`. So are the signs compounded vertically, `≦ ≧ ≲ ≳ ⫅ ⫆`,
-  and the modified ones other than `≟`, put together by Rules 21.8 and 21.9.
-- **Rule 24.1.e** was deleted by the errata, together with Examples 24-9
-  and 24-10. The dot 5 between plus and minus signs is Rule 20.6.
+- The English-letter indicator. Within the subset a letter stands alone only next to punctuation, next to a word, or when it is the whole expression. The first case is tested by Examples 6-8 and 6-30. The second is implemented from the text of the rule; the book's examples of it are letters in running text, which the library does not read.
+- Function names. The names are those on the book's list at the head of Rule 18 that LaTeX has a command for. The upper and the lower limit (18.3) are read and written, as `\varlimsup` and `\varliminf`; `\limsup` and `\liminf` are not supported.
+- Arrows and Rule 15. Arrows with a dot for an end (Examples 15-60 to 15-65) and carets that point left or right (15-73 and 15-74) are not supported, and are reported.
+- `≥`, `⊃`, `⊆`, `⊇`, the negations of the set signs, `∗`, `≈`, `≅`, `≃`, `≪`, `≫`, and the negated signs other than `≠`, `∉`, and `∦`. The cells are from the symbol list of Rule 21 and, for the negations, Rule 21.1. No example in the tests has them, so they are checked only in round trips and in `tests/regressions.rs`. So are the signs compounded vertically, `≦ ≧ ≲ ≳ ⫅ ⫆`, and the modified ones other than `≟`, put together by Rules 21.8 and 21.9.
+- Rule 24.1.e was deleted by the errata, together with Examples 24-9 and 24-10. The dot 5 between plus and minus signs is Rule 20.6.
 
 ### Read and reported, on purpose
 
-These are in the book and outside the subset. The library recognises them
-well enough not to misread them as something else, keeps the cells, and
-reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
+These are in the book and outside the subset. The library recognises them well enough not to misread them as something else, keeps the cells, and reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 
 | What | Rule | Reported as | Examples tested |
 |---|---|---|---|
@@ -501,44 +396,21 @@ reports them. Each has code-book examples in `tests/nemeth_spec.rs`.
 
 ### Input that breaks the rules
 
-The reader accepts braille that breaks a rule when what was meant is
-still clear, and reports it as `malformed`: digits with no numeric
-indicator, a closing indicator at the wrong level, a fraction line that
-does not match its opening indicator, a termination indicator with nothing
-open for it to end, a directly-over or directly-under indicator with no
-multipurpose indicator before the expression, or with the wrong number of cells
-for how far out it is, a numeric indicator at the start of an item of an enclosed
-list or a missing one where the group is not a list, the contracted comma
-on the baseline or a full comma in a script, a comma with no space after
-it, and an English-letter indicator after a function name. These
-behaviours are the library's own; the book describes correct braille and
-has nothing to say about them. They are tested in the unit tests of
-`nemeth/parser.rs` and in `tests/regressions.rs`.
+The reader accepts braille that breaks a rule when what was meant is still clear, and reports it as `malformed`: digits with no numeric indicator, a closing indicator at the wrong level, a fraction line that does not match its opening indicator, a termination indicator with nothing open for it to end, a directly-over or directly-under indicator with no multipurpose indicator before the expression, or with the wrong number of cells for how far out it is, a numeric indicator at the start of an item of an enclosed list or a missing one where the group is not a list, the contracted comma on the baseline or a full comma in a script, a comma with no space after it, and an English-letter indicator after a function name. These behaviours are the library's own; the book describes correct braille and has nothing to say about them. They are tested in the unit tests of `nemeth/parser.rs` and in `tests/regressions.rs`.
 
 ## UEB
 
 The authorities are these, cited by the abbreviations in front:
 
-- **GTM**: *Unified English Braille Guidelines for Technical Material*
-  (International Council on English Braille, 2014), with its revised
-  sections 1.7 (July 2025) and 3 (October 2018), and its errata.
-- **RUEB**: *The Rules of Unified English Braille*, third edition (ICEB,
-  2024).
-- **BANA**: *Guidance on Transcribing Mathematics and Science in UEB*
-  (Braille Authority of North America, May 2026), by example number.
+- GTM: *Unified English Braille Guidelines for Technical Material* (International Council on English Braille, 2014), with its revised sections 1.7 (July 2025) and 3 (October 2018), and its errata.
+- RUEB: *The Rules of Unified English Braille*, third edition (ICEB, 2024).
+- BANA: *Guidance on Transcribing Mathematics and Science in UEB* (Braille Authority of North America, May 2026), by example number.
 
-Only the mathematics is read and written, with the same subset as Nemeth
-except for contracted words other than the 160 the library has a form for, and for marks that the GTM has no sign for: a hat upside down, an
-arc under something or curving up, and horizontal braces and brackets. Those are
-reported as `unsupported` and left out.
-The braille around it is taken to be contracted, which decides where grade 1
-indicators go. An option (`UebOptions::grade1`, and `--grade1` on the command
-line) takes it to be in grade 1 mode throughout.
+Only the mathematics is read and written, with the same subset as Nemeth except for contracted words other than the 160 the library has a form for, and for marks that the GTM has no sign for: a hat upside down, an arc under something or curving up, and horizontal braces and brackets. Those are reported as `unsupported` and left out. The braille around it is taken to be contracted, which decides where grade 1 indicators go. An option (`UebOptions::grade1`, and `--grade1` on the command line) takes it to be in grade 1 mode throughout.
 
 ### Rules implemented, and the examples that test them
 
-Each example is written exactly as the document has it, and read back
-exactly, unless the table says otherwise.
+Each example is written exactly as the document has it, and read back exactly, unless the table says otherwise.
 
 | Section | What the library does | Examples tested |
 |---|---|---|
@@ -584,20 +456,11 @@ exactly, unless the table says otherwise.
 
 ### Read and reported, on purpose
 
-Nineteen examples of notation outside the subset must be kept and reported,
-and not taken for something else: other arrows, angle
-brackets, a radical sign on its own, shapes with something inside them or made up by the
-transcriber, enlarged brackets, a
-numeral with spaces, and a function name with a capital.
+Nineteen examples of notation outside the subset must be kept and reported, and not taken for something else: other arrows, angle brackets, a radical sign on its own, shapes with something inside them or made up by the transcriber, enlarged brackets, a numeral with spaces, and a function name with a capital.
 
 ### Input that breaks the rules
 
-Braille that lacks a grade 1 indicator it needs is read as mathematics, and
-reported as `malformed`, with the contraction it would be. An indicator that
-is not needed is correct (RUEB 5.10) and is passed over. Two indicators on one item
-with no grouping indicators (GTM 12.2) are read as applying in the order they come
-in. They are reported as `ambiguous` if the second could belong to what came after
-the first, as in `x9y:`, and as `malformed` if not.
+Braille that lacks a grade 1 indicator it needs is read as mathematics, and reported as `malformed`, with the contraction it would be. An indicator that is not needed is correct (RUEB 5.10) and is passed over. Two indicators on one item with no grouping indicators (GTM 12.2) are read as applying in the order they come in. They are reported as `ambiguous` if the second could belong to what came after the first, as in `x9y:`, and as `malformed` if not.
 
 ## Where each kind of evidence is
 
@@ -620,21 +483,11 @@ the first, as in `x9y:`, and as `malformed` if not.
 | `tools/mathcat-diff` | Agreement with MathCAT; see below. |
 | `examples/corpus.rs` | Writes the published examples in the tables above as one JSON file (`cargo run -p math-bridge --example corpus`), with their sources, so that other translators can be tested against the same examples. The braille is the publishers'; see the file's own notes. |
 
-Round-trip tests state which equivalence they check; the levels are
-defined in `docs/architecture.md`. In short: the code-book and golden
-tests check exact text; the property tests check that the tree is the same
-after writing and reading, for trees the target notation can write without
-any diagnostic.
+Round-trip tests state which equivalence they check; the levels are defined in `docs/architecture.md`. In short: the code-book and golden tests check exact text; the property tests check that the tree is the same after writing and reading, for trees the target notation can write without any diagnostic.
 
 ## Comparison with ASCIIMathML.js
 
-On 2026-12-12 the reference implementation, version 2.5.2, was run on 607 short
-inputs (the site's examples, this project's tests, and other scraps) and on 20,000
-generated expressions. Its MathML was read with this library's MathML reader, and
-what would be printed was compared with what the AsciiMath reader found: the
-characters in order, and what is in each fraction, root, script, and mark. Primes were left out
-of that, as were differences in how MathML spells one sign. Matrices and other
-things reported as `unsupported` were not compared.
+On 2026-12-12 the reference implementation, version 2.5.2, was run on 607 short inputs (the site's examples, this project's tests, and other scraps) and on 20,000 generated expressions. Its MathML was read with this library's MathML reader, and what would be printed was compared with what the AsciiMath reader found: the characters in order, and what is in each fraction, root, script, and mark. Primes were left out of that, as were differences in how MathML spells one sign. Matrices and other things reported as `unsupported` were not compared.
 
 | | Short inputs | Generated |
 |---|---|---|
@@ -643,220 +496,102 @@ things reported as `unsupported` were not compared.
 | Different, and reported as `ambiguous` or otherwise in doubt | 8 | 3,980 |
 | Different, and not reported so | 6 | 59 |
 
-The generated expressions are far stranger than anything anyone would write. Each
-difference in them is of one of these kinds:
+The generated expressions are far stranger than anything anyone would write. Each difference in them is of one of these kinds:
 
-- Where the reference gives up and prints a `^` or a `_` (`x^2^3`, `x^2_1`), this
-  library reads a script, and reports it.
-- `y'/2` has only the prime over the line in the reference. This library
-  puts `y'` there, and reports it.
-- Vertical bars are paired differently when several stand together. That can also change what
-  is over a fraction line next to one. Fifty of the 59 that are not reported are of this kind.
-- `1...n` is a numeral with a point and then two points in the reference, and a
-  numeral and an ellipsis here. They look the same. This is the other nine.
+- Where the reference gives up and prints a `^` or a `_` (`x^2^3`, `x^2_1`), this library reads a script, and reports it.
+- `y'/2` has only the prime over the line in the reference. This library puts `y'` there, and reports it.
+- Vertical bars are paired differently when several stand together. That can also change what is over a fraction line next to one. Fifty of the 59 that are not reported are of this kind.
+- `1...n` is a numeral with a point and then two points in the reference, and a numeral and an ellipsis here. They look the same. This is the other nine.
 
-The six among the short inputs are two names for the asterisk, for which the reference uses
-`∗` and this library `*`; `1...n`; a full stop that the comparison took for a dot (twice); and
-a lone backslash. (The asterisk has been `∗` here too since then.) The comparison was made by hand with a script that is not in this repository, since the
-repository holds no copy of the reference implementation.
+The six among the short inputs are two names for the asterisk, for which the reference uses `∗` and this library `*`; `1...n`; a full stop that the comparison took for a dot (twice); and a lone backslash. (The asterisk has been `∗` here too since then.) The comparison was made by hand with a script that is not in this repository, since the repository holds no copy of the reference implementation.
 
 ## Comparison with MathCAT
 
-`tools/mathcat-diff` writes each expression as braille and as MathML with
-this library, gives the MathML to MathCAT 0.7.8, and compares the two
-brailles. [The next version](#mathcats-next-version) has since been compared too. The
-differences listed here are those of the release.
+`tools/mathcat-diff` writes each expression as braille and as MathML with this library, gives the MathML to MathCAT 0.7.8, and compares the two brailles. [The next version](#mathcats-next-version) has since been compared too. The differences listed here are those of the release.
 
 ### Nemeth
 
-Over the 573 code-book examples and 85 further expressions, the
-two programs write the same braille for 529 of 658. Nineteen of the
-further expressions are the comma and function-name cases where the code
-book leaves the spacing or an indicator to judgement (see
-`docs/limitations.md`); MathCAT writes all of them the same way.
+Over the 573 code-book examples and 85 further expressions, the two programs write the same braille for 529 of 658. Nineteen of the further expressions are the comma and function-name cases where the code book leaves the spacing or an indicator to judgement (see `docs/limitations.md`); MathCAT writes all of them the same way.
 
-One hundred and twenty-four of the 129 differences are code-book examples, and in each the book
-agrees with this library:
+One hundred and twenty-four of the 129 differences are code-book examples, and in each the book agrees with this library:
 
-- Example 17-17, a capital letter in a circle. MathCAT writes the double
-  capital indicator, `$c_$,,a]`; the book has one.
-- Example 7-3, a Greek letter in boldface type, and two of them: the boldface
-  indicator, the Greek letter indicator, and the letter (`_.a`). MathCAT writes
-  dots 4-6 twice (`_..a`).
+- Example 17-17, a capital letter in a circle. MathCAT writes the double capital indicator, `$c_$,,a]`; the book has one.
+- Example 7-3, a Greek letter in boldface type, and two of them: the boldface indicator, the Greek letter indicator, and the letter (`_.a`). MathCAT writes dots 4-6 twice (`_..a`).
 
-- Example 13-25, a fraction whose numerator and denominator are each
-  written with a slash. The book writes it with complex-fraction
-  indicators. MathCAT writes simple-fraction indicators for the MathML this
-  library gives it, in which the slashes are `<mo>/</mo>`; other MathML
-  for the same print might be treated differently.
-- Example 8-66, an ellipsis at the end of a radicand. MathCAT leaves a
-  space before the termination indicator; the book does not (Rule 8.8.2).
-- Examples 14-114 and 14-115, an ellipsis after a deeper script. The book
-  leaves a space and then states the ellipsis's level (Rule 14.8.6).
-  MathCAT leaves out the level indicator in the first and the space in
-  the second.
-- Example 23-36, a triple prime. The book writes three dot 3s. MathCAT,
-  given three `<mo>′</mo>`, writes two dot 3s and a dot 4-6.
-- Example 24-22, an absolute value and then an "evaluated at" bar. The book
-  puts a dot 5 between them (Rule 24.1.i). MathCAT does not.
-- Examples 21-19, 21-38, and 23-55, a vertical bar that means "such that". The
-  book puts a space on each side (Rules 21.7 and 21.13). MathCAT, given
-  `<mo>∣</mo>`, writes none.
-- Examples 21-20 and 23-45, "there exists uniquely". The book writes the
-  exclamation point as a vertical bar (Rule 23.17). MathCAT writes a factorial
-  sign.
-- Twenty expressions with a full stop, from the examples listed for Rule 8.2
-  above and Examples 8-13, 8-23, and 14-68. The book writes the punctuation indicator and a
-  period. MathCAT, given `<mo>.</mo>`, writes a decimal point. Other MathML for
-  the same print might be treated differently.
-- Nine expressions with quotation marks (Examples 3-28, 6-41, 8-5, 8-19, 8-20, 8-22,
-  8-25, and 8-26; 8-22 counts as two), where MathCAT differs from the book in the
-  punctuation indicators, the baseline indicators, or the spaces beside them. And Example
-  8-37, a dash between numerals, after which the book has a numeric indicator (Rule
-  3.3.2) and MathCAT, given `<mtext>–</mtext>`, has none.
-- Thirty-five expressions with words or abbreviations, given as `<mtext>`. In
-  them the book writes the literary comma after a word (Rule 8.3.2), the
-  English-letter indicator on an abbreviation of one letter (Rule 10.3), the
-  period of an abbreviation with no punctuation indicator, and a space between
-  an abbreviation and a sign after it (Rule 10.6.1). MathCAT does not, in some
-  or all of them. Four of the 35 are there for a "such that" bar or a full stop.
-- Seven expressions with modifiers of a higher order or with more than one bar
-  (Examples 15-34, 15-35, and 15-38 to 15-42). The book writes them as Rules 15.3
-  and 15.5 say. MathCAT writes the MathML as it is nested, one modified
-  expression inside another.
-- Examples 18-4, 18-5, 23-18, and 23-19, a bar over or under `lim` or an
-  integral sign. The book makes it part of the sign. MathCAT writes a modifier.
-- Example 14-27, a left superscript that begins a superscript. The book states its
-  level once. MathCAT states the level of the superscript it is in first.
-- Examples 15-15 and 15-30, a numeric subscript after a letter with a bar. The
-  book writes the subscript indicator. MathCAT does not.
-- Examples 15-53, 15-54, 15-72, 15-80, and 15-81, an arc, an inverted caret, and
-  three or two dots. MathCAT has no braille for the characters that this library
-  writes in MathML for them, and gives their codes.
-- Examples 8-3 and 8-15, a full stop after a modified expression, and 15-67, a
-  decimal that begins with a digit with a bar, which MathCAT writes with no
-  numeric indicator.
-- Examples 8-31, 10-43, 14-75, 14-76, and 14-107, a phrase in a subscript of `△`. The book
-  states the level again before the second word (Rule 14.8.3). MathCAT does not.
-- Examples 17-52, 17-60, 20-13, 24-23, and 24-24, a square that stands for a sign of
-  operation. The book has no spaces around it. MathCAT writes one after it.
-- Examples 10-20 and 10-22, a unit of one letter after a square. The book writes the
-  English-letter indicator, and MathCAT does not. And Example 14-77, `△ABC` in a subscript,
-  where MathCAT writes a comma after each letter.
-- Examples 8-55, 8-56, 8-59, 8-62, 14-89, and 20-4, a blank to be filled in. The book writes
-  the long dash (Rule 11.1.2). MathCAT, given `<mtext>___</mtext>`, leaves it out. Other MathML
-  for the same print might be treated differently.
-- Example 11-8, `5×4=?`. The book writes the general omission symbol. MathCAT does so
-  when something follows the question mark, and here writes the mark of punctuation.
-- Example 17-58, `∦`, and Examples 23-49 and 23-50, `∵` and `∴`. The book has a space on each side of
-  the first and after the others. MathCAT has none.
+- Example 13-25, a fraction whose numerator and denominator are each written with a slash. The book writes it with complex-fraction indicators. MathCAT writes simple-fraction indicators for the MathML this library gives it, in which the slashes are `<mo>/</mo>`; other MathML for the same print might be treated differently.
+- Example 8-66, an ellipsis at the end of a radicand. MathCAT leaves a space before the termination indicator; the book does not (Rule 8.8.2).
+- Examples 14-114 and 14-115, an ellipsis after a deeper script. The book leaves a space and then states the ellipsis's level (Rule 14.8.6). MathCAT leaves out the level indicator in the first and the space in the second.
+- Example 23-36, a triple prime. The book writes three dot 3s. MathCAT, given three `<mo>′</mo>`, writes two dot 3s and a dot 4-6.
+- Example 24-22, an absolute value and then an "evaluated at" bar. The book puts a dot 5 between them (Rule 24.1.i). MathCAT does not.
+- Examples 21-19, 21-38, and 23-55, a vertical bar that means "such that". The book puts a space on each side (Rules 21.7 and 21.13). MathCAT, given `<mo>∣</mo>`, writes none.
+- Examples 21-20 and 23-45, "there exists uniquely". The book writes the exclamation point as a vertical bar (Rule 23.17). MathCAT writes a factorial sign.
+- Twenty expressions with a full stop, from the examples listed for Rule 8.2 above and Examples 8-13, 8-23, and 14-68. The book writes the punctuation indicator and a period. MathCAT, given `<mo>.</mo>`, writes a decimal point. Other MathML for the same print might be treated differently.
+- Nine expressions with quotation marks (Examples 3-28, 6-41, 8-5, 8-19, 8-20, 8-22, 8-25, and 8-26; 8-22 counts as two), where MathCAT differs from the book in the punctuation indicators, the baseline indicators, or the spaces beside them. And Example 8-37, a dash between numerals, after which the book has a numeric indicator (Rule 3.3.2) and MathCAT, given `<mtext>–</mtext>`, has none.
+- Thirty-five expressions with words or abbreviations, given as `<mtext>`. In them the book writes the literary comma after a word (Rule 8.3.2), the English-letter indicator on an abbreviation of one letter (Rule 10.3), the period of an abbreviation with no punctuation indicator, and a space between an abbreviation and a sign after it (Rule 10.6.1). MathCAT does not, in some or all of them. Four of the 35 are there for a "such that" bar or a full stop.
+- Seven expressions with modifiers of a higher order or with more than one bar (Examples 15-34, 15-35, and 15-38 to 15-42). The book writes them as Rules 15.3 and 15.5 say. MathCAT writes the MathML as it is nested, one modified expression inside another.
+- Examples 18-4, 18-5, 23-18, and 23-19, a bar over or under `lim` or an integral sign. The book makes it part of the sign. MathCAT writes a modifier.
+- Example 14-27, a left superscript that begins a superscript. The book states its level once. MathCAT states the level of the superscript it is in first.
+- Examples 15-15 and 15-30, a numeric subscript after a letter with a bar. The book writes the subscript indicator. MathCAT does not.
+- Examples 15-53, 15-54, 15-72, 15-80, and 15-81, an arc, an inverted caret, and three or two dots. MathCAT has no braille for the characters that this library writes in MathML for them, and gives their codes.
+- Examples 8-3 and 8-15, a full stop after a modified expression, and 15-67, a decimal that begins with a digit with a bar, which MathCAT writes with no numeric indicator.
+- Examples 8-31, 10-43, 14-75, 14-76, and 14-107, a phrase in a subscript of `△`. The book states the level again before the second word (Rule 14.8.3). MathCAT does not.
+- Examples 17-52, 17-60, 20-13, 24-23, and 24-24, a square that stands for a sign of operation. The book has no spaces around it. MathCAT writes one after it.
+- Examples 10-20 and 10-22, a unit of one letter after a square. The book writes the English-letter indicator, and MathCAT does not. And Example 14-77, `△ABC` in a subscript, where MathCAT writes a comma after each letter.
+- Examples 8-55, 8-56, 8-59, 8-62, 14-89, and 20-4, a blank to be filled in. The book writes the long dash (Rule 11.1.2). MathCAT, given `<mtext>___</mtext>`, leaves it out. Other MathML for the same print might be treated differently.
+- Example 11-8, `5×4=?`. The book writes the general omission symbol. MathCAT does so when something follows the question mark, and here writes the mark of punctuation.
+- Example 17-58, `∦`, and Examples 23-49 and 23-50, `∵` and `∴`. The book has a space on each side of the first and after the others. MathCAT has none.
 
-Of the other five, one is a sum that begins with `◊`, after which MathCAT writes a
-space. Two are further expressions with a "such that" bar and one is `∃!x`, which
-differ in the same ways as above. The last is `⟹`, which this library
-writes as an arrow of ordinary length and MathCAT with a long shaft.
+Of the other five, one is a sum that begins with `◊`, after which MathCAT writes a space. Two are further expressions with a "such that" bar and one is `∃!x`, which differ in the same ways as above. The last is `⟹`, which this library writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 193 examples from the UEB documents that are written exactly, and 558
-further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 581 of 751, and for 177 of the 193 published examples.
-The 170 differences are these:
+Over the 193 examples from the UEB documents that are written exactly, and 558 further expressions (those of the Nemeth comparison), the two programs write the same braille for 581 of 751, and for 177 of the 193 published examples. The 170 differences are these:
 
-- **A degree sign with nothing before it** (2), as in `°C`. This library writes the
-  degree sign, as RUEB 3.11.1 does. The MathML has it as a script before the
-  letter, and MathCAT writes a superscript ring.
-- **Quotation marks** (17). This library writes marks of one cell, as RUEB 7.6.1 and the
-  published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them.
-  MathCAT writes two. Some of these expressions have an ellipsis or a full stop too.
-- **Ellipses** (5). This library puts a space on each side. MathCAT puts none.
-- **Commas in scripts** (6). This library leaves out the space after them.
-  MathCAT has one.
-- **Primes with a subscript or a superscript** (7). This library writes a prime
-  straight after what it marks. MathCAT, given MathML with the prime in the
-  superscript, writes a superscript indicator first.
-- **Scripts that are not simultaneous** (2), as in `{x_1}^2`. This library puts
-  grouping indicators around the base. MathCAT writes them as simultaneous.
-- **A left subscript with a script of its own** (2). This library puts grouping
-  indicators around it, as around one on the right. MathCAT puts none.
-- **A triple prime** (1). This library uses a grade 1 word indicator, and
-  MathCAT a symbol indicator.
-- **An absolute value with a superscript** (1). MathCAT puts grouping
-  indicators around it.
-- **`ar` as two letters** (1). MathCAT writes a contraction.
-- **Capitals with a script on the last** (2), as in `CO_3`. This library
-  follows GTM 16.2 and gives each letter its own indicator. MathCAT writes a
-  capitalised word indicator. One of these is the published example that
-  differs, the chemical equation in GTM 1.7.9, which this library writes as the
-  GTM does.
-- **Function names** (20). This library writes them in full, as the 2025 revision of
-  GTM 1.7 has them. MathCAT 0.7.8 writes the contractions of GTM 9 (2014), such as `s9`
-  for `sin` and `>ctan` for `arctan`.
-- **A function name as a superscript** (1). This library spells it out in
-  grouping indicators. MathCAT contracts `sin` and uses none.
-- **Letters in a typeface** (6). This library writes a typeform symbol indicator
-  before each letter, and MathCAT one word indicator before two bold Greek letters.
-  For a script letter MathCAT writes a cell more than the indicator of RUEB 9.2
-  (`@22`). For double-struck and sans-serif letters this library writes
-  transcriber-defined indicators (RUEB 9.5.1); MathCAT writes the script indicator
-  for the first and nothing for the second.
-- **"Such that"** (5). This library puts a space on each side of the bar, as
-  GTM 11.5.6 does. MathCAT puts none.
-- **`⊄` and `⊈`** (2). MathCAT 0.7.8 has no braille for these characters, and
-  writes their code points.
-- **Many capitals** (1). MathCAT writes a capitals passage. This library gives
-  each letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.
-- **Full stops** (15). This library leaves a space after one. MathCAT has none.
-- **Colons** (2). This library leaves a space after one, as GTM 11.5.5 does, and
-  treats a letter before it as standing alone. MathCAT does neither.
-- **Ratio signs between letters** (2). This library writes a grade 1 indicator
-  before one, as RUEB 2.6.3 does in `a:b :: x:y`, the other published example
-  that differs. MathCAT writes none.
-- **A bar under a letter** (5). This library writes no grade 1 indicator before it,
-  as in GTM 15.6 (`p,:`), the third published example that differs. MathCAT does.
-- **Bars under and over one item** (4). This library puts grouping indicators
-  around the item and the first, as GTM 12.2 asks. MathCAT writes the indicators
-  for directly below and directly above, each with a bar after it.
-- **A prime after a bar** (2). MathCAT puts grouping indicators before it.
-- **The upper and the lower limit** (2). This library puts grouping indicators
-  around `lim` for the bar over it, or under it. MathCAT does not.
-- **Three dots, `⋃`, `∬`, `∭`, and `Ⓐ`** (5). MathCAT 0.7.8 has no braille for these
-  characters, and writes their code points.
-- **Words** (12). MathCAT contracts them, as GTM 1.7.6 prefers. This library contracts
-  only the 160 words it has a form for, and spells these out, with grade 1 indicators.
-  That includes `1 in.`, which RUEB 10.12.2 spells out, as this library does.
-- **`yrs`** (1). This library writes a grade 1 indicator before it, as RUEB 10.12.2 does,
-  since it would be read as a shortform. MathCAT does not.
-- **An exponent on a unit** (9), as in `6 m²`. This library writes it straight after the
-  unit, as GTM 7.2 does (`#f m;9#b`). MathCAT puts grouping indicators around the unit.
-- **Signs of operation after a unit** (6). This library spaces them, as GTM 3.1.5 (2018)
-  does. MathCAT does not.
-- **Double arrows** (3). This library writes two cells for the double shaft, as
-  GTM 13.2 does for `⇒`. MathCAT writes one.
-- **A long arrow** (1). MathCAT 0.7.8 has no braille for `⟹`, and writes its
-  code point.
-- **A shape at the end** (7). This library writes no shape terminator there, as before
-  a space (GTM 14.1.1). MathCAT always writes it, and 0.7.8 has no braille for `●`.
-- **A shape between two letters** (3). This library writes it unspaced, as GTM 3.6 does between
-  numerals. MathCAT writes a space after it.
-- **Blanks** (7). This library writes one low line whatever the length in print, as RUEB 7.2.3
-  says. MathCAT, given three, writes three. One of these is the published example in GTM 3.6.
-- **A question mark at the beginning** (1), in `?+?=10`. This library writes one grade 1
-  indicator before it, and MathCAT two.
-- **Double vertical bars** (1). This library writes two lines for each, as RUEB 15.1 does.
-  MathCAT writes one.
-- **`∦`** (1). This library puts a space on each side. MathCAT puts none.
+- A degree sign with nothing before it (2), as in `°C`. This library writes the degree sign, as RUEB 3.11.1 does. The MathML has it as a script before the letter, and MathCAT writes a superscript ring.
+- Quotation marks (17). This library writes marks of one cell, as RUEB 7.6.1 and the published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them. MathCAT writes two. Some of these expressions have an ellipsis or a full stop too.
+- Ellipses (5). This library puts a space on each side. MathCAT puts none.
+- Commas in scripts (6). This library leaves out the space after them. MathCAT has one.
+- Primes with a subscript or a superscript (7). This library writes a prime straight after what it marks. MathCAT, given MathML with the prime in the superscript, writes a superscript indicator first.
+- Scripts that are not simultaneous (2), as in `{x_1}^2`. This library puts grouping indicators around the base. MathCAT writes them as simultaneous.
+- A left subscript with a script of its own (2). This library puts grouping indicators around it, as around one on the right. MathCAT puts none.
+- A triple prime (1). This library uses a grade 1 word indicator, and MathCAT a symbol indicator.
+- An absolute value with a superscript (1). MathCAT puts grouping indicators around it.
+- `ar` as two letters (1). MathCAT writes a contraction.
+- Capitals with a script on the last (2), as in `CO_3`. This library follows GTM 16.2 and gives each letter its own indicator. MathCAT writes a capitalised word indicator. One of these is the published example that differs, the chemical equation in GTM 1.7.9, which this library writes as the GTM does.
+- Function names (20). This library writes them in full, as the 2025 revision of GTM 1.7 has them. MathCAT 0.7.8 writes the contractions of GTM 9 (2014), such as `s9` for `sin` and `>ctan` for `arctan`.
+- A function name as a superscript (1). This library spells it out in grouping indicators. MathCAT contracts `sin` and uses none.
+- Letters in a typeface (6). This library writes a typeform symbol indicator before each letter, and MathCAT one word indicator before two bold Greek letters. For a script letter MathCAT writes a cell more than the indicator of RUEB 9.2 (`@22`). For double-struck and sans-serif letters this library writes transcriber-defined indicators (RUEB 9.5.1); MathCAT writes the script indicator for the first and nothing for the second.
+- "Such that" (5). This library puts a space on each side of the bar, as GTM 11.5.6 does. MathCAT puts none.
+- `⊄` and `⊈` (2). MathCAT 0.7.8 has no braille for these characters, and writes their code points.
+- Many capitals (1). MathCAT writes a capitals passage. This library gives each letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.
+- Full stops (15). This library leaves a space after one. MathCAT has none.
+- Colons (2). This library leaves a space after one, as GTM 11.5.5 does, and treats a letter before it as standing alone. MathCAT does neither.
+- Ratio signs between letters (2). This library writes a grade 1 indicator before one, as RUEB 2.6.3 does in `a:b :: x:y`, the other published example that differs. MathCAT writes none.
+- A bar under a letter (5). This library writes no grade 1 indicator before it, as in GTM 15.6 (`p,:`), the third published example that differs. MathCAT does.
+- Bars under and over one item (4). This library puts grouping indicators around the item and the first, as GTM 12.2 asks. MathCAT writes the indicators for directly below and directly above, each with a bar after it.
+- A prime after a bar (2). MathCAT puts grouping indicators before it.
+- The upper and the lower limit (2). This library puts grouping indicators around `lim` for the bar over it, or under it. MathCAT does not.
+- Three dots, `⋃`, `∬`, `∭`, and `Ⓐ` (5). MathCAT 0.7.8 has no braille for these characters, and writes their code points.
+- Words (12). MathCAT contracts them, as GTM 1.7.6 prefers. This library contracts only the 160 words it has a form for, and spells these out, with grade 1 indicators. That includes `1 in.`, which RUEB 10.12.2 spells out, as this library does.
+- `yrs` (1). This library writes a grade 1 indicator before it, as RUEB 10.12.2 does, since it would be read as a shortform. MathCAT does not.
+- An exponent on a unit (9), as in `6 m²`. This library writes it straight after the unit, as GTM 7.2 does (`#f m;9#b`). MathCAT puts grouping indicators around the unit.
+- Signs of operation after a unit (6). This library spaces them, as GTM 3.1.5 (2018) does. MathCAT does not.
+- Double arrows (3). This library writes two cells for the double shaft, as GTM 13.2 does for `⇒`. MathCAT writes one.
+- A long arrow (1). MathCAT 0.7.8 has no braille for `⟹`, and writes its code point.
+- A shape at the end (7). This library writes no shape terminator there, as before a space (GTM 14.1.1). MathCAT always writes it, and 0.7.8 has no braille for `●`.
+- A shape between two letters (3). This library writes it unspaced, as GTM 3.6 does between numerals. MathCAT writes a space after it.
+- Blanks (7). This library writes one low line whatever the length in print, as RUEB 7.2.3 says. MathCAT, given three, writes three. One of these is the published example in GTM 3.6.
+- A question mark at the beginning (1), in `?+?=10`. This library writes one grade 1 indicator before it, and MathCAT two.
+- Double vertical bars (1). This library writes two lines for each, as RUEB 15.1 does. MathCAT writes one.
+- `∦` (1). This library puts a space on each side. MathCAT puts none.
 
 `docs/limitations.md` says which of these are judgements.
 
 ### MathCAT's next version
 
-On 2026-12-12 the comparison was run against commit `25ee42e2` of MathCAT's public
-`braille-parser` branch, which calls itself 0.7.9-beta.1. It is not a release, and
-these figures will go out of date. They are from before the signs and blanks added
-since, so the first column has fewer expressions than the sections above. `tools/mathcat-diff` stays on 0.7.8 until there is one.
+On 2026-12-12 the comparison was run against commit `25ee42e2` of MathCAT's public `braille-parser` branch, which calls itself 0.7.9-beta.1. It is not a release, and these figures will go out of date. They are from before the signs and blanks added since, so the first column has fewer expressions than the sections above. `tools/mathcat-diff` stays on 0.7.8 until there is one.
 
-**Braille it writes**, from the same MathML as above:
+Braille it writes, from the same MathML as above:
 
 | | 0.7.8 | `25ee42e2` |
 | --- | --- | --- |
@@ -865,71 +600,35 @@ since, so the first column has fewer expressions than the sections above. `tools
 | UEB, all expressions | 506 of 637 | 488 of 637 |
 | UEB, published examples | 138 of 152 | 136 of 152 |
 
-- Eight Nemeth differences are gone: the spacing of abbreviations in Examples 10-29,
-  10-42, 10-46, 10-48, 20-5, and 20-6, and both expressions in Example 8-22.
-- One is new, Example 10-11. The book has no space before the hyphen of `ft.-lbs.`, and
-  this version writes one. It does the same in `watt-hour` (Example 10-56), which differed
-  before for another reason.
-- Examples 8-20 and 8-26 differed before. They now also lack the numeric indicator after
-  the opening quotation mark.
-- Five UEB differences are gone: double arrows, and capitals before a subscript, as in
-  `Na₂CO₃`.
-- Twenty-three in UEB are new, all for one reason: function names are no longer contracted.
-  The commit that changed this (`927bccbc`) cites the note in the 2025 edition of GTM 1.7.5
-  that they are not words. This library now writes them in full too, so these are no
-  longer differences.
+- Eight Nemeth differences are gone: the spacing of abbreviations in Examples 10-29, 10-42, 10-46, 10-48, 20-5, and 20-6, and both expressions in Example 8-22.
+- One is new, Example 10-11. The book has no space before the hyphen of `ft.-lbs.`, and this version writes one. It does the same in `watt-hour` (Example 10-56), which differed before for another reason.
+- Examples 8-20 and 8-26 differed before. They now also lack the numeric indicator after the opening quotation mark.
+- Five UEB differences are gone: double arrows, and capitals before a subscript, as in `Na₂CO₃`.
+- Twenty-three in UEB are new, all for one reason: function names are no longer contracted. The commit that changed this (`927bccbc`) cites the note in the 2025 edition of GTM 1.7.5 that they are not words. This library now writes them in full too, so these are no longer differences.
 
-**Braille it reads.** That branch also reads Nemeth and UEB. It was given the code-book
-examples and 187 examples from the UEB documents, then every beginning of each, as
-someone would type it: 8,054 beginnings. What was compared is what is printed and how it
-is arranged. Differences in how MathML is written were not counted: an
-`<mi>` for an `<mtext>`, a bar character for another, or an equivalent nesting.
+Braille it reads. That branch also reads Nemeth and UEB. It was given the code-book examples and 187 examples from the UEB documents, then every beginning of each, as someone would type it: 8,054 beginnings. What was compared is what is printed and how it is arranged. Differences in how MathML is written were not counted: an `<mi>` for an `<mtext>`, a bar character for another, or an equivalent nesting.
 
 | | Nemeth | UEB |
 | --- | --- | --- |
 | Finished examples read as published | 457 of 485 | 181 of 187 |
 | Beginnings of those that the two programs read alike | 4,508 of 4,769 | 2,776 of 2,777 |
 
-This library reads all of the finished examples as published, but that is no fair contest: it was
-developed with these examples as its tests, and MathCAT has its own. The expressions are also all
-within this library's subset.
+This library reads all of the finished examples as published, but that is no fair contest: it was developed with these examples as its tests, and MathCAT has its own. The expressions are also all within this library's subset.
 
-- There was no panic and no error on any beginning. The first read of each code loads its
-  tables. After that the slowest took under half a millisecond, and half of them
-  took 12 microseconds or less.
-- The 28 Nemeth examples read otherwise are nearly all of four kinds. A comma or period
-  after a word or abbreviation is read as a subscript (Examples 3-28, 3-86, 4-29, 8-30, 10-31,
-  10-34, 10-45, 19-3, and 20-46: `#3.5 ft41 #4 ft4` has `ft` with a subscript 41). Some modifiers
-  are not read as such: second-order ones, several bars, and bars on `lim` and the integral sign
-  (15-35, 15-38, 15-40 to 15-42, 15-72, 18-4, 18-5, 23-18, and 23-19). Scripts end early
-  at a space (10-37, 14-81, 14-82, and 14-114), or on the left are not nested (14-31 and 14-33).
-  And a quoted sign is read otherwise (8-18 and 8-19). The last is 14-54, a decimal subscript.
-- The six in UEB are one-cell quotation marks around letters (four), and
-  `s9` with a numeral straight after it, which GTM 9.3.3 has for `sin` (two).
-- Of the 261 Nemeth beginnings read differently, 174 differ only in the last cell, where a
-  sign has begun and is not finished. MathCAT shows the cell as a sign of its own or as
-  braille, and this library reports it as incomplete. Thirty-two begin with a left script, most of them with
-  nothing after it yet. Eleven are of Example 16-15, where a nested radical with an index
-  takes the index as part of the radicand until it is closed.
-- MathCAT marks a missing item with U+FFFD and keeps cells it cannot place as text. It does not mark
-  a fraction, a radical, or a UEB group that has not been closed: in Nemeth, `?3/x` and `?3/x#`
-  give the same MathML. The MathML this library writes is the same for both too. Its tree and its
-  diagnostics say which it was.
-- The comparison found one mistake in this library, now corrected: with nothing after it, the
-  equals sign in `8;x_0 .k` was read as kappa.
+- There was no panic and no error on any beginning. The first read of each code loads its tables. After that the slowest took under half a millisecond, and half of them took 12 microseconds or less.
+- The 28 Nemeth examples read otherwise are nearly all of four kinds. A comma or period after a word or abbreviation is read as a subscript (Examples 3-28, 3-86, 4-29, 8-30, 10-31, 10-34, 10-45, 19-3, and 20-46: `#3.5 ft41 #4 ft4` has `ft` with a subscript 41). Some modifiers are not read as such: second-order ones, several bars, and bars on `lim` and the integral sign (15-35, 15-38, 15-40 to 15-42, 15-72, 18-4, 18-5, 23-18, and 23-19). Scripts end early at a space (10-37, 14-81, 14-82, and 14-114), or on the left are not nested (14-31 and 14-33). And a quoted sign is read otherwise (8-18 and 8-19). The last is 14-54, a decimal subscript.
+- The six in UEB are one-cell quotation marks around letters (four), and `s9` with a numeral straight after it, which GTM 9.3.3 has for `sin` (two).
+- Of the 261 Nemeth beginnings read differently, 174 differ only in the last cell, where a sign has begun and is not finished. MathCAT shows the cell as a sign of its own or as braille, and this library reports it as incomplete. Thirty-two begin with a left script, most of them with nothing after it yet. Eleven are of Example 16-15, where a nested radical with an index takes the index as part of the radicand until it is closed.
+- MathCAT marks a missing item with U+FFFD and keeps cells it cannot place as text. It does not mark a fraction, a radical, or a UEB group that has not been closed: in Nemeth, `?3/x` and `?3/x#` give the same MathML. The MathML this library writes is the same for both too. Its tree and its diagnostics say which it was.
+- The comparison found one mistake in this library, now corrected: with nothing after it, the equals sign in `8;x_0 .k` was read as kappa.
 
-MathCAT has changed since. Its commit `96ef3909` (2026-12-13) changes how many of these
-examples are read, in both codes, and adds them to its tests. That version has not been
-compared here, so the table above does not describe it.
+MathCAT has changed since. Its commit `96ef3909` (2026-12-13) changes how many of these examples are read, in both codes, and adds them to its tests. That version has not been compared here, so the table above does not describe it.
 
 The program that did the reading part is not in this repository.
 
 ### What it shows
 
-This comparison covers only expressions inside this library's subset,
-which is a small part of what MathCAT handles, and it measures agreement,
-not correctness: where the two agree they could both be wrong, which is
-why the published examples are the primary tests. To run it:
+This comparison covers only expressions inside this library's subset, which is a small part of what MathCAT handles, and it measures agreement, not correctness: where the two agree they could both be wrong, which is why the published examples are the primary tests. To run it:
 
 ```text
 cd tools/mathcat-diff

@@ -1,5 +1,4 @@
-//! Invariants that hold for every input, however broken. Included by the
-//! test files that need it with `#[path]`.
+//! Invariants that hold for every input, however broken. Included by the test files that need it with `#[path]`.
 
 use std::collections::HashSet;
 
@@ -110,9 +109,7 @@ pub fn check_map(t: &Translation) {
 	}
 }
 
-/// Parses `input` as `from`, writes it in every notation, and checks all of
-/// the invariants along the way. What is written must itself be readable
-/// in its own notation.
+/// Parses `input` as `from`, writes it in every notation, and checks all of the invariants along the way. What is written must itself be readable in its own notation.
 pub fn check_everything(input: &str, from: Notation, options: &Options) {
 	let parsed = checked_parse(input, from, options);
 	for to in Notation::ALL {

@@ -1,16 +1,8 @@
 //! Words and abbreviations in UEB.
 //!
-//! The letters of a word are the same cells as those letters multiplied
-//! together, as in Nemeth. But UEB puts spaces in mathematics in few places
-//! (GTM 3.1 and 9.3), so one that nothing else accounts for has a word on
-//! one side of it. Where there is none, as in `(distance./time)`, letters
-//! are taken for a word if they spell one (see [`crate::words`]), and the
-//! other reading is reported unless nobody would take it for that.
+//! The letters of a word are the same cells as those letters multiplied together, as in Nemeth. But UEB puts spaces in mathematics in few places (GTM 3.1 and 9.3), so one that nothing else accounts for has a word on one side of it. Where there is none, as in `(distance./time)`, letters are taken for a word if they spell one (see [`crate::words`]), and the other reading is reported unless nobody would take it for that.
 //!
-//! Contracted words are read where they are written as this crate writes
-//! them (see [`crate::ueb::contractions`]), outside grade 1 mode. Any other
-//! word with a contraction in it is not taken for one, and its cells are
-//! reported where they are not letters.
+//! Contracted words are read where they are written as this crate writes them (see [`crate::ueb::contractions`]), outside grade 1 mode. Any other word with a contraction in it is not taken for one, and its cells are reported where they are not letters.
 
 use super::{Capitals, Open, Parser};
 use crate::{
@@ -46,8 +38,7 @@ pub(super) struct Word {
 	contracted: bool,
 }
 
-/// The longest word that marks are added to, which bounds the work for each
-/// letter of `a4b4c4...`.
+/// The longest word that marks are added to, which bounds the work for each letter of `a4b4c4...`.
 const LONGEST: usize = 64;
 
 const LETTERS: &str = "letters written side by side, which are the same braille";
@@ -114,8 +105,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// Where the next thing is after a space at `i`, if it is not something
-	/// that UEB puts a space before in any case.
+	/// Where the next thing is after a space at `i`, if it is not something that UEB puts a space before in any case.
 	fn after_plain_space(&self, i: usize) -> Option<usize> {
 		let mut j = i;
 		while self.at(j, Cell::BLANK) {
@@ -176,8 +166,7 @@ impl Parser<'_> {
 		Some(word)
 	}
 
-	/// The word or abbreviation at `pos`, if there is one. With `gap`, there
-	/// is a space before it that nothing accounts for yet.
+	/// The word or abbreviation at `pos`, if there is one. With `gap`, there is a space before it that nothing accounts for yet.
 	pub(super) fn word_at(&self, items: &[Node], gap: bool) -> Option<Word> {
 		if self.capitals != Capitals::Off {
 			return None;
@@ -226,8 +215,7 @@ impl Parser<'_> {
 		let next_is_word = next_run.as_ref().is_some_and(|run| spells(&run.letters) > Spells::Nothing);
 
 		if after_quantity || after_unit || initials {
-			// `5 m`, `km/h`, and `p.e.`. Nothing else has a space after a
-			// numeral, but a function name does not have to be a unit.
+			// `5 m`, `km/h`, and `p.e.`. Nothing else has a space after a numeral, but a function name does not have to be a unit.
 			let known = spells(&run.letters) == Spells::Known;
 			let name = FUNCTION_NAMES.contains(&run.letters.as_str());
 			let unit = if after_quantity { !name || known } else { known || count == 1 || initials };
@@ -302,9 +290,7 @@ impl Parser<'_> {
 		Some(word)
 	}
 
-	/// A full stop that only a space or an indicator keeps from the word
-	/// before it. It means the same as one straight after the word, and is
-	/// read the same.
+	/// A full stop that only a space or an indicator keeps from the word before it. It means the same as one straight after the word, and is read the same.
 	pub(super) fn full_stop_after_word(&mut self, items: &mut Vec<Node>) -> bool {
 		let stop = self.at(self.pos, ueb::POINT) && !self.matches(self.pos, "444");
 		let word = items.last().is_some_and(|last| matches!(&last.kind, NodeKind::Text(text) if !text.ends_with('.')));
@@ -333,8 +319,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// A hyphen and the word after it, joined to what comes before them, as
-	/// in `xy-plane`. A minus sign has another cell (GTM 3.2).
+	/// A hyphen and the word after it, joined to what comes before them, as in `xy-plane`. A minus sign has another cell (GTM 3.2).
 	fn after_hyphen(&self, items: &[Node], gap: bool) -> Option<Word> {
 		let last = items.last()?;
 		if gap || matches!(last.kind, NodeKind::Operator(_)) || self.at(self.pos - 1, Cell::BLANK) {

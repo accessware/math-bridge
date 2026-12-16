@@ -1,30 +1,17 @@
 //! Examples from the UEB rulebooks that this crate must agree with.
 //!
-//! Every row is an example from one of four documents. The first column
-//! says which, and where in it:
+//! Every row is an example from one of four documents. The first column says which, and where in it:
 //!
-//! * `GTM`: *Unified English Braille Guidelines for Technical Material*,
-//!   International Council on English Braille (ICEB), 2014, as corrected by
-//!   its errata.
-//! * `GTM 1.7` and `GTM 3`: its revised sections 1.7 (July 2025) and 3
-//!   (October 2018).
-//! * `RUEB`: *The Rules of Unified English Braille*, third edition, ICEB,
-//!   2024.
-//! * `BANA`: *Guidance on Transcribing Mathematics and Science in UEB*,
-//!   Braille Authority of North America, May 2026, by example number.
+//! * `GTM`: *Unified English Braille Guidelines for Technical Material*, International Council on English Braille (ICEB), 2014, as corrected by its errata.
+//! * `GTM 1.7` and `GTM 3`: its revised sections 1.7 (July 2025) and 3 (October 2018).
+//! * `RUEB`: *The Rules of Unified English Braille*, third edition, ICEB, 2024.
+//! * `BANA`: *Guidance on Transcribing Mathematics and Science in UEB*, Braille Authority of North America, May 2026, by example number.
 //!
-//! The second column is the example's print, transcribed by hand into LaTeX.
-//! The third is its braille as ASCII braille, joined into one line where the
-//! document divides it. Where an example is words and mathematics, or
-//! several expressions, a row may be one expression from it, with its
-//! braille unaltered.
+//! The second column is the example's print, transcribed by hand into LaTeX. The third is its braille as ASCII braille, joined into one line where the document divides it. Where an example is words and mathematics, or several expressions, a row may be one expression from it, with its braille unaltered.
 //!
-//! The examples belong to ICEB and BANA. They are quoted here to check this
-//! software against the rules, and are not covered by this repository's MIT
-//! licence. See `docs/research.md`.
+//! The examples belong to ICEB and BANA. They are quoted here to check this software against the rules, and are not covered by this repository's MIT licence. See `docs/research.md`.
 
-/// Examples that must translate exactly in both directions and without any
-/// diagnostic.
+/// Examples that must translate exactly in both directions and without any diagnostic.
 pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	// GTM 1.7, choice and placement of grade 1 indicators.
 	("GTM 1.7.2", "y=x+4c", r#";y "7 x"6#d;c"#),
@@ -208,13 +195,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	// Quotation marks and dashes.
 ];
 
-/// Examples whose grade 1 indicators are placed in some other way that the
-/// rules also allow, or allowed before the 2025 revision of GTM 1.7, or
-/// that are spaced for clarity, as GTM 14.3.1 allows, or that contract
-/// `sin`, as GTM 9 (2014) does. The 2025 revision of GTM 1.7 says that
-/// function names are not words, and the library writes them in full. They
-/// must be read as the same print and without any diagnostic. What is
-/// written for that print is different.
+/// Examples whose grade 1 indicators are placed in some other way that the rules also allow, or allowed before the 2025 revision of GTM 1.7, or that are spaced for clarity, as GTM 14.3.1 allows, or that contract `sin`, as GTM 9 (2014) does. The 2025 revision of GTM 1.7 says that function names are not words, and the library writes them in full. They must be read as the same print and without any diagnostic. What is written for that print is different.
 pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("GTM 9.3.2", r"\sin\theta", "s9.?"),
 	("GTM 9.3.3", r"x\sin 60", ";x s9#fj"),
@@ -245,8 +226,7 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("GTM 10", r"A'\cup B'=(A\cap B)'", r#";;;,a7.6,b7 "7 "<,a.8,b">7;'"#),
 	("GTM 11.5.6", r"\{(x,y)\mid x+y=6\}", r##";;;_<"<x1 y"> _\ x"6y "7 #f_>;'"##),
 	("GTM 13.1", r"n\to 0", r";;;n \o #j;'"),
-	// Print has a space before the second quantifier, and the braille follows
-	// it. The tree has no place for one.
+	// Print has a space before the second quantifier, and the braille follows it. The tree has no place for one.
 	("GTM 11.5.5, the condition", r"\forall y\in Y\exists x\in X", ";;;^ay ^e ,y ^5x ^e ,x;'"),
 	("GTM 7.9", r##"\sum_{x=1}^nx_i^2"##, r##";;,.s.5<x"7#a>.9nx5i9#b"##),
 	("GTM 7.9", r##"\lim_{x\to a}f(x)=1"##, r##";;;lim.5<x\oa>f"<x"> "7 #a;'"##),
@@ -257,9 +237,7 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("GTM 6.4", r##"\text{speed}=\frac{\text{distance}}{\text{time}}"##, r##";;;speed "7 (distance./time);'"##),
 ];
 
-/// Examples that the document prints inside a grade 1 passage whose
-/// indicators are on lines of their own. They must translate exactly in
-/// both directions when grade 1 mode is taken to be in effect already.
+/// Examples that the document prints inside a grade 1 passage whose indicators are on lines of their own. They must translate exactly in both directions when grade 1 mode is taken to be in effect already.
 pub const WITHIN_GRADE1: &[(&str, &str, &str)] = &[
 	("GTM 10, the hypothesis", r"[(p\lor q)\land\neg p]", r#".<"<p@6q">@8@?p.>"#),
 	("GTM 1.7.4", "x^2-x-2=0", r#"x9#b"-x"-#b "7 #j"#),
@@ -273,13 +251,10 @@ pub const WITHIN_GRADE1: &[(&str, &str, &str)] = &[
 	("GTM 1.7.9, laws of indices", r"a^{\frac{1}{n}}=\sqrt[n]{a}", r#"a9(#a./n) "7 %9na+"#),
 ];
 
-/// Examples that end in a sign, as the charge of an ion does. They must
-/// translate exactly, though the sign seems to lack what should follow it.
+/// Examples that end in a sign, as the charge of an ion does. They must translate exactly, though the sign seems to lack what should follow it.
 pub const TRAILING_SIGNS: &[(&str, &str, &str)] = &[("GTM 1.7.9", "O^{2-}", r#";;,o9<#b"->"#)];
 
-/// Examples that are an arrow on its own. It must be written and read as the
-/// document has it, with nothing reported but that nothing is on either side
-/// of it.
+/// Examples that are an arrow on its own. It must be written and read as the document has it, with nothing reported but that nothing is on either side of it.
 pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
 	("GTM 13.2", r"\Rightarrow", r";\77o"),
 	("GTM 13.2", r"\downarrow", r";\%"),
@@ -291,9 +266,7 @@ pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
 	("GTM 13.1", r"\swarrow", r";\>"),
 ];
 
-/// Examples of constructs outside the subset. They must be reported as
-/// unsupported, or, where what is there could be part of something in the
-/// subset, as ambiguous or incomplete.
+/// Examples of constructs outside the subset. They must be reported as unsupported, or, where what is there could be part of something in the subset, as ambiguous or incomplete.
 pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
 	("GTM 5", "@<,t;5n@>", "angle brackets"),
 	("GTM 8.3", "\"% sign", "a radical sign on its own"),
@@ -314,19 +287,13 @@ pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
 	("GTM 9.6", r##";;,lim.5<x\oa>f"<x"> "7 #a"##, r##"a function name with a capital"##),
 ];
 
-/// Examples with a cell that has two readings: a ratio sign is written as a
-/// colon is, and a full stop after a numeral as a decimal point is. They must
-/// translate exactly in both directions, with nothing reported but that.
+/// Examples with a cell that has two readings: a ratio sign is written as a colon is, and a full stop after a numeral as a decimal point is. They must translate exactly in both directions, with nothing reported but that.
 pub const DOUBTFUL: &[(&str, &str, &str)] = &[
 	("GTM 3.1.1", "2:4=6:12", r##"#b3#d "7 #f3#ab"##),
 	("GTM 3.2", "x∶y", "x;3y"),
 	("GTM 1.7.3 (b)", "y=x^2-4; y=x^2-2x; y=x-x^2.", r#";;;y "7 x9#b"-#d2 y "7 x9#b"-#bx2 y "7 x"-x9#b4;'"#),
 ];
 
-/// What is read in examples of quotation marks and dashes that this crate
-/// would not write so: print has no space where a word meets a quotation
-/// mark or a dash inside it, and the tree has no place for that, or there
-/// are contracted words around it. Each is a part of the example, with the
-/// tree it must be read as.
+/// What is read in examples of quotation marks and dashes that this crate would not write so: print has no space where a word meets a quotation mark or a dash inside it, and the tree has no place for that, or there are contracted words around it. Each is a part of the example, with the tree it must be read as.
 pub const QUOTATIONS_READ: &[(&str, &str, &str)] = &[
 ];

@@ -1,15 +1,8 @@
 //! Tree to Office Math.
 //!
-//! The output is always a well-formed `<m:oMath>` that the schema of ECMA-376
-//! allows, whatever state the tree is in. A part that is missing is written
-//! as an empty element, which Word shows as a dotted box to be filled in.
+//! The output is always a well-formed `<m:oMath>` that the schema of ECMA-376 allows, whatever state the tree is in. A part that is missing is written as an empty element, which Word shows as a dotted box to be filled in.
 //!
-//! A sum, an integral, and a function name are written as the structures that
-//! Word has for them, which hold what they apply to. The tree does not say
-//! how far that goes, and print does not show it. The writer ends it where
-//! [`Renderer::argument_end`] says, and where nothing follows uses the
-//! general structures instead, so that Word asks for nothing that the source
-//! did not.
+//! A sum, an integral, and a function name are written as the structures that Word has for them, which hold what they apply to. The tree does not say how far that goes, and print does not show it. The writer ends it where [`Renderer::argument_end`] says, and where nothing follows uses the general structures instead, so that Word asks for nothing that the source did not.
 
 use super::{ACCENTS, BLANK_PART, NAMESPACE, WORD_NAMESPACE};
 use crate::{
@@ -29,8 +22,7 @@ use crate::{
 	xml::{self, Token, escape},
 };
 
-/// How many sums and functions are put into one another. The tree has them
-/// side by side, so there can be any number.
+/// How many sums and functions are put into one another. The tree has them side by side, so there can be any number.
 const MAX_NESTED_ARGUMENTS: usize = 8;
 
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
@@ -126,8 +118,7 @@ struct Renderer {
 	/// The run that is open, and the node written in it last.
 	run: Option<(Style, NodeId)>,
 	last: Last,
-	/// Whether the item written next is text that needs a space before it
-	/// and after it.
+	/// Whether the item written next is text that needs a space before it and after it.
 	text_spaces: (bool, bool),
 	/// How many arguments of sums and functions this is inside.
 	nested: usize,
@@ -163,8 +154,7 @@ impl Renderer {
 		self.w.push(" ", node, Part::Extra, "space");
 	}
 
-	/// `text` as it can stand in XML, which has no control characters. One
-	/// that is left out is reported.
+	/// `text` as it can stand in XML, which has no control characters. One that is left out is reported.
 	fn escaped(&mut self, text: &str, node: NodeId) -> String {
 		let allowed =
 			|c: char| !matches!(c, '\0'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}');
@@ -196,8 +186,7 @@ impl Renderer {
 		self.tag(&format!("</m:{name}>"), owner, Part::Extra);
 	}
 
-	/// A part that is there because the structure must have it. With `blank`,
-	/// Word is not to ask for anything in it.
+	/// A part that is there because the structure must have it. With `blank`, Word is not to ask for anything in it.
 	fn empty_part(&mut self, name: &str, owner: NodeId, blank: bool) {
 		self.tag(&format!("<m:{name}>"), owner, Part::Extra);
 		if blank {
@@ -213,8 +202,7 @@ impl Renderer {
 		let carriers = carriers(items);
 		let mut i = 0;
 		while i < items.len() {
-			// Left scripts are written around what they belong to, the
-			// farthest on the outside.
+			// Left scripts are written around what they belong to, the farthest on the outside.
 			let at = carriers.get(i).copied().flatten().filter(|at| height + at - i < self.max_height).unwrap_or(i);
 			let lefts = &items[i..at];
 			for left in lefts {
@@ -244,14 +232,9 @@ impl Renderer {
 		}
 	}
 
-	/// Where in `items` what the sum or the function at `at` applies to ends,
-	/// as far as Word is to know. That is the next position if it has nothing
-	/// after it, or is neither.
+	/// Where in `items` what the sum or the function at `at` applies to ends, as far as Word is to know. That is the next position if it has nothing after it, or is neither.
 	///
-	/// A function applies to what follows it up to the next sign, and only to
-	/// a group if that comes first. An integral applies to what follows up to
-	/// a sign of comparison, and a sum or the like to what follows up to a sign
-	/// such as `+` too.
+	/// A function applies to what follows it up to the next sign, and only to a group if that comes first. An integral applies to what follows up to a sign of comparison, and a sum or the like to what follows up to a sign such as `+` too.
 	fn argument_end(&self, items: &[Node], at: usize, carriers: &[Option<usize>]) -> usize {
 		let start = at + 1;
 		let function = is_function_base(&items[at]);
@@ -291,8 +274,7 @@ impl Renderer {
 				break;
 			}
 		}
-		// It does not end between a left script and what that belongs to, or
-		// with a sign that has nothing after it.
+		// It does not end between a left script and what that belongs to, or with a sign that has nothing after it.
 		while end > start
 			&& (carriers.get(end - 1).copied().flatten().is_some_and(|carrier| carrier >= end)
 				|| matches!(&items[end - 1].kind, NodeKind::Operator(op) if matches!(
@@ -567,9 +549,7 @@ impl Renderer {
 	}
 }
 
-/// The sign, what is under it or a subscript, and what is over it or a
-/// superscript, if `node` is a large operator that `<m:nary>` can write; and
-/// whether these are beside it.
+/// The sign, what is under it or a subscript, and what is over it or a superscript, if `node` is a large operator that `<m:nary>` can write; and whether these are beside it.
 fn nary(node: &Node) -> Option<(&Node, Option<&Node>, Option<&Node>, bool)> {
 	let large = |node: &Node| matches!(&node.kind, NodeKind::Operator(op) if is_large_operator(op));
 	match &node.kind {
@@ -614,8 +594,7 @@ fn marks(row: &Option<Box<Node>>, over: bool) -> Vec<(Mark<'_>, bool)> {
 	vec![(mark, over)]
 }
 
-/// True if `text`, which could not be read, can be written as it was: one
-/// element, of a kind that the document has names for.
+/// True if `text`, which could not be read, can be written as it was: one element, of a kind that the document has names for.
 fn can_stand(text: &str) -> bool {
 	xml::is_one_element(text)
 		&& xml::tokenize(text).iter().all(|(token, _)| match token {

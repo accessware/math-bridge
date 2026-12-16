@@ -1,7 +1,4 @@
-// The Kotlin of math-bridge, written by UniFFI from the Rust library in
-// ../uniffi, and its tests. `gradle test` builds the library, writes the
-// Kotlin, and runs the tests on the JVM. On Android the same Kotlin goes with
-// the library built for each Android target.
+// The Kotlin of math-bridge, written by UniFFI from the Rust library in ../uniffi, and its tests. `gradle test` builds the library, writes the Kotlin, and runs the tests on the JVM. On Android the same Kotlin goes with the library built for each Android target.
 
 import org.gradle.internal.os.OperatingSystem
 

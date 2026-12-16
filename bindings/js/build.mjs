@@ -1,5 +1,4 @@
-// Builds the npm package into dist/: one ES module with the WebAssembly in it,
-// so that there is no second file to serve and nothing to set up. See README.md.
+// Builds the npm package into dist/: one ES module with the WebAssembly in it, so that there is no second file to serve and nothing to set up. See README.md.
 //
 //   node build.mjs                          all six notations
 //   node build.mjs --features latex,nemeth  only these, for a smaller file
@@ -51,11 +50,7 @@ function cut(text, old, replacement, file) {
 	return text.slice(0, at) + replacement + text.slice(at + old.length);
 }
 
-// What wasm-bindgen wrote loads the WebAssembly from a file next to it. That
-// is replaced by the WebAssembly itself, and starting it when imported. It is
-// compressed, as base64 would otherwise make the download a third larger, even
-// with the server's own compression: compressed bytes in base64 are only
-// about as large as the compressed WebAssembly.
+// What wasm-bindgen wrote loads the WebAssembly from a file next to it. That is replaced by the WebAssembly itself, and starting it when imported. It is compressed, as base64 would otherwise make the download a third larger, even with the server's own compression: compressed bytes in base64 are only about as large as the compressed WebAssembly.
 let js = readFileSync(join(work, "math_bridge_js.js"), "utf8");
 const loader = js.indexOf("async function __wbg_load(");
 if (loader < 0 || !js.endsWith("export { initSync, __wbg_init as default };\n")) {

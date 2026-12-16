@@ -12,8 +12,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 math-bridge-api = { path = "../api" }
-# One build works with every Python from 3.9, which matters to a program
-# such as NVDA that brings its own.
+# One build works with every Python from 3.9, which matters to a program such as NVDA that brings its own.
 pyo3 = { version = "0.30", features = ["abi3-py39"] }
 
 [features]

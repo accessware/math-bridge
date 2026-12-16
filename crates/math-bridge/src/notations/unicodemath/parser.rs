@@ -1,27 +1,10 @@
 //! UnicodeMath to tree.
 //!
-//! Section 3.9 of the note gives the precedence, from the loosest: brackets
-//! and the like; the signs of operation and comparison, and a space; the
-//! fraction line; the n-ary operators and their limits; subscripts and
-//! superscripts; roots and the marks over and under an expression; and the
-//! combining marks. An operand is what comes between two signs: letters,
-//! numerals, and the constructs that bind more tightly than the fraction
-//! line, side by side. So in `a+b/c` only `b` is over the line, in `ab/c`
-//! both letters are, and in `x^2y` both `2` and `y` are in the superscript.
-//! A space ends an operand, so `x^2 y` has only the `2`.
+//! Section 3.9 of the note gives the precedence, from the loosest: brackets and the like; the signs of operation and comparison, and a space; the fraction line; the n-ary operators and their limits; subscripts and superscripts; roots and the marks over and under an expression; and the combining marks. An operand is what comes between two signs: letters, numerals, and the constructs that bind more tightly than the fraction line, side by side. So in `a+b/c` only `b` is over the line, in `ab/c` both letters are, and in `x^2y` both `2` and `y` are in the superscript. A space ends an operand, so `x^2 y` has only the `2`.
 //!
-//! [`Parser::row`] reads the signs and what is between them,
-//! [`Parser::element`] a fraction or an operand, [`Parser::operand`] the
-//! factors side by side, and [`Parser::factor`] one of them with its scripts
-//! and marks. When brackets are all there is of the part of a fraction, of
-//! a script, or of a root, they only group it, and are not printed, so they
-//! leave no group in the tree: `(a+b)/2` has no brackets in print. Those
-//! around what a function or a sum applies to are printed.
+//! [`Parser::row`] reads the signs and what is between them, [`Parser::element`] a fraction or an operand, [`Parser::operand`] the factors side by side, and [`Parser::factor`] one of them with its scripts and marks. When brackets are all there is of the part of a fraction, of a script, or of a root, they only group it, and are not printed, so they leave no group in the tree: `(a+b)/2` has no brackets in print. Those around what a function or a sum applies to are printed.
 //!
-//! A function name is followed by U+2061 in Word, by a space, or by
-//! brackets, and what follows it is its argument. As in the other print
-//! notations, the tree does not say how far that goes: it is what comes
-//! next in the row.
+//! A function name is followed by U+2061 in Word, by a space, or by brackets, and what follows it is its argument. As in the other print notations, the tree does not say how far that goes: it is what comes next in the row.
 
 use std::collections::HashMap;
 
@@ -83,8 +66,7 @@ enum Last {
 	Many(Vec<Node>, Span),
 }
 
-/// Where the brackets of a group written `(` and `)` are, so that they can
-/// be given to what they turn out to enclose: see [`Parser::part`].
+/// Where the brackets of a group written `(` and `)` are, so that they can be given to what they turn out to enclose: see [`Parser::part`].
 struct Parens {
 	/// Where the group's segments begin: see [`Sink::mark`].
 	from: usize,
@@ -109,8 +91,7 @@ fn is_close(c: char) -> bool {
 	)
 }
 
-/// The left brackets that the tree has no group for. What they enclose is
-/// read as for any other, and they and the right one are signs in the row.
+/// The left brackets that the tree has no group for. What they enclose is read as for any other, and they and the right one are signs in the row.
 fn is_other_open(c: char) -> bool {
 	matches!(c, '\u{27E8}' | '\u{230A}' | '\u{2308}' | '\u{27E6}' | '\u{27EA}')
 }
@@ -164,9 +145,7 @@ fn prime_count(c: char) -> usize {
 	}
 }
 
-/// True if scripts on `node` go under and over it: a sum and its like, a
-/// function name such as `lim`, and a brace over or under something, whose
-/// scripts are its labels.
+/// True if scripts on `node` go under and over it: a sum and its like, a function name such as `lim`, and a brace over or under something, whose scripts are its labels.
 fn has_limits(node: &Node) -> bool {
 	match &node.kind {
 		NodeKind::Operator(op) => is_large_operator(op) && !is_integral(op),
@@ -234,8 +213,7 @@ impl<'a> Parser<'a> {
 		self.unknown(span, DiagnosticCode::NestingTooDeep, TOO_DEEP)
 	}
 
-	/// Parses items until something in `stop` (which is left unread) or the
-	/// end of the input. `depth` counts the constructs the row is inside.
+	/// Parses items until something in `stop` (which is left unread) or the end of the input. `depth` counts the constructs the row is inside.
 	fn row(&mut self, owner: NodeId, stop: Stop, depth: usize) -> Vec<Node> {
 		let mut items = Vec::new();
 		loop {
@@ -273,8 +251,7 @@ impl<'a> Parser<'a> {
 			let count = items.len();
 			self.element(owner, stop, depth, &mut items);
 			if self.pos == before {
-				// Every path above consumes something. This keeps a mistake
-				// there from becoming an endless loop.
+				// Every path above consumes something. This keeps a mistake there from becoming an endless loop.
 				debug_assert!(false, "the UnicodeMath parser stalled at {before}");
 				let end = before + self.text[before..].chars().next().map_or(0, char::len_utf8);
 				items.push(self.unknown(
@@ -283,8 +260,7 @@ impl<'a> Parser<'a> {
 					"this could not be read",
 				));
 			}
-			// A bar at the end of the input after an operand may be the first
-			// of a pair.
+			// A bar at the end of the input after an operand may be the first of a pair.
 			if c == Some('|')
 				&& self.peek().kind == Kind::End
 				&& let [bar] = &items[count..]
@@ -297,8 +273,7 @@ impl<'a> Parser<'a> {
 		items
 	}
 
-	/// A fraction or an operand, or a sign, a sum, or anything else that is
-	/// not part of one.
+	/// A fraction or an operand, or a sign, a sum, or anything else that is not part of one.
 	fn element(&mut self, owner: NodeId, stop: Stop, depth: usize, out: &mut Vec<Node>) {
 		let token = self.peek();
 		if let Kind::Char(c) = token.kind
@@ -336,12 +311,9 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// The fraction line at `mark`, after the items from `start` on, which
-	/// are what is over it. Fractions go from left to right, so that
-	/// `a/b/c` has `a/b` over the second line.
+	/// The fraction line at `mark`, after the items from `start` on, which are what is over it. Fractions go from left to right, so that `a/b/c` has `a/b` over the second line.
 	fn fraction(&mut self, owner: NodeId, start: usize, mark: Span, stop: Stop, depth: usize, out: &mut Vec<Node>) {
-		// Fractions go to the left, so each line makes the numerator taller:
-		// a long run of them stops where the tree would be too tall.
+		// Fractions go to the left, so each line makes the numerator taller: a long run of them stops where the tree would be too tall.
 		let tall = out[start..].iter().any(|item| !self.sink.can_enclose(item, depth, false));
 		if depth >= self.sink.max_depth() || tall {
 			out.push(self.too_deep(mark));
@@ -371,9 +343,7 @@ impl<'a> Parser<'a> {
 		out.push(self.sink.item(node, depth));
 	}
 
-	/// The row for the part of a structure that `items` are, without the
-	/// brackets around them if they are all there is, and whether it is
-	/// closed. The brackets then belong to `id`, as `parts`.
+	/// The row for the part of a structure that `items` are, without the brackets around them if they are all there is, and whether it is closed. The brackets then belong to `id`, as `parts`.
 	fn part(&mut self, id: NodeId, [before, after]: [Part; 2], mut items: Vec<Node>) -> (Node, bool) {
 		if let [Node { id: group, kind: NodeKind::Group { open, close, .. } }] = items.as_slice()
 			&& open == "("
@@ -395,8 +365,7 @@ impl<'a> Parser<'a> {
 		(row, closed)
 	}
 
-	/// True if `token` begins a factor. `after_factor` is true if a factor
-	/// comes directly before it.
+	/// True if `token` begins a factor. `after_factor` is true if a factor comes directly before it.
 	fn starts_factor(&self, token: Token, stop: Stop, after_factor: bool) -> bool {
 		let c = match token.kind {
 			Kind::Letter(_) | Kind::Number | Kind::Text(..) => return true,
@@ -423,14 +392,12 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// Factors side by side, with `!` after any of them. True if there was
-	/// one.
+	/// Factors side by side, with `!` after any of them. True if there was one.
 	fn operand(&mut self, owner: NodeId, stop: Stop, depth: usize, out: &mut Vec<Node>) -> bool {
 		self.factors(owner, stop, depth, [true, true], out)
 	}
 
-	/// [`Parser::operand`], with or without the scripts of the factors, and
-	/// with or without `!` after them.
+	/// [`Parser::operand`], with or without the scripts of the factors, and with or without `!` after them.
 	fn factors(
 		&mut self,
 		owner: NodeId,
@@ -462,9 +429,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// One factor: something that binds more tightly than the fraction line,
-	/// with its scripts and the marks over and under it. Without `scripts`,
-	/// it takes no `_`, `^`, `┬`, or `┴`, which in a script begin another.
+	/// One factor: something that binds more tightly than the fraction line, with its scripts and the marks over and under it. Without `scripts`, it takes no `_`, `^`, `┬`, or `┴`, which in a script begin another.
 	fn factor(&mut self, owner: NodeId, stop: Stop, depth: usize, scripts: bool, out: &mut Vec<Node>) {
 		let from = self.sink.mark();
 		let Some((last, function)) = self.primary(owner, stop, depth) else { return };
@@ -503,8 +468,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// What a factor begins with, and whether it is a function name. `None`
-	/// at what is no factor.
+	/// What a factor begins with, and whether it is a function name. `None` at what is no factor.
 	fn primary(&mut self, owner: NodeId, stop: Stop, depth: usize) -> Option<(Last, bool)> {
 		let Token { kind, span } = self.peek();
 		let node = match kind {
@@ -598,8 +562,7 @@ impl<'a> Parser<'a> {
 			let token = self.peek();
 			let c = match token.kind {
 				Kind::Char(c) => c,
-				// A no-break space may stand between brackets and the mark
-				// over them.
+				// A no-break space may stand between brackets and the mark over them.
 				Kind::Glue if matches!(self.after(token).kind, Kind::Char(c) if is_combining(c)) => {
 					self.take(token.span, owner, Part::Extra, "space");
 					continue;
@@ -634,8 +597,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// A combining mark over or under `base`. The brackets around what it is
-	/// over are not printed.
+	/// A combining mark over or under `base`. The brackets around what it is over are not printed.
 	fn accent(&mut self, from: usize, base: Node, c: char, span: Span) -> Node {
 		let id = self.sink.fresh();
 		let start = self.sink.span(base.id).start;
@@ -680,8 +642,7 @@ impl<'a> Parser<'a> {
 		self.sink.item(node, depth)
 	}
 
-	/// The scripts and primes on `base`. With `only`, just the scripts that
-	/// begin with that mark, for `a_b_c`, in which `b_c` is the subscript.
+	/// The scripts and primes on `base`. With `only`, just the scripts that begin with that mark, for `a_b_c`, in which `b_c` is the subscript.
 	#[allow(clippy::too_many_arguments)]
 	fn scripts(
 		&mut self,
@@ -814,11 +775,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// What follows `_`, `^`, `┬`, or `┴`: signs that begin it, as in `x^-1`
-	/// and `ℕ^+`, and then factors side by side, which take no scripts of
-	/// their own. A comma or a full stop with a letter or a digit after it is
-	/// part of it too: `a_i,j`. Another `mark` after it is a script on it:
-	/// `a_b_c`. Returns the row, and whether it is closed.
+	/// What follows `_`, `^`, `┬`, or `┴`: signs that begin it, as in `x^-1` and `ℕ^+`, and then factors side by side, which take no scripts of their own. A comma or a full stop with a letter or a digit after it is part of it too: `a_i,j`. Another `mark` after it is a script on it: `a_b_c`. Returns the row, and whether it is closed.
 	fn script_argument(
 		&mut self,
 		id: NodeId,
@@ -946,8 +903,7 @@ impl<'a> Parser<'a> {
 		Last::One(node)
 	}
 
-	/// Brackets and what they enclose. `open` is the left bracket's sign, or
-	/// nothing for `〖` and a bare `├`, which group and are not printed.
+	/// Brackets and what they enclose. `open` is the left bracket's sign, or nothing for `〖` and a bare `├`, which group and are not printed.
 	fn group(&mut self, owner: NodeId, open_span: Span, open: Option<&'static str>, stop: Stop, depth: usize) -> Last {
 		let _ = stop;
 		let id = self.sink.fresh();
@@ -1025,9 +981,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// A vertical bar, what comes after it, and the right bar if there is
-	/// one. If something around the bar closes first, the bar was not one of
-	/// a pair, and it and what follows it are items of the row it is in.
+	/// A vertical bar, what comes after it, and the right bar if there is one. If something around the bar closes first, the bar was not one of a pair, and it and what follows it are items of the row it is in.
 	fn bar(&mut self, sign: &'static str, open: Span, stop: Stop, depth: usize) -> Last {
 		let id = self.sink.fresh();
 		let opening = self.sink.mark();
@@ -1051,14 +1005,12 @@ impl<'a> Parser<'a> {
 		Last::One(self.sink.node_with(id, kind, Span::new(open.start, self.pos)))
 	}
 
-	/// What a prefix such as `√` or `¯` applies to: an operand, without the
-	/// brackets around it if they are all there is of it.
+	/// What a prefix such as `√` or `¯` applies to: an operand, without the brackets around it if they are all there is of it.
 	fn prefix_argument(&mut self, id: NodeId, parts: [Part; 2], stop: Stop, depth: usize) -> (Node, bool) {
 		self.prefix_operand(id, parts, stop, depth, true)
 	}
 
-	/// The same, with or without the scripts of its factors. Those after a
-	/// bracket over or under something are its labels.
+	/// The same, with or without the scripts of its factors. Those after a bracket over or under something are its labels.
 	fn prefix_operand(
 		&mut self,
 		id: NodeId,
@@ -1113,8 +1065,7 @@ impl<'a> Parser<'a> {
 		self.sink.node_with(id, kind, Span::new(span.start, self.pos))
 	}
 
-	/// True if the brackets that begin at `from` have `&` in them, not in
-	/// other brackets, before they close.
+	/// True if the brackets that begin at `from` have `&` in them, not in other brackets, before they close.
 	fn has_index(&self, from: usize) -> bool {
 		let mut depth = 0usize;
 		for c in self.text[from..].chars().take(4096) {
@@ -1175,8 +1126,7 @@ impl<'a> Parser<'a> {
 		self.sink.node_with(id, kind, Span::new(span.start, self.pos))
 	}
 
-	/// A structure that the tree has nothing for, kept as it is written: the
-	/// sign, and what follows it in brackets.
+	/// A structure that the tree has nothing for, kept as it is written: the sign, and what follows it in brackets.
 	fn unsupported(&mut self, span: Span, name: &str) -> Node {
 		let mut end = span.end;
 		let mut closed = true;
@@ -1211,9 +1161,7 @@ impl<'a> Parser<'a> {
 		node
 	}
 
-	/// A sum, an integral, or another n-ary operator, with its limits. What
-	/// it applies to follows `▒` or a space, and is what comes next in the
-	/// row.
+	/// A sum, an integral, or another n-ary operator, with its limits. What it applies to follows `▒` or a space, and is what comes next in the row.
 	fn nary(&mut self, owner: NodeId, c: char, span: Span, stop: Stop, depth: usize, out: &mut Vec<Node>) {
 		let from = self.sink.mark();
 		let sign = canonical_operator(&c.to_string()).to_string();
@@ -1317,8 +1265,7 @@ impl<'a> Parser<'a> {
 		node
 	}
 
-	/// Text in quotation marks. Nothing at all if there is nothing in it but
-	/// spaces.
+	/// Text in quotation marks. Nothing at all if there is nothing in it but spaces.
 	fn quoted(&mut self, owner: NodeId, span: Span, inside: Span, closed: bool) -> Last {
 		let written = &self.text[inside.start..inside.end];
 		let unescaped = written.replace("\\\"", "\"");
@@ -1329,8 +1276,7 @@ impl<'a> Parser<'a> {
 			let open = Span::new(span.start, inside.start);
 			self.sink.diag(DiagnosticCode::UnclosedDelimiter, open, "this text is not closed");
 		}
-		// Characters of the text, with white space as one, as `text_segs` has
-		// them, and the backslash of `\"` as nothing.
+		// Characters of the text, with white space as one, as `text_segs` has them, and the backslash of `\"` as nothing.
 		let lead = written.len() - written.trim_start().len();
 		let trail = written.trim_end().len();
 		let mut at = 0u32;

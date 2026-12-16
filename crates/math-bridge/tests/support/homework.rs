@@ -1,8 +1,4 @@
-//! Expressions of the kind that come up in homework, from arithmetic to
-//! calculus, written as a teacher or a student would type them in LaTeX.
-//! They are not from the braille codes, and nothing here says what their
-//! braille should be: the tests check that each is read without a problem,
-//! written in every notation without a problem, and read back the same.
+//! Expressions of the kind that come up in homework, from arithmetic to calculus, written as a teacher or a student would type them in LaTeX. They are not from the braille codes, and nothing here says what their braille should be: the tests check that each is read without a problem, written in every notation without a problem, and read back the same.
 //!
 //! Each entry is the subject and the LaTeX.
 
@@ -178,9 +174,7 @@ pub const HOMEWORK: &[(&str, &str)] = &[
 	("science", r"\omega=2\pi f"),
 ];
 
-/// Entries of [`HOMEWORK`] that do not come back as they were, each with
-/// why. The test checks that each still does not, so that this list is
-/// kept up to date when one is fixed.
+/// Entries of [`HOMEWORK`] that do not come back as they were, each with why. The test checks that each still does not, so that this list is kept up to date when one is fixed.
 pub const KNOWN: &[(&str, &str)] = &[
 	(r"2:3=8:12", "a colon may be a ratio sign or punctuation, and is reported as ambiguous"),
 	(

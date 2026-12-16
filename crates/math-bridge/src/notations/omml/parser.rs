@@ -1,19 +1,10 @@
 //! Office Math to tree.
 //!
-//! Recursive descent over the tokens from [`xml::tokenize`]. Every structure
-//! is an element whose parts are elements with names of their own, so the
-//! tree mostly falls out of that. What does not:
+//! Recursive descent over the tokens from [`xml::tokenize`]. Every structure is an element whose parts are elements with names of their own, so the tree mostly falls out of that. What does not:
 //!
-//! * The text of a formula comes in runs, `<m:r>`, which Word divides by
-//!   their formatting and the history of the document, not by their meaning:
-//!   `x+12` may be one run or four. All the runs that follow one another are
-//!   read as one text, which [`Parser::tokens`] divides into numerals,
-//!   letters, and signs.
-//! * A sum (`<m:nary>`) and a function (`<m:func>`) have what they apply to
-//!   as a part. Print does not show how far that goes, and the tree does not
-//!   have it, so what is in the part follows in the row.
-//! * Delimiters may be a structure (`<m:d>`) or characters in a run. The
-//!   latter are paired as in MathML.
+//! * The text of a formula comes in runs, `<m:r>`, which Word divides by their formatting and the history of the document, not by their meaning: `x+12` may be one run or four. All the runs that follow one another are read as one text, which [`Parser::tokens`] divides into numerals, letters, and signs.
+//! * A sum (`<m:nary>`) and a function (`<m:func>`) have what they apply to as a part. Print does not show how far that goes, and the tree does not have it, so what is in the part follows in the row.
+//! * Delimiters may be a structure (`<m:d>`) or characters in a run. The latter are paired as in MathML.
 //!
 //! Markup that is broken or cut off never stops the parser.
 
@@ -111,8 +102,7 @@ struct Glyph {
 	style: Style,
 }
 
-/// The properties of a structure: the names of the elements in its
-/// `<m:...Pr>`, and their values.
+/// The properties of a structure: the names of the elements in its `<m:...Pr>`, and their values.
 #[derive(Default)]
 struct Properties<'a> {
 	span: Option<Span>,
@@ -120,14 +110,12 @@ struct Properties<'a> {
 }
 
 impl Properties<'_> {
-	/// The value of `name`. `None` if it is not there, and otherwise what its
-	/// `m:val` is, if it has one.
+	/// The value of `name`. `None` if it is not there, and otherwise what its `m:val` is, if it has one.
 	fn get(&self, name: &str) -> Option<Option<&str>> {
 		self.values.iter().find(|(found, _)| *found == name).map(|(_, value)| value.as_deref())
 	}
 
-	/// A character: `absent` if the element is not there, and nothing if it
-	/// has no value.
+	/// A character: `absent` if the element is not there, and nothing if it has no value.
 	fn character<'v>(&'v self, name: &str, absent: &'v str) -> &'v str {
 		self.get(name).map_or(absent, |value| value.unwrap_or(""))
 	}
@@ -153,8 +141,7 @@ struct Filled {
 /// What was read of a structure.
 struct Structure<'a> {
 	properties: Properties<'a>,
-	/// The parts asked for, in that order. Only the last can be there more
-	/// than once, and only if that was allowed.
+	/// The parts asked for, in that order. Only the last can be there more than once, and only if that was allowed.
 	parts: Vec<Option<Filled>>,
 	more: Vec<Filled>,
 	/// What was in it and does not belong there.
@@ -176,8 +163,7 @@ struct Shape {
 	names: &'static [&'static str],
 	/// The last part can be repeated.
 	repeats: bool,
-	/// The parts that follow in the row that the structure is in, and are not
-	/// inside anything.
+	/// The parts that follow in the row that the structure is in, and are not inside anything.
 	spliced: &'static [&'static str],
 	/// The parts that may be missing.
 	optional: &'static [&'static str],
@@ -195,8 +181,7 @@ const UNSUPPORTED: &[(&str, &str)] = &[
 	("eqArr", "an array of equations"),
 ];
 
-/// Elements of Word itself that hold part of a formula, and print nothing of
-/// their own.
+/// Elements of Word itself that hold part of a formula, and print nothing of their own.
 const TRANSPARENT: &[&str] = &["ins", "moveTo", "smartTag", "hyperlink", "sdt", "sdtContent", "customXml"];
 
 /// Elements of Word itself that mark a place.
@@ -248,8 +233,7 @@ impl<'a> Parser<'a> {
 		self.sink.max_depth()
 	}
 
-	/// True if `name` is in the namespace of Office Math. Word's own elements
-	/// can have the same names: `<w:r>` is not `<m:r>`.
+	/// True if `name` is in the namespace of Office Math. Word's own elements can have the same names: `<w:r>` is not `<m:r>`.
 	fn is_math(&self, name: &str) -> bool {
 		match self.prefix {
 			Some(prefix) => prefix_of(name) == prefix,
@@ -265,17 +249,13 @@ impl<'a> Parser<'a> {
 		node
 	}
 
-	/// Reads items until the end tag of the innermost open element, the end
-	/// tag of one further out, or the end of the input, and pairs the
-	/// delimiters among them. Markup between them is attributed to `owner`.
-	/// With `spliced`, the items go into the row around them.
+	/// Reads items until the end tag of the innermost open element, the end tag of one further out, or the end of the input, and pairs the delimiters among them. Markup between them is attributed to `owner`. With `spliced`, the items go into the row around them.
 	fn row(&mut self, owner: NodeId, depth: usize, spliced: bool) -> (Vec<Node>, End) {
 		let mut items = Vec::new();
 		let mut glyphs: Vec<Glyph> = Vec::new();
 		let end = loop {
 			let Some(&(token, span)) = self.tokens.get(self.pos) else { break End::Input };
-			// A run joins the one before it. Anything else that is printed
-			// ends the text.
+			// A run joins the one before it. Anything else that is printed ends the text.
 			if let Token::Start { name, .. } = token
 				&& self.is_math(name)
 				&& xml::local_name(name) == "r"
@@ -357,8 +337,7 @@ impl<'a> Parser<'a> {
 		(items, end)
 	}
 
-	/// Opens the element whose start tag was just consumed and reads what is
-	/// in it.
+	/// Opens the element whose start tag was just consumed and reads what is in it.
 	fn contents(
 		&mut self,
 		name: &'a str,
@@ -378,9 +357,7 @@ impl<'a> Parser<'a> {
 		items
 	}
 
-	/// Records how an element ended and returns whether it counts as closed.
-	/// `report` is false for elements whose tree node has its own way of
-	/// saying it was left open.
+	/// Records how an element ended and returns whether it counts as closed. `report` is false for elements whose tree node has its own way of saying it was left open.
 	fn end(&mut self, end: End, id: NodeId, part: Part, start: Span, name: &str, report: bool) -> bool {
 		match end {
 			End::Tag(span) => {
@@ -400,15 +377,12 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// Reads the element whose start tag is the current token, and adds what
-	/// it contributes to `items`.
+	/// Reads the element whose start tag is the current token, and adds what it contributes to `items`.
 	fn element(&mut self, owner: NodeId, depth: usize, items: &mut Vec<Node>) {
 		let Some(&(Token::Start { name, self_closing, .. }, start)) = self.tokens.get(self.pos) else { return };
 		let local = xml::local_name(name);
 		let math = self.is_math(name);
-		// A structure, with the part that the next one is in, adds to the
-		// height of the tree. Some elements do not, but add to the depth of
-		// this recursion.
+		// A structure, with the part that the next one is in, adds to the height of the tree. Some elements do not, but add to the depth of this recursion.
 		if depth >= self.max_depth() || self.open.len() >= 2 * self.max_depth() + 40 {
 			let message = "this is nested too deeply to be read";
 			items.push(self.skip_element(DiagnosticCode::NestingTooDeep, message));
@@ -488,9 +462,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// Reads the structure whose start tag is the current token. The markup
-	/// in it is attributed to `id`, or to `owner` if it has no node of its
-	/// own, except for the start tag and the properties.
+	/// Reads the structure whose start tag is the current token. The markup in it is attributed to `id`, or to `owner` if it has no node of its own, except for the start tag and the properties.
 	fn structure(&mut self, shape: &Shape, id: Option<NodeId>, owner: NodeId, depth: usize) -> Structure<'a> {
 		let Some(&(Token::Start { name, self_closing, .. }, start)) = self.tokens.get(self.pos) else {
 			// Only called at a start tag.
@@ -665,8 +637,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// What scripts or marks are on: the only item of a part, or all of it as
-	/// one.
+	/// What scripts or marks are on: the only item of a part, or all of it as one.
 	fn base(&mut self, part: Option<Filled>, otherwise: usize) -> Node {
 		match part {
 			Some(Filled { mut items, .. }) if items.len() == 1 => items.remove(0),
@@ -714,8 +685,7 @@ impl<'a> Parser<'a> {
 		items.append(&mut parts.strays);
 	}
 
-	/// The properties of the structure whose start tag is the current token,
-	/// without reading them.
+	/// The properties of the structure whose start tag is the current token, without reading them.
 	fn peek_properties(&mut self) -> Properties<'a> {
 		let here = self.pos;
 		self.pos += 1;
@@ -737,8 +707,7 @@ impl<'a> Parser<'a> {
 		let shape = Shape { optional: &["deg"], ..shape(&["deg", "e"]) };
 		let mut parts = self.structure(&shape, Some(id), owner, depth);
 		self.sink.seg(parts.head, id, Part::Open, "start tag");
-		// With no degree it is a square root (22.1.2.26). One that is there
-		// and empty is still to be filled in.
+		// With no degree it is a square root (22.1.2.26). One that is there and empty is still to be filled in.
 		let (degree, radicand) = (parts.take(0), parts.take(1));
 		let index = degree.map(|part| Box::new(self.part(Some(part), parts.head.end)));
 		let radicand = Box::new(self.part(radicand, parts.span.end));
@@ -814,8 +783,7 @@ impl<'a> Parser<'a> {
 		let sign = canonical_operator(parts.properties.character("chr", INTEGRAL)).to_string();
 		let (sub, sup, operand) = (parts.take(0), parts.take(1), parts.take(2));
 		let scripted = sub.is_some() || sup.is_some();
-		// Where the limits go if that is not said is a setting of the
-		// document, `m:intLim` and `m:naryLim`. These are what Word sets.
+		// Where the limits go if that is not said is a setting of the document, `m:intLim` and `m:naryLim`. These are what Word sets.
 		let beside = match parts.properties.get("limLoc") {
 			Some(place) => place.is_some_and(|place| place.trim() == "subSup"),
 			None => is_integral(&sign),
@@ -897,8 +865,7 @@ impl<'a> Parser<'a> {
 			other => canonical_operator(other).to_string(),
 		};
 		let (open, close) = (delimiter("begChr", "("), delimiter("endChr", ")"));
-		// The tree has no group without a left delimiter, or with one that
-		// this crate does not know.
+		// The tree has no group without a left delimiter, or with one that this crate does not know.
 		let known = |op: &str| op == BAR || op == DOUBLE_BAR || operator_class(op) == OperatorClass::Open;
 		let closes = |op: &str| {
 			op == BAR || op == DOUBLE_BAR || matches!(operator_class(op), OperatorClass::Open | OperatorClass::Close)
@@ -1104,8 +1071,7 @@ impl<'a> Parser<'a> {
 			Some(_) => None,
 		};
 		let face = match face {
-			// Bold Fraktur and the like are not written; the face without the
-			// bold is kept.
+			// Bold Fraktur and the like are not written; the face without the bold is kept.
 			Some(face) if !normal && bold && face != Some(Face::Bold) => {
 				self.typeface_not_supported(
 					properties,
@@ -1286,8 +1252,7 @@ impl<'a> Parser<'a> {
 	/// Letters: one identifier each, unless they are upright, as a name is.
 	fn letters(&mut self, glyphs: &[Glyph], items: &mut Vec<Node>) -> usize {
 		let style = glyphs[0].style;
-		// Letters that are not upright are not looked at together, and that
-		// is most of them.
+		// Letters that are not upright are not looked at together, and that is most of them.
 		let together = if style.upright || self.in_name { glyphs } else { &glyphs[..1] };
 		let word: String = together.iter().map(|glyph| glyph.c).take_while(char::is_ascii_alphabetic).collect();
 		let len = word.len();
@@ -1322,8 +1287,7 @@ impl<'a> Parser<'a> {
 		1
 	}
 
-	/// Records that the characters of `glyphs` are one thing, whatever runs
-	/// they are divided into.
+	/// Records that the characters of `glyphs` are one thing, whatever runs they are divided into.
 	fn whole(&mut self, glyphs: &[Glyph], node: NodeId, label: &'static str) {
 		if glyphs.windows(2).all(|pair| pair[0].span.end == pair[1].span.start) {
 			self.sink.seg(cover(glyphs), node, Part::Atom, label);
@@ -1374,8 +1338,7 @@ impl<'a> Parser<'a> {
 		len
 	}
 
-	/// Primes typed after something are a superscript of it, as they are in
-	/// the other notations.
+	/// Primes typed after something are a superscript of it, as they are in the other notations.
 	fn primes(&mut self, glyphs: &[Glyph], items: &mut Vec<Node>, depth: usize) -> usize {
 		let mut primes = Vec::new();
 		for glyph in glyphs {
@@ -1413,9 +1376,7 @@ impl<'a> Parser<'a> {
 		len
 	}
 
-	/// A degree sign is a ring in a superscript on what comes before it, as
-	/// TeX writes it, or on nothing, as in `°C`. One with nothing on either
-	/// side, as in a superscript of its own, is the ring.
+	/// A degree sign is a ring in a superscript on what comes before it, as TeX writes it, or on nothing, as in `°C`. One with nothing on either side, as in a superscript of its own, is the ring.
 	fn degree(&mut self, glyphs: &[Glyph], items: &mut Vec<Node>, depth: usize) -> usize {
 		let span = glyphs[0].span;
 		let ring = self.sink.node(NodeKind::Operator(RING.to_string()), span);
@@ -1439,8 +1400,7 @@ impl<'a> Parser<'a> {
 		1
 	}
 
-	/// Passes over the element whose start tag is the current token and
-	/// returns the text it covers. Tags are counted, not matched by name.
+	/// Passes over the element whose start tag is the current token and returns the text it covers. Tags are counted, not matched by name.
 	fn skip_span(&mut self) -> Span {
 		let start = self.offset();
 		let mut open = 0usize;
@@ -1463,8 +1423,7 @@ impl<'a> Parser<'a> {
 		self.unknown(span, code, message)
 	}
 
-	/// Reports the parts that were empty and that the tree does not show to
-	/// be, because something else follows.
+	/// Reports the parts that were empty and that the tree does not show to be, because something else follows.
 	fn report_gaps(&mut self, root: &Node) {
 		if self.gaps.is_empty() {
 			return;
@@ -1501,9 +1460,7 @@ fn cover(glyphs: &[Glyph]) -> Span {
 	}
 }
 
-/// How many characters the numeral at the start of `glyphs` has, if there is
-/// one: digits with a decimal point, and with commas before each group of
-/// three.
+/// How many characters the numeral at the start of `glyphs` has, if there is one: digits with a decimal point, and with commas before each group of three.
 fn numeral(glyphs: &[Glyph]) -> Option<usize> {
 	let digits = |from: usize| glyphs[from.min(glyphs.len())..].iter().take_while(|g| g.c.is_ascii_digit()).count();
 	let is = |at: usize, c: char| glyphs.get(at).is_some_and(|glyph| glyph.c == c);

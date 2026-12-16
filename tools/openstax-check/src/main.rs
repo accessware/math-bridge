@@ -1,5 +1,4 @@
-//! Reads every formula of an OpenStax book with math-bridge, writes it in
-//! every notation, reads that back, and groups what goes wrong.
+//! Reads every formula of an OpenStax book with math-bridge, writes it in every notation, reads that back, and groups what goes wrong.
 //!
 //! ```text
 //! git clone --depth 1 --filter=blob:none --sparse https://github.com/openstax/osbooks-college-algebra-bundle
@@ -7,15 +6,9 @@
 //! cargo run --release -- PATH/osbooks-college-algebra-bundle report.txt
 //! ```
 //!
-//! The books are under licences of their own, and none of their text is in
-//! this repository: the tool reads a copy that you fetch. The books' source
-//! is CNXML, with the formulas in Presentation MathML in the namespace
-//! prefix `m:`.
+//! The books are under licences of their own, and none of their text is in this repository: the tool reads a copy that you fetch. The books' source is CNXML, with the formulas in Presentation MathML in the namespace prefix `m:`.
 //!
-//! A formula counts as clean when it is read without a diagnostic, written
-//! in each notation without one, and read back from each without one as the
-//! same tree. One read with only notes of ambiguity is still taken through
-//! the notations, and counts as clean if nothing more is said of it there.
+//! A formula counts as clean when it is read without a diagnostic, written in each notation without one, and read back from each without one as the same tree. One read with only notes of ambiguity is still taken through the notations, and counts as clean if nothing more is said of it there.
 
 use std::{
 	collections::{BTreeMap, HashSet},
@@ -25,8 +18,7 @@ use std::{
 
 use math_bridge::{DiagnosticClass, Notation, Options, parse, translate};
 
-/// Collects the `<m:math>` elements of every `.cnxml` file under `dir`, as
-/// MathML in no prefix, with the white space between elements taken out.
+/// Collects the `<m:math>` elements of every `.cnxml` file under `dir`, as MathML in no prefix, with the white space between elements taken out.
 fn formulas(dir: &Path, out: &mut Vec<String>) {
 	let Ok(entries) = fs::read_dir(dir) else { return };
 	let mut entries: Vec<_> = entries.flatten().map(|e| e.path()).collect();

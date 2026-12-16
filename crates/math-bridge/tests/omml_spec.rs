@@ -1,13 +1,8 @@
 //! Office Math against its specification.
 //!
-//! The numbers are those of the sections of ECMA-376, *Office Open XML File
-//! Formats*, 5th edition, Part 1 (ISO/IEC 29500-1). An expression marked
-//! "example" is one that the section gives. What Word does with anything that
-//! the standard leaves open is not tested here, because it has not been
-//! observed: see `docs/limitations.md`.
+//! The numbers are those of the sections of ECMA-376, *Office Open XML File Formats*, 5th edition, Part 1 (ISO/IEC 29500-1). An expression marked "example" is one that the section gives. What Word does with anything that the standard leaves open is not tested here, because it has not been observed: see `docs/limitations.md`.
 //!
-//! What the XML is read as is given in LaTeX, whose braces show what is in
-//! what.
+//! What the XML is read as is given in LaTeX, whose braces show what is in what.
 
 use Notation::{Latex, Omml};
 use math_bridge::{DiagnosticClass, DiagnosticCode, Notation, Options, parse, translate};
@@ -18,8 +13,7 @@ fn options() -> Options {
 	options
 }
 
-/// Checks that each is read as the LaTeX beside it, with nothing to report.
-/// `«x»` stands for a run with the text `x`.
+/// Checks that each is read as the LaTeX beside it, with nothing to report. `«x»` stands for a run with the text `x`.
 fn check(cases: &[(&str, &str)]) {
 	for &(input, latex) in cases {
 		let t = translate(&runs(input), Omml, Latex, &options());
@@ -112,8 +106,7 @@ fn things_over_and_under() {
 		// 22.1.2.7, example, and 22.1.2.84.
 		("<m:bar><m:barPr><m:pos m:val=\"top\"/></m:barPr><m:e>«a»</m:e></m:bar>", r"\bar{a}"),
 		("<m:bar><m:barPr><m:pos m:val=\"bot\"/></m:barPr><m:e>«a»</m:e></m:bar>", r"\underline{a}"),
-		// 22.1.2.41, example, and 22.1.2.119, example: a brace below if
-		// nothing is said.
+		// 22.1.2.41, example, and 22.1.2.119, example: a brace below if nothing is said.
 		(
 			"<m:groupChr><m:groupChrPr><m:chr m:val=\"&#9182;\"/><m:pos m:val=\"top\"/></m:groupChrPr>\
 			 <m:e>«x+x»</m:e></m:groupChr>",
@@ -140,8 +133,7 @@ fn things_over_and_under() {
 #[test]
 fn large_operators() {
 	check(&[
-		// 22.1.2.70, example: an integral from 0 to 1 of x dx, with the
-		// differential in a box.
+		// 22.1.2.70, example: an integral from 0 to 1 of x dx, with the differential in a box.
 		(
 			"<m:nary><m:naryPr><m:chr m:val=\"&#8747;\"/></m:naryPr><m:sub>«0»</m:sub><m:sup>«1»</m:sup>\
 			 <m:e>«x»<m:box><m:boxPr><m:diff m:val=\"1\"/></m:boxPr><m:e>«dx»</m:e></m:box></m:e></m:nary>",
@@ -189,8 +181,7 @@ fn what_is_not_supported() {
 		assert_eq!(found.class(), DiagnosticClass::Unsupported, "{input}");
 		assert_eq!(t.text(), input, "it can be written back as it was");
 	}
-	// 22.1.2.94: a typeface braille has nothing for. The letters are still
-	// there.
+	// 22.1.2.94: a typeface braille has nothing for. The letters are still there.
 	let t = translate("<m:r><m:rPr><m:scr m:val=\"monospace\"/></m:rPr><m:t>a</m:t></m:r>", Omml, Latex, &options());
 	assert_eq!(t.text(), "a");
 	assert!(t.parsed.has(DiagnosticClass::Unsupported));
@@ -201,8 +192,7 @@ fn what_is_not_supported() {
 	assert!(t.parsed.has(DiagnosticClass::Unsupported));
 }
 
-/// 22.1.2.94 and 22.1.2.111: the typeface of a run, from `<m:scr>`, or
-/// bold from `<m:sty>`.
+/// 22.1.2.94 and 22.1.2.111: the typeface of a run, from `<m:scr>`, or bold from `<m:sty>`.
 #[test]
 fn typefaces() {
 	let run = |properties: &str, text: &str| format!("<m:r><m:rPr>{properties}</m:rPr><m:t>{text}</m:t></m:r>");
@@ -257,8 +247,7 @@ fn written() {
 		("[x)", "<m:d><m:dPr><m:begChr m:val=\"[\"/><m:endChr m:val=\")\"/></m:dPr><m:e>«x»</m:e></m:d>"),
 		(r"\hat{a}", "<m:acc><m:accPr><m:chr m:val=\"\u{302}\"/></m:accPr><m:e>«a»</m:e></m:acc>"),
 		("a-b", "«a−b»"),
-		// A sum holds what follows it up to the next sign, and an integral
-		// goes on past that.
+		// A sum holds what follows it up to the next sign, and an integral goes on past that.
 		(
 			r"\sum_{k=1}^nk+1",
 			"<m:nary><m:naryPr><m:chr m:val=\"∑\"/><m:limLoc m:val=\"undOvr\"/></m:naryPr><m:sub>«k=1»</m:sub>\
@@ -282,8 +271,7 @@ fn written() {
 	}
 }
 
-/// Character references, and characters that XML cannot have at all: one of
-/// those would keep Word from opening the document.
+/// Character references, and characters that XML cannot have at all: one of those would keep Word from opening the document.
 #[test]
 fn characters() {
 	check(&[("«a&lt;b»", "a<b"), ("«a&#60;b»", "a<b")]);

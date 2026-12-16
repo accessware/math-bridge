@@ -1,14 +1,9 @@
 //! Presentation MathML.
 //!
-//! Reads and writes the token elements `<mn>`, `<mi>`, and `<mo>` and the
-//! layout elements `<mrow>`, `<mfrac>`, `<msqrt>`, `<mroot>`, `<msub>`,
-//! `<msup>`, and `<msubsup>`, inside an optional `<math>`. Any other element
-//! is kept whole as an unknown node and reported. `docs/coverage.md` has the
-//! details.
+//! Reads and writes the token elements `<mn>`, `<mi>`, and `<mo>` and the layout elements `<mrow>`, `<mfrac>`, `<msqrt>`, `<mroot>`, `<msub>`, `<msup>`, and `<msubsup>`, inside an optional `<math>`. Any other element is kept whole as an unknown node and reported. `docs/coverage.md` has the details.
 //!
 //! * This file: the options and the entity table.
-//! * `parser`: recursive descent over the tokens of the crate's XML
-//!   tokenizer.
+//! * `parser`: recursive descent over the tokens of the crate's XML tokenizer.
 //! * `render`: a tree walk.
 
 mod parser;
@@ -28,10 +23,7 @@ pub(crate) fn render(tree: &Node, options: &Options) -> Rendered {
 	render::render(tree, options)
 }
 
-/// Named character references this crate decodes: the five XML built-ins,
-/// and the HTML and MathML names for the characters in its subset. The
-/// values are those of the W3C's *XML Entity Definitions for Characters*,
-/// checked against the HTML5 entity table.
+/// Named character references this crate decodes: the five XML built-ins, and the HTML and MathML names for the characters in its subset. The values are those of the W3C's *XML Entity Definitions for Characters*, checked against the HTML5 entity table.
 static ENTITIES: &[(&str, &str)] = &[
 	("amp", "&"),
 	("lt", "<"),

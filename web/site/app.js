@@ -1,5 +1,4 @@
-// The page. The two texts and everything about them are kept by `Editor`, which
-// is the library in WebAssembly; this connects it to the boxes.
+// The page. The two texts and everything about them are kept by `Editor`, which is the library in WebAssembly; this connects it to the boxes.
 
 import { SixKeys, endOfChange, toUnicode } from "./input.js";
 import init, { Editor } from "./pkg/math_bridge_web.js";
@@ -81,8 +80,7 @@ function showNotes() {
 }
 
 function link() {
-	// The print under the name of its notation. The braille only if it is not just
-	// the translation, which makes most links much shorter.
+	// The print under the name of its notation. The braille only if it is not just the translation, which makes most links much shorter.
 	const values = new URLSearchParams({ code: editor.code(), [editor.print()]: boxes.print.value });
 	if (!editor.braille_follows()) values.set("braille", boxes.braille.value);
 	return `${location.origin}${location.pathname}#${values}`;
@@ -134,8 +132,7 @@ function update(change) {
 /** Takes over what is in a box that was typed into. */
 function take(side) {
 	const box = boxes[side];
-	// The expression is one line, and the braille is Unicode braille. Neither
-	// changes the length, so the cursor can stay.
+	// The expression is one line, and the braille is Unicode braille. Neither changes the length, so the cursor can stay.
 	const text = side === "braille" ? toUnicode(box.value) : box.value.replace(/\n/g, " ");
 	if (text !== box.value) {
 		const { selectionStart, selectionEnd } = box;

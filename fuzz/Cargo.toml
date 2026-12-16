@@ -6,8 +6,7 @@ license = "MIT"
 publish = false
 description = "Fuzz targets for math-bridge. Development only."
 
-# Its own workspace: it needs nightly Rust and libFuzzer, and the library
-# must need neither.
+# Its own workspace: it needs nightly Rust and libFuzzer, and the library must need neither.
 [workspace]
 
 [package.metadata]

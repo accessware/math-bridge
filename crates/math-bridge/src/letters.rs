@@ -1,15 +1,10 @@
 //! The letters of braille that Nemeth and UEB have in common.
 //!
-//! Both codes write the English alphabet alike, a Greek letter as dots 4-6
-//! and a letter cell, and a capital with dot 6 before it. What else goes
-//! around a letter (the English-letter indicator, the grade 1 indicator) is
-//! each code's own.
+//! Both codes write the English alphabet alike, a Greek letter as dots 4-6 and a letter cell, and a capital with dot 6 before it. What else goes around a letter (the English-letter indicator, the grade 1 indicator) is each code's own.
 
 use crate::braille::Cell;
 
-/// The Greek alphabet: lower case, capital, and the letter cell that follows
-/// the Greek-letter indicator. Nemeth Rule 6.1.4; *The Rules of Unified
-/// English Braille* (2024), 4.5.
+/// The Greek alphabet: lower case, capital, and the letter cell that follows the Greek-letter indicator. Nemeth Rule 6.1.4; *The Rules of Unified English Braille* (2024), 4.5.
 pub(crate) static GREEK: &[(char, char, u8)] = &[
 	('α', 'Α', b'a'),
 	('β', 'Β', b'b'),
@@ -37,11 +32,7 @@ pub(crate) static GREEK: &[(char, char, u8)] = &[
 	('ω', 'Ω', b'w'),
 ];
 
-/// The Nemeth code book prints epsilon as "ϵ or ε" with one braille symbol, and
-/// prints phi as ϕ. Unicode has two code points for each, so both are read
-/// as the standard letter. Rule 6.2.2 reserves the alternative-letter
-/// indicator for texts that give the two forms different meanings, which
-/// this crate cannot know; see `docs/limitations.md`.
+/// The Nemeth code book prints epsilon as "ϵ or ε" with one braille symbol, and prints phi as ϕ. Unicode has two code points for each, so both are read as the standard letter. Rule 6.2.2 reserves the alternative-letter indicator for texts that give the two forms different meanings, which this crate cannot know; see `docs/limitations.md`.
 pub(crate) fn greek_spelling_variant(c: char) -> char {
 	match c {
 		'ε' => 'ϵ',

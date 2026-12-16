@@ -1,23 +1,15 @@
 //! Bookkeeping shared by the parsers and renderers.
 //!
-//! A parser builds nodes and, as it consumes input, records which node each
-//! piece of text belongs to. [`Sink`] collects that. A renderer does the same
-//! in the other direction through [`Writer`]. Neither knows anything about a
-//! particular notation.
+//! A parser builds nodes and, as it consumes input, records which node each piece of text belongs to. [`Sink`] collects that. A renderer does the same in the other direction through [`Writer`]. Neither knows anything about a particular notation.
 //!
 //! # Bounding the tree
 //!
-//! Everything that walks a tree recurses, so the height of a parsed tree must
-//! be bounded however hostile the input. The bound is
-//! [`Limits::max_tree_height`]. Parsers keep to it by construction:
+//! Everything that walks a tree recurses, so the height of a parsed tree must be bounded however hostile the input. The bound is [`Limits::max_tree_height`]. Parsers keep to it by construction:
 //!
 //! * they never nest constructs more than [`Limits::max_depth`] deep, and
-//! * before making an already finished subtree deeper they ask
-//!   [`Sink::can_wrap`] (for the base of a script) or [`Sink::can_enclose`]
-//!   (for what the MathML parser's delimiters enclose).
+//! * before making an already finished subtree deeper they ask [`Sink::can_wrap`] (for the base of a script) or [`Sink::can_enclose`] (for what the MathML parser's delimiters enclose).
 //!
-//! [`Sink::node`] checks the result anyway and, if a node would still be too
-//! tall, keeps its source text as an unknown node instead.
+//! [`Sink::node`] checks the result anyway and, if a node would still be too tall, keeps its source text as an unknown node instead.
 
 use std::collections::{HashMap, HashSet};
 
@@ -66,8 +58,7 @@ impl<'a> Sink<'a> {
 		self.max_depth
 	}
 
-	/// Reserves an id for a node that will be built later with
-	/// [`Sink::node_with`].
+	/// Reserves an id for a node that will be built later with [`Sink::node_with`].
 	pub(crate) fn fresh(&mut self) -> NodeId {
 		self.spans.push(Span::empty(0));
 		self.heights.push(0);
@@ -105,8 +96,7 @@ impl<'a> Sink<'a> {
 		node
 	}
 
-	/// Keeps `node`, which covers `span`, as unparsed text. The text of the
-	/// nodes in it then belongs to it.
+	/// Keeps `node`, which covers `span`, as unparsed text. The text of the nodes in it then belongs to it.
 	fn flatten(&mut self, node: &mut Node, span: Span) {
 		let mut dropped = HashSet::new();
 		node.walk(&mut |n| {
@@ -129,8 +119,7 @@ impl<'a> Sink<'a> {
 		self.diag(DiagnosticCode::NestingTooDeep, span, "this is nested too deeply and was kept as unparsed text");
 	}
 
-	/// The node that the text of `id` belongs to: that node, unless it was
-	/// dropped.
+	/// The node that the text of `id` belongs to: that node, unless it was dropped.
 	fn kept(&self, mut id: NodeId) -> NodeId {
 		while let Some(&other) = self.dropped.get(&id) {
 			id = other;
@@ -138,10 +127,7 @@ impl<'a> Sink<'a> {
 		id
 	}
 
-	/// `node`, which is to be an item of a row nested `depth` constructs
-	/// deep, if the tree does not grow too tall with it, and otherwise its
-	/// text. For nodes that can be taller than the two levels a construct
-	/// is allowed.
+	/// `node`, which is to be an item of a row nested `depth` constructs deep, if the tree does not grow too tall with it, and otherwise its text. For nodes that can be taller than the two levels a construct is allowed.
 	pub(crate) fn item(&mut self, mut node: Node, depth: usize) -> Node {
 		if self.height(&node) + 2 * depth + 1 > self.max_height {
 			let span = self.span(node.id);
@@ -161,27 +147,22 @@ impl<'a> Sink<'a> {
 		self.heights[node.id.0 as usize] as usize
 	}
 
-	/// Whether `base`, an item of a row nested `depth` constructs deep, can
-	/// become the base of a script without the tree growing too tall.
+	/// Whether `base`, an item of a row nested `depth` constructs deep, can become the base of a script without the tree growing too tall.
 	pub(crate) fn can_wrap(&self, base: &Node, depth: usize) -> bool {
 		self.height(base) + 2 * depth + 2 <= self.max_height
 	}
 
-	/// Whether `item`, an item of a row nested `depth` constructs deep, can
-	/// go into a group in that row without the tree growing too tall. With
-	/// `scripted`, the group is itself the base of a script.
+	/// Whether `item`, an item of a row nested `depth` constructs deep, can go into a group in that row without the tree growing too tall. With `scripted`, the group is itself the base of a script.
 	pub(crate) fn can_enclose(&self, item: &Node, depth: usize, scripted: bool) -> bool {
 		self.height(item) + 2 * depth + 3 + usize::from(scripted) <= self.max_height
 	}
 
-	/// Whether a leaf in a row nested `depth` constructs deep can become the
-	/// base of a script.
+	/// Whether a leaf in a row nested `depth` constructs deep can become the base of a script.
 	pub(crate) fn can_wrap_leaf(&self, depth: usize) -> bool {
 		2 * depth + 3 <= self.max_height
 	}
 
-	/// Gives the segment at `span`, which is at `from` or after it, to
-	/// another node, and changes what it writes.
+	/// Gives the segment at `span`, which is at `from` or after it, to another node, and changes what it writes.
 	pub(crate) fn claim(&mut self, from: usize, span: Span, node: NodeId, part: Part, label: &'static str) {
 		if let Some(segment) = self.segments.iter_mut().skip(from).find(|segment| segment.span == span) {
 			(segment.node, segment.part, segment.label) = (node, part, label);
@@ -195,11 +176,7 @@ impl<'a> Sink<'a> {
 		}
 	}
 
-	/// Attributes the source text at `span`, which is all or part of the
-	/// words of a [`NodeKind::Text`], to that node character by character.
-	/// `at` is where in the node's text it begins. A run of white space is
-	/// one character there, and stands for nothing. Returns where the next
-	/// character goes.
+	/// Attributes the source text at `span`, which is all or part of the words of a [`NodeKind::Text`], to that node character by character. `at` is where in the node's text it begins. A run of white space is one character there, and stands for nothing. Returns where the next character goes.
 	#[cfg(any(feature = "asciimath", feature = "mathml"))]
 	pub(crate) fn text_segs(&mut self, span: Span, node: NodeId, mut at: u32, label: &'static str) -> u32 {
 		let source = self.source;
@@ -219,18 +196,12 @@ impl<'a> Sink<'a> {
 		at
 	}
 
-	/// How many segments have been recorded. A parser that may have to
-	/// revise what it records next notes this first; the segments it then
-	/// records are the ones from this position on.
+	/// How many segments have been recorded. A parser that may have to revise what it records next notes this first; the segments it then records are the ones from this position on.
 	pub(crate) fn mark(&self) -> usize {
 		self.segments.len()
 	}
 
-	/// Gives the segments at `range` (positions from [`Sink::mark`]) to
-	/// another node. Used when a parser only learns later what some text
-	/// was: a `)` that turns out to close a group belongs to the group.
-	/// With `demote`, the segments also stop standing for any part of the
-	/// node.
+	/// Gives the segments at `range` (positions from [`Sink::mark`]) to another node. Used when a parser only learns later what some text was: a `)` that turns out to close a group belongs to the group. With `demote`, the segments also stop standing for any part of the node.
 	pub(crate) fn give(&mut self, range: std::ops::Range<usize>, node: NodeId, demote: bool) {
 		for segment in self.segments.get_mut(range).unwrap_or_default() {
 			segment.node = node;
@@ -240,9 +211,7 @@ impl<'a> Sink<'a> {
 		}
 	}
 
-	/// Gives the segments from `from` on that belong to `others` to `main`,
-	/// as standing for no part of it. For when several nodes turn out to be
-	/// one.
+	/// Gives the segments from `from` on that belong to `others` to `main`, as standing for no part of it. For when several nodes turn out to be one.
 	pub(crate) fn fold(&mut self, from: usize, others: &[NodeId], main: NodeId) {
 		for segment in self.segments.iter_mut().skip(from).filter(|s| others.contains(&s.node)) {
 			segment.node = main;
@@ -250,8 +219,7 @@ impl<'a> Sink<'a> {
 		}
 	}
 
-	/// Gives the segments from `from` on that belong to `old` to `new`, for
-	/// when `old` turns out not to be in the tree.
+	/// Gives the segments from `from` on that belong to `old` to `new`, for when `old` turns out not to be in the tree.
 	pub(crate) fn reassign(&mut self, from: usize, old: NodeId, new: NodeId) {
 		for segment in self.segments.iter_mut().skip(from).filter(|s| s.node == old) {
 			segment.node = new;
@@ -263,8 +231,7 @@ impl<'a> Sink<'a> {
 		self.source.get(span.start..span.end).unwrap_or_default()
 	}
 
-	/// Gives everything that belongs to the nodes in `dropped` to the nodes
-	/// they are mapped to.
+	/// Gives everything that belongs to the nodes in `dropped` to the nodes they are mapped to.
 	pub(crate) fn absorb(&mut self, dropped: &HashMap<NodeId, NodeId>) {
 		if dropped.is_empty() {
 			return;
@@ -283,8 +250,7 @@ impl<'a> Sink<'a> {
 		}
 	}
 
-	/// The positions of the segments of each node, in the order of the
-	/// source.
+	/// The positions of the segments of each node, in the order of the source.
 	pub(crate) fn segments_by_node(&self) -> HashMap<NodeId, Vec<usize>> {
 		let mut found: HashMap<NodeId, Vec<usize>> = HashMap::new();
 		for (i, segment) in self.segments.iter().enumerate() {
@@ -296,8 +262,7 @@ impl<'a> Sink<'a> {
 		found
 	}
 
-	/// Where the segment at `index` is, and which part of its node it
-	/// writes.
+	/// Where the segment at `index` is, and which part of its node it writes.
 	pub(crate) fn segment(&self, index: usize) -> (Span, Part) {
 		(self.segments[index].span, self.segments[index].part)
 	}
@@ -307,8 +272,7 @@ impl<'a> Sink<'a> {
 		self.segments[index].node = node;
 	}
 
-	/// Changes which part of its node the segment at `index` (a position
-	/// from [`Sink::mark`]) writes.
+	/// Changes which part of its node the segment at `index` (a position from [`Sink::mark`]) writes.
 	pub(crate) fn set_part(&mut self, index: usize, part: Part, label: &'static str) {
 		if let Some(segment) = self.segments.get_mut(index) {
 			segment.part = part;
@@ -326,9 +290,7 @@ impl<'a> Sink<'a> {
 		diag::push_capped(&mut self.diagnostics, d);
 	}
 
-	/// Finishes a parse. Sorts the segments, attributes any text the parser
-	/// left unclaimed to the root so that coverage always holds, and runs the
-	/// notation-independent completeness checks.
+	/// Finishes a parse. Sorts the segments, attributes any text the parser left unclaimed to the root so that coverage always holds, and runs the notation-independent completeness checks.
 	pub(crate) fn finish(mut self, root: Node) -> Parsed {
 		self.segments.sort_by_key(|s| (s.span.start, s.span.end));
 		let mut segments = Vec::with_capacity(self.segments.len());
@@ -366,8 +328,7 @@ fn unattributed(start: usize, end: usize, root: NodeId) -> Segment {
 	Segment { span: Span::new(start, end), node: root, part: Part::Extra, label: "unattributed" }
 }
 
-/// The parse of an input that exceeds [`Limits::max_input_bytes`]: the whole
-/// text kept as one unknown node.
+/// The parse of an input that exceeds [`Limits::max_input_bytes`]: the whole text kept as one unknown node.
 pub(crate) fn too_long(input: &str, notation: Notation, limits: &Limits) -> Parsed {
 	let mut sink = Sink::new(input, notation, limits);
 	let all = Span::new(0, input.len());
@@ -402,8 +363,7 @@ fn not_built_message(notation: Notation) -> String {
 	format!("this build of math-bridge leaves out {shown}, which its `{}` feature puts in", notation.name())
 }
 
-/// What is read for a notation that this build leaves out: the input whole,
-/// as one unknown node, reported as unsupported.
+/// What is read for a notation that this build leaves out: the input whole, as one unknown node, reported as unsupported.
 #[allow(dead_code, reason = "used only when a notation is left out")]
 pub(crate) fn not_built(input: &str, notation: Notation, limits: &Limits) -> Parsed {
 	let mut sink = Sink::new(input, notation, limits);
@@ -420,8 +380,7 @@ pub(crate) fn not_built(input: &str, notation: Notation, limits: &Limits) -> Par
 	sink.finish(root)
 }
 
-/// What is written for a notation that this build leaves out: nothing, and
-/// that reported.
+/// What is written for a notation that this build leaves out: nothing, and that reported.
 #[allow(dead_code, reason = "used only when a notation is left out")]
 pub(crate) fn not_built_render(tree: &Node, notation: Notation) -> Rendered {
 	let mut writer = Writer::new();
@@ -460,8 +419,7 @@ impl Writer {
 		}
 	}
 
-	/// Writes one character of a [`NodeKind::Text`], as `written`. The space
-	/// between two words stands for nothing that all notations write.
+	/// Writes one character of a [`NodeKind::Text`], as `written`. The space between two words stands for nothing that all notations write.
 	pub(crate) fn push_text_char(&mut self, index: usize, c: char, written: &str, node: NodeId) {
 		if c.is_whitespace() {
 			self.push(written, node, Part::Extra, "space");

@@ -1,7 +1,6 @@
 //! math-bridge for Swift and Kotlin, through UniFFI.
 //!
-//! Offsets are counted in UTF-16 units, as a Kotlin `String` and an
-//! `NSString` count them. Swift's `String.utf16` view counts the same way.
+//! Offsets are counted in UTF-16 units, as a Kotlin `String` and an `NSString` count them. Swift's `String.utf16` view counts the same way.
 
 use std::sync::{Arc, Mutex};
 
@@ -60,20 +59,16 @@ impl Notation {
 /// The settings. Every field has a default.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct Settings {
-	/// Write braille in North American Braille ASCII, not Unicode braille.
-	/// Braille that is read may be either.
+	/// Write braille in North American Braille ASCII, not Unicode braille. Braille that is read may be either.
 	#[uniffi(default = false)]
 	pub ascii_braille: bool,
-	/// Whether to write the closing signs of what the input left open. Null
-	/// leaves it to each notation: the braille codes write what was typed,
-	/// and LaTeX, AsciiMath, and UnicodeMath close their brackets.
+	/// Whether to write the closing signs of what the input left open. Null leaves it to each notation: the braille codes write what was typed, and LaTeX, AsciiMath, and UnicodeMath close their brackets.
 	#[uniffi(default = None)]
 	pub close_unfinished: Option<bool>,
 	/// Whether grade 1 mode is in effect around UEB already.
 	#[uniffi(default = false)]
 	pub ueb_grade1: bool,
-	/// Whether to leave the namespace declaration off the MathML and the
-	/// Office Math that are written.
+	/// Whether to leave the namespace declaration off the MathML and the Office Math that are written.
 	#[uniffi(default = false)]
 	pub omit_namespaces: bool,
 }
@@ -89,12 +84,10 @@ impl From<Settings> for api::Settings {
 	}
 }
 
-/// An offset outside the text, or a negative one. Bad math is never an error: it is reported in
-/// the problems of the result.
+/// An offset outside the text, or a negative one. Bad math is never an error: it is reported in the problems of the result.
 #[derive(Debug, uniffi::Error)]
 pub enum MathBridgeError {
-	/// An offset is negative, past the end of its text, or inside a
-	/// character.
+	/// An offset is negative, past the end of its text, or inside a character.
 	BadOffset {
 		/// The offset given.
 		offset: i32,
@@ -199,8 +192,7 @@ fn problems(found: Vec<api::Problem>) -> Vec<Problem> {
 		.collect()
 }
 
-/// A translation of one text, with the problems found and a map between
-/// positions in the two texts.
+/// A translation of one text, with the problems found and a map between positions in the two texts.
 #[derive(uniffi::Object)]
 pub struct Translation {
 	inner: api::Translation,
@@ -218,20 +210,17 @@ impl Translation {
 		self.inner.source().to_string()
 	}
 
-	/// What was found in reading the source, then what could not be written.
-	/// All of the positions are in the source.
+	/// What was found in reading the source, then what could not be written. All of the positions are in the source.
 	pub fn problems(&self) -> Vec<Problem> {
 		problems(self.inner.problems())
 	}
 
-	/// True if nothing was found: the only case in which the translation can
-	/// be taken at face value.
+	/// True if nothing was found: the only case in which the translation can be taken at face value.
 	pub fn is_clean(&self) -> bool {
 		self.inner.is_clean()
 	}
 
-	/// Where a position in the source is in the text that was written. With
-	/// `after`, a position between two things goes with the one after it.
+	/// Where a position in the source is in the text that was written. With `after`, a position between two things goes with the one after it.
 	#[uniffi::method(default(after = false))]
 	pub fn to_target(&self, offset: i32, after: bool) -> Result<i32, MathBridgeError> {
 		let at = crate::offset(offset, self.inner.source())?;
@@ -278,8 +267,7 @@ impl From<Side> for api::Side {
 pub enum Change {
 	/// Nothing.
 	None,
-	/// It was changed where the edit made a difference, and kept as it was
-	/// written everywhere else.
+	/// It was changed where the edit made a difference, and kept as it was written everywhere else.
 	Merged,
 	/// It was translated again as a whole.
 	Rewritten,
@@ -295,9 +283,7 @@ impl From<api::Change> for Change {
 	}
 }
 
-/// Two texts of one expression, such as its braille and its LaTeX, kept in
-/// step: an edit to either is carried to the other, and changes the other only
-/// where it makes a difference.
+/// Two texts of one expression, such as its braille and its LaTeX, kept in step: an edit to either is carried to the other, and changes the other only where it makes a difference.
 #[derive(uniffi::Object)]
 pub struct Editor {
 	inner: Mutex<api::Editor>,
@@ -337,8 +323,7 @@ impl Editor {
 		self.with(|e| e.set_text(side.into(), &text).into())
 	}
 
-	/// Replaces what is between `start` and `end` in the text of a side, and
-	/// carries that to the other. On error nothing changes.
+	/// Replaces what is between `start` and `end` in the text of a side, and carries that to the other. On error nothing changes.
 	pub fn replace(&self, side: Side, start: i32, end: i32, text: String) -> Result<Change, MathBridgeError> {
 		self.with(|e| {
 			let current = e.text(side.into());
@@ -347,20 +332,17 @@ impl Editor {
 		})
 	}
 
-	/// Sets both texts as they were saved. The second is kept if it still says
-	/// the same as the first, and translated again if not.
+	/// Sets both texts as they were saved. The second is kept if it still says the same as the first, and translated again if not.
 	pub fn restore(&self, first: String, second: String) -> Change {
 		self.with(|e| e.restore(&first, &second).into())
 	}
 
-	/// What was found in reading the text of a side, and then what could not
-	/// be carried to the other. The positions are in the text of that side.
+	/// What was found in reading the text of a side, and then what could not be carried to the other. The positions are in the text of that side.
 	pub fn problems(&self, side: Side) -> Vec<Problem> {
 		self.with(|e| problems(e.problems(side.into())))
 	}
 
-	/// Where a cursor at `offset` in the text of a side belongs in the other,
-	/// so that typing there does what typing here would.
+	/// Where a cursor at `offset` in the text of a side belongs in the other, so that typing there does what typing here would.
 	pub fn locate(&self, side: Side, offset: i32) -> Result<i32, MathBridgeError> {
 		self.with(|e| {
 			let at = crate::offset(offset, e.text(side.into()))?;
@@ -368,8 +350,7 @@ impl Editor {
 		})
 	}
 
-	/// The text of a side in another notation, such as MathML for a screen
-	/// reader to speak.
+	/// The text of a side in another notation, such as MathML for a screen reader to speak.
 	pub fn render(&self, side: Side, to: Notation) -> String {
 		self.with(|e| e.render(side.into(), to.name()).unwrap_or_default())
 	}

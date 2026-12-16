@@ -1,5 +1,4 @@
-//! Formulas in Office Math, each with its LaTeX and a tab before it, for
-//! `tools/omml-check`, which can make a Word document of them.
+//! Formulas in Office Math, each with its LaTeX and a tab before it, for `tools/omml-check`, which can make a Word document of them.
 //!
 //! ```text
 //! cargo run -p math-bridge --example word_samples \

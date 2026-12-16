@@ -1,28 +1,19 @@
-//! Writes the published examples that this crate is tested against as one
-//! JSON file, for other braille translators to test against too.
+//! Writes the published examples that this crate is tested against as one JSON file, for other braille translators to test against too.
 //!
 //! ```text
 //! cargo run -p math-bridge --example corpus > corpus.json
 //! ```
 //!
-//! Each example is a print expression and its braille, from the code book or
-//! rulebook that the braille is quoted from. The braille, and the numbers that
-//! find each example, belong to the publishers named under `sources`, and are
-//! not covered by this repository's MIT licence. The LaTeX is a transcription
-//! of each example's print, made for this project.
+//! Each example is a print expression and its braille, from the code book or rulebook that the braille is quoted from. The braille, and the numbers that find each example, belong to the publishers named under `sources`, and are not covered by this repository's MIT licence. The LaTeX is a transcription of each example's print, made for this project.
 //!
 //! An example's `kind` says how far it goes:
 //!
 //! * `pair`: the print and the braille correspond, in both directions.
-//! * `ambiguous`: the braille is the book's, but the same cells could be read
-//!   as something else as well; `note` says what.
-//! * `alternative`: braille that the rules also allow for this print. A
-//!   translator should read it as this print, and may write it otherwise.
-//! * `braille only`: an example with no print here, because the print has
-//!   something LaTeX cannot say plainly; `description` says what.
+//! * `ambiguous`: the braille is the book's, but the same cells could be read as something else as well; `note` says what.
+//! * `alternative`: braille that the rules also allow for this print. A translator should read it as this print, and may write it otherwise.
+//! * `braille only`: an example with no print here, because the print has something LaTeX cannot say plainly; `description` says what.
 //!
-//! `context` is set where the braille depends on what surrounds it, as in a
-//! grade 1 passage. `note` is anything else a translator should know.
+//! `context` is set where the braille depends on what surrounds it, as in a grade 1 passage. `note` is anything else a translator should know.
 
 use math_bridge::braille::ascii_to_unicode;
 

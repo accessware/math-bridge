@@ -1,13 +1,9 @@
 //! AsciiMath.
 //!
-//! The notation of <https://asciimath.org>, as its reference implementation,
-//! `ASCIIMathML.js`, reads it. The symbol table there says what each name
-//! is, the parser there says how far a fraction line or a radical reaches,
-//! and this module follows both. `docs/coverage.md` lists what is supported.
+//! The notation of <https://asciimath.org>, as its reference implementation, `ASCIIMathML.js`, reads it. The symbol table there says what each name is, the parser there says how far a fraction line or a radical reaches, and this module follows both. `docs/coverage.md` lists what is supported.
 //!
 //! * This file: the options and the symbol table, as data.
-//! * `lexer`: cuts the text into symbols, the longest that fits first. The
-//!   renderer uses it too, to see that what it writes is cut the same way.
+//! * `lexer`: cuts the text into symbols, the longest that fits first. The renderer uses it too, to see that what it writes is cut the same way.
 //! * `parser`: recursive descent, after the grammar that the site publishes.
 //! * `render`: a tree walk.
 
@@ -29,8 +25,7 @@ pub(crate) fn render(tree: &Node, options: &Options) -> Rendered {
 	render::render(tree, options)
 }
 
-/// What comes after a symbol that the tree has nothing for, as far as its
-/// reach goes.
+/// What comes after a symbol that the tree has nothing for, as far as its reach goes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Takes {
 	/// Nothing: it is a sign.
@@ -50,8 +45,7 @@ enum Symbol {
 	Identifier(&'static str),
 	/// An operator or relation.
 	Operator(&'static str),
-	/// A function name, or one of the letters `f` and `g`, which what comes
-	/// after it belongs to: `sin x/2` is all one fraction.
+	/// A function name, or one of the letters `f` and `g`, which what comes after it belongs to: `sin x/2` is all one fraction.
 	Function(&'static str),
 	/// The name of a function that is not, which has its limits under it.
 	LimitName(&'static str),
@@ -94,11 +88,9 @@ enum Symbol {
 	Abs(&'static str),
 	/// A symbol that puts a sign over or under its one argument.
 	Accent(Slot, &'static str),
-	/// `bb` and its like, which put the letters of their one argument in a
-	/// typeface.
+	/// `bb` and its like, which put the letters of their one argument in a typeface.
 	Face(faces::Face),
-	/// `overset`, `underset`, and `stackrel`, whose first argument goes over
-	/// or under their second.
+	/// `overset`, `underset`, and `stackrel`, whose first argument goes over or under their second.
 	Place(Slot),
 	/// A word that needs no quotation marks.
 	Word(&'static str),
@@ -114,14 +106,9 @@ enum Symbol {
 
 use Symbol::*;
 
-/// The symbols of AsciiMath. Where several give the same character, the
-/// first is the one the renderer writes.
+/// The symbols of AsciiMath. Where several give the same character, the first is the one the renderer writes.
 ///
-/// Source: `AMsymbols` in `ASCIIMathML.js` 2.5.2, with both the AsciiMath
-/// name and the TeX one where it has two. Three of its characters are given
-/// here as the ones the tree has for them: `frown` is U+2312, `**` is `*`,
-/// and `varepsilon` is the same letter as `epsilon`, which print draws
-/// alike.
+/// Source: `AMsymbols` in `ASCIIMathML.js` 2.5.2, with both the AsciiMath name and the TeX one where it has two. Three of its characters are given here as the ones the tree has for them: `frown` is U+2312, `**` is `*`, and `varepsilon` is the same letter as `epsilon`, which print draws alike.
 #[rustfmt::skip]
 static SYMBOLS: &[(&str, Symbol)] = &[
 	("alpha", Identifier("α")),
@@ -361,8 +348,7 @@ static SYMBOLS: &[(&str, Symbol)] = &[
 	("rightleftharpoons", Operator(sym::HARPOONS)),
 ];
 
-/// The symbol that writes the letter `text`, if there is one.
-/// The symbol that puts a letter in `face`.
+/// The symbol that writes the letter `text`, if there is one. The symbol that puts a letter in `face`.
 fn name_for_face(face: faces::Face) -> &'static str {
 	SYMBOLS.iter().find(|(_, symbol)| *symbol == Face(face)).map_or("bb", |&(name, _)| name)
 }
@@ -389,18 +375,15 @@ fn name_begun_by(letters: &str) -> Option<&'static str> {
 	SYMBOLS.iter().map(|&(name, _)| name).find(|name| name.len() > letters.len() && name.starts_with(letters))
 }
 
-/// What text in quotation marks is. A few things that the tree tells from
-/// text print as text does, and AsciiMath has no other way to write them.
+/// What text in quotation marks is. A few things that the tree tells from text print as text does, and AsciiMath has no other way to write them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Quoted {
 	Text,
 	/// A function name that has no symbol: `sup` means "superset of".
 	Function,
-	/// A numeral with commas in it. Without quotation marks, they would be
-	/// commas between numbers.
+	/// A numeral with commas in it. Without quotation marks, they would be commas between numbers.
 	Number,
-	/// A bracket that is not one of a pair, or a colon that is not a ratio
-	/// sign.
+	/// A bracket that is not one of a pair, or a colon that is not a ratio sign.
 	Sign,
 }
 
@@ -421,10 +404,7 @@ fn name_for_function(text: &str) -> Option<&'static str> {
 		.map(|&(name, _)| name)
 }
 
-/// True if `items`, with brackets around them, are what AsciiMath takes for
-/// a matrix: rows in brackets, with commas between them, and equally many
-/// entries in each, with commas between them too. `is_matrix` says of a
-/// group among them whether it is already one.
+/// True if `items`, with brackets around them, are what AsciiMath takes for a matrix: rows in brackets, with commas between them, and equally many entries in each, with commas between them too. `is_matrix` says of a group among them whether it is already one.
 fn are_rows(items: &[Node], close: &str, is_matrix: &dyn Fn(&Node) -> bool) -> bool {
 	use crate::NodeKind::{Group, Operator};
 	let is_comma = |node: &Node| matches!(&node.kind, Operator(op) if op == sym::COMMA);

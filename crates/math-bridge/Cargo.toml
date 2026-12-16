@@ -9,14 +9,10 @@ readme = "../../README.md"
 keywords = ["braille", "nemeth", "ueb", "mathml", "latex"]
 categories = ["accessibility", "parser-implementations", "text-processing"]
 
-# The library has no dependencies, and that is deliberate: see
-# docs/architecture.md ("Dependencies").
+# The library has no dependencies, and that is deliberate: see docs/architecture.md ("Dependencies").
 [dependencies]
 
-# Each notation can be left out of a build, to make it smaller: a page that
-# only needs LaTeX and Nemeth, say, can take `default-features = false,
-# features = ["latex", "nemeth"]`. One that is left out is reported as
-# unsupported by `parse` and `render`.
+# Each notation can be left out of a build, to make it smaller: a page that only needs LaTeX and Nemeth, say, can take `default-features = false, features = ["latex", "nemeth"]`. One that is left out is reported as unsupported by `parse` and `render`.
 [features]
 default = ["latex", "mathml", "nemeth", "ueb", "asciimath", "omml", "unicodemath"]
 latex = []

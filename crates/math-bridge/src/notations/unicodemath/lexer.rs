@@ -1,9 +1,6 @@
 //! UnicodeMath text to tokens.
 //!
-//! Most of UnicodeMath is single characters, and the parser looks at them
-//! one at a time. What this does first is what Word does as it is typed:
-//! `\alpha` becomes `α`, `<=` becomes `≤`, and `/` before a sign puts a
-//! stroke through it. A space is a token, since it ends an operand.
+//! Most of UnicodeMath is single characters, and the parser looks at them one at a time. What this does first is what Word does as it is typed: `\alpha` becomes `α`, `<=` becomes `≤`, and `/` before a sign puts a stroke through it. A space is a token, since it ends an operand.
 
 use super::{DIFFERENTIALS, keyword, script_char};
 use crate::{symbols as sym, text::Span};
@@ -23,11 +20,9 @@ pub(super) enum Kind {
 	Char(char),
 	/// A sign that a shorthand such as `<=` or `/=` stands for.
 	Sign(&'static str),
-	/// A backslash and the character after it, which is that character as a
-	/// sign and nothing else.
+	/// A backslash and the character after it, which is that character as a sign and nothing else.
 	Literal(char),
-	/// Text in quotation marks: where the text is, and whether the
-	/// quotation is closed.
+	/// Text in quotation marks: where the text is, and whether the quotation is closed.
 	Text(Span, bool),
 	/// A backslash and a name that is no keyword.
 	UnknownKeyword,
@@ -63,8 +58,7 @@ const SHORTHANDS: &[(&str, &str)] = &[
 	("::", sym::PROPORTION),
 ];
 
-/// True if `before` and `after`, written one after the other, would be read
-/// as a shorthand.
+/// True if `before` and `after`, written one after the other, would be read as a shorthand.
 pub(super) fn is_shorthand(before: char, after: char) -> bool {
 	SHORTHANDS.iter().any(|(pair, _)| pair.starts_with(before) && pair.ends_with(after) && pair.len() == 2)
 }
@@ -93,8 +87,7 @@ pub(super) fn next(text: &str, pos: usize) -> Token {
 	if let Some((pair, sign)) = SHORTHANDS.iter().find(|(pair, _)| rest.starts_with(pair)) {
 		return Token { kind: Kind::Sign(sign), span: span(pair.len()) };
 	}
-	// A stroke through the sign after it: `/=` is `≠`. Then U+0338 after
-	// a sign, which does the same.
+	// A stroke through the sign after it: `/=` is `≠`. Then U+0338 after a sign, which does the same.
 	let after = rest[c.len_utf8()..].chars().next();
 	if c == '/'
 		&& let Some(after) = after
@@ -115,8 +108,7 @@ fn classify(c: char) -> Kind {
 	if let Some(&(_, letter)) = DIFFERENTIALS.iter().find(|(other, _)| *other == c) {
 		return Kind::Letter(letter);
 	}
-	// U+2132, a turned capital F, is a letter that UnicodeMath gives a use of
-	// its own, and `ⁿ` and the like are scripts.
+	// U+2132, a turned capital F, is a letter that UnicodeMath gives a use of its own, and `ⁿ` and the like are scripts.
 	if c.is_alphabetic() && c != '\u{2132}' && script_char(c).is_none() {
 		Kind::Letter(c)
 	} else if is_space(c) {
@@ -128,10 +120,7 @@ fn classify(c: char) -> Kind {
 	}
 }
 
-/// How long the numeral is that `text` begins with: digits, with a decimal
-/// point only between digits or before them, or before an overbar, as in
-/// `0.¯3`, where the digits after it repeat. A comma before three digits is
-/// part of it too, as in `1,000`; in `[0,1]` it is not.
+/// How long the numeral is that `text` begins with: digits, with a decimal point only between digits or before them, or before an overbar, as in `0.¯3`, where the digits after it repeat. A comma before three digits is part of it too, as in `1,000`; in `[0,1]` it is not.
 fn numeral(text: &str) -> usize {
 	let bytes = text.as_bytes();
 	let digits = |from: usize| bytes[from.min(bytes.len())..].iter().take_while(|b| b.is_ascii_digit()).count();
@@ -149,8 +138,7 @@ fn numeral(text: &str) -> usize {
 	end
 }
 
-/// A keyword, an escaped character, or a backslash alone. A space after a
-/// keyword ends it and goes with it, as it does in Word.
+/// A keyword, an escaped character, or a backslash alone. A space after a keyword ends it and goes with it, as it does in Word.
 fn backslash(rest: &str, pos: usize) -> Token {
 	let name_len = rest[1..].find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(rest.len() - 1);
 	if name_len == 0 {

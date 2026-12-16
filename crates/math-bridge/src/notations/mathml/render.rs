@@ -1,12 +1,8 @@
 //! Tree to MathML.
 //!
-//! The output is always well-formed XML, whatever state the tree is in: a
-//! part that is missing is written as an empty `<mrow>`, because `<mfrac>`
-//! and the script elements require a fixed number of children. What was
-//! incomplete is in the diagnostics of the parse, not in broken markup.
+//! The output is always well-formed XML, whatever state the tree is in: a part that is missing is written as an empty `<mrow>`, because `<mfrac>` and the script elements require a fixed number of children. What was incomplete is in the diagnostics of the parse, not in broken markup.
 //!
-//! Characters are written as themselves (`−`, not `&minus;`), apart from
-//! the three that XML reserves.
+//! Characters are written as themselves (`−`, not `&minus;`), apart from the three that XML reserves.
 
 use super::{NAMESPACE, parser::parallels_around};
 use crate::{
@@ -60,8 +56,7 @@ struct Renderer {
 	max_height: usize,
 	/// What is written next stands directly between two vertical bars.
 	in_bars: bool,
-	/// Whether the item written next is text that needs a space before it
-	/// and after it.
+	/// Whether the item written next is text that needs a space before it and after it.
 	text_spaces: (bool, bool),
 }
 
@@ -80,8 +75,7 @@ impl Renderer {
 		self.tag(&format!("</{name}>"), node);
 	}
 
-	/// Writes a row as exactly one element: its only item if it has one,
-	/// otherwise an `<mrow>`.
+	/// Writes a row as exactly one element: its only item if it has one, otherwise an `<mrow>`.
 	fn argument(&mut self, row: &Node, height: usize) {
 		match row.row_items() {
 			Some([only]) if !matches!(only.kind, NodeKind::Row(_)) && height < self.max_height => {
@@ -100,8 +94,7 @@ impl Renderer {
 		let carriers = carriers(items);
 		let mut i = 0;
 		while i < items.len() {
-			// Left scripts are written with what they belong to, the farthest
-			// on the outside.
+			// Left scripts are written with what they belong to, the farthest on the outside.
 			let at = carriers.get(i).copied().flatten().filter(|at| height + at - i < self.max_height).unwrap_or(i);
 			let lefts = &items[i..at];
 			for left in lefts {
@@ -152,11 +145,7 @@ impl Renderer {
 			}
 			NodeKind::Identifier(text) => self.token("mi", text, node.id, Part::Atom, "letter"),
 			NodeKind::Text(text) => {
-				// White space at either end of the element is ignored, and a
-				// no-break space is not white space to MathML (MathML 3,
-				// section 2.1.7).
-				// A function name in `<mtext>` is read as one unless it says
-				// it is upright words.
+				// White space at either end of the element is ignored, and a no-break space is not white space to MathML (MathML 3, section 2.1.7). A function name in `<mtext>` is read as one unless it says it is upright words.
 				let tag = if is_function_name(text) { "<mtext mathvariant=\"normal\">" } else { "<mtext>" };
 				self.tag(tag, node.id);
 				if text_spaces.0 {
@@ -181,8 +170,7 @@ impl Renderer {
 			NodeKind::Operator(text) if is_dash(text) => self.token("mtext", text, node.id, Part::Atom, "dash"),
 			NodeKind::Operator(text) => self.token("mo", text, node.id, Part::Atom, "operator"),
 			NodeKind::Group { open, body, close } => {
-				// The `<mrow>` keeps the group one element, as the MathML
-				// specification recommends for fenced expressions.
+				// The `<mrow>` keeps the group one element, as the MathML specification recommends for fenced expressions.
 				self.tag("<mrow>", node.id);
 				self.token("mo", open, node.id, Part::Open, "left delimiter");
 				match body.row_items() {
@@ -234,8 +222,7 @@ impl Renderer {
 					}
 				};
 				self.w.push(&format!("<{name}>"), node.id, Part::Open, "start tag");
-				// A base that is a row is an argument like the others; any
-				// other base is one element already.
+				// A base that is a row is an argument like the others; any other base is one element already.
 				if is_bar(base) && !in_bars {
 					// "Evaluated at", which is as tall as what it follows.
 					self.token("mo", BAR, base.id, Part::Atom, "operator");
@@ -289,8 +276,7 @@ impl Renderer {
 				self.w.push(text, node.id, Part::Atom, "unrecognized");
 			}
 			NodeKind::Unknown { notation, text } => {
-				// What could not be read is shown as it was written, in the
-				// element MathML provides for reporting errors.
+				// What could not be read is shown as it was written, in the element MathML provides for reporting errors.
 				self.tag("<merror>", node.id);
 				self.token("mtext", text, node.id, Part::Atom, "unrecognized");
 				self.tag("</merror>", node.id);

@@ -1,28 +1,14 @@
 //! Examples from the code book that this crate must reproduce exactly.
 //!
-//! Every row is an example from *The Nemeth Braille Code for Mathematics
-//! and Science Notation 2022* (Braille Authority of North America), as
-//! amended by the errata approved in October 2025. The first column is the
-//! example's number in that book, which is how to find it. The second is
-//! the example's print, transcribed by hand into LaTeX. The third is the
-//! example's braille in the ASCII braille the book's own electronic edition
-//! uses, with the book's opening and closing Nemeth Code indicators left
-//! off.
+//! Every row is an example from *The Nemeth Braille Code for Mathematics and Science Notation 2022* (Braille Authority of North America), as amended by the errata approved in October 2025. The first column is the example's number in that book, which is how to find it. The second is the example's print, transcribed by hand into LaTeX. The third is the example's braille in the ASCII braille the book's own electronic edition uses, with the book's opening and closing Nemeth Code indicators left off.
 //!
-//! The examples are quoted from that book, which is © 2022 The Braille
-//! Authority of North America ("This material may be duplicated, but not
-//! altered or sold."). They are BANA's material, quoted here to check this
-//! software against the code, and are not covered by this repository's MIT
-//! licence. See `docs/research.md`.
+//! The examples are quoted from that book, which is © 2022 The Braille Authority of North America ("This material may be duplicated, but not altered or sold."). They are BANA's material, quoted here to check this software against the code, and are not covered by this repository's MIT licence. See `docs/research.md`.
 //!
-//! Examples 24-9 and 24-10 are not here: the errata delete Rule 24.1.e and
-//! the examples that went with it.
+//! Examples 24-9 and 24-10 are not here: the errata delete Rule 24.1.e and the examples that went with it.
 //!
-//! The table is in a file of its own so that the comparison tool in
-//! `tools/mathcat-diff` can read the same rows.
+//! The table is in a file of its own so that the comparison tool in `tools/mathcat-diff` can read the same rows.
 
-/// Examples that must translate exactly in both directions and without any
-/// diagnostic.
+/// Examples that must translate exactly in both directions and without any diagnostic.
 pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	// Rule 3: the numeric indicator and the decimal point.
 	("3-5", ".35", "#.35"),
@@ -71,8 +57,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("6-2, second", r"\mathfrak{V}", "_,v"),
 	("6-7", r"\mathfrak{G}\gamma+\mathfrak{V}\beta", "_,g.g+_,v.b"),
 	("14-38", r"\mathfrak{A}_1", "_,a1"),
-	// Rule 7: typeforms. Examples 7-1 and 7-6 are in italic type, which
-	// this crate does not keep, and 7-7 to 7-17 are numerals and words.
+	// Rule 7: typeforms. Examples 7-1 and 7-6 are in italic type, which this crate does not keep, and 7-7 to 7-17 are numerals and words.
 	("7-2", r"\mathbb{R}", ",_;,r"),
 	("7-3, first", r"\mathbf{j}", "_;j"),
 	("7-3, second", r"\mathbf{T}", "_;,t"),
@@ -171,8 +156,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("14-124", "{a^n}_m", r#"a~n";m"#),
 	("14-125", "{a_m}^n", r#"a;m"~n"#),
 	("14-128", "{x_1}^2", r#"x1"~2"#),
-	// Rules 14.6 to 14.8: subscripts of function names, commas in scripts,
-	// and the levels after commas and function names.
+	// Rules 14.6 to 14.8: subscripts of function names, commas in scripts, and the levels after commas and function names.
 	("14-41", r"\log_2 x", "log2 x"),
 	("14-52", "x_{10{,}000}", "x10,000"),
 	("14-58", "x_{i,j,k}", "x;i[j[k"),
@@ -338,23 +322,20 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("17-48", r"\square\%", "$4@0"),
 	("17-62", r"1101_\lozenge+1000_\lozenge", r##"#1101;$d"+1000;$d"##),
 	("20-14", r"\square+\triangle", "$4+$t"),
-	// Rules 23.5, 23.14, and 23.15: del, the partial derivative, and the
-	// percent sign.
+	// Rules 23.5, 23.14, and 23.15: del, the partial derivative, and the percent sign.
 	("8-23", r"100\%.\ldots", "#100@0_4 '''"),
 	("8-59", r"2\%+3\%=\_\_\_\%", "#2@0+3@0 .k ----@0"),
 	("23-6", r"\nabla u+\nabla v", ".$u+.$v"),
 	("23-30", r"\frac{\partial}{\partial x}f(x, y)", "?@d/@dx#f(x, y)"),
 	("23-31", r"7\%", "#7@0"),
 	("23-32", r"x\%", "x@0"),
-	// Rule 23.11 and Examples 4-9 and 10-58: the hollow dot that means
-	// degrees, a superscript.
+	// Rule 23.11 and Examples 4-9 and 10-58: the hollow dot that means degrees, a superscript.
 	("23-13", r"90^\circ+90^\circ=180^\circ", r#"#90~.*"+90~.* .k #180~.*"#),
 	("10-58", r"20^\circ C", r#"#20~.*",c"#),
 	("10-58", r"{}^\circ C", r#"~.*",c"#),
 	("10-58", r"20^\circ C, 30^\circ C", r#"#20~.*",c, #30~.*",c"#),
 	("4-9", r"{}^\circ F", r#"~.*",f"#),
-	// Rule 23.13: monetary units, unspaced, with no numeric indicator after
-	// one.
+	// Rule 23.13: monetary units, unspaced, with no numeric indicator after one.
 	("23-23", "10¢", "#10`c"),
 	("23-24", "x¢", "x`c"),
 	("23-25", r"\$2.98", "`s2.98"),
@@ -383,8 +364,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("24-25", r"\sim\sim T", r#"@:"@:,T"#),
 	// Rule 26: the mathematics of an example about line length.
 	("26-23, the mathematics", r"2+4+6+\ldots+2n=n(n+1)+(n-1)", "#2+4+6+ ''' +2n .k n(n+1)+(n-1)"),
-	// Rule 8: marks of punctuation. An ellipsis at the end is the book's: it
-	// shows "that technical material continues following the period".
+	// Rule 8: marks of punctuation. An ellipsis at the end is the book's: it shows "that technical material continues following the period".
 	("8-4", r"98.6.\ldots", "#98.6_4 '''"),
 	("3-28", r"“.5\text{ oz.}”", "8#.5 oz40"),
 	("3-29", "“-4”", "8-#4_0"),
@@ -406,8 +386,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("8-65", r"x+y+\ldots.\ldots", "x+y+ '''_4 '''"),
 	// The mathematics without the words around it.
 	("14-68", "x^2. y^2", "x~2_4 y~2"),
-	// Letters and numerals that label an exercise: from each example, a line
-	// or two, and not all of it.
+	// Letters and numerals that label an exercise: from each example, a line or two, and not all of it.
 	("3-102", r"i. \frac54", ";i_4 ?5/4#"),
 	("4-64", "8{.}f(7)", "#8_4 f(7)"),
 	("6-9", "a. 7.6", ";a_4 #7.6"),
@@ -516,8 +495,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("21-37", r"\{\text{all }x\mid\text{each }x<6\}", r#".(all x | each x "k #6.)"#),
 	("23-9", r"\{\text{even integers}\}\cap\{\text{odd integers}\}", ".(even integers.).%.(odd integers.)"),
 	("23-57", r"P(\text{purple}|\text{yellow})", ",p(purple|yellow)"),
-	// Rules 15, 18.3, 19.2, and 23.11 to 23.12: what is directly over and
-	// under an expression, limits, integrals, and infinity.
+	// Rules 15, 18.3, 19.2, and 23.11 to 23.12: what is directly over and under an expression, limits, integrals, and infinity.
 	("3-99", r"\bar{M}", ",m:"),
 	("6-48", r"x',x'',x_1,x_a,x^2,\bar{x}", "x', x'', x1, x;a, x^2, x:"),
 	("8-3", r"\overline{\text{velocity}}.\ldots", r#""velocity<:]_4 '''"#),
@@ -638,10 +616,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("15-8", r"{}_{\tilde{x}}A_1", r#";"x<`:]",a1"#),
 ];
 
-/// Examples with words or abbreviations that the cells alone do not show to
-/// be that: `rate` may be four letters multiplied together, and a hyphen is
-/// also a minus sign. They must be written exactly, and nothing may be
-/// reported about them but that ambiguity, which must be.
+/// Examples with words or abbreviations that the cells alone do not show to be that: `rate` may be four letters multiplied together, and a hyphen is also a minus sign. They must be written exactly, and nothing may be reported about them but that ambiguity, which must be.
 pub const DOUBTFUL_WORDS: &[(&str, &str, &str)] = &[
 	("6-39", r"e\times e=e\text{-squared}", "e`*e .k e-squared"),
 	("8-21", r"(\text{five}+\text{seven}).\ldots", "(five+seven)_4 '''"),
@@ -660,11 +635,7 @@ pub const DOUBTFUL_WORDS: &[(&str, &str, &str)] = &[
 	("20-47", r"\text{volt}/\text{amp}", "volt_/amp"),
 ];
 
-/// Examples in which a left script follows a right script (Rule 14.5.2). The
-/// same cells also spell a right script displaced to the right of the one
-/// before it (Rule 14.11.2, Examples 14-124, 14-125, and 14-128). They must be
-/// written and read as left scripts, and nothing may be reported about them but
-/// that there is another reading, which must be.
+/// Examples in which a left script follows a right script (Rule 14.5.2). The same cells also spell a right script displaced to the right of the one before it (Rule 14.11.2, Examples 14-124, 14-125, and 14-128). They must be written and read as left scripts, and nothing may be reported about them but that there is another reading, which must be.
 pub const DOUBTFUL_LEFT_SCRIPTS: &[(&str, &str, &str)] = &[
 	("14-34", "p_b{}^cx", r#"p;b"~c"x"#),
 	("14-35", "p^b{}_cx", r#"p~b";c"x"#),
@@ -675,21 +646,14 @@ pub const DOUBTFUL_LEFT_SCRIPTS: &[(&str, &str, &str)] = &[
 	("24-8", "p^b{}_cx", r#"p~b";c"x"#),
 ];
 
-/// Examples of quotation marks around something with two readings: a function
-/// name with no space after it (Rule 18.1), and `.k`, which is an equals sign
-/// and a kappa. They must be written exactly, and nothing may be reported
-/// about them but that ambiguity, which must be.
+/// Examples of quotation marks around something with two readings: a function name with no space after it (Rule 18.1), and `.k`, which is an equals sign and a kappa. They must be written exactly, and nothing may be reported about them but that ambiguity, which must be.
 pub const DOUBTFUL_QUOTATIONS: &[(&str, &str, &str)] = &[
 	("8-19, the first two", "“<”,“=”", r#"8"k_0, 8.k_0"#),
 	("8-22, the first", r"“\sin”", "8sin_0"),
 	("8-22, the second", r"“\cos”", "8cos_0"),
 ];
 
-/// Examples of a shape that stands for a sign of operation that was left out
-/// (Rule 17.10.2). Print does not show that it is one and not a sign of
-/// comparison, which would have a space on each side. They must be read with
-/// nothing reported, and written exactly, with that doubt reported and nothing
-/// else.
+/// Examples of a shape that stands for a sign of operation that was left out (Rule 17.10.2). Print does not show that it is one and not a sign of comparison, which would have a space on each side. They must be read with nothing reported, and written exactly, with that doubt reported and nothing else.
 pub const DOUBTFUL_SHAPES: &[(&str, &str, &str)] = &[
 	("17-52", r"x\square y=y\square x", "x$4y .k y$4x"),
 	("17-60", r"x\blacksquare y", "x$_4y"),
@@ -698,9 +662,7 @@ pub const DOUBTFUL_SHAPES: &[(&str, &str, &str)] = &[
 	("24-24", r"9_7\blacksquare 13_7", r##"#9;7"$_4"13;7"##),
 ];
 
-/// Examples that are a sign on its own. The sign must be written and read
-/// as the book has it; that it has nothing on either side is reported, and
-/// that is all that may be reported.
+/// Examples that are a sign on its own. The sign must be written and read as the book has it; that it has nothing on either side is reported, and that is all that may be reported.
 pub const LONE_SIGNS: &[(&str, &str, &str)] = &[
 	("21-1", r"\ne", "/.k"),
 	("21-3", r"\notin", "/`e"),
@@ -722,9 +684,7 @@ pub const LONE_SIGNS: &[(&str, &str, &str)] = &[
 	("17-18", r"\oplus", "$c_$+]"),
 ];
 
-/// Examples with a diagonal fraction line inside fraction indicators (Rule
-/// 13.2.2). They are read as fractions with a horizontal line, which is
-/// reported as unsupported, so they are checked in one direction only.
+/// Examples with a diagonal fraction line inside fraction indicators (Rule 13.2.2). They are read as fractions with a horizontal line, which is reported as unsupported, so they are checked in one direction only.
 pub const DIAGONAL_FRACTIONS: &[(&str, &str, &str)] = &[
 	("13-6", r"\frac{a+b}{c+d}", "?a+b_/c+d#"),
 	("13-7", r"3\frac{x}{y}", "#3?x_/y#"),
@@ -734,9 +694,7 @@ pub const DIAGONAL_FRACTIONS: &[(&str, &str, &str)] = &[
 	("13-26", r"\frac{\frac{2}{3}}{\frac{3}{2}}", ",??2_/3#,/?3_/2#,#"),
 ];
 
-/// Examples of constructs outside the subset whose cells could be taken
-/// for something inside it. They must be reported as unsupported and must
-/// not be reported as mistakes in the braille.
+/// Examples of constructs outside the subset whose cells could be taken for something inside it. They must be reported as unsupported and must not be reported as mistakes in the braille.
 pub const LOOKALIKES: &[(&str, &str, &str)] = &[
 	("15-43", "(n%k)", "a binomial coefficient"),
 	("15-44", r#"(g;j"%a;j")"#, "a binomial coefficient"),
@@ -763,18 +721,13 @@ pub const LOOKALIKES: &[(&str, &str, &str)] = &[
 	("22-50", "$[33`o", "an arrow with half a barb on the right"),
 ];
 
-/// Examples whose braille has a function name with no space after it, so
-/// that the letters could as well be letters side by side (Rule 18.1). They
-/// must be written exactly, and read back to the same tree with nothing
-/// reported but that ambiguity.
+/// Examples whose braille has a function name with no space after it, so that the letters could as well be letters side by side (Rule 18.1). They must be written exactly, and read back to the same tree with nothing reported but that ambiguity.
 pub const UNSPACED_FUNCTION_NAMES: &[(&str, &str, &str)] = &[
 	("18-20", r"1/\cos-\cos=\tan\cdot\sin", "#1_/cos -cos .k tan *sin"),
 	("18-21", r"\frac{1}{\cos}-\cos=\tan\cdot\sin", "?1/cos#-cos .k tan *sin"),
 ];
 
-/// Examples of a shape that stands for something other than a sign of
-/// operation, and is spaced as that would be (Rule 17.10.2). They must be
-/// read with nothing reported.
+/// Examples of a shape that stands for something other than a sign of operation, and is spaced as that would be (Rule 17.10.2). They must be read with nothing reported.
 pub const SPACED_SHAPES: &[(&str, &str, &str)] = &[
 	("6-19", r"x\square y", "x $4 y"),
 	("17-51", r"1\text{ day}=24\lozenge", "#1 day .k #24 $d"),

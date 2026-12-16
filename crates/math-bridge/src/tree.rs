@@ -1,56 +1,26 @@
 //! The shared notation tree.
 //!
-//! Every parser produces this tree and every renderer consumes it. It models
-//! mathematical **notation**: what is written and how it is laid out, not what
-//! it means. `1/2` written with a slash and `½` written as a stacked fraction
-//! are different trees; `a+b*c` is a flat row of five items because nothing on
-//! the page groups `b*c`; an explicit pair of parentheses is a node.
+//! Every parser produces this tree and every renderer consumes it. It models mathematical **notation**: what is written and how it is laid out, not what it means. `1/2` written with a slash and `½` written as a stacked fraction are different trees; `a+b*c` is a flat row of five items because nothing on the page groups `b*c`; an explicit pair of parentheses is a node.
 //!
-//! The tree is also where incompleteness lives. A fraction whose line has not
-//! been typed yet has no denominator (`None`), a group that was never closed
-//! has no closing delimiter, and input no parser understood is kept verbatim
-//! in an [`NodeKind::Unknown`] node. Nothing is invented to fill a gap.
+//! The tree is also where incompleteness lives. A fraction whose line has not been typed yet has no denominator (`None`), a group that was never closed has no closing delimiter, and input no parser understood is kept verbatim in an [`NodeKind::Unknown`] node. Nothing is invented to fill a gap.
 //!
 //! # Shape
 //!
 //! * The root is always a [`NodeKind::Row`].
-//! * Every child slot that can hold a sequence (numerator, denominator,
-//!   radicand, index, group body, subscript, superscript) holds a `Row`, even
-//!   when it has one item or none.
-//! * A `Row` never directly contains another `Row`. Invisible grouping
-//!   (`{...}` in LaTeX, `<mrow>` in MathML) is flattened, because it has no
-//!   printed form.
-//! * The base of a [`NodeKind::Scripts`] is the single item the scripts
-//!   attach to. It is a `Row` only when that row is empty (nothing to attach
-//!   to) or has several items (an invisible group such as `{ab}^2`). The
-//!   base of a [`NodeKind::Modified`] is the same.
-//! * Things printed one farther out than another, over or under the same
-//!   expression, are nested [`NodeKind::Modified`] nodes, the nearest
-//!   innermost, with what is over and what is under at the same remove in
-//!   the same node. So unless something in it is unclosed, the base of such
-//!   a node is another one only if that has something on each side that the
-//!   outer one does.
+//! * Every child slot that can hold a sequence (numerator, denominator, radicand, index, group body, subscript, superscript) holds a `Row`, even when it has one item or none.
+//! * A `Row` never directly contains another `Row`. Invisible grouping (`{...}` in LaTeX, `<mrow>` in MathML) is flattened, because it has no printed form.
+//! * The base of a [`NodeKind::Scripts`] is the single item the scripts attach to. It is a `Row` only when that row is empty (nothing to attach to) or has several items (an invisible group such as `{ab}^2`). The base of a [`NodeKind::Modified`] is the same.
+//! * Things printed one farther out than another, over or under the same expression, are nested [`NodeKind::Modified`] nodes, the nearest innermost, with what is over and what is under at the same remove in the same node. So unless something in it is unclosed, the base of such a node is another one only if that has something on each side that the outer one does.
 //!
 //! [`Node::check_invariants`] verifies these rules.
 //!
 //! # Identity and equality
 //!
-//! Each node carries a [`NodeId`] that is unique within its tree. Ids connect
-//! a node to the source text it was parsed from and to the text a renderer
-//! produced for it; they say nothing about structure. Two trees are compared
-//! with [`Node::same_structure`], which ignores ids, or by comparing their
-//! [`Display`](std::fmt::Display) output.
+//! Each node carries a [`NodeId`] that is unique within its tree. Ids connect a node to the source text it was parsed from and to the text a renderer produced for it; they say nothing about structure. Two trees are compared with [`Node::same_structure`], which ignores ids, or by comparing their [`Display`](std::fmt::Display) output.
 //!
 //! # Height
 //!
-//! The methods of [`Node`], and cloning, comparing, printing, and dropping
-//! a tree, recurse over it. Every tree a parser returns is at most
-//! [`Limits::max_tree_height`](crate::Limits::max_tree_height) high, so
-//! for those the recursion is bounded. A tree built by hand with
-//! [`TreeBuilder`] has whatever height it is given. The renderers stop
-//! descending at the same limit and report it, but nothing else in this
-//! module guards against a tree tall enough to exhaust the stack; keeping
-//! hand-built trees to a sensible height is the caller's part.
+//! The methods of [`Node`], and cloning, comparing, printing, and dropping a tree, recurse over it. Every tree a parser returns is at most [`Limits::max_tree_height`](crate::Limits::max_tree_height) high, so for those the recursion is bounded. A tree built by hand with [`TreeBuilder`] has whatever height it is given. The renderers stop descending at the same limit and report it, but nothing else in this module guards against a tree tall enough to exhaust the stack; keeping hand-built trees to a sensible height is the caller's part.
 
 use std::fmt;
 
@@ -99,30 +69,13 @@ pub struct Node {
 pub enum NodeKind {
 	/// A horizontal sequence of items, in reading order.
 	Row(Vec<Node>),
-	/// A numeral, as written: digits with at most one decimal point, which
-	/// may be first (`.5`) or last (`3.`), and with commas between digits
-	/// where the numeral is grouped (`1,000`). Other spellings that MathML
-	/// allows in `<mn>` are kept verbatim and reported by renderers that
-	/// cannot express them.
+	/// A numeral, as written: digits with at most one decimal point, which may be first (`.5`) or last (`3.`), and with commas between digits where the numeral is grouped (`1,000`). Other spellings that MathML allows in `<mn>` are kept verbatim and reported by renderers that cannot express them.
 	Number(String),
-	/// A letter used as a symbol: one Unicode letter such as `x`, `A`, or
-	/// `α`. A letter in bold, double-struck, script, Fraktur, or sans-serif
-	/// type is its character among Unicode's mathematical letters, such as
-	/// `𝐯` or `ℝ`. An italic one is the plain letter, since letters in
-	/// mathematics are italic anyway. Or a function name, in lower case: one of
-	/// [`FUNCTION_NAMES`](crate::symbols::FUNCTION_NAMES), such as `sin`.
-	/// Other multi-letter names from MathML (`<mi>max</mi>`) are kept
-	/// verbatim and reported by renderers that cannot express them.
+	/// A letter used as a symbol: one Unicode letter such as `x`, `A`, or `α`. A letter in bold, double-struck, script, Fraktur, or sans-serif type is its character among Unicode's mathematical letters, such as `𝐯` or `ℝ`. An italic one is the plain letter, since letters in mathematics are italic anyway. Or a function name, in lower case: one of [`FUNCTION_NAMES`](crate::symbols::FUNCTION_NAMES), such as `sin`. Other multi-letter names from MathML (`<mi>max</mi>`) are kept verbatim and reported by renderers that cannot express them.
 	Identifier(String),
-	/// Words or abbreviations, as printed, with one space between words and
-	/// none around them: `ft.`, `sq. ft.`, `bags of red marbles`. The marks
-	/// of punctuation that may be in it are the full stop, the hyphen, and
-	/// the apostrophe; the parsers of LaTeX and MathML also keep anything
-	/// else they find, and renderers report what they cannot express.
+	/// Words or abbreviations, as printed, with one space between words and none around them: `ft.`, `sq. ft.`, `bags of red marbles`. The marks of punctuation that may be in it are the full stop, the hyphen, and the apostrophe; the parsers of LaTeX and MathML also keep anything else they find, and renderers report what they cannot express.
 	Text(String),
-	/// An operator, relation, mark of punctuation, or stray delimiter, as
-	/// its Unicode character (`+`, `−` U+2212, `×`, `≤`, `,`, ...). See
-	/// [`crate::symbols`].
+	/// An operator, relation, mark of punctuation, or stray delimiter, as its Unicode character (`+`, `−` U+2212, `×`, `≤`, `,`, ...). See [`crate::symbols`].
 	Operator(String),
 	/// Explicit grouping with printed delimiters.
 	Group {
@@ -137,28 +90,23 @@ pub enum NodeKind {
 	Fraction {
 		/// Above the line. Always a `Row`.
 		numerator: Box<Node>,
-		/// Below the line. `None` if the input ended before the fraction line
-		/// (or its equivalent) was written. Always a `Row` when present.
+		/// Below the line. `None` if the input ended before the fraction line (or its equivalent) was written. Always a `Row` when present.
 		denominator: Option<Box<Node>>,
 		/// False if the input ended inside the fraction.
 		closed: bool,
 	},
 	/// A radical with a vinculum.
 	Radical {
-		/// The index (the `3` of a cube root), if one is written. Always a
-		/// `Row` when present.
+		/// The index (the `3` of a cube root), if one is written. Always a `Row` when present.
 		index: Option<Box<Node>>,
 		/// Under the vinculum. Always a `Row`.
 		radicand: Box<Node>,
 		/// False if the input ended inside the radical.
 		closed: bool,
 	},
-	/// A base carrying a subscript, a superscript, or both at once (one
-	/// directly above the other). Scripts that are *not* simultaneous, as in
-	/// `{x^2}_1`, are two nested `Scripts` nodes.
+	/// A base carrying a subscript, a superscript, or both at once (one directly above the other). Scripts that are *not* simultaneous, as in `{x^2}_1`, are two nested `Scripts` nodes.
 	///
-	/// Scripts on the left of what they belong to have an empty base, and come
-	/// before it in the row: `{}^{14}C` is `Scripts` and then `C`.
+	/// Scripts on the left of what they belong to have an empty base, and come before it in the row: `{}^{14}C` is `Scripts` and then `C`.
 	Scripts {
 		/// What the scripts attach to.
 		base: Box<Node>,
@@ -166,29 +114,20 @@ pub enum NodeKind {
 		sub: Option<Box<Node>>,
 		/// The superscript. Always a `Row` when present.
 		sup: Option<Box<Node>>,
-		/// The script that the input ended inside of, or that was cut off by
-		/// the end of something further out. There is at most one, since
-		/// what follows an open script is part of it. Always `None` from a
-		/// notation that does not enclose its scripts, such as Nemeth.
+		/// The script that the input ended inside of, or that was cut off by the end of something further out. There is at most one, since what follows an open script is part of it. Always `None` from a notation that does not enclose its scripts, such as Nemeth.
 		open: Option<Slot>,
 	},
-	/// An expression with something printed directly under it, directly over
-	/// it, or both: a bar, a hat, an arrow, or a brace, or the limits of a
-	/// sum. A script, by contrast, is beside its base.
+	/// An expression with something printed directly under it, directly over it, or both: a bar, a hat, an arrow, or a brace, or the limits of a sum. A script, by contrast, is beside its base.
 	Modified {
 		/// What the modifiers are over or under.
 		base: Box<Node>,
 		/// What is under the base. Always a `Row` when present.
 		///
-		/// A bar, a dot, and the like are operators:
-		/// [`MACRON`](crate::symbols::MACRON) is a bar, whether it is over
-		/// the base or under it, and two of them are a double bar.
+		/// A bar, a dot, and the like are operators: [`MACRON`](crate::symbols::MACRON) is a bar, whether it is over the base or under it, and two of them are a double bar.
 		under: Option<Box<Node>>,
 		/// What is over the base. Always a `Row` when present.
 		over: Option<Box<Node>>,
-		/// The part that the input ended inside of, or that was cut off by
-		/// the end of something further out: the base, or what is under or
-		/// over it.
+		/// The part that the input ended inside of, or that was cut off by the end of something further out: the base, or what is under or over it.
 		open: Option<Slot>,
 	},
 	/// Input that was not understood, kept exactly as written.
@@ -244,10 +183,7 @@ impl Node {
 		matches!(&self.kind, NodeKind::Row(items) if items.is_empty())
 	}
 
-	/// The direct children, each with the slot it occupies. Row items come
-	/// back with `None`. The order is the canonical one used throughout the
-	/// crate: index before radicand, base before subscript before superscript,
-	/// and what is under before what is over.
+	/// The direct children, each with the slot it occupies. Row items come back with `None`. The order is the canonical one used throughout the crate: index before radicand, base before subscript before superscript, and what is under before what is over.
 	pub fn children(&self) -> Vec<(Option<Slot>, &Node)> {
 		match &self.kind {
 			NodeKind::Row(items) => items.iter().map(|n| (None, n)).collect(),
@@ -336,8 +272,7 @@ impl Node {
 		1 + self.children().iter().map(|(_, c)| c.depth()).max().unwrap_or(0)
 	}
 
-	/// True if the last thing in this node is open, so that a delimiter
-	/// written after it might close that.
+	/// True if the last thing in this node is open, so that a delimiter written after it might close that.
 	pub(crate) fn ends_open(&self) -> bool {
 		match &self.kind {
 			NodeKind::Row(items) => items.last().is_some_and(Node::ends_open),
@@ -352,8 +287,7 @@ impl Node {
 		}
 	}
 
-	/// True if the two subtrees denote the same notation: same kinds, same
-	/// text, same completeness, in the same arrangement. Node ids are ignored.
+	/// True if the two subtrees denote the same notation: same kinds, same text, same completeness, in the same arrangement. Node ids are ignored.
 	pub fn same_structure(&self, other: &Node) -> bool {
 		fn opt(a: &Option<Box<Node>>, b: &Option<Box<Node>>) -> bool {
 			match (a, b) {
@@ -396,8 +330,7 @@ impl Node {
 		}
 	}
 
-	/// Checks the shape rules listed in the [module docs](self) and that ids
-	/// are unique. Returns a description of the first violation.
+	/// Checks the shape rules listed in the [module docs](self) and that ids are unique. Returns a description of the first violation.
 	pub fn check_invariants(&self) -> Result<(), String> {
 		fn slot_is_row(what: &str, n: &Node) -> Result<(), String> {
 			if n.row_items().is_none() {
@@ -567,9 +500,7 @@ impl Slot {
 	}
 }
 
-/// A compact, single-line S-expression. It contains everything
-/// [`Node::same_structure`] compares and nothing else, so two trees print the
-/// same text exactly when they have the same structure.
+/// A compact, single-line S-expression. It contains everything [`Node::same_structure`] compares and nothing else, so two trees print the same text exactly when they have the same structure.
 ///
 /// ```text
 /// (row (num "1") (op "+") (frac (row (id "x")) (row (num "2"))))
@@ -643,8 +574,7 @@ impl fmt::Display for Node {
 	}
 }
 
-/// Builds trees by hand, for tests and for consumers that construct notation
-/// rather than parse it. Each method allocates a fresh id.
+/// Builds trees by hand, for tests and for consumers that construct notation rather than parse it. Each method allocates a fresh id.
 ///
 /// ```
 /// use math_bridge::tree::TreeBuilder;
@@ -670,8 +600,7 @@ impl TreeBuilder {
 		Node { id: self.ids.fresh(), kind }
 	}
 
-	/// A row of `items`. Rows among the items are spliced in, so the result
-	/// never nests rows directly.
+	/// A row of `items`. Rows among the items are spliced in, so the result never nests rows directly.
 	pub fn row(&mut self, items: Vec<Node>) -> Node {
 		let mut flat = Vec::with_capacity(items.len());
 		for item in items {
@@ -729,8 +658,7 @@ impl TreeBuilder {
 		self.node(NodeKind::Radical { index, radicand, closed: true })
 	}
 
-	/// `base` with a subscript, a superscript, or both. `base` is used as is
-	/// unless it is a one-item row, which is unwrapped.
+	/// `base` with a subscript, a superscript, or both. `base` is used as is unless it is a one-item row, which is unwrapped.
 	///
 	/// # Panics
 	///
@@ -746,8 +674,7 @@ impl TreeBuilder {
 		self.node(NodeKind::Scripts { base: Box::new(base), sub, sup, open: None })
 	}
 
-	/// `base` with something printed under it, over it, or both. `base` is
-	/// used as is unless it is a one-item row, which is unwrapped.
+	/// `base` with something printed under it, over it, or both. `base` is used as is unless it is a one-item row, which is unwrapped.
 	///
 	/// # Panics
 	///

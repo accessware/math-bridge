@@ -1,20 +1,16 @@
-//! What has to survive being written and read again. Included with `#[path]`
-//! by the property tests and by the fuzz targets in `fuzz/`.
+//! What has to survive being written and read again. Included with `#[path]` by the property tests and by the fuzz targets in `fuzz/`.
 //!
 //! `docs/architecture.md` ("Equivalence") says what is and is not kept.
 
 use math_bridge::{DiagnosticClass, Node, NodeKind, Notation, Options, parse, render, translate};
 
-/// True if `read`, which was read from braille, is `tree`. Braille has one
-/// dash for both lengths, and Nemeth one pair of double quotation marks.
+/// True if `read`, which was read from braille, is `tree`. Braille has one dash for both lengths, and Nemeth one pair of double quotation marks.
 pub fn same_but_for_dashes(read: &Node, tree: &Node) -> bool {
 	let plain = |node: &Node| node.to_string().replace('—', "–").replace('«', "“").replace('»', "”");
 	read.same_structure(tree) || plain(read) == plain(tree)
 }
 
-/// Braille does not show whether a full stop or the like beside a word is in
-/// the tree as part of the text or on its own, and a space before one that is
-/// in a text is not kept.
+/// Braille does not show whether a full stop or the like beside a word is in the tree as part of the text or on its own, and a space before one that is in a text is not kept.
 fn mark_beside_word(tree: &Node) -> bool {
 	let marks = [".", ",", ";", ":", "?"];
 	let mut found = false;
@@ -31,8 +27,7 @@ fn mark_beside_word(tree: &Node) -> bool {
 	found
 }
 
-/// True if `tree` has what neither print nor Nemeth shows: scripts on several
-/// items at once, or numerals side by side.
+/// True if `tree` has what neither print nor Nemeth shows: scripts on several items at once, or numerals side by side.
 fn not_seen_in_nemeth(tree: &Node) -> bool {
 	let numeral = |node: &Node| match &node.kind {
 		NodeKind::Number(_) => true,
@@ -52,8 +47,7 @@ fn not_seen_in_nemeth(tree: &Node) -> bool {
 	found
 }
 
-/// True if the braille for `tree` can come back as another tree with nothing
-/// said, because the two print the same.
+/// True if the braille for `tree` can come back as another tree with nothing said, because the two print the same.
 fn prints_as_another(notation: Notation, tree: &Node) -> bool {
 	match notation {
 		Notation::Nemeth => mark_beside_word(tree) || not_seen_in_nemeth(tree),
@@ -62,12 +56,9 @@ fn prints_as_another(notation: Notation, tree: &Node) -> bool {
 	}
 }
 
-/// A tree that a notation can write without any complaint is read back from
-/// that notation as the same tree, and writing it again gives the same text.
+/// A tree that a notation can write without any complaint is read back from that notation as the same tree, and writing it again gives the same text.
 ///
-/// A writer reads what it wrote, and reports it if it is not what was meant.
-/// So this fails only where that does not see a difference. See also
-/// [`read_otherwise`].
+/// A writer reads what it wrote, and reports it if it is not what was meant. So this fails only where that does not see a difference. See also [`read_otherwise`].
 pub fn check_read_back(tree: &Node, options: &Options) {
 	if let Err(problem) = tree.check_invariants() {
 		panic!("{problem}\n{}", tree.pretty());
@@ -100,8 +91,7 @@ pub fn check_read_back(tree: &Node, options: &Options) {
 	}
 }
 
-/// The notations in which `tree` was written as something that is read as
-/// something else, going by what the writer reports, with what it wrote.
+/// The notations in which `tree` was written as something that is read as something else, going by what the writer reports, with what it wrote.
 #[allow(dead_code, reason = "not every file that includes this needs it")]
 pub fn read_otherwise(tree: &Node, options: &Options) -> Vec<(Notation, String)> {
 	let mut found = Vec::new();
@@ -114,8 +104,7 @@ pub fn read_otherwise(tree: &Node, options: &Options) -> Vec<(Notation, String)>
 	found
 }
 
-/// Going through a second notation changes nothing either: A to B to A is A,
-/// when A and B can both write the tree without complaint.
+/// Going through a second notation changes nothing either: A to B to A is A, when A and B can both write the tree without complaint.
 pub fn check_through_others(tree: &Node, options: &Options) {
 	for a in Notation::ALL {
 		let first = render(tree, a, options);

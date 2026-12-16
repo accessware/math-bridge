@@ -1,16 +1,10 @@
 //! Tree to AsciiMath.
 //!
-//! The output is what people type: `x^2`, `x_(n+1)`, `(a+b)/2`, `sqrt(x)`.
-//! AsciiMath puts no marks around most things, so two kinds of care are
-//! needed.
+//! The output is what people type: `x^2`, `x_(n+1)`, `(a+b)/2`, `sqrt(x)`. AsciiMath puts no marks around most things, so two kinds of care are needed.
 //!
-//! Names run together: `i` and `n` side by side are the sign `in`. The
-//! renderer cuts what it has written with the parser's own lexer, and puts a
-//! space wherever the next symbol would change how the last few are cut.
+//! Names run together: `i` and `n` side by side are the sign `in`. The renderer cuts what it has written with the parser's own lexer, and puts a space wherever the next symbol would change how the last few are cut.
 //!
-//! And a symbol can reach further than it is meant to: the fraction after
-//! `sin` in `sin x/2` would take the `sin` with it. `{:` and `:}`, which
-//! print nothing, go around what has to be kept together.
+//! And a symbol can reach further than it is meant to: the fraction after `sin` in `sin x/2` would take the `sin` with it. `{:` and `:}`, which print nothing, go around what has to be kept together.
 
 use std::collections::HashSet;
 
@@ -81,8 +75,7 @@ enum Reach {
 
 struct Renderer {
 	w: Writer,
-	/// The last few symbols written since the last space: where each begins
-	/// and how long it is.
+	/// The last few symbols written since the last space: where each begins and how long it is.
 	recent: Vec<(usize, usize)>,
 	gap: Gap,
 	/// The last thing written was a name of several letters.
@@ -101,27 +94,21 @@ struct Renderer {
 	lone_bar: bool,
 	/// The row written next stands directly between braces.
 	in_braces: bool,
-	/// Whether the item written next is text that needs a space inside its
-	/// quotation marks, before it and after it.
+	/// Whether the item written next is text that needs a space inside its quotation marks, before it and after it.
 	text_spaces: (bool, bool),
-	/// The numeral written next has digits after it that have something over
-	/// or under them, so that it may be no more than a decimal point.
+	/// The numeral written next has digits after it that have something over or under them, so that it may be no more than a decimal point.
 	digits_follow: bool,
 	/// Colons to be written in quotation marks.
 	spelled_out: HashSet<NodeId>,
 	/// Where the node written next stands, as far as vertical bars care.
 	place: Place,
 	close_unclosed: bool,
-	/// The brackets left out so far, because the tree says that what they
-	/// close is open. A right bracket closes the innermost left one, so they
-	/// can be left out only at the very end: if anything is written after
-	/// all, they are written before it.
+	/// The brackets left out so far, because the tree says that what they close is open. A right bracket closes the innermost left one, so they can be left out only at the very end: if anything is written after all, they are written before it.
 	owed: Vec<(&'static str, NodeId, Part, &'static str)>,
 	max_height: usize,
 }
 
-/// True for a letter or a numeral that is one symbol, and that takes nothing
-/// after it for an argument. No brackets are needed around it.
+/// True for a letter or a numeral that is one symbol, and that takes nothing after it for an argument. No brackets are needed around it.
 fn is_single(node: &Node) -> bool {
 	match &node.kind {
 		NodeKind::Number(text) => sym::is_plain_number(text),
@@ -167,8 +154,7 @@ fn has_limits(node: &Node) -> bool {
 	}
 }
 
-/// True if `node` is written with `obrace` or `ubrace`, whose scripts go
-/// over and under what it makes.
+/// True if `node` is written with `obrace` or `ubrace`, whose scripts go over and under what it makes.
 fn ends_in_brace(node: &Node) -> bool {
 	let NodeKind::Modified { base, under, over, open: None } = &node.kind else { return false };
 	!is_written_with_limits(base, [under.as_deref(), over.as_deref()], None)
@@ -197,8 +183,7 @@ fn is_limits(node: &Node) -> bool {
 	}
 }
 
-/// How a sign that stands alone over or under something is written there, if
-/// not as it is written elsewhere.
+/// How a sign that stands alone over or under something is written there, if not as it is written elsewhere.
 fn mark_text(op: &str) -> Option<&str> {
 	match op {
 		sym::ONE_DOT => Some("*"),
@@ -211,8 +196,7 @@ fn mark_text(op: &str) -> Option<&str> {
 	}
 }
 
-/// How far `item` reaches, if what comes before it in the row reaches as far
-/// as `before`.
+/// How far `item` reaches, if what comes before it in the row reaches as far as `before`.
 fn reach(item: &Node, before: Reach) -> Reach {
 	match &item.kind {
 		NodeKind::Identifier(text) if text == "f" || text == "g" => match before {
@@ -246,8 +230,7 @@ impl Renderer {
 		(self.after_number, self.after_period, self.after_name) = (false, false, false);
 	}
 
-	/// True if a symbol just written would be cut differently with `text`
-	/// straight after it.
+	/// True if a symbol just written would be cut differently with `text` straight after it.
 	fn joins(&self, text: &str) -> bool {
 		if self.after_number && text.starts_with(|c: char| c.is_ascii_digit() || c == '.') {
 			return true;
@@ -321,8 +304,7 @@ impl Renderer {
 	}
 
 	fn close(&mut self, text: &str, node: NodeId, part: Part, label: &'static str) {
-		// With nothing but a right bracket after it, what an empty argument
-		// is owed is not needed.
+		// With nothing but a right bracket after it, what an empty argument is owed is not needed.
 		if let [.., ("(", ..), (")", ..)] = self.owed.as_slice() {
 			self.owed.truncate(self.owed.len() - 2);
 		}
@@ -374,10 +356,7 @@ impl Renderer {
 		self.row_from(items, height, false);
 	}
 
-	/// The items of a row that begins at `self.place`. With `apart`, an
-	/// empty pair of invisible brackets goes first: what follows is then not
-	/// a matrix. (Around the first item they would not do, as AsciiMath looks
-	/// for a matrix in those brackets too.)
+	/// The items of a row that begins at `self.place`. With `apart`, an empty pair of invisible brackets goes first: what follows is then not a matrix. (Around the first item they would not do, as AsciiMath looks for a matrix in those brackets too.)
 	fn row_from(&mut self, items: &[Node], height: usize, apart: bool) {
 		let mut place = std::mem::take(&mut self.place);
 		let lone_bar = std::mem::take(&mut self.lone_bar);
@@ -473,8 +452,7 @@ impl Renderer {
 				self.fraction(node.id, numerator, denominator.as_deref(), *closed, height);
 			}
 			NodeKind::Radical { index, radicand, closed } => {
-				// With nothing after it, the bracket after the index can be
-				// left out, and has to be if it would close something in it.
+				// With nothing after it, the bracket after the index can be left out, and has to be if it would close something in it.
 				let mut now = true;
 				self.put(if index.is_some() { "root" } else { "sqrt" }, node.id, Part::Open, "root symbol");
 				if let Some(index) = index {
@@ -524,8 +502,7 @@ impl Renderer {
 			self.wrote(text);
 			self.after_number = true;
 		} else if quoted(text) == Quoted::Number && (digits_follow || sym::is_grouped_number(text)) {
-			// Without quotation marks, the commas would be commas between
-			// numbers.
+			// Without quotation marks, the commas would be commas between numbers.
 			self.make_room("\"", node.id);
 			self.w.push("\"", node.id, Part::Extra, "quotation mark");
 			self.w.push_chars(text, node.id, "digit");
@@ -542,8 +519,7 @@ impl Renderer {
 		self.recent.clear();
 	}
 
-	/// Writes something that is not text in quotation marks: see
-	/// [`super::quoted`].
+	/// Writes something that is not text in quotation marks: see [`super::quoted`].
 	fn quote(&mut self, node: NodeId, text: &str) {
 		self.make_room("\"", node);
 		self.w.push("\"", node, Part::Extra, "quotation mark");
@@ -552,8 +528,7 @@ impl Renderer {
 		self.wrote_quoted();
 	}
 
-	/// Text goes in quotation marks, with the spaces that print needs around
-	/// it.
+	/// Text goes in quotation marks, with the spaces that print needs around it.
 	fn text(&mut self, node: &Node, text: &str, (before, after): (bool, bool)) {
 		if quoted(text) != Quoted::Text {
 			let message = "AsciiMath prints this as it prints text, and it will not be read as text";
@@ -596,8 +571,7 @@ impl Renderer {
 		let is_bracket = |sign: &str| sym::is_open_delimiter(sign) || sym::is_close_delimiter(sign);
 		self.in_braces = open == "{";
 		if is_bar_group(node) {
-			// `|` serves if it will be read as it is meant: see `bars`.
-			// Otherwise `abs` says what it is.
+			// `|` serves if it will be read as it is meant: see `bars`. Otherwise `abs` says what it is.
 			let comma = matches!(items.first(), Some(Node { kind: NodeKind::Operator(op), .. }) if op == sym::COMMA);
 			let plain = ends_operand(items)
 				&& !comma
@@ -651,8 +625,7 @@ impl Renderer {
 			Some(sym::BAR) => self.close(":|", node.id, Part::Close, "right bracket"),
 			Some(close) if is_bracket(close) => self.close(close, node.id, Part::Close, "right bracket"),
 			Some(close) => self.problem(node, format!("the delimiter {close:?} is not supported and was left out")),
-			// With nothing after it, this is all. Otherwise something has to
-			// say where it ends, and `:}` prints nothing.
+			// With nothing after it, this is all. Otherwise something has to say where it ends, and `:}` prints nothing.
 			None => self.owed.push((":}", node.id, Part::Extra, "invisible bracket")),
 		}
 	}
@@ -718,8 +691,7 @@ impl Renderer {
 	) {
 		let sup_items = sup.and_then(Node::row_items).unwrap_or(&[]);
 		let primed = leading_primes(sup_items) > 0;
-		// What a script can follow is one letter, one sign, or one thing in
-		// brackets.
+		// What a script can follow is one letter, one sign, or one thing in brackets.
 		let apart = match &base.kind {
 			NodeKind::Row(_) | NodeKind::Scripts { .. } | NodeKind::Fraction { .. } => true,
 			NodeKind::Operator(op) if prime_count(op) > 0 => true,
@@ -738,9 +710,7 @@ impl Renderer {
 			self.node(base, height + 1);
 		}
 		self.gap = Gap::None;
-		// Primes that begin the superscript are written `'`, and a `^` after
-		// them adds to the same superscript. An open script is written with
-		// its bracket even if there is nothing in it but primes.
+		// Primes that begin the superscript are written `'`, and a `^` after them adds to the same superscript. An open script is written with its bracket even if there is nothing in it but primes.
 		let open = open.filter(|_| !self.close_unclosed);
 		let primes = match leading_primes(sup_items) {
 			all if all == sup_items.len() && open == Some(Slot::Superscript) => 0,
@@ -810,8 +780,7 @@ impl Renderer {
 			}
 			return;
 		}
-		// Otherwise each is a symbol around the rest, and one that is open
-		// has to be the innermost.
+		// Otherwise each is a symbol around the rest, and one that is open has to be the innermost.
 		let mut symbols: Vec<(Slot, &Node)> = Vec::new();
 		symbols.extend(over.map(|row| (Slot::Over, row)));
 		symbols.extend(under.map(|row| (Slot::Under, row)));
@@ -918,8 +887,7 @@ impl Renderer {
 	}
 }
 
-/// True for a word that AsciiMath has a symbol for, which prints it with a
-/// space on each side.
+/// True for a word that AsciiMath has a symbol for, which prints it with a space on each side.
 fn name_for_word(text: &str) -> bool {
 	matches!(lexer::next(text, 0), lexer::Token { kind: Kind::Symbol(Symbol::Word(_)), span } if span.end == text.len())
 		&& !text.contains(is_blank)

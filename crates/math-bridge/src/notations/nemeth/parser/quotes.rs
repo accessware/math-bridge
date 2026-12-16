@@ -1,15 +1,9 @@
 //! Quotation marks and the short dash in Nemeth (Rule 8).
 //!
-//! The marks share their cells with other signs. An opening double quotation
-//! mark is the question mark and the digit 8, and a closing one is the digit
-//! 0 and, after the punctuation indicator, the empty set. Three things tell
-//! them apart:
+//! The marks share their cells with other signs. An opening double quotation mark is the question mark and the digit 8, and a closing one is the digit 0 and, after the punctuation indicator, the empty set. Three things tell them apart:
 //!
-//! * Where a numeral has the numeric indicator (Rules 3.3.1 and 3.3.2), a
-//!   bare `8` is not one, so it is a mark of punctuation, and a question mark
-//!   has something before it.
-//! * The punctuation indicator is not used after a space (Rule 8.3.1), so
-//!   `_0` there is the empty set.
+//! * Where a numeral has the numeric indicator (Rules 3.3.1 and 3.3.2), a bare `8` is not one, so it is a mark of punctuation, and a question mark has something before it.
+//! * The punctuation indicator is not used after a space (Rule 8.3.1), so `_0` there is the empty set.
 //! * A closing quotation mark has an opening one before it.
 
 use super::{Context, Frame, FrameKind, Parser};
@@ -53,8 +47,7 @@ impl Quotes {
 		self.open.push(quote);
 	}
 
-	/// Takes off the last one that `close` goes with, and returns those that
-	/// were opened after it.
+	/// Takes off the last one that `close` goes with, and returns those that were opened after it.
 	fn close(&mut self, close: &Sign) -> Vec<OpenQuote> {
 		let found = self.open.iter().rposition(|quote| closing_quote(quote.sign.print) == Some(close.print));
 		let Some(at) = found else { return Vec::new() };
@@ -69,8 +62,7 @@ pub(super) fn closes_quotation(node: &Node) -> bool {
 }
 
 impl Parser<'_> {
-	/// The closing quotation mark at `i`, without any indicator, if there is
-	/// an opening one for it.
+	/// The closing quotation mark at `i`, without any indicator, if there is an opening one for it.
 	pub(super) fn closes_quotation_at(&self, i: usize) -> Option<&'static Sign> {
 		let sign = self.sign_at(i, CLOSE_QUOTES)?;
 		self.quotes.holds(sign).then_some(sign)
@@ -79,14 +71,12 @@ impl Parser<'_> {
 	/// The closing quotation mark whose punctuation indicator is at `i`.
 	pub(super) fn closing_quote_at(&self, i: usize) -> Option<&'static Sign> {
 		let sign = self.sign_at(i + 1, CLOSE_QUOTES)?;
-		// Nothing else is written so. And the empty set would have a space
-		// after the comma (Rule 8.6.2).
+		// Nothing else is written so. And the empty set would have a space after the comma (Rule 8.6.2).
 		if sign.print != sym::CLOSE_QUOTE || (i > 0 && self.cell(i - 1) == Some(nem::DOT6)) {
 			return Some(sign);
 		}
 		self.closes_quotation_at(i + 1)?;
-		// The empty set has something before it that it could not be the
-		// end of, or the closing mark still to come.
+		// The empty set has something before it that it could not be the end of, or the closing mark still to come.
 		let begins = i == 0
 			|| self.is_blank(i - 1)
 			|| self.ascii(i - 1) == Some('(')
@@ -97,14 +87,12 @@ impl Parser<'_> {
 		(!begins && !self.at(i + 2, nem::EMPTY_SET.braille)).then_some(sign)
 	}
 
-	/// The opening quotation mark at `i`, and the cell it begins at after
-	/// any punctuation indicator.
+	/// The opening quotation mark at `i`, and the cell it begins at after any punctuation indicator.
 	fn opening_quote_at(&self, i: usize) -> Option<(usize, &'static Sign)> {
 		let at = i + usize::from(self.cell(i) == Some(nem::DOTS456));
 		let sign = self.sign_at(at, OPEN_QUOTES)?;
 		if sign.print == sym::OPEN_SINGLE_QUOTE {
-			// Dot 6 before a digit is also a comma that has no space after
-			// it, or that groups the digits of a numeral.
+			// Dot 6 before a digit is also a comma that has no space after it, or that groups the digits of a numeral.
 			let comma = at == i && !(self.context.wants_numeric_indicator() && self.begins_quotation(i + 2));
 			return (!comma && !self.begins_group_item()).then_some((at, sign));
 		}
@@ -119,8 +107,7 @@ impl Parser<'_> {
 		(possible && self.begins_quotation(i + 1)).then_some((at, sign))
 	}
 
-	/// True if what is at `i` could be the first thing in quotation marks,
-	/// after cells that would otherwise be the digit 8.
+	/// True if what is at `i` could be the first thing in quotation marks, after cells that would otherwise be the digit 8.
 	fn begins_quotation(&self, i: usize) -> bool {
 		// An ellipsis applies to the mark before it (Rule 8.8.2).
 		if self.ellipsis_at(i) || self.sign_at(i, OPEN_QUOTES).is_some() || self.comparison_sign(i).is_some() {
@@ -144,8 +131,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// True if a quotation mark or a dash that print has a space before is at
-	/// `i`, which comes after a space.
+	/// True if a quotation mark or a dash that print has a space before is at `i`, which comes after a space.
 	pub(super) fn quotation_or_dash_at(&self, i: usize) -> bool {
 		self.dash_at(i)
 			|| (self.sign_at(i, OPEN_QUOTES).is_some_and(|sign| self.begins_quotation(i + sign.braille.len())))
@@ -166,8 +152,7 @@ impl Parser<'_> {
 			}
 			return Some(end);
 		}
-		// Rules 8.3.2 and 8.3.4: with no indicator after a word, or after
-		// another mark.
+		// Rules 8.3.2 and 8.3.4: with no indicator after a word, or after another mark.
 		let bare = self.mark_after_word == Some(i)
 			|| matches!(self.context, Context::Punctuation | Context::OpenQuote | Context::Dash);
 		let (at, sign) = match self.closing_quote_at(i).filter(|_| self.cell(i) == Some(nem::DOTS456)) {
@@ -191,9 +176,7 @@ impl Parser<'_> {
 		Some(end)
 	}
 
-	/// True if two hyphens and no more, or three, begin at `i`. Two minus
-	/// signs in a row have a dot 5 between them (Rule 20.6), so hyphens that
-	/// touch are a dash.
+	/// True if two hyphens and no more, or three, begin at `i`. Two minus signs in a row have a dot 5 between them (Rule 20.6), so hyphens that touch are a dash.
 	pub(super) fn dash_at(&self, i: usize) -> bool {
 		matches!(self.hyphens_at(i, 4), 2 | 3)
 	}
@@ -239,8 +222,7 @@ impl Parser<'_> {
 		Some(j)
 	}
 
-	/// Reports the opening quotation marks that nothing closed, whose cells
-	/// may have been something else.
+	/// Reports the opening quotation marks that nothing closed, whose cells may have been something else.
 	pub(super) fn settle_quotes(&mut self) {
 		for quote in std::mem::take(&mut self.quotes.open) {
 			self.unclosed_quote(&quote);

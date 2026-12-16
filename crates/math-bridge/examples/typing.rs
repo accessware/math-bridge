@@ -1,7 +1,4 @@
-//! Interactive editing, simulated: an expression is typed one keystroke at
-//! a time into a [`Session`], with a correction in the middle, and after
-//! every edit the example prints the translation, the state of the input,
-//! and where the cursor is in the other notation.
+//! Interactive editing, simulated: an expression is typed one keystroke at a time into a [`Session`], with a correction in the middle, and after every edit the example prints the translation, the state of the input, and where the cursor is in the other notation.
 //!
 //! ```text
 //! cargo run -p math-bridge --example typing
@@ -76,8 +73,7 @@ fn run(title: &str, from: Notation, to: Notation, keys: &[Key]) {
 		};
 
 		let translation = session.translate(to);
-		// The cursor follows the character just typed, so it is attached
-		// to the text before it.
+		// The cursor follows the character just typed, so it is attached to the text before it.
 		let mapped = translation.to_target(cursor, Affinity::Before).expect("the cursor is within the text");
 		println!("{label}");
 		println!("  {from}: {}", with_cursor(session.text(), cursor));
@@ -124,8 +120,7 @@ fn main() {
 		],
 	);
 
-	// LaTeX with a mistake that is noticed and fixed: the exponent is
-	// typed as 3, the cursor goes back, and it is changed to 2.
+	// LaTeX with a mistake that is noticed and fixed: the exponent is typed as 3, the cursor goes back, and it is changed to 2.
 	run(
 		"Typing LaTeX, reading braille, with a correction",
 		Notation::Latex,

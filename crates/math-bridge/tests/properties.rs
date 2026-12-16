@@ -1,14 +1,8 @@
 //! Property-based tests.
 //!
-//! Two kinds of input are generated. Arbitrary text, built from the pieces
-//! each notation is made of so that it reaches deep into the parsers, must
-//! satisfy the invariants in `support/checks.rs`. Well-formed expressions,
-//! generated as trees, must also survive being written in a notation and
-//! read back.
+//! Two kinds of input are generated. Arbitrary text, built from the pieces each notation is made of so that it reaches deep into the parsers, must satisfy the invariants in `support/checks.rs`. Well-formed expressions, generated as trees, must also survive being written in a notation and read back.
 //!
-//! "Survive" is stated precisely for each property, because the notations
-//! do not all keep the same things; `docs/architecture.md` ("Equivalence")
-//! has the definitions.
+//! "Survive" is stated precisely for each property, because the notations do not all keep the same things; `docs/architecture.md` ("Equivalence") has the definitions.
 
 #[path = "support/checks.rs"]
 mod checks;
@@ -24,11 +18,9 @@ use math_bridge::{
 use proptest::{collection::vec, option, prelude::*, sample::select, test_runner::Config};
 
 fn config(cases: u32) -> Config {
-	// `MATHBRIDGE_PROPTEST_SCALE=20 cargo test --test properties` runs twenty
-	// times as many cases, for a longer look.
+	// `MATHBRIDGE_PROPTEST_SCALE=20 cargo test --test properties` runs twenty times as many cases, for a longer look.
 	let scale = std::env::var("MATHBRIDGE_PROPTEST_SCALE").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(1);
-	// Failures found here are turned into ordinary tests by hand; no
-	// regression files are written.
+	// Failures found here are turned into ordinary tests by hand; no regression files are written.
 	Config { cases: cases * scale, failure_persistence: None, ..Config::default() }
 }
 
@@ -578,8 +570,7 @@ proptest! {
 
 // ----- well-formed expressions -----
 
-/// An expression as the generator thinks of it. `into_node` turns it into
-/// a notation tree.
+/// An expression as the generator thinks of it. `into_node` turns it into a notation tree.
 #[derive(Clone, Debug)]
 enum Expr {
 	Number(String),
@@ -589,37 +580,28 @@ enum Expr {
 	Fraction(Row, Row),
 	Sqrt(Row),
 	Root(Row, Row),
-	/// A base, a subscript, a superscript, and how many primes begin the
-	/// superscript (with no superscript, the primes are all of it).
+	/// A base, a subscript, a superscript, and how many primes begin the superscript (with no superscript, the primes are all of it).
 	Scripts(Box<Expr>, Option<Row>, Option<Row>, usize),
 	/// A degree sign on something: a ring in a superscript.
 	Degree(Box<Expr>),
 	/// An ellipsis, standing for terms left out.
 	Ellipsis,
 	Blank,
-	/// An operand followed by the factorial sign, or a percent sign after a
-	/// numeral, in a row. As the base of
-	/// scripts, the sign is left off.
+	/// An operand followed by the factorial sign, or a percent sign after a numeral, in a row. As the base of scripts, the sign is left off.
 	Factorial(Box<Expr>),
-	/// Signs that stand before an operand, in a row. As the base of scripts,
-	/// they are left off.
+	/// Signs that stand before an operand, in a row. As the base of scripts, they are left off.
 	Prefixed(&'static [&'static str], Box<Expr>),
-	/// Something with modifiers: those under it and those over it, from the
-	/// nearest out.
+	/// Something with modifiers: those under it and those over it, from the nearest out.
 	Modified(Row, Vec<Modifier>, Vec<Modifier>),
-	/// A large operator or the name of one, with limits under it and over
-	/// it.
+	/// A large operator or the name of one, with limits under it and over it.
 	Limits(&'static str, Row, Option<Row>),
 	/// An integral sign.
 	Integral(&'static str),
-	/// A sign of comparison with something over it, and what follows it. As
-	/// the base of scripts, the sign is left off.
+	/// A sign of comparison with something over it, and what follows it. As the base of scripts, the sign is left off.
 	Compared(&'static str, Modifier, Box<Expr>),
-	/// Scripts to the left of an operand. As the base of scripts, they are
-	/// left off.
+	/// Scripts to the left of an operand. As the base of scripts, they are left off.
 	Left(Option<Row>, Row, Box<Expr>),
-	/// Something in quotation marks, in a row. As the base of scripts, it is
-	/// in parentheses.
+	/// Something in quotation marks, in a row. As the base of scripts, it is in parentheses.
 	Quoted(&'static str, Row, &'static str),
 }
 
@@ -650,8 +632,7 @@ const OPERATORS: &[&str] = &[
 	"⊙",
 ];
 const QUOTES: &[(&str, &str)] = &[("“", "”"), ("“", "”"), ("‘", "’"), ("«", "»")];
-/// Signs that come before an operand. `¬` has no Nemeth symbol, so it only
-/// takes part in the other notations.
+/// Signs that come before an operand. `¬` has no Nemeth symbol, so it only takes part in the other notations.
 const PREFIXES: &[&[&str]] = &[&["∀"], &["∃"], &["∃", "!"], &["∼"], &["∼", "∼"], &["¬"]];
 /// Words, whole and abbreviated, some that look like letters side by side.
 const TEXTS: &[&str] = &[
@@ -802,8 +783,7 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 			Some(".") if i > 0 && matches!(bare(&row[i - 1].1), Expr::Text(_)) => items.push(b.operator("+")),
 			// Only a sign can begin a row.
 			Some(op) if i > 0 || matches!(*op, "+" | "−") => items.push(b.operator(op)),
-			// Two numerals side by side print as one numeral, so no
-			// notation can keep them apart. Put a sign between them.
+			// Two numerals side by side print as one numeral, so no notation can keep them apart. Put a sign between them.
 			_ if i > 0 && starts_with_digit(operand) && ends_with_number(&row[i - 1].1) => {
 				items.push(b.operator("+"));
 			}
@@ -880,9 +860,7 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 		}
 		Expr::Modified(base, unders, overs) => {
 			let mut items = into_row(b, base);
-			// The tree has one way to say what is over what: modifiers of a
-			// modified expression are more of the same ones, and a letter
-			// with limits that looks like a large operator is one.
+			// The tree has one way to say what is over what: modifiers of a modified expression are more of the same ones, and a letter with limits that looks like a large operator is one.
 			if matches!(items.as_slice(), [Node { kind: NodeKind::Modified { .. }, .. }])
 				|| matches!(items.as_slice(), [Node { kind: NodeKind::Identifier(t), .. }] if t == "Σ")
 			{
@@ -962,20 +940,13 @@ fn subtree(node: &Node) -> std::collections::HashSet<NodeId> {
 proptest! {
 	#![proptest_config(config(300))]
 
-	/// Structural round trip: a tree that a notation can write without any
-	/// complaint is read back from that notation as the same tree, and
-	/// writing it again gives the same text.
+	/// Structural round trip: a tree that a notation can write without any complaint is read back from that notation as the same tree, and writing it again gives the same text.
 	#[test]
 	fn written_and_read_back_is_the_same_tree(tree in tree()) {
 		check_read_back(&tree, &Options::default());
 	}
 
-	/// Every writer reads back what it wrote, and reports it if it would be
-	/// read as something else. That must not hide a mistake in one: it is
-	/// for trees that only odd input gives, and these are ordinary ones. Each
-	/// braille code has a test of its own. UnicodeMath is new, and still
-	/// reports some of these: a mark over a sign, limits under limits, and
-	/// the like. What it reports is checked by the test above.
+	/// Every writer reads back what it wrote, and reports it if it would be read as something else. That must not hide a mistake in one: it is for trees that only odd input gives, and these are ordinary ones. Each braille code has a test of its own. UnicodeMath is new, and still reports some of these: a mark over a sign, limits under limits, and the like. What it reports is checked by the test above.
 	#[test]
 	fn ordinary_trees_are_written_as_they_are(tree in tree()) {
 		let mut found = read_otherwise(&tree, &Options::default());
@@ -983,18 +954,12 @@ proptest! {
 		prop_assert!(found.is_empty(), "{found:?}\n  from {tree}");
 	}
 
-	/// The UEB writer reads back what it wrote and reports it if it would be
-	/// read differently. That must not hide a mistake in it: there are few
-	/// things UEB really cannot tell apart, and only they may be reported.
+	/// The UEB writer reads back what it wrote and reports it if it would be read differently. That must not hide a mistake in it: there are few things UEB really cannot tell apart, and only they may be reported.
 	#[test]
 	fn ueb_is_unambiguous(tree in tree()) {
 		let written = render(&tree, Notation::Ueb, &Options::default());
 		let mut doubtful = false;
-		// The two bars of a pair are the same sign, and so are single bars.
-		// So are a colon and a ratio sign, and a full stop and a decimal
-		// point. A left script after something that can have scripts on its
-		// right reads as one of those, and a left superscript after a radical
-		// sign as an index (GTM 8.2).
+		// The two bars of a pair are the same sign, and so are single bars. So are a colon and a ratio sign, and a full stop and a decimal point. A left script after something that can have scripts on its right reads as one of those, and a left superscript after a radical sign as an index (GTM 8.2).
 		let left = |node: &Node| matches!(&node.kind, NodeKind::Scripts { base, .. } if base.is_empty_row());
 		let carries = |node: &Node| match &node.kind {
 			NodeKind::Operator(op) => ["!", "%", "?", "…", "_", "∀", "∃", "∼", "¬", "∫", "∬", "∭", "∮", "”", "’", "»"].contains(&op.as_str()),
@@ -1018,8 +983,7 @@ proptest! {
 			}
 			// Words are not supported in UEB.
 			NodeKind::Text(_) => true,
-			// UEB has no sign for a hat upside down, or for an arc under
-			// something. An ellipsis over something is three dots.
+			// UEB has no sign for a hat upside down, or for an arc under something. An ellipsis over something is three dots.
 			NodeKind::Modified { under, over, .. } => {
 				let only = |row: &Option<Box<Node>>, signs: &[&str]| {
 					row.as_deref().and_then(Node::row_items).is_some_and(|items| {
@@ -1036,8 +1000,7 @@ proptest! {
 		}
 	}
 
-	/// Going through a second notation changes nothing either: A to B to A
-	/// is A, when A and B can both write the tree without complaint.
+	/// Going through a second notation changes nothing either: A to B to A is A, when A and B can both write the tree without complaint.
 	#[test]
 	fn through_another_notation_and_back(tree in tree()) {
 		check_through_others(&tree, &Options::default());
@@ -1047,11 +1010,7 @@ proptest! {
 proptest! {
 	#![proptest_config(config(60))]
 
-	/// What is left open is left open in the output, if the option asks for
-	/// that: a prefix of an expression, written again in its own notation,
-	/// is read as the same tree. These are the notations that enclose what
-	/// they have to. MathML is always well formed, and what Nemeth means can
-	/// depend on cells still to come (see `docs/limitations.md`).
+	/// What is left open is left open in the output, if the option asks for that: a prefix of an expression, written again in its own notation, is read as the same tree. These are the notations that enclose what they have to. MathML is always well formed, and what Nemeth means can depend on cells still to come (see `docs/limitations.md`).
 	#[test]
 	fn unfinished_input_stays_unfinished(tree in tree()) {
 		let mut options = Options::default();
@@ -1065,17 +1024,13 @@ proptest! {
 			for (end, _) in whole.text.char_indices() {
 				let prefix = &whole.text[..end];
 				let read = parse(prefix, notation, &options);
-				// A prefix can be something a notation has no unambiguous way
-				// to write, or have a reading that depends on what comes next.
-				// Half a symbol joins with whatever is written after it.
+				// A prefix can be something a notation has no unambiguous way to write, or have a reading that depends on what comes next. Half a symbol joins with whatever is written after it.
 				let unsettled =
 					|d: &Diagnostic| d.class() != DiagnosticClass::Incomplete || d.code == DiagnosticCode::PartialToken;
 				if read.diagnostics.iter().any(unsettled) {
 					continue;
 				}
-				// The tree does not record a base in grouping indicators that
-				// are not closed, and those can be all that keeps a word from
-				// what is next to it (see `docs/limitations.md`).
+				// The tree does not record a base in grouping indicators that are not closed, and those can be all that keeps a word from what is next to it (see `docs/limitations.md`).
 				let grouping = |d: &Diagnostic| d.message.contains("braille grouping indicator has not been closed");
 				let mut words = false;
 				read.tree.walk(&mut |node| words |= matches!(node.kind, NodeKind::Text(_)));
@@ -1097,8 +1052,7 @@ proptest! {
 		}
 	}
 
-	/// Every prefix of a well-formed expression, in every notation, is
-	/// handled like any other input.
+	/// Every prefix of a well-formed expression, in every notation, is handled like any other input.
 	#[test]
 	fn prefixes_of_generated_expressions(tree in tree()) {
 		let options = Options::default();
@@ -1119,8 +1073,7 @@ proptest! {
 proptest! {
 	#![proptest_config(config(300))]
 
-	/// A cursor inside a structure maps to a position inside, or at the edge
-	/// of, the same structure in the translation.
+	/// A cursor inside a structure maps to a position inside, or at the edge of, the same structure in the translation.
 	#[test]
 	fn a_cursor_stays_inside_its_structure(tree in tree()) {
 		let options = Options::default();
@@ -1163,8 +1116,7 @@ proptest! {
 		}
 	}
 
-	/// The parts that correspond are the same parts: an opening maps to an
-	/// opening, a digit to the same digit.
+	/// The parts that correspond are the same parts: an opening maps to an opening, a digit to the same digit.
 	#[test]
 	fn corresponding_segments_write_the_same_part(tree in tree()) {
 		let options = Options::default();
@@ -1183,11 +1135,7 @@ proptest! {
 	}
 }
 
-/// Nemeth has second readings that no writer can avoid: two integral signs
-/// are also a double one, bars within bars are also double bars, and whether
-/// letters are a word depends on context. Without those there are few, and the
-/// writer reports them. Many more would mean that it, or the reader, has a
-/// fault that is being reported and not noticed.
+/// Nemeth has second readings that no writer can avoid: two integral signs are also a double one, bars within bars are also double bars, and whether letters are a word depends on context. Without those there are few, and the writer reports them. Many more would mean that it, or the reader, has a fault that is being reported and not noticed.
 #[test]
 fn nemeth_is_seldom_read_as_something_else() {
 	use proptest::{strategy::ValueTree, test_runner::TestRunner};
@@ -1213,13 +1161,11 @@ fn nemeth_is_seldom_read_as_something_else() {
 		let otherwise = read_otherwise(&tree, &Options::default());
 		found.extend(otherwise.into_iter().filter(|(notation, _)| *notation == Notation::Nemeth));
 	}
-	// It was 295 when this was written, nearly all of them odd: a quotation
-	// that begins with a script, or a script that holds only `≈`.
+	// It was 295 when this was written, nearly all of them odd: a quotation that begins with a script, or a script that holds only `≈`.
 	assert!(found.len() < 400, "{} of {plain}: {:?}", found.len(), &found[..10]);
 }
 
-/// Writes formulas for `tools/omml-check` to the file that
-/// `MATHBRIDGE_OMML_OUT` names, one on each line.
+/// Writes formulas for `tools/omml-check` to the file that `MATHBRIDGE_OMML_OUT` names, one on each line.
 #[test]
 #[ignore = "writes a file for another tool"]
 fn formulas_for_the_office_math_checker() {

@@ -1,9 +1,6 @@
-//! Source mapping: which text in one notation corresponds to which text in
-//! another, and where a cursor in one belongs in the other.
+//! Source mapping: which text in one notation corresponds to which text in another, and where a cursor in one belongs in the other.
 //!
-//! Positions in these tests are counted in characters (for braille, cells)
-//! so that they can be read against the strings; the helpers convert to the
-//! byte offsets the API uses.
+//! Positions in these tests are counted in characters (for braille, cells) so that they can be read against the strings; the helpers convert to the byte offsets the API uses.
 
 use Affinity::{After, Before};
 use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml};
@@ -38,8 +35,7 @@ fn backward(t: &Translation, at: usize, affinity: Affinity) -> (usize, MapKind) 
 	(chars(&t.parsed.source, mapped.offset), mapped.kind)
 }
 
-/// The correspondence as text: each piece of the input with its
-/// counterpart, or `-` if it has none.
+/// The correspondence as text: each piece of the input with its counterpart, or `-` if it has none.
 fn pairs(t: &Translation) -> Vec<(String, String)> {
 	t.map
 		.source_segments()
@@ -68,9 +64,7 @@ fn the_parts_of_a_fraction_correspond() {
 			pair("{", "-"),
 			pair("1", "⠂"),
 			pair("}", "-"),
-			// The brace that begins the denominator does the work of the
-			// fraction line, and the last brace that of the closing
-			// indicator.
+			// The brace that begins the denominator does the work of the fraction line, and the last brace that of the closing indicator.
 			pair("{", "⠌"),
 			pair("2", "⠆"),
 			pair("}", "⠼"),
@@ -99,9 +93,7 @@ fn the_same_fraction_from_the_braille_side() {
 	assert_eq!(t.text(), r"\frac{1}{2}");
 	assert_eq!(pairs(&t), [pair("⠹", r"\frac"), pair("⠂", "1"), pair("⠌", "{"), pair("⠆", "2"), pair("⠼", "}")]);
 
-	// One position in the braille, between the opening indicator and the
-	// numerator, is two positions in the LaTeX: either side of the brace
-	// LaTeX needs there. Affinity chooses.
+	// One position in the braille, between the opening indicator and the numerator, is two positions in the LaTeX: either side of the brace LaTeX needs there. Affinity chooses.
 	assert_eq!(forward(&t, 1, Before), (5, MapKind::Exact));
 	assert_eq!(forward(&t, 1, After), (6, MapKind::Exact));
 	// And both of those lead back to the one position.
@@ -165,8 +157,7 @@ fn a_symbol_of_several_characters_is_one_piece() {
 
 #[test]
 fn order_may_differ_between_notations() {
-	// LaTeX allows the superscript first. Nemeth writes the subscript
-	// first (Rule 14.11.1), and a numeric one with no indicator (Rule 14.6).
+	// LaTeX allows the superscript first. Nemeth writes the subscript first (Rule 14.11.1), and a numeric one with no indicator (Rule 14.6).
 	let t = translate("x^2_1", Latex, Nemeth, &options());
 	assert_eq!(t.text(), "⠭⠂⠘⠆");
 	assert_eq!(pairs(&t), [pair("x", "⠭"), pair("^", "⠘"), pair("2", "⠆"), pair("_", "-"), pair("1", "⠂")]);
@@ -182,12 +173,10 @@ fn order_may_differ_between_notations() {
 	// A selection across both is two stretches of the braille joined up.
 	assert_eq!(cells(t.map.target_spans(span(0, 5))), [(0, 4)]);
 
-	// After the `_` is the start of the subscript, though the mark itself
-	// has no counterpart.
+	// After the `_` is the start of the subscript, though the mark itself has no counterpart.
 	assert_eq!(forward(&t, 4, Before), (1, MapKind::Snapped));
 	assert_eq!(forward(&t, 4, After), (1, MapKind::Exact));
-	// The end of the LaTeX is the end of the subscript, which in the
-	// braille is in the middle.
+	// The end of the LaTeX is the end of the subscript, which in the braille is in the middle.
 	assert_eq!(forward(&t, 5, Before), (2, MapKind::Exact));
 }
 
@@ -197,12 +186,10 @@ fn an_unfinished_fraction() {
 	let t = translate("⠹⠂⠌", Nemeth, Latex, &options());
 	assert_eq!(t.text(), r"\frac{1}{}");
 	assert_eq!(pairs(&t), [pair("⠹", r"\frac"), pair("⠂", "1"), pair("⠌", "{")]);
-	// The end of the braille is inside the empty denominator, before the
-	// brace that LaTeX was given so that it balances.
+	// The end of the braille is inside the empty denominator, before the brace that LaTeX was given so that it balances.
 	assert_eq!(forward(&t, 3, Before), (9, MapKind::Exact));
 	assert_eq!(forward(&t, 3, After), (9, MapKind::Exact));
-	// That brace corresponds to nothing typed, and a cursor after it is
-	// placed at the end of what was.
+	// That brace corresponds to nothing typed, and a cursor after it is placed at the end of what was.
 	assert_eq!(backward(&t, 10, Before), (3, MapKind::Snapped));
 
 	// The other way round, with LaTeX being typed.
@@ -212,8 +199,7 @@ fn an_unfinished_fraction() {
 	assert_eq!(backward(&t, 3, Before), (9, MapKind::Exact));
 }
 
-/// In AsciiMath the brackets around the parts of a fraction are its own,
-/// and the line is between the parts and not before them.
+/// In AsciiMath the brackets around the parts of a fraction are its own, and the line is between the parts and not before them.
 #[test]
 fn a_fraction_in_a_line() {
 	let t = translate("(a+b)/c", AsciiMath, Nemeth, &options());
@@ -244,8 +230,7 @@ fn a_fraction_in_a_line() {
 
 #[test]
 fn text_that_was_not_understood() {
-	// An unknown command is left out of the braille (and reported). A
-	// cursor in it goes to the nearest text that did carry over.
+	// An unknown command is left out of the braille (and reported). A cursor in it goes to the nearest text that did carry over.
 	let t = translate(r"\foo+1", Latex, Nemeth, &options());
 	assert_eq!(t.text(), "⠬⠂");
 	assert_eq!(pairs(&t), [pair(r"\foo", "-"), pair("+", "⠬"), pair("1", "⠂")]);
@@ -274,8 +259,7 @@ fn markup_around_a_token_belongs_to_the_token() {
 	for at in 5..=10 {
 		assert_eq!(forward(&t, at, Before).0, 1, "position {at}");
 	}
-	// From the braille, a cursor lands next to the character, inside the
-	// element, never between two elements' tags.
+	// From the braille, a cursor lands next to the character, inside the element, never between two elements' tags.
 	assert_eq!(backward(&t, 0, After), (4, MapKind::Exact));
 	assert_eq!(backward(&t, 1, Before), (5, MapKind::Exact));
 	assert_eq!(backward(&t, 1, After), (14, MapKind::Exact));
@@ -308,8 +292,7 @@ fn every_position_maps_to_a_character_boundary() {
 					assert!(input.is_char_boundary(mapped.offset), "{to} back to {from}: {input} at {offset}");
 				}
 			}
-			// Past the end is an error. An offset inside a character is
-			// treated like one inside a symbol, and still gives a boundary.
+			// Past the end is an error. An offset inside a character is treated like one inside a symbol, and still gives a boundary.
 			assert!(t.to_target(input.len() + 1, Before).is_err());
 			if let Some((offset, c)) = input.char_indices().find(|(_, c)| c.len_utf8() > 1) {
 				let mapped = t.to_target(offset + 1, Before).unwrap();
@@ -331,8 +314,7 @@ fn offsets_in_other_units() {
 	assert_eq!(convert_offset(braille, 4, OffsetUnit::Utf8, OffsetUnit::Scalar), None);
 	assert_eq!(convert_offset(braille, 6, OffsetUnit::Scalar, OffsetUnit::Utf8), None);
 
-	// A character outside the Basic Multilingual Plane is two UTF-16
-	// units, and a position between them is not a position.
+	// A character outside the Basic Multilingual Plane is two UTF-16 units, and a position between them is not a position.
 	let text = "<mi>𝑥</mi>";
 	assert_eq!(convert_offset(text, 5, OffsetUnit::Scalar, OffsetUnit::Utf16), Some(6));
 	assert_eq!(convert_offset(text, 5, OffsetUnit::Utf16, OffsetUnit::Utf8), None);
@@ -341,8 +323,7 @@ fn offsets_in_other_units() {
 
 #[test]
 fn a_cursor_followed_through_edits() {
-	// Type a fraction in braille one cell at a time, with the cursor at
-	// the end, and watch where it is in the LaTeX.
+	// Type a fraction in braille one cell at a time, with the cursor at the end, and watch where it is in the LaTeX.
 	let mut session = Session::new(Nemeth, options());
 	let mut seen = Vec::new();
 	for cell in ["⠹", "⠂", "⠌", "⠆", "⠼"] {
@@ -363,8 +344,7 @@ fn a_cursor_followed_through_edits() {
 		]
 	);
 
-	// Delete the numerator. A cursor that was after it moves back with the
-	// text; one before it stays.
+	// Delete the numerator. A cursor that was after it moves back with the text; one before it stays.
 	let edit = Edit::delete(Span::new(3, 6));
 	assert_eq!(edit.transform_offset(6, Before), 3);
 	assert_eq!(edit.transform_offset(9, Before), 6);
@@ -373,14 +353,12 @@ fn a_cursor_followed_through_edits() {
 	assert_eq!(session.text(), "⠹⠌⠆⠼");
 	assert_eq!(session.translate(Latex).text(), r"\frac{}{2}");
 
-	// An edit that does not fall on character boundaries is refused, and
-	// nothing changes.
+	// An edit that does not fall on character boundaries is refused, and nothing changes.
 	assert!(session.insert(1, "⠂").is_err());
 	assert_eq!(session.text(), "⠹⠌⠆⠼");
 }
 
-/// In Office Math nearly all of the text is markup, which the cursor has to
-/// pass over.
+/// In Office Math nearly all of the text is markup, which the cursor has to pass over.
 #[test]
 fn a_cursor_in_office_math() {
 	let mut options = options();

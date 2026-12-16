@@ -1,5 +1,4 @@
-// What is typed into the braille box, as braille. Nothing here needs a browser,
-// so that it can be tested without one.
+// What is typed into the braille box, as braille. Nothing here needs a browser, so that it can be tested without one.
 
 // ASCII braille, in the order of the Unicode patterns from U+2800.
 const ASCII = " A1B'K2L@CIF/MSP\"E3H9O6R^DJG>NTQ,*5<-U8V.%[$+X!&;:4\\0Z7(_?W]#Y)=";

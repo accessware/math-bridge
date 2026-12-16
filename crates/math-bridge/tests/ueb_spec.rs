@@ -1,6 +1,4 @@
-//! UEB against the published rules: ICEB's *Guidelines for Technical
-//! Material* and *The Rules of Unified English Braille*, and BANA's
-//! guidance. The examples are in `support/ueb_book.rs`.
+//! UEB against the published rules: ICEB's *Guidelines for Technical Material* and *The Rules of Unified English Braille*, and BANA's guidance. The examples are in `support/ueb_book.rs`.
 
 #[path = "support/ueb_book.rs"]
 mod ueb_book;
@@ -132,10 +130,7 @@ fn quotation_marks_and_dashes_among_words() {
 	}
 }
 
-/// RUEB 9.2: typeform symbol indicators. UEB has its own for bold and
-/// script; for double-struck and sans-serif type it has only the ones a
-/// transcriber defines (RUEB 9.5.1), and RUEB 9.2.1 writes a Fraktur `ℜ`
-/// ("the set of real numbers") with the script one.
+/// RUEB 9.2: typeform symbol indicators. UEB has its own for bold and script; for double-struck and sans-serif type it has only the ones a transcriber defines (RUEB 9.5.1), and RUEB 9.2.1 writes a Fraktur `ℜ` ("the set of real numbers") with the script one.
 #[test]
 fn typefaces() {
 	let options = ascii_options();
@@ -177,12 +172,10 @@ fn typefaces() {
 	assert!(read.has(DiagnosticClass::Unsupported));
 }
 
-/// The signs in a circle, put together as GTM 14.3.1 puts the circled plus,
-/// and the closed integral of GTM 11.1.
+/// The signs in a circle, put together as GTM 14.3.1 puts the circled plus, and the closed integral of GTM 11.1.
 #[test]
 fn function_names_are_written_in_full() {
-	// The 2025 revision of GTM 1.7 says that function names are not words,
-	// and writes `sin` in full where GTM 9 (2014) contracts it. Both are read.
+	// The 2025 revision of GTM 1.7 says that function names are not words, and writes `sin` in full where GTM 9 (2014) contracts it. Both are read.
 	let options = ascii_options();
 	for (latex, braille, contracted) in [
 		(r"\sin\theta", "sin.?", "s9.?"),

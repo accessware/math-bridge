@@ -1,17 +1,10 @@
 //! UnicodeMath.
 //!
-//! The linear format of the equation editor in Word and the other Office
-//! programs, specified by Murray Sargent in *UnicodeMath, A Nearly Plain-Text
-//! Encoding of Mathematics*, Unicode Technical Note 28, version 3.3. In it
-//! `(a+b)/2` is a fraction, `x^2` a superscript, `√(x+1)` a root, and
-//! `∑_(k=1)^n` a sum with its limits. Where the note leaves something open,
-//! this module goes by UnicodeMathML, the reference implementation that the
-//! note links to. `docs/coverage.md` lists what is supported.
+//! The linear format of the equation editor in Word and the other Office programs, specified by Murray Sargent in *UnicodeMath, A Nearly Plain-Text Encoding of Mathematics*, Unicode Technical Note 28, version 3.3. In it `(a+b)/2` is a fraction, `x^2` a superscript, `√(x+1)` a root, and `∑_(k=1)^n` a sum with its limits. Where the note leaves something open, this module goes by UnicodeMathML, the reference implementation that the note links to. `docs/coverage.md` lists what is supported.
 //!
 //! * This file: the options and the tables.
 //! * `keywords`: what `\alpha` and its like stand for.
-//! * `lexer`: cuts the text into letters, numerals, and other characters,
-//!   with the keywords and the shorthands such as `<=` put in.
+//! * `lexer`: cuts the text into letters, numerals, and other characters, with the keywords and the shorthands such as `<=` put in.
 //! * `parser`: recursive descent, by the precedence the note gives.
 //! * `render`: a tree walk.
 
@@ -44,15 +37,12 @@ fn keyword_begun_by(name: &str) -> Option<&'static str> {
 
 /// `▒`, which puts what follows it under a sum or after a function name.
 const NARYAND: char = '\u{2592}';
-/// `⁡` FUNCTION APPLICATION, U+2061, which Word writes after a function
-/// name.
+/// `⁡` FUNCTION APPLICATION, U+2061, which Word writes after a function name.
 const FUNCTION_APPLY: char = '\u{2061}';
 /// `⬚`, which Word shows for a part of a structure with nothing in it.
 const PLACEHOLDER: char = '\u{2B1A}';
 
-/// The marks that combine with the character before them and go over it,
-/// each with the sign the tree has for it. Those that go under it are
-/// [`UNDER_MARKS`].
+/// The marks that combine with the character before them and go over it, each with the sign the tree has for it. Those that go under it are [`UNDER_MARKS`].
 const OVER_MARKS: &[(char, &str)] = &[
 	('\u{0302}', sym::HAT),
 	('\u{030C}', sym::CARON),
@@ -72,8 +62,7 @@ const OVER_MARKS: &[(char, &str)] = &[
 const UNDER_MARKS: &[(char, &str)] =
 	&[('\u{0332}', sym::MACRON), ('\u{0331}', sym::MACRON), ('\u{0323}', sym::ONE_DOT)];
 
-/// The sign over or under something that `c`, a combining mark, puts there,
-/// and whether it goes over.
+/// The sign over or under something that `c`, a combining mark, puts there, and whether it goes over.
 fn combining(c: char) -> Option<(&'static str, bool)> {
 	if let Some(&(_, sign)) = OVER_MARKS.iter().find(|(mark, _)| *mark == c) {
 		return Some((sign, true));
@@ -89,8 +78,7 @@ fn is_combining(c: char) -> bool {
 	matches!(c, '\u{0300}'..='\u{036F}' | '\u{20D0}'..='\u{20FF}')
 }
 
-/// The brackets over and under an expression, each with the sign the tree
-/// has for it and whether it goes over.
+/// The brackets over and under an expression, each with the sign the tree has for it and whether it goes over.
 const BRACKETS_OVER_UNDER: &[(char, &str, bool)] = &[
 	('\u{23DE}', sym::BRACE_OVER, true),
 	('\u{23DF}', sym::BRACE_UNDER, false),
@@ -100,8 +88,7 @@ const BRACKETS_OVER_UNDER: &[(char, &str, bool)] = &[
 	('\u{23DD}', sym::ARC_UP, false),
 ];
 
-/// The structures that the tree has nothing for, each with what it is
-/// called in a message. Each takes what follows it in brackets.
+/// The structures that the tree has nothing for, each with what it is called in a message. Each takes what follows it in brackets.
 const UNSUPPORTED: &[(char, &str)] = &[
 	('\u{25A0}', "a matrix"),
 	('\u{24A8}', "a matrix"),
@@ -183,8 +170,7 @@ const SUBSCRIPTS: &[(char, char)] = &[
 	('\u{209C}', 't'),
 ];
 
-/// What `c` is in a script, and whether it is a superscript, if it is a
-/// superscript or a subscript character.
+/// What `c` is in a script, and whether it is a superscript, if it is a superscript or a subscript character.
 fn script_char(c: char) -> Option<(char, bool)> {
 	if let Some(&(_, plain)) = SUPERSCRIPTS.iter().find(|(other, _)| *other == c) {
 		return Some((plain, true));
@@ -192,8 +178,7 @@ fn script_char(c: char) -> Option<(char, bool)> {
 	SUBSCRIPTS.iter().find(|(other, _)| *other == c).map(|&(_, plain)| (plain, false))
 }
 
-/// The letters that are also operands in UnicodeMath, the double-struck
-/// italic ones of differential calculus, each with the letter the tree has.
+/// The letters that are also operands in UnicodeMath, the double-struck italic ones of differential calculus, each with the letter the tree has.
 const DIFFERENTIALS: &[(char, char)] =
 	&[('\u{2145}', 'D'), ('\u{2146}', 'd'), ('\u{2147}', 'e'), ('\u{2148}', 'i'), ('\u{2149}', 'j')];
 

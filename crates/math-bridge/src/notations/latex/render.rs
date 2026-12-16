@@ -1,9 +1,6 @@
 //! Tree to LaTeX.
 //!
-//! The output is compact and conventional: `x^2`, `x_{12}`, `\frac{1}{2}`,
-//! `\sqrt[3]{x}`. A script is written without braces only when it is a
-//! single digit or letter, which is also the only case in which TeX would
-//! read it back the same way.
+//! The output is compact and conventional: `x^2`, `x_{12}`, `\frac{1}{2}`, `\sqrt[3]{x}`. A script is written without braces only when it is a single digit or letter, which is also the only case in which TeX would read it back the same way.
 
 use std::collections::HashSet;
 
@@ -52,38 +49,26 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 
 struct Renderer {
 	w: Writer,
-	/// The last thing written was a control word such as `\alpha`, so a
-	/// letter written next needs a space before it.
+	/// The last thing written was a control word such as `\alpha`, so a letter written next needs a space before it.
 	after_word: bool,
-	/// The last thing written was a numeral, so a numeral written next needs
-	/// a space before it to stay a numeral of its own. This also keeps
-	/// `c_0 10` from being written `c_010`, which TeX reads correctly and
-	/// people do not.
+	/// The last thing written was a numeral, so a numeral written next needs a space before it to stay a numeral of its own. This also keeps `c_0 10` from being written `c_010`, which TeX reads correctly and people do not.
 	after_digit: bool,
-	/// The last thing written was a function name such as `\sin`. A numeral
-	/// or a command written next gets a space before it: TeX does not need
-	/// one, but `\sin 2x` is how people write it.
+	/// The last thing written was a function name such as `\sin`. A numeral or a command written next gets a space before it: TeX does not need one, but `\sin 2x` is how people write it.
 	after_function: bool,
-	/// The last thing written was a colon, or a full stop, which a colon or
-	/// a digit written straight after it would become part of.
+	/// The last thing written was a colon, or a full stop, which a colon or a digit written straight after it would become part of.
 	after_mark: Option<char>,
 	/// The row written next stands directly between braces.
 	in_braces: bool,
-	/// Whether the item written next is text that needs a space inside its
-	/// braces, before it and after it.
+	/// Whether the item written next is text that needs a space inside its braces, before it and after it.
 	text_spaces: (bool, bool),
-	/// The numeral written next has digits after it that have something over
-	/// or under them, so that it may be no more than a decimal point.
+	/// The numeral written next has digits after it that have something over or under them, so that it may be no more than a decimal point.
 	digits_follow: bool,
 	/// Colons to be written as `\colon`.
 	spelled_out: HashSet<NodeId>,
 	/// Where the node written next stands, as far as vertical bars care.
 	place: Place,
 	close_unclosed: bool,
-	/// The delimiters left out so far, because the tree says that what they
-	/// close is open. A `}` closes the innermost brace, so they can be left
-	/// out only at the very end: if anything is written after all, they are
-	/// written before it.
+	/// The delimiters left out so far, because the tree says that what they close is open. A `}` closes the innermost brace, so they can be left out only at the very end: if anything is written after all, they are written before it.
 	owed: Vec<(&'static str, NodeId, Part, &'static str)>,
 	max_height: usize,
 }
@@ -105,8 +90,7 @@ fn is_single_token(node: &Node) -> bool {
 	}
 }
 
-/// True for an operator or a function name that TeX puts scripts over and
-/// under in a displayed formula.
+/// True for an operator or a function name that TeX puts scripts over and under in a displayed formula.
 fn has_limits(node: &Node) -> bool {
 	match &node.kind {
 		NodeKind::Operator(op) => sym::is_large_operator(op) && !sym::is_integral(op),
@@ -115,8 +99,7 @@ fn has_limits(node: &Node) -> bool {
 	}
 }
 
-/// True if `node` is written as a command whose scripts TeX puts over and
-/// under what it makes: `\overbrace`, `\underbrace`, or `\varliminf`.
+/// True if `node` is written as a command whose scripts TeX puts over and under what it makes: `\overbrace`, `\underbrace`, or `\varliminf`.
 fn ends_in_brace(node: &Node) -> bool {
 	let NodeKind::Modified { base, under, over, open: None } = &node.kind else { return false };
 	let outermost = over.as_deref().or(under.as_deref());
@@ -126,15 +109,13 @@ fn ends_in_brace(node: &Node) -> bool {
 	lower_limit || outermost.and_then(only_sign).is_some_and(|op| matches!(op, sym::BRACE_OVER | sym::BRACE_UNDER))
 }
 
-/// True if TeX would put further scripts over and under `node`, or would
-/// join them to those it has.
+/// True if TeX would put further scripts over and under `node`, or would join them to those it has.
 fn ends_in_limits(node: &Node) -> bool {
 	let NodeKind::Modified { base, .. } = &node.kind else { return false };
 	has_limits(base) || large_operator(base).is_some() || ends_in_brace(node) || ends_in_limits(base)
 }
 
-/// How a sign that stands alone over or under something is written there, if
-/// not as it is written elsewhere.
+/// How a sign that stands alone over or under something is written there, if not as it is written elsewhere.
 fn mark_command(op: &str) -> Option<&'static str> {
 	match op {
 		sym::ONE_DOT => Some("\\cdot"),
@@ -234,8 +215,7 @@ impl Renderer {
 						self.w.push(" ", node.id, Part::Extra, "space");
 					}
 					for (i, c) in text.chars().enumerate() {
-						// A comma that groups digits is written `{,}`, so that
-						// TeX does not set it as punctuation.
+						// A comma that groups digits is written `{,}`, so that TeX does not set it as punctuation.
 						let (written, label) = match c {
 							',' => ("{,}".to_string(), "comma"),
 							'.' => (".".to_string(), "decimal point"),
@@ -271,9 +251,7 @@ impl Renderer {
 				Some(c) => match command_for_identifier(text) {
 					Some(name) => self.put(&format!("\\{name}"), node.id, Part::Atom, "letter command"),
 					None if c.is_alphabetic() || sym::is_shape(text) || sym::is_currency(text) => {
-						// Capital Greek letters that look like Latin ones,
-						// letters of other alphabets, some shapes, and the
-						// euro and cent signs have no command for mathematics.
+						// Capital Greek letters that look like Latin ones, letters of other alphabets, some shapes, and the euro and cent signs have no command for mathematics.
 						self.put(text, node.id, Part::Atom, "letter");
 						self.problem(
 							node,
@@ -289,8 +267,7 @@ impl Renderer {
 			NodeKind::Text(text) => self.text(node, text, text_spaces),
 			NodeKind::Operator(op) => self.operator(node, op),
 			NodeKind::Group { open, body, close } => {
-				// `|` serves if it will be read as it is meant: see `bars`.
-				// Otherwise `\lvert` and `\rvert` say which way it faces.
+				// `|` serves if it will be read as it is meant: see `bars`. Otherwise `\lvert` and `\rvert` say which way it faces.
 				let plain_bars = is_any_bar_group(node)
 					&& body.row_items().is_some_and(ends_operand)
 					&& !place.doubtful()
@@ -331,8 +308,7 @@ impl Renderer {
 				self.put("\\frac", node.id, Part::Open, "fraction command");
 				self.put("{", node.id, Part::Before(Slot::Numerator), "left brace");
 				self.items(numerator, height + 1);
-				// With nothing after it, this brace can be left out, and has
-				// to be if it would close something in the numerator.
+				// With nothing after it, this brace can be left out, and has to be if it would close something in the numerator.
 				let now = denominator.is_some() || !numerator.ends_open();
 				self.put_if(now, "}", node.id, Part::After(Slot::Numerator), "right brace");
 				if denominator.is_some() || self.close_unclosed {
@@ -358,8 +334,7 @@ impl Renderer {
 				self.put_if(*closed, "}", node.id, Part::Close, "right brace");
 			}
 			NodeKind::Scripts { base, sub, sup, open } => {
-				// A base that is several items, or is itself a scripted
-				// expression, needs braces to stay one base.
+				// A base that is several items, or is itself a scripted expression, needs braces to stay one base.
 				let braces = matches!(base.kind, NodeKind::Row(_) | NodeKind::Scripts { .. }) || ends_in_limits(base);
 				if braces {
 					self.put("{", base.id, Part::Extra, "left brace");
@@ -379,11 +354,9 @@ impl Renderer {
 					// TeX would put the scripts under and over it.
 					self.put("\\nolimits", node.id, Part::Extra, "limits command");
 				}
-				// Primes that begin the superscript are written `'`, which TeX
-				// reads as `^\prime` and joins to a `^` that follows.
+				// Primes that begin the superscript are written `'`, which TeX reads as `^\prime` and joins to a `^` that follows.
 				let sup_items = sup.as_deref().and_then(Node::row_items).unwrap_or(&[]);
-				// An open script is written with its brace even if there is
-				// nothing in it but primes.
+				// An open script is written with its brace even if there is nothing in it but primes.
 				let open = open.filter(|_| !self.close_unclosed);
 				let primes = match leading_primes(sup_items) {
 					all if all == sup_items.len() && open == Some(Slot::Superscript) => 0,
@@ -462,8 +435,7 @@ impl Renderer {
 			self.after_function = is_function_base(base);
 			return;
 		}
-		// Otherwise each is a command around the rest, and one that is open
-		// has to be the innermost.
+		// Otherwise each is a command around the rest, and one that is open has to be the innermost.
 		let letter = is_single_token(base);
 		let mut commands: Vec<(Slot, &Node)> = Vec::new();
 		commands.extend(over.map(|row| (Slot::Over, row)));

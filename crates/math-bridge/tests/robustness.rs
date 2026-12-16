@@ -1,9 +1,6 @@
 //! Input that is unfinished, edited in the middle, or hostile.
 //!
-//! Nothing here checks that a translation is right. These tests check that
-//! every input, in every state an editor can leave it in, gets a parse that
-//! keeps all of the text, a well-formed tree, a rendering in every
-//! notation, and a source map that answers for every position.
+//! Nothing here checks that a translation is right. These tests check that every input, in every state an editor can leave it in, gets a parse that keeps all of the text, a well-formed tree, a rendering in every notation, and a source map that answers for every position.
 
 #[path = "support/checks.rs"]
 mod checks;
@@ -212,8 +209,7 @@ fn every_single_insertion() {
 fn a_session_agrees_with_parsing_from_scratch() {
 	let options = Options::default();
 	for (notation, input) in all_inputs() {
-		// Type the expression one character at a time, then delete it from
-		// the front.
+		// Type the expression one character at a time, then delete it from the front.
 		let mut session = Session::new(notation, options.clone());
 		for (at, c) in input.char_indices() {
 			session.apply(&Edit::insert(at, c.to_string())).expect("an insertion at the end is valid");
@@ -233,8 +229,7 @@ fn a_session_agrees_with_parsing_from_scratch() {
 
 #[test]
 fn incomplete_structures_are_incomplete_not_malformed() {
-	// Each of these is a correct beginning of something. None may be
-	// reported as a mistake, and each must be reported as unfinished.
+	// Each of these is a correct beginning of something. None may be reported as a mistake, and each must be reported as unfinished.
 	let cases: &[(Notation, &str)] = &[
 		(Notation::Latex, r"\frac"),
 		(Notation::Latex, r"\frac{"),
@@ -392,8 +387,7 @@ fn incomplete_structures_are_incomplete_not_malformed() {
 
 #[test]
 fn nothing_is_dropped_without_a_diagnostic() {
-	// Input the parser cannot place must still be in the tree, as an
-	// unknown node, and must be reported.
+	// Input the parser cannot place must still be in the tree, as an unknown node, and must be reported.
 	let cases: &[(Notation, &str, &str)] = &[
 		(Notation::Latex, r"x+\foo", r"\foo"),
 		(Notation::Latex, "x#y", "#"),
@@ -427,9 +421,7 @@ fn nothing_is_dropped_without_a_diagnostic() {
 	}
 }
 
-/// Runs `work` and fails if it takes unreasonably long. The bound is loose
-/// on purpose: it is there to catch quadratic or worse behaviour on input
-/// of this size, not to measure speed.
+/// Runs `work` and fails if it takes unreasonably long. The bound is loose on purpose: it is there to catch quadratic or worse behaviour on input of this size, not to measure speed.
 fn within(seconds: u64, what: &str, work: impl FnOnce()) {
 	let start = Instant::now();
 	work();
@@ -582,8 +574,7 @@ fn deep_nesting_is_bounded() {
 	];
 	for (notation, input) in cases {
 		let label = format!("{notation} input beginning {:?}", input.chars().take(12).collect::<String>());
-		// Each is written in all seven notations, which takes a debug build on
-		// a slow runner some twenty seconds. Quadratic work would take minutes.
+		// Each is written in all seven notations, which takes a debug build on a slow runner some twenty seconds. Quadratic work would take minutes.
 		within(40, &label, || {
 			let parsed = checked_parse(&input, notation, &options);
 			assert!(parsed.diagnostics.len() <= 256, "{label}: {} diagnostics", parsed.diagnostics.len());
@@ -597,8 +588,7 @@ fn deep_nesting_is_bounded() {
 
 #[test]
 fn a_tree_built_by_hand_can_be_too_deep_to_write() {
-	// Parsers never build a tree higher than `Limits::max_tree_height`, but
-	// a caller can. The renderers stop at that height and say so.
+	// Parsers never build a tree higher than `Limits::max_tree_height`, but a caller can. The renderers stop at that height and say so.
 	let options = Options::default();
 	let mut tree = math_bridge::tree::TreeBuilder::new();
 	let mut node = tree.identifier("x");

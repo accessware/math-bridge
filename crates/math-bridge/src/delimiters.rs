@@ -1,9 +1,6 @@
 //! Pairing the delimiters of a row into groups.
 //!
-//! MathML has no element for a parenthesised group: its delimiters are plain
-//! operators. Office Math has one, but a delimiter can also be typed into
-//! the text of a formula. Both parsers pair such delimiters here, so that the
-//! tree is the same as the one the other notations produce.
+//! MathML has no element for a parenthesised group: its delimiters are plain operators. Office Math has one, but a delimiter can also be typed into the text of a formula. Both parsers pair such delimiters here, so that the tree is the same as the one the other notations produce.
 
 use std::{collections::HashMap, ops::Range};
 
@@ -17,8 +14,7 @@ use crate::{
 	tree::{Node, NodeId, NodeKind},
 };
 
-/// Where the sink keeps the segments of one operator, so that they can be
-/// revised if it turns out to be a delimiter of a group.
+/// Where the sink keeps the segments of one operator, so that they can be revised if it turns out to be a delimiter of a group.
 struct TokenSegments {
 	/// All of the operator's segments, as positions in the sink.
 	all: Range<usize>,
@@ -35,27 +31,16 @@ pub(crate) struct Delimiters {
 }
 
 impl Delimiters {
-	/// Notes that the operator `id` has the segments `all`, of which `text`
-	/// is its own character.
+	/// Notes that the operator `id` has the segments `all`, of which `text` is its own character.
 	pub(crate) fn add(&mut self, id: NodeId, all: Range<usize>, text: usize) {
 		self.segments.insert(id, TokenSegments { all, text });
 	}
 
-	/// Pairs the delimiters among `items` into groups. A right delimiter
-	/// closes the nearest left delimiter before it, whatever their shapes
-	/// (`[0, 1)` is legitimate). A left delimiter with no partner becomes a
-	/// group that is not closed; a right delimiter with none stays an
-	/// operator, and so does a single vertical bar.
+	/// Pairs the delimiters among `items` into groups. A right delimiter closes the nearest left delimiter before it, whatever their shapes (`[0, 1)` is legitimate). A left delimiter with no partner becomes a group that is not closed; a right delimiter with none stays an operator, and so does a single vertical bar.
 	///
-	/// Converters from TeX often attach a script to the closing delimiter
-	/// alone, as in `<msup><mo>)</mo><mn>2</mn></msup>`. That closes the
-	/// group too, and the script moves to the group, which is what it is
-	/// printed against.
+	/// Converters from TeX often attach a script to the closing delimiter alone, as in `<msup><mo>)</mo><mn>2</mn></msup>`. That closes the group too, and the script moves to the group, which is what it is printed against.
 	///
-	/// Vertical bars are paired as `bars` describes, except that a bar at
-	/// the end of a row closes whatever it can. One that is left over in an
-	/// `<mrow>` (`in_mrow`) may belong with one in the row around it, so it
-	/// stays an operator unless it begins the `<mrow>`.
+	/// Vertical bars are paired as `bars` describes, except that a bar at the end of a row closes whatever it can. One that is left over in an `<mrow>` (`in_mrow`) may belong with one in the row around it, so it stays an operator unless it begins the `<mrow>`.
 	pub(crate) fn pair(&mut self, sink: &mut Sink, items: Vec<Node>, depth: usize, in_mrow: bool) -> Vec<Node> {
 		let is_open = |n: &Node| matches!(&n.kind, NodeKind::Operator(op) if is_open_delimiter(op));
 		let is_close = |n: &Node| matches!(&n.kind, NodeKind::Operator(op) if is_close_delimiter(op));
@@ -79,16 +64,14 @@ impl Delimiters {
 			};
 			let bar = bar_sign(sign);
 			let closes = if bar.is_some() {
-				// Only a bar opened directly around this one can be its
-				// partner.
+				// Only a bar opened directly around this one can be its partner.
 				opens.last().is_some_and(|&at| bar_sign(&out[at]) == bar && (i + 1 == count || after_operand(at + 1)))
 			} else {
 				is_close(sign)
 			};
 			if closes {
 				if bar.is_none() {
-					// Bars that were opened inside and not closed are not
-					// pairs. They are already items of this row.
+					// Bars that were opened inside and not closed are not pairs. They are already items of this row.
 					while opens.last().is_some_and(|&at| bar_sign(&out[at]).is_some()) {
 						opens.pop();
 					}
@@ -159,12 +142,9 @@ impl Delimiters {
 		out
 	}
 
-	/// Reports the delimiters that are still on their own once the whole
-	/// tree is built. A delimiter left over in an `<mrow>` may yet find its
-	/// partner in the row around it, so this cannot be said any earlier.
+	/// Reports the delimiters that are still on their own once the whole tree is built. A delimiter left over in an `<mrow>` may yet find its partner in the row around it, so this cannot be said any earlier.
 	pub(crate) fn report_unpaired(&self, sink: &mut Sink, root: &Node) {
-		// Nothing has closed around the bars in the outermost row, so their
-		// partners could still come.
+		// Nothing has closed around the bars in the outermost row, so their partners could still come.
 		for item in root.row_items().unwrap_or_default().iter().filter(|item| bar_sign(item).is_some()) {
 			if self.single_bars.contains(&item.id) {
 				sink.diag_full(may_open(item.id, sink.span(item.id)));
@@ -186,8 +166,7 @@ impl Delimiters {
 		for (id, open) in unpaired {
 			let span = sink.span(id);
 			let diagnostic = if open {
-				// Every left delimiter is paired or begins an unclosed
-				// group, unless that would nest too deeply.
+				// Every left delimiter is paired or begins an unclosed group, unless that would nest too deeply.
 				Diagnostic::new(
 					DiagnosticCode::NestingTooDeep,
 					span,
@@ -200,8 +179,7 @@ impl Delimiters {
 		}
 	}
 
-	/// Builds a group from its left delimiter, body, and right delimiter.
-	/// The group takes over the left delimiter's id.
+	/// Builds a group from its left delimiter, body, and right delimiter. The group takes over the left delimiter's id.
 	fn group(&mut self, sink: &mut Sink, open: Node, body: Vec<Node>, close: Option<Node>) -> Node {
 		let open_span = sink.span(open.id);
 		let NodeKind::Operator(open_text) = open.kind else { return open };
@@ -226,10 +204,7 @@ impl Delimiters {
 	}
 }
 
-/// Whether `body` can go into a group `depth` constructs deep without the
-/// tree growing too tall. The items are already built, so this makes an
-/// existing subtree deeper. If not, the delimiters stay in the row, and
-/// [`Delimiters::report_unpaired`] says so.
+/// Whether `body` can go into a group `depth` constructs deep without the tree growing too tall. The items are already built, so this makes an existing subtree deeper. If not, the delimiters stay in the row, and [`Delimiters::report_unpaired`] says so.
 fn group_fits(sink: &Sink, body: &[Node], depth: usize, scripted: bool) -> bool {
 	body.iter().all(|item| sink.can_enclose(item, depth, scripted))
 }

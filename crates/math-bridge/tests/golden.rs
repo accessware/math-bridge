@@ -1,15 +1,8 @@
 //! Golden translations: fixed inputs with the output expected of them.
 //!
-//! These are regression tests. The braille here was written by this crate
-//! and read over by hand; it is not taken from the code book. The tests
-//! that check braille against the code books' own examples are in
-//! `nemeth_spec.rs` and `ueb_spec.rs`, and every rule that the braille below
-//! relies on is tested there. What these tests add is every direction,
-//! expressions with several constructs nested in one another, and
-//! unfinished input.
+//! These are regression tests. The braille here was written by this crate and read over by hand; it is not taken from the code book. The tests that check braille against the code books' own examples are in `nemeth_spec.rs` and `ueb_spec.rs`, and every rule that the braille below relies on is tested there. What these tests add is every direction, expressions with several constructs nested in one another, and unfinished input.
 //!
-//! Braille is written here in ASCII braille, and MathML without its
-//! namespace attribute, to keep the tables readable.
+//! Braille is written here in ASCII braille, and MathML without its namespace attribute, to keep the tables readable.
 
 use DiagnosticClass::{Ambiguous, Incomplete, Malformed, Unsupported};
 use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml, Ueb};
@@ -23,9 +16,7 @@ fn options() -> Options {
 	options
 }
 
-/// LaTeX, Nemeth, and MathML for the same expression. Each is what this
-/// crate writes for the other two, so every one of the six translations
-/// must give exactly the text in the other column, with no diagnostic.
+/// LaTeX, Nemeth, and MathML for the same expression. Each is what this crate writes for the other two, so every one of the six translations must give exactly the text in the other column, with no diagnostic.
 const COMPLETE: &[(&str, &str, &str)] = &[
 	// Numbers, letters, and signs.
 	("1+2=3", "#1+2 .k #3", "<math><mn>1</mn><mo>+</mo><mn>2</mn><mo>=</mo><mn>3</mn></math>"),
@@ -387,8 +378,7 @@ fn complete_expressions_translate_to_and_from_asciimath() {
 	}
 }
 
-/// And through Office Math and back, which must change nothing. What is
-/// written there is in `omml_spec.rs`.
+/// And through Office Math and back, which must change nothing. What is written there is in `omml_spec.rs`.
 #[test]
 fn complete_expressions_translate_to_and_from_office_math() {
 	let options = options();
@@ -418,9 +408,7 @@ fn complete_expressions_in_unicode_braille() {
 	}
 }
 
-/// One unfinished or faulty input: where it comes from, the text, what
-/// each of the other two notations makes of it, and the classes of
-/// diagnostic it must give (each listed once; none other is allowed).
+/// One unfinished or faulty input: where it comes from, the text, what each of the other two notations makes of it, and the classes of diagnostic it must give (each listed once; none other is allowed).
 struct Partial {
 	from: Notation,
 	input: &'static str,
@@ -464,8 +452,7 @@ const fn asciimath(
 	Partial { from: AsciiMath, input, outputs: [(Latex, latex), (Nemeth, nemeth)], classes }
 }
 
-/// With the default settings: braille is left as far as it was typed,
-/// LaTeX has its braces closed, and MathML is always well formed.
+/// With the default settings: braille is left as far as it was typed, LaTeX has its braces closed, and MathML is always well formed.
 const PARTIAL: &[Partial] = &[
 	// LaTeX being typed: a fraction, one keystroke group at a time.
 	latex(r"\fra", "", r"<math><merror><mtext>\fra</mtext></merror></math>", &[Incomplete, Unsupported]),
@@ -521,15 +508,13 @@ const PARTIAL: &[Partial] = &[
 		&[Incomplete],
 	),
 	nemeth("(a+b", "(a+b", "<math><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi></mrow></math>", &[Incomplete]),
-	// Letters that spell a function name are the name only once its space
-	// has come; until then, either reading is open.
+	// Letters that spell a function name are the name only once its space has come; until then, either reading is open.
 	nemeth("sin", r"\sin", "<math><mi>sin</mi></math>", &[Ambiguous]),
 	nemeth("sin x", r"\sin x", "<math><mi>sin</mi><mi>x</mi></math>", &[]),
 	// A comma at the end may still become a capital letter.
 	nemeth("(1,", "(1,", "<math><mrow><mo>(</mo><mn>1</mn><mo>,</mo></mrow></math>", &[Incomplete, Ambiguous]),
 	nemeth("(1, 2", "(1,2", "<math><mrow><mo>(</mo><mn>1</mn><mo>,</mo><mn>2</mn></mrow></math>", &[Incomplete]),
-	// A radical sign with nothing to end it yet may also be a radical sign
-	// printed without a vinculum (Rule 16.1.2), and the reading says so.
+	// A radical sign with nothing to end it yet may also be a radical sign printed without a vinculum (Rule 16.1.2), and the reading says so.
 	nemeth(">x", r"\sqrt{x}", "<math><msqrt><mi>x</mi></msqrt></math>", &[Incomplete, Ambiguous]),
 	nemeth("<3>x", r"\sqrt[3]{x}", "<math><mroot><mi>x</mi><mn>3</mn></mroot></math>", &[Incomplete, Ambiguous]),
 	// MathML cut off, or with a part missing.
@@ -540,8 +525,7 @@ const PARTIAL: &[Partial] = &[
 	mathml("<msup><mi>x</mi>", "x^{}", "x^", &[Incomplete]),
 	mathml("<math><msqrt><mi>x</mi>", r"\sqrt{x}", ">x", &[Incomplete]),
 	mathml("<mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi>", "(a+b", "(a+b", &[Incomplete]),
-	// A finished element with a child missing breaks MathML's rules, and
-	// is also something still to be filled in.
+	// A finished element with a child missing breaks MathML's rules, and is also something still to be filled in.
 	mathml("<mfrac><mn>1</mn></mfrac>", r"\frac{1}{}", "?1", &[Malformed, Incomplete]),
 	mathml("<mn>1</mn><mo>)</mo>", "1)", "#1)", &[Malformed]),
 	mathml("<ms>if</ms>", "", "", &[Unsupported]),
@@ -598,8 +582,7 @@ fn unfinished_and_faulty_input() {
 	}
 }
 
-/// An equals sign on its own has no spaces around it in Nemeth, and is then
-/// the same braille as a kappa.
+/// An equals sign on its own has no spaces around it in Nemeth, and is then the same braille as a kappa.
 #[test]
 fn an_equals_sign_alone() {
 	let options = options();
@@ -624,8 +607,7 @@ fn the_input_is_kept() {
 	}
 }
 
-/// The two ways of writing something unfinished: as far as it was typed,
-/// or closed so that it can be displayed.
+/// The two ways of writing something unfinished: as far as it was typed, or closed so that it can be displayed.
 #[test]
 fn unclosed_constructs_as_typed_or_closed() {
 	let mut as_typed = options();
@@ -642,8 +624,7 @@ fn unclosed_constructs_as_typed_or_closed() {
 		(Nemeth, "?1/2", Latex, r"\frac{1}{2", r"\frac{1}{2}"),
 		(Nemeth, "?1", Latex, r"\frac{1}", r"\frac{1}{}"),
 		(Nemeth, ">x", Latex, r"\sqrt{x", r"\sqrt{x}"),
-		// An empty script is empty, not unclosed: it is written the same
-		// way under both settings.
+		// An empty script is empty, not unclosed: it is written the same way under both settings.
 		(Nemeth, "x^", Latex, "x^{}", "x^{}"),
 		(Latex, r"\frac{1}{2", Nemeth, "?1/2", "?1/2#"),
 		(Latex, r"\sqrt{x", Nemeth, ">x", ">x]"),
@@ -659,8 +640,7 @@ fn unclosed_constructs_as_typed_or_closed() {
 		assert_eq!(translate(input, from, to, &closed).text(), complete, "{from} to {to}, closed: {input}");
 	}
 
-	// Either way the diagnostics say the source was unfinished, and a
-	// parenthesis the source did not have is never supplied.
+	// Either way the diagnostics say the source was unfinished, and a parenthesis the source did not have is never supplied.
 	for options in [&as_typed, &closed] {
 		let t = translate("(a+b", Latex, Nemeth, options);
 		assert_eq!(t.text(), "(a+b");

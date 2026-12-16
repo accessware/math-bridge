@@ -1,5 +1,4 @@
-//! Stateless translation: complete expressions, then unfinished and faulty
-//! ones, with what the library reports about each.
+//! Stateless translation: complete expressions, then unfinished and faulty ones, with what the library reports about each.
 //!
 //! ```text
 //! cargo run -p math-bridge --example translate
@@ -44,8 +43,7 @@ fn main() {
 	println!("== Unfinished input ==\n");
 	// A fraction whose line has been typed and whose denominator has not.
 	show("⠹⠂⠌", Nemeth, Latex, &options);
-	// A radical with no termination indicator yet: unfinished, and also
-	// possibly a radical sign printed with no bar over what follows.
+	// A radical with no termination indicator yet: unfinished, and also possibly a radical sign printed with no bar over what follows.
 	show("⠜⠭⠬⠂", Nemeth, Latex, &options);
 	// LaTeX cut off inside two constructs at once.
 	show(r"\frac{1}{\sqrt{x", Latex, Nemeth, &options);

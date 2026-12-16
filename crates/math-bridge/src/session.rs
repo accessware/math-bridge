@@ -1,14 +1,8 @@
 //! Stateful editing: an input buffer that is reparsed after every change.
 //!
-//! A [`Session`] is what an interactive caller holds: an equation editor, a
-//! calculator's entry line, or a braille notetaker. Each keystroke becomes an
-//! [`Edit`]; after it, [`Session::parsed`] and [`Session::translate`] describe
-//! the buffer as it now stands, however unfinished.
+//! A [`Session`] is what an interactive caller holds: an equation editor, a calculator's entry line, or a braille notetaker. Each keystroke becomes an [`Edit`]; after it, [`Session::parsed`] and [`Session::translate`] describe the buffer as it now stands, however unfinished.
 //!
-//! The whole buffer is reparsed on every edit. Expressions are short, parsing
-//! is linear, and this keeps the session trivially correct: its state after
-//! any sequence of edits is exactly what parsing the final text from scratch
-//! gives. See `docs/architecture.md` for when that would need revisiting.
+//! The whole buffer is reparsed on every edit. Expressions are short, parsing is linear, and this keeps the session trivially correct: its state after any sequence of edits is exactly what parsing the final text from scratch gives. See `docs/architecture.md` for when that would need revisiting.
 
 use crate::{
 	Notation, Options, Parsed, Translation, parse,
@@ -42,10 +36,7 @@ impl Edit {
 
 	/// Where a position in the text before this edit ends up after it.
 	///
-	/// Positions before the edit stay put, and positions after it shift by
-	/// the change in length. A position inside the replaced stretch, or
-	/// exactly at an insertion point, has no single image: `Before` keeps it
-	/// in front of the new text and `After` puts it behind.
+	/// Positions before the edit stay put, and positions after it shift by the change in length. A position inside the replaced stretch, or exactly at an insertion point, has no single image: `Before` keeps it in front of the new text and `After` puts it behind.
 	pub fn transform_offset(&self, offset: usize, affinity: Affinity) -> usize {
 		let Span { start, end } = self.range;
 		let new_end = start + self.replacement.len();
@@ -181,8 +172,7 @@ impl Session {
 		self.revision += 1;
 	}
 
-	/// Translates the current text into another notation. The result owns a
-	/// copy of the parse, so it stays valid after further edits.
+	/// Translates the current text into another notation. The result owns a copy of the parse, so it stays valid after further edits.
 	pub fn translate(&self, to: Notation) -> Translation {
 		let rendered = self.parsed.render(to, &self.options);
 		let map = self.parsed.map_to(&rendered);

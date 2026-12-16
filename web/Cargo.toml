@@ -6,8 +6,7 @@ license = "MIT"
 publish = false
 description = "The web page on which math-bridge can be tried: an editor with the braille and the LaTeX of one expression."
 
-# Its own workspace, so that wasm-bindgen stays out of the library's build and
-# lock file.
+# Its own workspace, so that wasm-bindgen stays out of the library's build and lock file.
 [workspace]
 
 [lib]

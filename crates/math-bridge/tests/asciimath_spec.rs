@@ -2,22 +2,17 @@
 //!
 //! There are two sources, both published by the AsciiMath project:
 //!
-//! * the site, <https://asciimath.org>: its tables of symbols, its special
-//!   cases, and its grammar; and
-//! * the reference implementation, `ASCIIMathML.js` 2.5.2, which settles
-//!   what the site leaves open. Functions are named after the ones there.
+//! * the site, <https://asciimath.org>: its tables of symbols, its special cases, and its grammar; and
+//! * the reference implementation, `ASCIIMathML.js` 2.5.2, which settles what the site leaves open. Functions are named after the ones there.
 //!
-//! The expectations were worked out by reading those. The output of the
-//! reference implementation was compared separately: see `docs/coverage.md`.
+//! The expectations were worked out by reading those. The output of the reference implementation was compared separately: see `docs/coverage.md`.
 //!
-//! What AsciiMath is read as is given in LaTeX, whose braces show what is
-//! in what.
+//! What AsciiMath is read as is given in LaTeX, whose braces show what is in what.
 
 use Notation::{AsciiMath, Latex};
 use math_bridge::{DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, parse, translate};
 
-/// Checks that each AsciiMath is read as the LaTeX beside it, with nothing
-/// to report.
+/// Checks that each AsciiMath is read as the LaTeX beside it, with nothing to report.
 fn check(cases: &[(&str, &str)]) {
 	let options = Options::default();
 	for &(input, latex) in cases {
@@ -27,9 +22,7 @@ fn check(cases: &[(&str, &str)]) {
 	}
 }
 
-/// The tables of the site: each symbol, the TeX name it gives for it if
-/// there is one, and the sign or letter. Both names are read alike, with or
-/// without a backslash.
+/// The tables of the site: each symbol, the TeX name it gives for it if there is one, and the sign or letter. Both names are read alike, with or without a backslash.
 const SYMBOLS: &[(&str, &str, &str)] = &[
 	// Operation symbols.
 	("+", "", "+"),
@@ -161,8 +154,7 @@ fn the_symbols_of_the_site() {
 	}
 }
 
-/// The symbols of the site that the tree has nothing for. They are kept, and
-/// reported as unsupported.
+/// The symbols of the site that the tree has nothing for. They are kept, and reported as unsupported.
 #[test]
 fn the_symbols_that_are_not_supported() {
 	let options = Options::default();
@@ -195,8 +187,7 @@ fn the_symbols_that_are_not_supported() {
 	}
 }
 
-/// The symbols that put letters in a typeface, and those for sets of
-/// numbers, which are letters in double-struck type.
+/// The symbols that put letters in a typeface, and those for sets of numbers, which are letters in double-struck type.
 #[test]
 fn typefaces() {
 	let options = Options::default();
@@ -290,13 +281,11 @@ fn function_names() {
 	}
 }
 
-/// `S ::= v | lEr | uS | bSS`, `I ::= S_S | S^S | S_S^S | S`, and
-/// `E ::= IE | I/I`.
+/// `S ::= v | lEr | uS | bSS`, `I ::= S_S | S^S | S_S^S | S`, and `E ::= IE | I/I`.
 #[test]
 fn the_grammar() {
 	check(&[
-		// What a symbol of one argument applies to is an `S`, so a script
-		// is not in it, and neither is what comes after.
+		// What a symbol of one argument applies to is an `S`, so a script is not in it, and neither is what comes after.
 		("sqrt x^2", r"\sqrt{x}^2"),
 		("sqrt(x^2)", r"\sqrt{x^2}"),
 		("sqrt sqrt x y", r"\sqrt{\sqrt{x}}y"),
@@ -322,8 +311,7 @@ fn the_grammar() {
 	]);
 }
 
-/// `AMremoveBrackets`: round, square, and curly brackets around an argument,
-/// a script, or a part of a fraction group it and are not printed.
+/// `AMremoveBrackets`: round, square, and curly brackets around an argument, a script, or a part of a fraction group it and are not printed.
 #[test]
 fn brackets_that_group() {
 	check(&[
@@ -357,8 +345,7 @@ fn brackets_that_group() {
 	assert_eq!(t.text(), "(a:}+b");
 }
 
-/// `AMparseSexpr` and `AMparseIexpr`: a function name goes with what comes
-/// after it.
+/// `AMparseSexpr` and `AMparseIexpr`: a function name goes with what comes after it.
 #[test]
 fn functions_apply_to_what_comes_next() {
 	check(&[
@@ -382,8 +369,7 @@ fn functions_apply_to_what_comes_next() {
 		("f x/2", r"f\frac{x}{2}"),
 		("f_1(x)/2", r"\frac{f_1(x)}{2}"),
 		("f_1 x/2", r"f_1\frac{x}{2}"),
-		// No other letter does. The brackets are then all that is over the
-		// line, and are not printed.
+		// No other letter does. The brackets are then all that is over the line, and are not printed.
 		("h(x)/2", r"h\frac{x}{2}"),
 		// `lim`, `min`, and `max` are not functions here.
 		("lim x/2", r"\lim \frac{x}{2}"),
@@ -391,8 +377,7 @@ fn functions_apply_to_what_comes_next() {
 	]);
 }
 
-/// The site: "For variables other than x,y,z, or t you will need grouping
-/// symbols".
+/// The site: "For variables other than x,y,z, or t you will need grouping symbols".
 #[test]
 fn differentials() {
 	check(&[
@@ -404,8 +389,7 @@ fn differentials() {
 	]);
 }
 
-/// `AMgetSymbol`: a minus sign straight after `^`, `_`, or `/` goes with
-/// what comes after it, if there is no space between them.
+/// `AMgetSymbol`: a minus sign straight after `^`, `_`, or `/` goes with what comes after it, if there is no space between them.
 #[test]
 fn negative_scripts() {
 	check(&[
@@ -446,8 +430,7 @@ fn limits() {
 	}
 }
 
-/// `LEFTRIGHT`: a bar with a partner is an absolute value, and one without
-/// is a single bar.
+/// `LEFTRIGHT`: a bar with a partner is an absolute value, and one without is a single bar.
 #[test]
 fn bars() {
 	check(&[
@@ -464,9 +447,7 @@ fn bars() {
 	]);
 }
 
-/// `detectMatrix`: rows in brackets with commas between them are a matrix,
-/// which is not supported. Nothing that looks like one is taken for mere
-/// brackets without saying so, and no mere brackets are written as one.
+/// `detectMatrix`: rows in brackets with commas between them are a matrix, which is not supported. Nothing that looks like one is taken for mere brackets without saying so, and no mere brackets are written as one.
 #[test]
 fn matrices() {
 	let options = Options::default();
@@ -506,8 +487,7 @@ fn matrices() {
 	}
 }
 
-/// Where the reference implementation would print something that cannot be
-/// meant, what is read is what must be meant, and it is reported.
+/// Where the reference implementation would print something that cannot be meant, what is read is what must be meant, and it is reported.
 #[test]
 fn what_is_not_read_as_it_would_be_printed() {
 	let options = Options::default();
@@ -537,9 +517,7 @@ fn what_is_not_read_as_it_would_be_printed() {
 	}
 }
 
-/// What AsciiMath can write only in quotation marks, because it prints the
-/// same: a function name with no symbol, a numeral with commas in it, and a
-/// bracket on its own.
+/// What AsciiMath can write only in quotation marks, because it prints the same: a function name with no symbol, a numeral with commas in it, and a bracket on its own.
 #[test]
 fn quotation_marks() {
 	check(&[
@@ -554,8 +532,7 @@ fn quotation_marks() {
 	]);
 }
 
-/// Letters and signs that would be read as something else side by side are
-/// written apart.
+/// Letters and signs that would be read as something else side by side are written apart.
 #[test]
 fn what_is_written_is_cut_as_it_was_meant() {
 	let options = Options::default();

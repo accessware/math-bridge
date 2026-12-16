@@ -1,27 +1,16 @@
-//! MathBridge translates mathematical notation between Nemeth braille, Unified
-//! English Braille (UEB), LaTeX, AsciiMath, Presentation MathML, Office Math
-//! (the XML of equations in Word), and UnicodeMath (the linear format of Word's
-//! equation editor), and keeps doing so while the expression is still being
-//! typed.
+//! MathBridge translates mathematical notation between Nemeth braille, Unified English Braille (UEB), LaTeX, AsciiMath, Presentation MathML, Office Math (the XML of equations in Word), and UnicodeMath (the linear format of Word's equation editor), and keeps doing so while the expression is still being typed.
 //!
-//! **Experimental.** The supported subset is small and documented in
-//! `docs/coverage.md`. The API will change.
+//! **Experimental.** The supported subset is small and documented in `docs/coverage.md`. The API will change.
 //!
 //! # Model
 //!
-//! Each notation has a parser and a renderer. They meet in a shared
-//! [notation tree](tree) that records what is written (grouping, fraction
-//! layout, script placement) rather than what it means.
+//! Each notation has a parser and a renderer. They meet in a shared [notation tree](tree) that records what is written (grouping, fraction layout, script placement) rather than what it means.
 //!
-//! * [`parse`] never fails. It returns a [`Parsed`] holding the tree, the
-//!   original text, a lossless list of [segments](map) accounting for every
-//!   byte of it, and [diagnostics](diag).
-//! * [`render`] never fails either. What it cannot write in the target
-//!   notation it reports and leaves out.
+//! * [`parse`] never fails. It returns a [`Parsed`] holding the tree, the original text, a lossless list of [segments](map) accounting for every byte of it, and [diagnostics](diag).
+//! * [`render`] never fails either. What it cannot write in the target notation it reports and leaves out.
 //! * [`translate`] does both and adds a [`SourceMap`] between the two texts.
 //! * [`Session`] keeps an input buffer, applies edits to it, and reparses.
-//! * [`Linked`] keeps two texts of one expression, and carries an edit to either
-//!   over to the other.
+//! * [`Linked`] keeps two texts of one expression, and carries an edit to either over to the other.
 //!
 //! ```
 //! use math_bridge::{translate, Notation, Options};
@@ -38,17 +27,11 @@
 //!
 //! # Positions
 //!
-//! All offsets are UTF-8 byte offsets on character boundaries. See [`text`]
-//! for conversion to UTF-16 units and braille cells, and [`map`] for how a
-//! position in one notation relates to a position in another.
+//! All offsets are UTF-8 byte offsets on character boundaries. See [`text`] for conversion to UTF-16 units and braille cells, and [`map`] for how a position in one notation relates to a position in another.
 //!
 //! # Features
 //!
-//! Each notation has a feature of its own, named as [`Notation::name`] gives
-//! it, and all seven are on by default. A build that needs only some of them
-//! can leave the others out, to be smaller, with `default-features = false`
-//! and `features = ["latex", "nemeth", "ueb"]`, say. [`parse`] and [`render`]
-//! report a notation that is left out as unsupported.
+//! Each notation has a feature of its own, named as [`Notation::name`] gives it, and all seven are on by default. A build that needs only some of them can leave the others out, to be smaller, with `default-features = false` and `features = ["latex", "nemeth", "ueb"]`, say. [`parse`] and [`render`] report a notation that is left out as unsupported.
 
 // The helpers that the notations share are not all used by each of them.
 #![cfg_attr(
@@ -89,8 +72,7 @@ mod words;
 #[cfg(any(feature = "mathml", feature = "omml"))]
 mod xml;
 
-/// Compiles and runs the Rust example in the repository's README as a
-/// documentation test, so that it cannot go stale.
+/// Compiles and runs the Rust example in the repository's README as a documentation test, so that it cannot go stale.
 #[cfg(doctest)]
 #[doc = include_str!("../../../README.md")]
 struct ReadmeExamples;
@@ -126,15 +108,13 @@ pub enum Notation {
 	MathMl,
 	/// Nemeth braille, in Unicode braille patterns or ASCII braille.
 	Nemeth,
-	/// Unified English Braille, with the mathematics of its *Guidelines for
-	/// Technical Material*, in Unicode braille patterns or ASCII braille.
+	/// Unified English Braille, with the mathematics of its *Guidelines for Technical Material*, in Unicode braille patterns or ASCII braille.
 	Ueb,
 	/// AsciiMath, the notation of <https://asciimath.org>.
 	AsciiMath,
 	/// Office Math, the XML in which Word keeps an equation.
 	Omml,
-	/// UnicodeMath, the linear format of Word's equation editor: Unicode
-	/// Technical Note 28.
+	/// UnicodeMath, the linear format of Word's equation editor: Unicode Technical Note 28.
 	UnicodeMath,
 }
 
@@ -150,8 +130,7 @@ impl Notation {
 		Notation::UnicodeMath,
 	];
 
-	/// A lower-case name: `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, or
-	/// `omml`.
+	/// A lower-case name: `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, or `omml`.
 	pub fn name(self) -> &'static str {
 		match self {
 			Notation::Latex => "latex",
@@ -179,18 +158,14 @@ impl std::fmt::Display for Notation {
 /// Bounds that keep hostile input from exhausting the stack or memory.
 #[derive(Clone, Debug)]
 pub struct Limits {
-	/// How deeply constructs may nest. Deeper input is kept as unknown text
-	/// and reported, not parsed. The default is 64.
+	/// How deeply constructs may nest. Deeper input is kept as unknown text and reported, not parsed. The default is 64.
 	pub max_depth: usize,
-	/// The longest input, in bytes, that is parsed. Longer input is kept
-	/// whole as unknown text and reported. The default is 1 MiB.
+	/// The longest input, in bytes, that is parsed. Longer input is kept whole as unknown text and reported. The default is 1 MiB.
 	pub max_input_bytes: usize,
 }
 
 impl Limits {
-	/// The tallest tree a parser will build, in levels of nodes. Each nested
-	/// construct adds two levels (itself and the row it holds), under one
-	/// root row and above one leaf.
+	/// The tallest tree a parser will build, in levels of nodes. Each nested construct adds two levels (itself and the row it holds), under one root row and above one leaf.
 	pub fn max_tree_height(&self) -> usize {
 		self.max_depth.saturating_mul(2).saturating_add(2)
 	}
@@ -205,17 +180,13 @@ impl Default for Limits {
 /// How a renderer writes a construct the source left unfinished.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Unclosed {
-	/// Leave it open, as the source did. A braille reader following along
-	/// sees exactly how far the entry has got.
+	/// Leave it open, as the source did. A braille reader following along sees exactly how far the entry has got.
 	AsTyped,
-	/// Write the closing delimiter anyway, so that the output is well formed
-	/// and other software can display it. The diagnostics still say that the
-	/// source was unfinished.
+	/// Write the closing delimiter anyway, so that the output is well formed and other software can display it. The diagnostics still say that the source was unfinished.
 	Close,
 }
 
-/// Settings for parsing and rendering. `Options::default()` is a sensible
-/// starting point for every notation.
+/// Settings for parsing and rendering. `Options::default()` is a sensible starting point for every notation.
 #[derive(Clone, Debug, Default)]
 pub struct Options {
 	/// Resource bounds.
@@ -236,8 +207,7 @@ pub struct Options {
 	pub unicodemath: notations::options::UnicodeMathOptions,
 }
 
-/// The result of parsing: the tree, plus everything needed to relate it back
-/// to the text it came from.
+/// The result of parsing: the tree, plus everything needed to relate it back to the text it came from.
 #[derive(Clone, Debug)]
 pub struct Parsed {
 	/// The notation the input was read as.
@@ -246,8 +216,7 @@ pub struct Parsed {
 	pub source: String,
 	/// The notation tree. Its root is always a row.
 	pub tree: Node,
-	/// The input cut into pieces, each attributed to a node. Sorted, and
-	/// covering every byte exactly once. See [`map`].
+	/// The input cut into pieces, each attributed to a node. Sorted, and covering every byte exactly once. See [`map`].
 	pub segments: Vec<Segment>,
 	/// What the parser found, in source order.
 	pub diagnostics: Vec<Diagnostic>,
@@ -255,8 +224,7 @@ pub struct Parsed {
 }
 
 impl Parsed {
-	/// The stretch of source text `node` was parsed from. `None` if the node
-	/// is not from this parse.
+	/// The stretch of source text `node` was parsed from. `None` if the node is not from this parse.
 	pub fn span_of(&self, node: NodeId) -> Option<Span> {
 		self.spans.get(node.0 as usize).copied()
 	}
@@ -271,8 +239,7 @@ impl Parsed {
 		self.diagnostics.iter().any(|d| d.class() == class)
 	}
 
-	/// Writes the tree in another notation (or the same one). Diagnostics from
-	/// the renderer get the source span of the node they concern.
+	/// Writes the tree in another notation (or the same one). Diagnostics from the renderer get the source span of the node they concern.
 	pub fn render(&self, to: Notation, options: &Options) -> Rendered {
 		let mut rendered = render(&self.tree, to, options);
 		for d in &mut rendered.diagnostics {
@@ -283,8 +250,7 @@ impl Parsed {
 		rendered
 	}
 
-	/// The correspondence between this parse's source text and `rendered`,
-	/// which must be a rendering of this parse's tree.
+	/// The correspondence between this parse's source text and `rendered`, which must be a rendering of this parse's tree.
 	pub fn map_to(&self, rendered: &Rendered) -> SourceMap {
 		SourceMap::new(&self.segments, self.source.len(), &rendered.segments, rendered.text.len())
 	}
@@ -297,8 +263,7 @@ pub struct Rendered {
 	pub notation: Notation,
 	/// The text.
 	pub text: String,
-	/// The text cut into pieces, each attributed to a node. Sorted, and
-	/// covering every byte exactly once. See [`map`].
+	/// The text cut into pieces, each attributed to a node. Sorted, and covering every byte exactly once. See [`map`].
 	pub segments: Vec<Segment>,
 	/// What could not be written faithfully.
 	pub diagnostics: Vec<Diagnostic>,
@@ -326,9 +291,7 @@ impl Translation {
 		self.parsed.diagnostics.iter().chain(&self.rendered.diagnostics)
 	}
 
-	/// True if the input parsed without any diagnostic and the output lost
-	/// nothing. This is the only case in which the translation can be taken
-	/// at face value.
+	/// True if the input parsed without any diagnostic and the output lost nothing. This is the only case in which the translation can be taken at face value.
 	pub fn is_clean(&self) -> bool {
 		self.diagnostics().next().is_none()
 	}
@@ -346,10 +309,7 @@ impl Translation {
 
 /// Parses `input` as `notation`.
 ///
-/// This never fails and never panics. Input that is incomplete, ambiguous,
-/// unsupported, or wrong still yields a tree, with [`Parsed::diagnostics`]
-/// saying which of those it was and where. A notation that this build leaves
-/// out (see the crate's features) is kept whole and reported as unsupported.
+/// This never fails and never panics. Input that is incomplete, ambiguous, unsupported, or wrong still yields a tree, with [`Parsed::diagnostics`] saying which of those it was and where. A notation that this build leaves out (see the crate's features) is kept whole and reported as unsupported.
 pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 	if input.len() > options.limits.max_input_bytes {
 		return sink::too_long(input, notation, &options.limits);
@@ -376,13 +336,9 @@ pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 
 /// Writes `tree` in `notation`.
 ///
-/// This never fails and never panics. Whatever the target notation cannot
-/// express (or this crate cannot yet write) is left out of the text and
-/// listed in [`Rendered::diagnostics`].
+/// This never fails and never panics. Whatever the target notation cannot express (or this crate cannot yet write) is left out of the text and listed in [`Rendered::diagnostics`].
 ///
-/// What was written is also read again, and anything that would be read as
-/// something different is reported. A notation that this build leaves out
-/// is written as nothing, and that is reported.
+/// What was written is also read again, and anything that would be read as something different is reported. A notation that this build leaves out is written as nothing, and that is reported.
 pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
 	type Read = fn(&str, &Options) -> Parsed;
 	let (mut rendered, read): (Rendered, Option<Read>) = match notation {
@@ -422,8 +378,7 @@ pub fn translate(input: &str, from: Notation, to: Notation, options: &Options) -
 mod tests {
 	use super::*;
 
-	/// Run with the `omml` feature off: `cargo test --lib
-	/// --no-default-features --features latex`.
+	/// Run with the `omml` feature off: `cargo test --lib --no-default-features --features latex`.
 	#[test]
 	#[cfg(not(feature = "omml"))]
 	fn a_notation_left_out_is_unsupported() {

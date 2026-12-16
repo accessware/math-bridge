@@ -1,10 +1,6 @@
-//! What every binding of math-bridge needs, in plain Rust: notations named by
-//! strings, the settings as plain fields, and offsets counted in the unit that
-//! the host language counts in. Python counts characters, and Swift, Kotlin,
-//! and JavaScript count UTF-16 units; the library itself counts UTF-8 bytes.
+//! What every binding of math-bridge needs, in plain Rust: notations named by strings, the settings as plain fields, and offsets counted in the unit that the host language counts in. Python counts characters, and Swift, Kotlin, and JavaScript count UTF-16 units; the library itself counts UTF-8 bytes.
 //!
-//! Each binding wraps this thinly, so that what they offer is the same, and
-//! is written once. Nothing here panics on any input.
+//! Each binding wraps this thinly, so that what they offer is the same, and is written once. Nothing here panics on any input.
 
 use std::fmt;
 
@@ -13,8 +9,7 @@ use math_bridge::{
 	Affinity, Diagnostic, Edit, Linked, Notation, Options, Unclosed, braille::BrailleEncoding, text::convert_offset,
 };
 
-/// What went wrong in a call. Bad input to the library itself is never an
-/// error: it is reported in the problems of the result.
+/// What went wrong in a call. Bad input to the library itself is never an error: it is reported in the problems of the result.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Error {
 	/// No notation has this name.
@@ -64,8 +59,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// The names of the notations: `latex`, `mathml`, `nemeth`, `ueb`,
-/// `asciimath`, `omml`, and `unicodemath`.
+/// The names of the notations: `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, `omml`, and `unicodemath`.
 pub fn notation_names() -> Vec<&'static str> {
 	Notation::ALL.iter().map(|n| n.name()).collect()
 }
@@ -78,18 +72,13 @@ pub fn notation(name: &str) -> Result<Notation, Error> {
 /// The settings, as plain fields. The default is the library's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
-	/// Write braille in North American Braille ASCII, not Unicode braille.
-	/// Braille that is read may be either, whatever this says.
+	/// Write braille in North American Braille ASCII, not Unicode braille. Braille that is read may be either, whatever this says.
 	pub ascii_braille: bool,
-	/// Whether to write the closing signs of what the input left open.
-	/// `None` leaves it to each notation: the braille codes write what was
-	/// typed, and LaTeX, AsciiMath, and UnicodeMath close their brackets.
+	/// Whether to write the closing signs of what the input left open. `None` leaves it to each notation: the braille codes write what was typed, and LaTeX, AsciiMath, and UnicodeMath close their brackets.
 	pub close_unfinished: Option<bool>,
-	/// Whether grade 1 mode is in effect around UEB already, as in a work
-	/// without contractions.
+	/// Whether grade 1 mode is in effect around UEB already, as in a work without contractions.
 	pub ueb_grade1: bool,
-	/// Whether to leave the namespace declaration off the MathML and the
-	/// Office Math that are written, for a document that declares it.
+	/// Whether to leave the namespace declaration off the MathML and the Office Math that are written, for a document that declares it.
 	pub omit_namespaces: bool,
 }
 
@@ -120,8 +109,7 @@ impl Settings {
 pub struct Problem {
 	/// `incomplete`, `ambiguous`, `unsupported`, or `malformed`.
 	pub class: &'static str,
-	/// What exactly, in snake case, such as `missing_denominator`. Codes may
-	/// be added.
+	/// What exactly, in snake case, such as `missing_denominator`. Codes may be added.
 	pub code: String,
 	/// A sentence for people. The wording may change; match on `code`.
 	pub message: String,
@@ -145,8 +133,7 @@ fn code_name(diagnostic: &Diagnostic) -> String {
 	name
 }
 
-/// Counts a library offset, in UTF-8 bytes, in `unit`. The library's
-/// offsets are always on character boundaries.
+/// Counts a library offset, in UTF-8 bytes, in `unit`. The library's offsets are always on character boundaries.
 fn out(text: &str, offset: usize, unit: OffsetUnit) -> usize {
 	convert_offset(text, offset, OffsetUnit::Utf8, unit).unwrap_or_else(|| length(text, unit))
 }
@@ -196,20 +183,17 @@ impl Translation {
 		&self.inner.parsed.source
 	}
 
-	/// What was found in reading the source, and then what could not be
-	/// written. All of the positions are in the source.
+	/// What was found in reading the source, and then what could not be written. All of the positions are in the source.
 	pub fn problems(&self) -> Vec<Problem> {
 		problems(self.inner.diagnostics(), self.source(), self.unit)
 	}
 
-	/// True if nothing was found: the only case in which the translation can
-	/// be taken at face value.
+	/// True if nothing was found: the only case in which the translation can be taken at face value.
 	pub fn is_clean(&self) -> bool {
 		self.inner.is_clean()
 	}
 
-	/// Where a position in the source is in the text that was written. With
-	/// `after`, a position between two things goes with the one after it.
+	/// Where a position in the source is in the text that was written. With `after`, a position between two things goes with the one after it.
 	pub fn to_target(&self, offset: usize, after: bool) -> Result<usize, Error> {
 		let at = into(self.source(), offset, self.unit)?;
 		let mapped = self.inner.to_target(at, affinity(after)).map_err(|_| self.bad(self.source(), offset))?;
@@ -232,8 +216,7 @@ fn affinity(after: bool) -> Affinity {
 	if after { Affinity::After } else { Affinity::Before }
 }
 
-/// Translates `text` from one notation to another, with offsets counted in
-/// `unit`.
+/// Translates `text` from one notation to another, with offsets counted in `unit`.
 pub fn translate(
 	text: &str,
 	from: &str,
@@ -268,8 +251,7 @@ impl From<Side> for math_bridge::Side {
 pub enum Change {
 	/// Nothing.
 	None,
-	/// It was changed where the edit made a difference, and kept as it was
-	/// written everywhere else.
+	/// It was changed where the edit made a difference, and kept as it was written everywhere else.
 	Merged,
 	/// It was translated again as a whole.
 	Rewritten,
@@ -296,8 +278,7 @@ impl From<math_bridge::Change> for Change {
 	}
 }
 
-/// Two texts of one expression, such as its braille and its LaTeX, kept in
-/// step: an edit to either is carried to the other.
+/// Two texts of one expression, such as its braille and its LaTeX, kept in step: an edit to either is carried to the other.
 #[derive(Clone, Debug)]
 pub struct Editor {
 	linked: Linked,
@@ -311,8 +292,7 @@ impl Editor {
 		Ok(Editor { linked: Linked::new(first, second, settings.options()), unit })
 	}
 
-	/// The side with this name: `first` or `second`, or the name of its
-	/// notation if the two sides are in different notations.
+	/// The side with this name: `first` or `second`, or the name of its notation if the two sides are in different notations.
 	pub fn side_named(&self, name: &str) -> Result<Side, Error> {
 		match name {
 			"first" => return Ok(Side::First),
@@ -343,8 +323,7 @@ impl Editor {
 		self.linked.set_text(side.into(), text).into()
 	}
 
-	/// Replaces what is between `start` and `end` in the text of `side` with
-	/// `text`, and carries that to the other. On error nothing changes.
+	/// Replaces what is between `start` and `end` in the text of `side` with `text`, and carries that to the other. On error nothing changes.
 	pub fn replace(&mut self, side: Side, start: usize, end: usize, text: &str) -> Result<Change, Error> {
 		if start > end {
 			return Err(Error::BadRange { start, end });
@@ -356,22 +335,17 @@ impl Editor {
 		Ok(self.linked.apply(side.into(), &edit).map_or(Change::None, Change::from))
 	}
 
-	/// Sets both texts as they were, as when a document is opened again. The
-	/// second is kept if it still says the same as the first, and translated
-	/// again if not.
+	/// Sets both texts as they were, as when a document is opened again. The second is kept if it still says the same as the first, and translated again if not.
 	pub fn restore(&mut self, first: &str, second: &str) -> Change {
 		self.linked.restore(first, second).into()
 	}
 
-	/// What was found in reading the text of `side`, and then what could not
-	/// be carried to the other. All of the positions are in the text of
-	/// `side`.
+	/// What was found in reading the text of `side`, and then what could not be carried to the other. All of the positions are in the text of `side`.
 	pub fn problems(&self, side: Side) -> Vec<Problem> {
 		problems(self.linked.diagnostics(side.into()).iter(), self.text(side), self.unit)
 	}
 
-	/// Where a cursor at `offset` in the text of `side` belongs in the other,
-	/// so that typing there does what typing here would.
+	/// Where a cursor at `offset` in the text of `side` belongs in the other, so that typing there does what typing here would.
 	pub fn locate(&self, side: Side, offset: usize) -> Result<usize, Error> {
 		let at = into(self.text(side), offset, self.unit)?;
 		let other = side_other(side);
@@ -382,8 +356,7 @@ impl Editor {
 		Ok(out(self.text(other), mapped.offset, self.unit))
 	}
 
-	/// The text of `side` in another notation, such as MathML for a screen
-	/// reader to speak.
+	/// The text of `side` in another notation, such as MathML for a screen reader to speak.
 	pub fn render(&self, side: Side, to: &str) -> Result<String, Error> {
 		let to = notation(to)?;
 		Ok(self.linked.parsed(side.into()).render(to, self.linked.options()).text)

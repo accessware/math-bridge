@@ -1,18 +1,10 @@
 //! LaTeX to tree.
 //!
-//! A recursive-descent parser over the characters of the input. There is no
-//! separate token list; [`Parser::peek`] reads the token at the current
-//! position when it is asked.
+//! A recursive-descent parser over the characters of the input. There is no separate token list; [`Parser::peek`] reads the token at the current position when it is asked.
 //!
-//! Braces are TeX's own grouping and bound everything: a parenthesis opened
-//! inside `{...}` cannot be closed outside it. Parentheses and brackets are
-//! only characters to TeX, but they are notation, so they are paired into
-//! [`NodeKind::Group`] nodes here, and one that is never closed stays open
-//! in the tree.
+//! Braces are TeX's own grouping and bound everything: a parenthesis opened inside `{...}` cannot be closed outside it. Parentheses and brackets are only characters to TeX, but they are notation, so they are paired into [`NodeKind::Group`] nodes here, and one that is never closed stays open in the tree.
 //!
-//! Nothing stops the parser. A missing argument leaves an empty or absent
-//! slot, an unknown command becomes an unknown node, and a `}` or `)` with
-//! nothing to close is kept and reported.
+//! Nothing stops the parser. A missing argument leaves an empty or absent slot, an unknown command becomes an unknown node, and a `}` or `)` with nothing to close is kept and reported.
 
 use std::collections::HashSet;
 
@@ -60,8 +52,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 enum Tok<'a> {
 	End,
 	Space,
-	/// A control word or control symbol, without its backslash. Empty for a
-	/// backslash at the very end of the input.
+	/// A control word or control symbol, without its backslash. Empty for a backslash at the very end of the input.
 	Command(&'a str),
 	Char(char),
 }
@@ -121,8 +112,7 @@ fn close_delimiter(tok: Tok) -> Option<&'static str> {
 	}
 }
 
-/// True if `text` begins with a command for a space that is not a word, so
-/// that a letter may follow it.
+/// True if `text` begins with a command for a space that is not a word, so that a letter may follow it.
 fn space_symbol(text: &str) -> bool {
 	!text.strip_prefix('\\').is_some_and(|name| name.starts_with(|c: char| c.is_ascii_alphabetic()))
 }
@@ -148,8 +138,7 @@ struct Parser<'a> {
 	after_operand: Option<usize>,
 	/// The colons written `\colon`, which are not ratio signs.
 	colons: HashSet<NodeId>,
-	/// The node just read, if it is one that TeX puts scripts over and under
-	/// in a displayed formula.
+	/// The node just read, if it is one that TeX puts scripts over and under in a displayed formula.
 	takes_limits: Option<NodeId>,
 }
 
@@ -175,8 +164,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// If `tok`, the token at the current position, is a single or a double
-	/// vertical bar, which of them it is and which way it is known to face.
+	/// If `tok`, the token at the current position, is a single or a double vertical bar, which of them it is and which way it is known to face.
 	fn bar_side(&self, tok: Tok) -> Option<(&'static str, Side)> {
 		let (sign, side) = match tok {
 			Tok::Char('|') => (sym::BAR, Side::Either),
@@ -214,8 +202,7 @@ impl<'a> Parser<'a> {
 		node
 	}
 
-	/// Parses items until something in `stop` (which is left unread) or the
-	/// end of the input. `depth` counts the constructs the row is inside.
+	/// Parses items until something in `stop` (which is left unread) or the end of the input. `depth` counts the constructs the row is inside.
 	fn row(&mut self, owner: NodeId, stop: Stop, depth: usize) -> Vec<Node> {
 		let mut items = Vec::new();
 		loop {
@@ -250,8 +237,7 @@ impl<'a> Parser<'a> {
 				if stop.bar == Some(sign) && right {
 					break;
 				}
-				// What is between two bars does not begin with a script, so
-				// in `f(x)|_a^b` the bar carries the scripts.
+				// What is between two bars does not begin with a script, so in `f(x)|_a^b` the bar carries the scripts.
 				let scripted = self.text[end..].trim_start().starts_with(['^', '_']);
 				if side == Side::Right || (side == Side::Either && after_operand && scripted) {
 					self.single = Some(self.pos);
@@ -277,8 +263,7 @@ impl<'a> Parser<'a> {
 			let before = self.pos;
 			self.item(owner, stop, depth, &mut items);
 			if self.pos == before {
-				// Every path through `item` consumes something. This keeps a
-				// mistake there from becoming an endless loop.
+				// Every path through `item` consumes something. This keeps a mistake there from becoming an endless loop.
 				debug_assert!(false, "the LaTeX parser stalled at {before}");
 				let node = self.unknown(span, DiagnosticCode::UnexpectedToken, "this could not be read".to_string());
 				items.push(node);
@@ -380,8 +365,7 @@ impl<'a> Parser<'a> {
 		let mut sub: Option<Node> = None;
 		let mut sup: Option<Node> = None;
 		let mut open = None;
-		// TeX reads `'` as `^\prime`, and a `^` straight after primes adds
-		// to the same superscript: `x'^2` is `x^{\prime 2}`.
+		// TeX reads `'` as `^\prime`, and a `^` straight after primes adds to the same superscript: `x'^2` is `x^{\prime 2}`.
 		let mut primes_only = false;
 		loop {
 			self.skip_space(owner);
@@ -459,8 +443,7 @@ impl<'a> Parser<'a> {
 			}
 			let taken = if slot == Slot::Superscript { sup.is_some() } else { sub.is_some() };
 			if taken {
-				// TeX reports "Double superscript" (or subscript) and then
-				// carries on as if `{}` stood before the second one.
+				// TeX reports "Double superscript" (or subscript) and then carries on as if `{}` stood before the second one.
 				let which = if slot == Slot::Superscript { "superscript" } else { "subscript" };
 				self.sink.diag(DiagnosticCode::DoubleScript, mark, format!("the base already has a {which}"));
 				let kind = NodeKind::Scripts {
@@ -490,8 +473,7 @@ impl<'a> Parser<'a> {
 		out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
 	}
 
-	/// What follows `^` and `_` after an operator that has them over and
-	/// under it.
+	/// What follows `^` and `_` after an operator that has them over and under it.
 	fn limits(&mut self, from: usize, base: Node, stop: Stop, depth: usize) -> Node {
 		let id = self.sink.fresh();
 		let start = self.sink.span(base.id).start;
@@ -520,8 +502,7 @@ impl<'a> Parser<'a> {
 		self.sink.item(node, depth)
 	}
 
-	/// What follows `^` or `_`: a brace group or a single token. The flag is
-	/// false for a brace group that is not closed.
+	/// What follows `^` or `_`: a brace group or a single token. The flag is false for a brace group that is not closed.
 	fn script_argument(&mut self, id: NodeId, slot: Slot, stop: Stop, depth: usize) -> (Node, bool) {
 		self.skip_space(id);
 		let (tok, end) = self.peek();
@@ -556,10 +537,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// One atom: a leaf, a group, or a command with its arguments. With
-	/// `single`, exactly one token is taken, as TeX does for an argument
-	/// without braces: one digit, not a whole numeral, and a delimiter on
-	/// its own.
+	/// One atom: a leaf, a group, or a command with its arguments. With `single`, exactly one token is taken, as TeX does for an argument without braces: one digit, not a whole numeral, and a delimiter on its own.
 	fn atom(&mut self, owner: NodeId, stop: Stop, depth: usize, single: bool) -> Piece {
 		let start = self.pos;
 		loop {
@@ -570,8 +548,7 @@ impl<'a> Parser<'a> {
 					return Piece::One(self.single_bar(sign, span));
 				}
 				if self.pos != start || side == Side::Right {
-					// Which way it faces depends on the items before it,
-					// which `row` has.
+					// Which way it faces depends on the items before it, which `row` has.
 					return Piece::Nothing;
 				}
 				if depth >= self.sink.max_depth() {
@@ -637,9 +614,7 @@ impl<'a> Parser<'a> {
 						let groups_digits = c == ',' && self.comma_may_group_digits(span);
 						let node = self.leaf(NodeKind::Operator(op), span, "operator");
 						if groups_digits {
-							// TeX sets `1,000` as two numbers with a comma and a
-							// space between them, and that is how it is read.
-							// Whoever typed it may have meant one numeral.
+							// TeX sets `1,000` as two numbers with a comma and a space between them, and that is how it is read. Whoever typed it may have meant one numeral.
 							self.sink.diag_full(
 								Diagnostic::new(
 									DiagnosticCode::AmbiguousSymbol,
@@ -743,9 +718,7 @@ impl<'a> Parser<'a> {
 						None => continue,
 					},
 					Some(CommandKind::Sizing(side)) => {
-						// `\left` and `\right` size the delimiter that
-						// follows. `\left.` is a delimiter that prints
-						// nothing.
+						// `\left` and `\right` size the delimiter that follows. `\left.` is a delimiter that prints nothing.
 						self.sink.seg(span, owner, Part::Extra, "sizing command");
 						self.pos = end;
 						self.skip_space(owner);
@@ -793,9 +766,7 @@ impl<'a> Parser<'a> {
 		blank(&self.text[..span.start]) || blank(&self.text[span.end..])
 	}
 
-	/// True if the comma at `span` stands where a comma that groups the
-	/// digits of a numeral would: one to three digits directly before it and
-	/// exactly three directly after.
+	/// True if the comma at `span` stands where a comma that groups the digits of a numeral would: one to three digits directly before it and exactly three directly after.
 	fn comma_may_group_digits(&self, span: Span) -> bool {
 		let bytes = self.text.as_bytes();
 		let before = bytes[..span.start].iter().rev().take_while(|b| b.is_ascii_digit()).count();
@@ -804,9 +775,7 @@ impl<'a> Parser<'a> {
 		(1..=3).contains(&before) && !led_by_point && after == 3
 	}
 
-	/// True if a numeral with something over or under it is at `pos`, as in
-	/// `\bar{3}` and `\overline{29}`: what comes before it can be the
-	/// beginning of the same numeral.
+	/// True if a numeral with something over or under it is at `pos`, as in `\bar{3}` and `\overline{29}`: what comes before it can be the beginning of the same numeral.
 	fn modified_digit_at(&self, pos: usize) -> bool {
 		/// How far ahead to look.
 		const FAR: usize = 1024;
@@ -862,8 +831,7 @@ impl<'a> Parser<'a> {
 				}))
 	}
 
-	/// `\underaccent{\check}{x}`: where the first argument, which is the
-	/// command for an accent, ends, and the sign it is for.
+	/// `\underaccent{\check}{x}`: where the first argument, which is the command for an accent, ends, and the sign it is for.
 	fn under_accent(&self, pos: usize) -> Option<(usize, &'static str)> {
 		let rest = self.text[pos..].strip_prefix("{\\")?;
 		let name = &rest[..rest.find('}')?];
@@ -877,8 +845,7 @@ impl<'a> Parser<'a> {
 		let bytes = self.text.as_bytes();
 		let start = self.pos;
 		let mut end = start;
-		// The numeral as the tree keeps it, and where each of its characters
-		// is in the source.
+		// The numeral as the tree keeps it, and where each of its characters is in the source.
 		let mut text = String::new();
 		let mut characters: Vec<(Span, &'static str)> = Vec::new();
 		if single {
@@ -894,8 +861,7 @@ impl<'a> Parser<'a> {
 						characters.push((Span::new(end, end + 1), "digit"));
 						end += 1;
 					}
-					// A point is part of the numeral if a digit follows it
-					// or comes before it (`3.` is written as such).
+					// A point is part of the numeral if a digit follows it or comes before it (`3.` is written as such).
 					b'.' if !point
 						&& (end > start
 							|| bytes.get(end + 1).is_some_and(u8::is_ascii_digit)
@@ -906,9 +872,7 @@ impl<'a> Parser<'a> {
 						characters.push((Span::new(end, end + 1), "decimal point"));
 						end += 1;
 					}
-					// `{,}` between two digits is the comma that groups the
-					// digits of a numeral: the braces keep TeX from setting
-					// it as punctuation, with a space after it.
+					// `{,}` between two digits is the comma that groups the digits of a numeral: the braces keep TeX from setting it as punctuation, with a space after it.
 					b'{' if !point
 						&& end > start
 						&& bytes[end - 1].is_ascii_digit()
@@ -1022,8 +986,7 @@ impl<'a> Parser<'a> {
 		(!text.is_empty()).then(|| self.sink.node_with(id, NodeKind::Text(text), Span::new(command.start, end)))
 	}
 
-	/// `{...}`: invisible grouping. Its items join the row they are in,
-	/// unless a script follows, in which case they are its base.
+	/// `{...}`: invisible grouping. Its items join the row they are in, unless a script follows, in which case they are its base.
 	fn brace_group(&mut self, owner: NodeId, depth: usize) -> Piece {
 		let (_, end) = self.peek();
 		let open = Span::new(self.pos, end);
@@ -1070,8 +1033,7 @@ impl<'a> Parser<'a> {
 		None
 	}
 
-	/// A left delimiter, what it encloses, and the right delimiter if there
-	/// is one.
+	/// A left delimiter, what it encloses, and the right delimiter if there is one.
 	fn group(&mut self, open: &'static str, open_span: Span, stop: Stop, depth: usize) -> Node {
 		let id = self.sink.fresh();
 		self.sink.seg(open_span, id, Part::Open, "left delimiter");
@@ -1089,10 +1051,7 @@ impl<'a> Parser<'a> {
 		self.sink.node_with(id, kind, Span::new(open_span.start, self.pos))
 	}
 
-	/// A left vertical bar, what comes after it, and the right bar if there
-	/// is one. If something around the bar closes first, or if it comes after
-	/// an operand and the input ends, the bar was not one of a pair, and it and
-	/// what follows it are items of the row it is in.
+	/// A left vertical bar, what comes after it, and the right bar if there is one. If something around the bar closes first, or if it comes after an operand and the input ends, the bar was not one of a pair, and it and what follows it are items of the row it is in.
 	fn bar_group(&mut self, sign: &'static str, side: Side, open_span: Span, stop: Stop, depth: usize) -> Piece {
 		let after_operand = self.after_operand == Some(open_span.start);
 		let id = self.sink.fresh();
@@ -1120,8 +1079,7 @@ impl<'a> Parser<'a> {
 		Piece::One(self.sink.node_with(id, kind, Span::new(open_span.start, self.pos)))
 	}
 
-	/// Where the blank that begins with `tok` ends: underscores, or spaces
-	/// and nothing else with a line under them.
+	/// Where the blank that begins with `tok` ends: underscores, or spaces and nothing else with a line under them.
 	fn blank_line(&self, tok: Tok) -> Option<usize> {
 		let rest = &self.text[self.pos..];
 		match tok {
@@ -1197,8 +1155,7 @@ impl<'a> Parser<'a> {
 		self.unknown(command_span, DiagnosticCode::UnsupportedConstruct, message)
 	}
 
-	/// One argument of a command: a brace group or a single token. `None`
-	/// if nothing is there. The flag is false if a brace was left open.
+	/// One argument of a command: a brace group or a single token. `None` if nothing is there. The flag is false if a brace was left open.
 	fn argument(&mut self, id: NodeId, open: Part, close: Part, stop: Stop, depth: usize) -> Option<(Node, bool)> {
 		self.skip_space(id);
 		let (tok, end) = self.peek();
@@ -1275,11 +1232,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// `\mathbf` and its like: the letters of the one argument, in the face.
-	/// The command and the braces are the letter's if there is one letter,
-	/// and otherwise the row's.
-	/// True if the command at `command` has a word in braces after it: two
-	/// letters or more, and nothing else.
+	/// `\mathbf` and its like: the letters of the one argument, in the face. The command and the braces are the letter's if there is one letter, and otherwise the row's. True if the command at `command` has a word in braces after it: two letters or more, and nothing else.
 	fn upright_word(&self, command: Span) -> bool {
 		let rest = self.text[command.end..].trim_start();
 		let Some(inside) = rest.strip_prefix('{') else { return false };
@@ -1287,8 +1240,7 @@ impl<'a> Parser<'a> {
 		inside.len() > word.len() && word.len() >= 2 && word.bytes().all(|b| b.is_ascii_alphabetic())
 	}
 
-	/// `\mathbf` and its like, or with no face, `\mathrm` around something
-	/// other than a word.
+	/// `\mathbf` and its like, or with no face, `\mathrm` around something other than a word.
 	fn face(&mut self, command: Span, face: Option<Face>, owner: NodeId, stop: Stop, depth: usize) -> Piece {
 		if depth >= self.sink.max_depth() {
 			let message = "this is nested too deeply to be read".to_string();
@@ -1346,8 +1298,7 @@ impl<'a> Parser<'a> {
 		Piece::Many(items, span)
 	}
 
-	/// `\bar` and its like, with the one argument that the sign goes over or
-	/// under.
+	/// `\bar` and its like, with the one argument that the sign goes over or under.
 	fn accent(&mut self, command: Span, place: Slot, sign: &'static str, stop: Stop, depth: usize) -> Node {
 		if depth >= self.sink.max_depth() {
 			let message = "this is nested too deeply to be read".to_string();
@@ -1366,8 +1317,7 @@ impl<'a> Parser<'a> {
 		self.sink.item(node, depth)
 	}
 
-	/// `\overset` and its like: first what goes over or under, and then what
-	/// it goes over or under.
+	/// `\overset` and its like: first what goes over or under, and then what it goes over or under.
 	fn placed(&mut self, command: Span, place: Slot, stop: Stop, depth: usize) -> Node {
 		if depth >= self.sink.max_depth() {
 			let message = "this is nested too deeply to be read".to_string();

@@ -1,31 +1,16 @@
 //! UEB to tree.
 //!
-//! UEB brackets what it encloses: a fraction has an opening and a closing
-//! indicator, and what a level indicator applies to is the next item, which
-//! is one symbol unless something encloses more. So this is a
-//! recursive-descent parser, unlike the one for Nemeth.
+//! UEB brackets what it encloses: a fraction has an opening and a closing indicator, and what a level indicator applies to is the next item, which is one symbol unless something encloses more. So this is a recursive-descent parser, unlike the one for Nemeth.
 //!
 //! # Grade 1 mode
 //!
-//! Most of the indicators are contractions too. The superscript indicator is
-//! the groupsign `in`, and which it is depends on whether grade 1 mode is in
-//! effect (RUEB 5.1). This crate reads mathematics only, so it always takes
-//! the mathematical reading. But it keeps track of the mode, and where the
-//! braille lacks the grade 1 indicator it should have, a diagnostic says so.
-//! GTM 1.7.8 describes just that kind of braille: "technically incorrect",
-//! but with a clear meaning. An indicator that is not needed is correct
-//! (RUEB 5.10) and passes without comment.
+//! Most of the indicators are contractions too. The superscript indicator is the groupsign `in`, and which it is depends on whether grade 1 mode is in effect (RUEB 5.1). This crate reads mathematics only, so it always takes the mathematical reading. But it keeps track of the mode, and where the braille lacks the grade 1 indicator it should have, a diagnostic says so. GTM 1.7.8 describes just that kind of braille: "technically incorrect", but with a clear meaning. An indicator that is not needed is correct (RUEB 5.10) and passes without comment.
 //!
-//! Numeric mode is different: there the letters a to j are digits, and the
-//! parser has to know (RUEB 6).
+//! Numeric mode is different: there the letters a to j are digits, and the parser has to know (RUEB 6).
 //!
 //! # Closing signs
 //!
-//! [`Parser::row`] reads items until a closing sign for something that is
-//! open, and leaves that sign for whoever opened it. If it belongs to
-//! something further out, what is inside stays unclosed in the tree. A
-//! closing sign with nothing to close is kept as a sign, or as unknown
-//! braille, and reported.
+//! [`Parser::row`] reads items until a closing sign for something that is open, and leaves that sign for whoever opened it. If it belongs to something further out, what is inside stays unclosed in the tree. A closing sign with nothing to close is kept as a sign, or as unknown braille, and reported.
 
 mod modifiers;
 mod words;
@@ -151,22 +136,17 @@ struct Parser<'a> {
 	only_brackets: bool,
 	/// Where the last Latin letter read ended.
 	letter_end: Option<usize>,
-	/// The last item read that was in grouping indicators of its own: what
-	/// follows applies to all of it.
+	/// The last item read that was in grouping indicators of its own: what follows applies to all of it.
 	sealed: Option<NodeId>,
-	/// The last item read with something over or under it that came after an
-	/// indicator, as a script does, and which of the two it was.
+	/// The last item read with something over or under it that came after an indicator, as a script does, and which of the two it was.
 	placed: Option<(NodeId, Slot)>,
 	/// A word has been read that could be nothing else.
 	seen_word: bool,
-	/// How many scripts and indexes what is being read is in. There signs of
-	/// comparison have no spaces (GTM 3.1.3).
+	/// How many scripts and indexes what is being read is in. There signs of comparison have no spaces (GTM 3.1.3).
 	scripts: usize,
-	/// What was last found about a quotation mark that begins a word: whether
-	/// it stands alone, which holds up to here.
+	/// What was last found about a quotation mark that begins a word: whether it stands alone, which holds up to here.
 	alone_until: Option<(usize, bool)>,
-	/// What to report about the ratio signs in the rows being read, which
-	/// may be colons.
+	/// What to report about the ratio signs in the rows being read, which may be colons.
 	ratios: Vec<Diagnostic>,
 }
 
@@ -224,8 +204,7 @@ impl Parser<'_> {
 		self.always_grade1 || self.passage.is_some() || self.word || self.numeric || self.symbol
 	}
 
-	/// Notes that the symbol at `pos` is being read, and says whether grade
-	/// 1 mode is in effect for it.
+	/// Notes that the symbol at `pos` is being read, and says whether grade 1 mode is in effect for it.
 	fn begin_symbol(&mut self) -> bool {
 		let grade1 = self.in_grade1();
 		self.symbol = false;
@@ -233,15 +212,12 @@ impl Parser<'_> {
 		grade1
 	}
 
-	/// True if the cell at `pos` has a Latin letter right before and right
-	/// after it. Only there can it be one of the groupsigns `ea`, `ff`, and
-	/// `gg` (RUEB 10.6.5).
+	/// True if the cell at `pos` has a Latin letter right before and right after it. Only there can it be one of the groupsigns `ea`, `ff`, and `gg` (RUEB 10.6.5).
 	fn between_letters(&self) -> bool {
 		self.letter_end == Some(self.pos) && self.cell(self.pos + 1).and_then(cell_letter).is_some()
 	}
 
-	/// Reports a symbol read outside grade 1 mode that is also a
-	/// contraction.
+	/// Reports a symbol read outside grade 1 mode that is also a contraction.
 	fn needs_grade1(&mut self, grade1: bool, span: Span, what: &str, contraction: &str) {
 		if !grade1 {
 			let message = format!(
@@ -251,8 +227,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// RUEB 8.4.2: anything but a letter ends the effect of a capitalised
-	/// word indicator.
+	/// RUEB 8.4.2: anything but a letter ends the effect of a capitalised word indicator.
 	fn settle_capitals(&mut self) {
 		let letter = self.cell(self.pos).is_some_and(|c| cell_letter(c).is_some() || c == ueb::CAPITAL)
 			|| (self.at(self.pos, ueb::DOTS46) && self.cell(self.pos + 1).and_then(|c| cell_greek(c, true)).is_some());
@@ -276,8 +251,7 @@ impl Parser<'_> {
 		self.sink.node_with(id, NodeKind::Operator(print.to_string()), span)
 	}
 
-	/// Reads the indicators that stand for nothing themselves: those that
-	/// set or end grade 1 mode and those that end capitals mode.
+	/// Reads the indicators that stand for nothing themselves: those that set or end grade 1 mode and those that end capitals mode.
 	fn indicators(&mut self, owner: NodeId) {
 		loop {
 			if self.at(self.pos, ueb::CAPITAL) && self.at(self.pos + 1, ueb::TERMINATOR) {
@@ -345,14 +319,12 @@ impl Parser<'_> {
 		}
 	}
 
-	/// Whether `close` ends the row of `items` being read, because it closes
-	/// what that row is in or something further out.
+	/// Whether `close` ends the row of `items` being read, because it closes what that row is in or something further out.
 	fn ends_row(&self, close: Close, items: &[Node]) -> bool {
 		let is_open = |open: Open| self.open.contains(&open);
 		match close {
 			Close::FractionLine => {
-				// A line closes the innermost fraction's numerator, and
-				// nothing if that fraction has its line already.
+				// A line closes the innermost fraction's numerator, and nothing if that fraction has its line already.
 				let fraction = self.open.iter().rev().find(|o| matches!(o, Open::Numerator | Open::Denominator));
 				fraction == Some(&Open::Numerator)
 			}
@@ -364,8 +336,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// Reads items up to the end, or up to a closing sign for something that
-	/// is open.
+	/// Reads items up to the end, or up to a closing sign for something that is open.
 	fn row(&mut self, owner: NodeId, depth: usize) -> Vec<Node> {
 		let mut items: Vec<Node> = Vec::new();
 		// Spaces since the last item, if they may mean something.
@@ -452,10 +423,7 @@ impl Parser<'_> {
 		items
 	}
 
-	/// True if a vertical bar is at `pos` that means "such that". Only the
-	/// spaces show that: the other bars have no space after them if they are
-	/// left ones, and none before them if they are right ones or stand for
-	/// an operation.
+	/// True if a vertical bar is at `pos` that means "such that". Only the spaces show that: the other bars have no space after them if they are left ones, and none before them if they are right ones or stand for an operation.
 	fn such_that(&self, items: &[Node], after_space: bool) -> bool {
 		let after_space = after_space || self.spaced_bar();
 		if !self.matches(self.pos, BAR.braille) || self.open.last() == Some(&Open::Bar) {
@@ -474,8 +442,7 @@ impl Parser<'_> {
 		i >= self.cells.len() || (self.at(i, ueb::GRADE1) && self.at(i + 1, ueb::TERMINATOR))
 	}
 
-	/// True if a vertical bar with a space on each side is at `pos`, or one
-	/// with a space before it and nothing after it yet.
+	/// True if a vertical bar with a space on each side is at `pos`, or one with a space before it and nothing after it yet.
 	fn spaced_bar(&self) -> bool {
 		self.matches(self.pos, BAR.braille)
 			&& self.pos > 0
@@ -511,8 +478,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// The function name in its contracted spelling at `pos`, with the
-	/// number of cells.
+	/// The function name in its contracted spelling at `pos`, with the number of cells.
 	fn contracted_name(&self) -> Option<(&'static str, usize)> {
 		if self.in_grade1() || self.letter_end == Some(self.pos) {
 			return None;
@@ -533,9 +499,7 @@ impl Parser<'_> {
 		self.unknown(count, DiagnosticCode::NestingTooDeep, message)
 	}
 
-	/// Reads the symbol at `pos`, which is not a closing sign for anything
-	/// open, a level indicator, or a prime. Adds one item or, for letters
-	/// side by side, several. With `one`, only ever adds one.
+	/// Reads the symbol at `pos`, which is not a closing sign for anything open, a level indicator, or a prime. Adds one item or, for letters side by side, several. With `one`, only ever adds one.
 	fn symbols(&mut self, items: &mut Vec<Node>, owner: NodeId, depth: usize, one: bool) {
 		let Some(cell) = self.cell(self.pos) else {
 			let count = self.cells[self.pos..].iter().take_while(|c| c.0.is_none()).count();
@@ -631,8 +595,7 @@ impl Parser<'_> {
 			let mark = self.punctuation(sign, items);
 			items.push(mark);
 		} else if cell == ueb::HYPHEN {
-			// GTM 3.2.1. A hyphen also ends the grade 1 mode that a numeral
-			// sets (RUEB 6.5.1).
+			// GTM 3.2.1. A hyphen also ends the grade 1 mode that a numeral sets (RUEB 6.5.1).
 			self.begin_symbol();
 			self.numeric = false;
 			items.push(self.operator(1, sym::MINUS, "hyphen"));
@@ -645,9 +608,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// A typeform symbol indicator in `count` cells, and the letter it sets
-	/// in `face` (RUEB 9.2). The indicator is the letter's. Before anything
-	/// but a letter it is passed over, and reported.
+	/// A typeform symbol indicator in `count` cells, and the letter it sets in `face` (RUEB 9.2). The indicator is the letter's. Before anything but a letter it is passed over, and reported.
 	fn styled(
 		&mut self,
 		items: &mut Vec<Node>,
@@ -703,8 +664,7 @@ impl Parser<'_> {
 		self.sink.node_with(id, NodeKind::Identifier(sign.print.to_string()), span)
 	}
 
-	/// True if the shape at `pos` is all of its symbol: a polygon may have
-	/// more digits, and GTM 14.3 puts one symbol together from several.
+	/// True if the shape at `pos` is all of its symbol: a polygon may have more digits, and GTM 14.3 puts one symbol together from several.
 	fn shape_ends(&self) -> bool {
 		let Some(sign) = self.sign_at(self.pos, ueb::SHAPES) else { return false };
 		let end = self.pos + sign.braille.len();
@@ -713,8 +673,7 @@ impl Parser<'_> {
 			&& !self.cell(end).is_some_and(|c| matches!(c.to_ascii(), '[' | '=' | ']' | '&'))
 	}
 
-	/// Reads a shape and its terminator (GTM 14.1), or a sign of operation in
-	/// a circle, which ends as a shape does (GTM 14.3.1).
+	/// Reads a shape and its terminator (GTM 14.1), or a sign of operation in a circle, which ends as a shape does (GTM 14.3.1).
 	fn shape(&mut self, sign: &'static Sign) -> Node {
 		let grade1 = self.begin_symbol();
 		let count = sign.braille.len();
@@ -743,8 +702,7 @@ impl Parser<'_> {
 		self.sign_at(i, QUOTES).filter(|sign| operator_class(sign.print) == OperatorClass::CloseQuote)
 	}
 
-	/// [`Parser::alone_after`] for a quotation mark. Several in a row are in
-	/// front of the same thing, which is looked at once.
+	/// [`Parser::alone_after`] for a quotation mark. Several in a row are in front of the same thing, which is looked at once.
 	fn alone(&mut self, i: usize) -> bool {
 		if let Some((end, alone)) = self.alone_until
 			&& i <= end
@@ -764,9 +722,7 @@ impl Parser<'_> {
 		let opens = operator_class(sign.print) == OperatorClass::OpenQuote;
 		let only_brackets = self.only_brackets;
 		if sign.braille.len() == 1 {
-			// RUEB 7.6.7 and 7.6.9: the opening mark is at the beginning of a
-			// word, with no grade 1 indicator straight before it. Anywhere
-			// else the cell is a question mark.
+			// RUEB 7.6.7 and 7.6.9: the opening mark is at the beginning of a word, with no grade 1 indicator straight before it. Anywhere else the cell is a question mark.
 			let indicator = self.pos > 0 && self.at(self.pos - 1, ueb::GRADE1);
 			if opens && (!only_brackets || indicator) {
 				return None;
@@ -815,8 +771,7 @@ impl Parser<'_> {
 					.with_node(node.id);
 			self.sink.diag_full(diagnostic);
 		}
-		// The ratio sign is the same cell. Print has no space after it (GTM
-		// 3.1.1), and one after a colon (GTM 11.5.5).
+		// The ratio sign is the same cell. Print has no space after it (GTM 3.1.1), and one after a colon (GTM 11.5.5).
 		let mark = self.at(next, ueb::COMMA) || self.sign_at(next, PUNCTUATION).is_some();
 		let between_operands = ends_operand(items) && !spaced_after && !mark && self.close_at(next).is_none();
 		if sign.print != sym::COLON || !between_operands {
@@ -829,8 +784,7 @@ impl Parser<'_> {
 		self.sink.node_with(node.id, NodeKind::Operator(sym::RATIO.to_string()), span)
 	}
 
-	/// Keeps a symbol this crate does not know: any prefixes and the cell
-	/// after them (RUEB 2.1).
+	/// Keeps a symbol this crate does not know: any prefixes and the cell after them (RUEB 2.1).
 	fn unsupported(&mut self) -> Node {
 		let grade1 = self.begin_symbol();
 		let prefixes = (self.pos..self.cells.len()).take_while(|&i| self.cell(i).is_some_and(is_prefix)).count();
@@ -847,8 +801,7 @@ impl Parser<'_> {
 			let message = "the input ends in the middle of a symbol".to_string();
 			return self.unknown(prefixes, DiagnosticCode::PartialToken, message);
 		}
-		// A space, an indicator, or a character that is not braille does not
-		// end a symbol.
+		// A space, an indicator, or a character that is not braille does not end a symbol.
 		let complete = self.cell(end).is_some_and(|c| c != Cell::BLANK && c != ueb::GRADE1);
 		let count = (prefixes + usize::from(complete)).max(1);
 		let message = if prefixes == 0 && !grade1 {
@@ -859,8 +812,7 @@ impl Parser<'_> {
 		self.unknown(count, DiagnosticCode::UnsupportedConstruct, message.to_string())
 	}
 
-	/// Keeps a shape this crate does not know, whose indicator ends before
-	/// `i`, up to its terminator or the space after it (GTM 14).
+	/// Keeps a shape this crate does not know, whose indicator ends before `i`, up to its terminator or the space after it (GTM 14).
 	fn other_shape(&mut self, mut i: usize) -> Node {
 		let begun = (i..self.cells.len()).all(|k| self.cell(k).is_some_and(|c| c == ueb::NUMERIC || is_prefix(c)));
 		if begun {
@@ -875,8 +827,7 @@ impl Parser<'_> {
 		self.unknown(i - self.pos, DiagnosticCode::UnsupportedConstruct, message)
 	}
 
-	/// Keeps an arrow this crate does not know, whose indicator ends before
-	/// `i`: its shaft and tips, up to the cell for its direction (GTM 13).
+	/// Keeps an arrow this crate does not know, whose indicator ends before `i`: its shaft and tips, up to the cell for its direction (GTM 13).
 	fn other_arrow(&mut self, mut i: usize) -> Node {
 		let component = |c: Cell| {
 			matches!(c.to_ascii(), '3' | '7' | '1' | '9' | '5' | '4' | '0' | 'R' | 'W' | '&' | 'Y' | '\\' | '@' | ',')
@@ -906,8 +857,7 @@ impl Parser<'_> {
 		// A sign with something under or over it is not a bracket.
 		let spaced_after = self.pos >= self.cells.len() || self.at(self.pos, Cell::BLANK) || self.modifies_at(self.pos);
 		if sign.print == sym::LESS && starts && !spaced_after {
-			// GTM 5: the angle brackets are the same cells, and unspaced from
-			// what they enclose.
+			// GTM 5: the angle brackets are the same cells, and unspaced from what they enclose.
 			let diagnostic =
 				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, self.sink.span(node.id), "read as a less-than sign")
 					.with_alternatives(&["an opening angle bracket, which is not supported"])
@@ -930,8 +880,7 @@ impl Parser<'_> {
 		self.sink.node_with(id, NodeKind::Identifier(letter.to_string()), span)
 	}
 
-	/// RUEB 2.6.3: whether only closing punctuation comes between `i` and
-	/// the next space or the end.
+	/// RUEB 2.6.3: whether only closing punctuation comes between `i` and the next space or the end.
 	fn alone_after(&self, mut i: usize) -> bool {
 		loop {
 			let Some(cell) = self.cell(i) else { return i >= self.cells.len() };
@@ -951,8 +900,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// Reports the letters from `start` to `end` if they stand alone and are
-	/// a word in contracted braille.
+	/// Reports the letters from `start` to `end` if they stand alone and are a word in contracted braille.
 	fn check_alone(&mut self, start: usize, end: usize, only_brackets: bool, grade1: bool) {
 		if grade1 || !only_brackets || !self.alone_after(end) {
 			return;
@@ -998,8 +946,7 @@ impl Parser<'_> {
 			items.push(self.letter(1, letter, "letter"));
 		}
 		self.letter_end = Some(end);
-		// GTM 9.3 puts a space between a function name and a letter. Without
-		// one, it cannot be told that a name was meant.
+		// GTM 9.3 puts a space between a function name and a letter. Without one, it cannot be told that a name was meant.
 		let partly = FUNCTION_NAMES.iter().any(|name| text.starts_with(name) || text.ends_with(name));
 		if partly && self.capitals == Capitals::Off {
 			let message = format!("{text:?} is read as letters side by side");
@@ -1317,13 +1264,11 @@ impl Parser<'_> {
 		self.sink.node_with(id, kind, Span::new(start, self.here()))
 	}
 
-	/// Reads a vertical bar that does not close anything. See
-	/// [`crate::bars`].
+	/// Reads a vertical bar that does not close anything. See [`crate::bars`].
 	fn bar(&mut self, items: &mut Vec<Node>, depth: usize, one: bool) {
 		self.begin_symbol();
 		let after_operand = ends_operand(items);
-		// "Evaluated at": what is between two bars does not begin with a
-		// script, so this bar carries it.
+		// "Evaluated at": what is between two bars does not begin with a script, so this bar carries it.
 		let mut next = self.pos + 2;
 		while self.at(next, ueb::GRADE1) {
 			next += 1;
@@ -1352,19 +1297,14 @@ impl Parser<'_> {
 		self.open.push(Open::Bar);
 		let inside = self.row(row, depth + 1);
 		self.open.pop();
-		// A right bar has no space before it, unless a function name or an
-		// ellipsis has one there. With a space on each side the next bar is
-		// "such that", and this one was a single one.
+		// A right bar has no space before it, unless a function name or an ellipsis has one there. With a space on each side the next bar is "such that", and this one was a single one.
 		let such_that = after_operand && self.spaced_bar() && such_that_is_due(&inside);
 		let closed = !such_that && self.matches(self.pos, BAR.braille);
 		if closed {
 			self.begin_symbol();
 			self.take(2, id, Part::Close, BAR.name);
 		} else if self.pos < self.cells.len() || after_operand {
-			// Something around the bar has closed, or the input ends and the
-			// bar comes after an operand, so it was not one of a pair. What
-			// `row` claimed for itself (spaces and indicators)
-			// goes to the bar.
+			// Something around the bar has closed, or the input ends and the bar comes after an operand, so it was not one of a pair. What `row` claimed for itself (spaces and indicators) goes to the bar.
 			self.sink.set_part(mark, Part::Atom, BAR.name);
 			self.sink.reassign(mark, row, id);
 			let bar = self.sink.node_with(id, NodeKind::Operator(sym::BAR.to_string()), bar_span);
@@ -1381,8 +1321,7 @@ impl Parser<'_> {
 		items.push(self.sink.node_with(id, kind, Span::new(start, self.here())));
 	}
 
-	/// Reads a row in grouping indicators that no level indicator comes
-	/// before. They make several items the base of what follows.
+	/// Reads a row in grouping indicators that no level indicator comes before. They make several items the base of what follows.
 	fn grouped_base(&mut self, items: &mut Vec<Node>, owner: NodeId, depth: usize) {
 		let grade1 = self.begin_symbol();
 		if depth >= self.sink.max_depth() {
@@ -1408,8 +1347,7 @@ impl Parser<'_> {
 			let row = self.sink.node(NodeKind::Row(inside), span);
 			self.sealed = Some(row.id);
 			items.push(row);
-			// Whatever comes next takes the row for its base, so that no row
-			// is left directly inside another.
+			// Whatever comes next takes the row for its base, so that no row is left directly inside another.
 			if modifies {
 				self.modifier(items, false, depth);
 			} else if self.at(self.pos, ueb::PRIME) {
@@ -1445,9 +1383,7 @@ impl Parser<'_> {
 		self.sink.diag(DiagnosticCode::UnclosedDelimiter, opening, message);
 	}
 
-	/// Reads a level indicator and the item it applies to (GTM 7.1), and
-	/// gives the item as a row. If the item is in grouping indicators that
-	/// are not closed, also gives where they open.
+	/// Reads a level indicator and the item it applies to (GTM 7.1), and gives the item as a row. If the item is in grouping indicators that are not closed, also gives where they open.
 	fn level_and_item(&mut self, owner: NodeId, slot: Slot, depth: usize) -> (Node, Option<Span>) {
 		let grade1 = self.begin_symbol();
 		if self.capitals == Capitals::Word {
@@ -1505,8 +1441,7 @@ impl Parser<'_> {
 		(read, unclosed)
 	}
 
-	/// Takes what a script or a prime applies to off the end of `items`:
-	/// the last item, if it is something that can carry one.
+	/// Takes what a script or a prime applies to off the end of `items`: the last item, if it is something that can carry one.
 	fn base(&mut self, items: &mut Vec<Node>, after_space: bool) -> Option<Node> {
 		let carries = match &items.last()?.kind {
 			NodeKind::Operator(op) => {
@@ -1542,9 +1477,7 @@ impl Parser<'_> {
 		if let Some(base @ Node { kind: NodeKind::Modified { .. }, .. }) = &base {
 			self.check_grouped(base, None, self.span(self.pos, self.pos + 1));
 		}
-		// A script joins the one its base already has if the two are
-		// written as GTM 7.7 writes a subscript and a superscript together,
-		// from bottom to top, or if what is there is only primes.
+		// A script joins the one its base already has if the two are written as GTM 7.7 writes a subscript and a superscript together, from bottom to top, or if what is there is only primes.
 		if let Some(Node { id, kind: NodeKind::Scripts { base: inner, sub, sup, open } }) = base {
 			let only_primes = |sup: &Option<Box<Node>>| sup.as_deref().is_some_and(is_primes);
 			let joins = !sealed
@@ -1594,8 +1527,7 @@ impl Parser<'_> {
 		self.wrap(items, base, slot, start, depth);
 	}
 
-	/// Puts `node` at the end of `items`, after a row left there to be a
-	/// base has been taken apart: a row must not hold another.
+	/// Puts `node` at the end of `items`, after a row left there to be a base has been taken apart: a row must not hold another.
 	fn put_back(&mut self, items: &mut Vec<Node>, node: Node) {
 		if items.last().is_some_and(|last| last.row_items().is_some())
 			&& let Some(Node { id, kind: NodeKind::Row(inner) }) = items.pop()
@@ -1620,8 +1552,7 @@ impl Parser<'_> {
 		self.sealed = None;
 	}
 
-	/// `base`, or an empty row if there is none or it is too tall to carry
-	/// scripts here, in which case it goes back where it was.
+	/// `base`, or an empty row if there is none or it is too tall to carry scripts here, in which case it goes back where it was.
 	fn checked_base(&mut self, items: &mut Vec<Node>, base: Option<Node>, at: usize, depth: usize) -> Node {
 		match base {
 			Some(base) if self.sink.can_wrap(&base, depth) => base,
@@ -1639,12 +1570,10 @@ impl Parser<'_> {
 		}
 	}
 
-	/// Reads a prime (GTM 11), which is the beginning of a superscript in
-	/// the tree.
+	/// Reads a prime (GTM 11), which is the beginning of a superscript in the tree.
 	fn prime(&mut self, items: &mut Vec<Node>, after_space: bool, depth: usize) {
 		if !after_space && self.open.last() == Some(&Open::Script) && leading_primes(items) == items.len() {
-			// The primes that begin a superscript, inside its grouping
-			// indicators. They mark what the superscript is on.
+			// The primes that begin a superscript, inside its grouping indicators. They mark what the superscript is on.
 			self.begin_symbol();
 			items.push(self.operator(1, sym::PRIME, "prime"));
 			return;
@@ -1711,8 +1640,7 @@ impl Parser<'_> {
 }
 
 impl Parser<'_> {
-	/// Reads a degree sign (RUEB 3.11). In the tree it is a ring in a
-	/// superscript on what comes before it, or on nothing, as in `°C`.
+	/// Reads a degree sign (RUEB 3.11). In the tree it is a ring in a superscript on what comes before it, or on nothing, as in `°C`.
 	fn degree(&mut self, items: &mut Vec<Node>, after_space: bool, depth: usize) {
 		let start = self.here();
 		let base = self.base(items, after_space);
@@ -1757,10 +1685,7 @@ fn closes_quotation(item: &Node) -> bool {
 	matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::CloseQuote)
 }
 
-/// True if a space beside `item` is one that UEB puts there: beside a sign
-/// of comparison or operation (GTM 3.1), after a comma, or beside a function
-/// name (GTM 9.3) or an ellipsis. The example in GTM 11.5.5 has one before a
-/// quantifier, as its print does.
+/// True if a space beside `item` is one that UEB puts there: beside a sign of comparison or operation (GTM 3.1), after a comma, or beside a function name (GTM 9.3) or an ellipsis. The example in GTM 11.5.5 has one before a quantifier, as its print does.
 fn goes_with_space(item: &Node) -> bool {
 	match &item.kind {
 		NodeKind::Operator(op) => {

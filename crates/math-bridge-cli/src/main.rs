@@ -1,9 +1,6 @@
 //! `mathbridge`: a command-line front end for the `math-bridge` library.
 //!
-//! It translates between notations, shows how an expression was read (the
-//! tree, the diagnostics, the segments, and the source mapping), replays an
-//! expression prefix by prefix, and runs a line-oriented interactive editor.
-//! Run `mathbridge help` for the details.
+//! It translates between notations, shows how an expression was read (the tree, the diagnostics, the segments, and the source mapping), replays an expression prefix by prefix, and runs a line-oriented interactive editor. Run `mathbridge help` for the details.
 
 mod repl;
 mod report;

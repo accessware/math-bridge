@@ -1,26 +1,12 @@
 //! Nemeth output and input checked against the code book.
 //!
-//! The examples come from *The Nemeth Braille Code for Mathematics and
-//! Science Notation 2022* (Braille Authority of North America), as amended
-//! by the errata approved in October 2025. Each is cited by its number in
-//! that book. Its print is transcribed by hand into LaTeX, and its braille
-//! is given in the ASCII braille the book's own electronic edition uses,
-//! with the book's opening and closing Nemeth Code indicators left off.
+//! The examples come from *The Nemeth Braille Code for Mathematics and Science Notation 2022* (Braille Authority of North America), as amended by the errata approved in October 2025. Each is cited by its number in that book. Its print is transcribed by hand into LaTeX, and its braille is given in the ASCII braille the book's own electronic edition uses, with the book's opening and closing Nemeth Code indicators left off.
 //!
-//! The examples are quoted from that book, which is © 2022 The Braille
-//! Authority of North America ("This material may be duplicated, but not
-//! altered or sold."). They are BANA's material, quoted here to check this
-//! software against the code, and are not covered by this repository's MIT
-//! licence. See `docs/research.md`.
+//! The examples are quoted from that book, which is © 2022 The Braille Authority of North America ("This material may be duplicated, but not altered or sold."). They are BANA's material, quoted here to check this software against the code, and are not covered by this repository's MIT licence. See `docs/research.md`.
 //!
-//! The examples that must translate exactly, in both directions, are the
-//! table in `support/code_book.rs`. The smaller tables here are examples
-//! that this crate reads but deliberately reports on: notation outside its
-//! subset, and braille with more than one reading.
+//! The examples that must translate exactly, in both directions, are the table in `support/code_book.rs`. The smaller tables here are examples that this crate reads but deliberately reports on: notation outside its subset, and braille with more than one reading.
 //!
-//! Only examples that fall inside this crate's subset, or on its edge,
-//! are here; see `docs/coverage.md` for what the subset is and for the
-//! rules each example exercises.
+//! Only examples that fall inside this crate's subset, or on its edge, are here; see `docs/coverage.md` for what the subset is and for the rules each example exercises.
 
 #[path = "support/code_book.rs"]
 mod code_book;
@@ -35,14 +21,10 @@ use math_bridge::{
 	parse, render, translate,
 };
 
-/// What quotation marks have in them in an example that is otherwise outside
-/// the subset: a radical sign on its own. The marks must be read as that all
-/// the same, and the rest reported.
+/// What quotation marks have in them in an example that is otherwise outside the subset: a radical sign on its own. The marks must be read as that all the same, and the rest reported.
 const QUOTATION_MARKS: &[(&str, &str)] = &[("8-16, the mathematics", "8>_0")];
 
-/// Shapes this crate does not read: with a plural ending, with a change to
-/// their structure, or with something inside them other than a letter, a
-/// numeral, or a sign of operation. Each must be kept whole.
+/// Shapes this crate does not read: with a plural ending, with a change to their structure, or with something inside them other than a letter, a numeral, or a sign of operation. Each must be kept whole.
 const OTHER_SHAPES: &[(&str, &str, &str)] = &[
 	("8-41", "$[s #1", "$[s"),
 	("8-42", "$ts ,a,b,c", "$ts"),
@@ -58,10 +40,7 @@ fn ascii_options() -> Options {
 	options
 }
 
-/// Puts a string of the book's ASCII braille into the one spelling this
-/// crate writes, by way of the cells themselves: ASCII braille has two
-/// characters for some cells (`~` and `^`, `` ` `` and `@`, and the two
-/// cases of every letter).
+/// Puts a string of the book's ASCII braille into the one spelling this crate writes, by way of the cells themselves: ASCII braille has two characters for some cells (`~` and `^`, `` ` `` and `@`, and the two cases of every letter).
 fn canonical(ascii: &str) -> String {
 	math_bridge::braille::unicode_to_ascii(&ascii_to_unicode(ascii))
 }
@@ -183,9 +162,7 @@ fn function_names_without_a_space_are_read_and_reported() {
 	}
 }
 
-/// Example 23-56, `a|b`. While it is being typed it could also be the
-/// beginning of a product with an absolute value, which is reported, but
-/// not as anything missing.
+/// Example 23-56, `a|b`. While it is being typed it could also be the beginning of a product with an absolute value, which is reported, but not as anything missing.
 #[test]
 fn a_bar_for_an_operation() {
 	let options = ascii_options();
@@ -199,8 +176,7 @@ fn a_bar_for_an_operation() {
 	assert_eq!(read.diagnostics.iter().map(|d| d.class()).collect::<Vec<_>>(), [DiagnosticClass::Ambiguous]);
 }
 
-/// Example 21-18, `x | x .k y~2`. The spaces say that the bar means "such
-/// that". Print does not, outside braces, and the LaTeX says so.
+/// Example 21-18, `x | x .k y~2`. The spaces say that the bar means "such that". Print does not, outside braces, and the LaTeX says so.
 #[test]
 fn such_that_without_braces() {
 	let options = ascii_options();
@@ -222,8 +198,7 @@ fn quotation_marks_around_what_is_not_supported() {
 	}
 }
 
-/// The closing quotation mark and the empty set are the same cells. What has
-/// been opened tells them apart.
+/// The closing quotation mark and the empty set are the same cells. What has been opened tells them apart.
 #[test]
 fn the_empty_set_and_the_closing_quotation_mark() {
 	let options = ascii_options();
@@ -289,8 +264,7 @@ fn shapes_that_are_not_supported_are_kept_whole() {
 	}
 }
 
-/// A letter in a typeface, as it is typed: until the letter is there, what
-/// has been typed is unfinished and not wrong.
+/// A letter in a typeface, as it is typed: until the letter is there, what has been typed is unfinished and not wrong.
 #[test]
 fn typeform_indicators_as_they_are_typed() {
 	let options = ascii_options();
@@ -308,9 +282,7 @@ fn typeform_indicators_as_they_are_typed() {
 	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Unsupported), "{:?}", t.text());
 }
 
-/// The signs in a circle that the lists of Rules 17 and 20 give, and the
-/// integral with a superposed circle of the Rule 23 list. The book has an
-/// example of the circled plus only (17-18 and 17-59).
+/// The signs in a circle that the lists of Rules 17 and 20 give, and the integral with a superposed circle of the Rule 23 list. The book has an example of the circled plus only (17-18 and 17-59).
 #[test]
 fn signs_in_a_circle_and_the_closed_integral() {
 	let options = ascii_options();

@@ -1,13 +1,8 @@
 //! Completeness checks that are the same for every notation.
 //!
-//! Parsers record gaps in the tree itself: an empty row where a numerator
-//! should be, no denominator, no closing delimiter. This pass walks the
-//! finished tree and turns each gap into an
-//! [`Incomplete`](crate::DiagnosticClass::Incomplete) diagnostic, so that
-//! `1+`, `⠼⠂⠬`, and `<mn>1</mn><mo>+</mo>` are reported the same way.
+//! Parsers record gaps in the tree itself: an empty row where a numerator should be, no denominator, no closing delimiter. This pass walks the finished tree and turns each gap into an [`Incomplete`](crate::DiagnosticClass::Incomplete) diagnostic, so that `1+`, `⠼⠂⠬`, and `<mn>1</mn><mo>+</mo>` are reported the same way.
 //!
-//! It deliberately does not interpret the mathematics. "Operand" here means
-//! only "something that is not an operator".
+//! It deliberately does not interpret the mathematics. "Operand" here means only "something that is not an operator".
 
 use std::collections::HashSet;
 
@@ -87,9 +82,7 @@ pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
 			for (script, slot) in [(sub, Slot::Subscript), (sup, Slot::Superscript)] {
 				let Some(s) = script else { continue };
 				if *open != Some(slot) && only_sign(s).is_some() {
-					// A sign on its own in a finished script stands for
-					// itself: the minus sign of Example 14-24 of the Nemeth
-					// Code, and the `+` of a limit from the right, `0^+`.
+					// A sign on its own in a finished script stands for itself: the minus sign of Example 14-24 of the Nemeth Code, and the `+` of a limit from the right, `0^+`.
 					marks.insert(s.id);
 				}
 				if s.is_empty_row() {
@@ -158,8 +151,7 @@ fn role(node: &Node) -> Role {
 }
 
 fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diagnostic>) {
-	// Invisible operators are not on the page, so they neither need operands
-	// nor count as one.
+	// Invisible operators are not on the page, so they neither need operands nor count as one.
 	let visible: Vec<&Node> = items.iter().filter(|n| role(n) != Role::Operator(OperatorClass::Invisible)).collect();
 	let is = |node: Option<&&Node>, op: &str| matches!(node, Some(Node { kind: NodeKind::Operator(o), .. }) if o == op);
 	let mut row_roles: Vec<Role> = visible.iter().map(|node| role(node)).collect();
@@ -210,9 +202,7 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 		};
 		let prev = i.checked_sub(1).map(|j| row_roles[j]);
 		let next = row_roles.get(i + 1).copied();
-		// On the left: anything but another operator will do. A stray closing
-		// delimiter, a factorial sign, a prime, or an unclassified symbol ends
-		// an operand, so those are accepted too.
+		// On the left: anything but another operator will do. A stray closing delimiter, a factorial sign, a prime, or an unclassified symbol ends an operand, so those are accepted too.
 		let has_left = matches!(
 			prev,
 			Some(
@@ -240,9 +230,7 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 					)
 			)
 		);
-		// Comparison signs written side by side, as in `<=`, read as one
-		// sign (Nemeth Rule 24.1.f has such a pair), so one of them is not
-		// missing an operand where it meets the other.
+		// Comparison signs written side by side, as in `<=`, read as one sign (Nemeth Rule 24.1.f has such a pair), so one of them is not missing an operand where it meets the other.
 		let comparison = Some(Role::Operator(OperatorClass::Comparison));
 		// `:=` is one sign too.
 		let defines = op == EQUALS && i.checked_sub(1).is_some_and(|before| is(visible.get(before), COLON));

@@ -1,15 +1,10 @@
 //! A tolerant XML tokenizer, and the escaping of text in XML.
 //!
-//! It cuts text into tags and the text between them and never fails. Markup
-//! that the end of the input cuts short is a [`Token::Partial`]; a `<` that
-//! begins nothing is a [`Token::Stray`]. Every byte of the input belongs to
-//! exactly one token.
+//! It cuts text into tags and the text between them and never fails. Markup that the end of the input cuts short is a [`Token::Partial`]; a `<` that begins nothing is a [`Token::Stray`]. Every byte of the input belongs to exactly one token.
 //!
-//! It is not a conforming XML parser and does not try to be: no DTDs, no
-//! namespaces beyond ignoring prefixes, and no validation.
+//! It is not a conforming XML parser and does not try to be: no DTDs, no namespaces beyond ignoring prefixes, and no validation.
 //!
-//! All the delimiters it looks for are ASCII, so slicing at the positions it
-//! finds is always on a character boundary.
+//! All the delimiters it looks for are ASCII, so slicing at the positions it finds is always on a character boundary.
 
 use crate::text::Span;
 
@@ -29,8 +24,7 @@ pub(crate) enum Token<'a> {
 	Text(&'a str),
 	/// A comment, processing instruction, or declaration.
 	Ignorable,
-	/// A CDATA section. Unlike a comment it holds character data, so it
-	/// cannot be passed over in silence.
+	/// A CDATA section. Unlike a comment it holds character data, so it cannot be passed over in silence.
 	CData,
 	/// Markup cut off by the end of the input.
 	Partial,
@@ -98,8 +92,7 @@ fn tag(rest: &str) -> (Token<'_>, usize) {
 	let name_end = name_start + name_len;
 	let name = &rest[name_start..name_end];
 
-	// Find the closing `>`, which does not count inside a quoted attribute
-	// value.
+	// Find the closing `>`, which does not count inside a quoted attribute value.
 	let mut quote = None;
 	let mut k = name_end;
 	loop {
@@ -131,8 +124,7 @@ pub(crate) fn local_name(name: &str) -> &str {
 	name.rsplit(':').next().unwrap_or(name)
 }
 
-/// The value of attribute `wanted` in the attribute text of a start tag,
-/// with character references not decoded.
+/// The value of attribute `wanted` in the attribute text of a start tag, with character references not decoded.
 pub(crate) fn attribute<'a>(attributes: &'a str, wanted: &str) -> Option<&'a str> {
 	let mut rest = attributes;
 	loop {
@@ -155,8 +147,7 @@ pub(crate) fn attribute<'a>(attributes: &'a str, wanted: &str) -> Option<&'a str
 	}
 }
 
-/// True if `text` is exactly one well-formed element: its tags balance by
-/// name and nothing is cut off or stray.
+/// True if `text` is exactly one well-formed element: its tags balance by name and nothing is cut off or stray.
 pub(crate) fn is_one_element(text: &str) -> bool {
 	let tokens = tokenize(text);
 	let mut open: Vec<&str> = Vec::new();
@@ -195,9 +186,7 @@ pub(crate) fn is_one_element(text: &str) -> bool {
 pub(crate) const XML_ENTITIES: &[(&str, &str)] =
 	&[("amp", "&"), ("lt", "<"), ("gt", ">"), ("quot", "\""), ("apos", "'")];
 
-/// Replaces character references in `raw` with the characters they stand
-/// for. `names` are those with names, and what they stand for. A reference that is unknown, malformed, or cut off is left as
-/// written and listed in the second result.
+/// Replaces character references in `raw` with the characters they stand for. `names` are those with names, and what they stand for. A reference that is unknown, malformed, or cut off is left as written and listed in the second result.
 pub(crate) fn decode<'a>(raw: &'a str, names: &[(&str, &str)]) -> (String, Vec<&'a str>) {
 	let mut out = String::with_capacity(raw.len());
 	let mut unknown = Vec::new();

@@ -38,8 +38,7 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
-  # Each notation is a feature. A build with only some of them has to compile
-  # cleanly too, and report the others as unsupported.
+  # Each notation is a feature. A build with only some of them has to compile cleanly too, and report the others as unsupported.
   features:
     name: Features
     runs-on: ubuntu-latest
@@ -58,9 +57,7 @@ jobs:
             echo "::endgroup::"
           done
 
-  # The Python module, built as a wheel with maturin and tested on each
-  # system. The Windows wheels are kept: 32-bit for NVDA up to 2025, 64-bit
-  # after that.
+  # The Python module, built as a wheel with maturin and tested on each system. The Windows wheels are kept: 32-bit for NVDA up to 2025, 64-bit after that.
   python:
     name: Python (${{ matrix.os }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
@@ -200,8 +197,7 @@ jobs:
         run: cargo +nightly fmt --all --check
         working-directory: bindings
 
-  # The library only. These targets are compiled, not run: nothing here
-  # shows that the tests pass on them.
+  # The library only. These targets are compiled, not run: nothing here shows that the tests pass on them.
   cross-compile:
     name: Compile (${{ matrix.target }})
     runs-on: ubuntu-latest
@@ -223,8 +219,7 @@ jobs:
       - name: Build the library
         run: cargo build -p math-bridge --lib --locked --target ${{ matrix.target }}
 
-  # That the fuzz targets build, and that the inputs they start from pass.
-  # Fuzzing itself is done by hand: see fuzz/README.md.
+  # That the fuzz targets build, and that the inputs they start from pass. Fuzzing itself is done by hand: see fuzz/README.md.
   fuzz:
     name: Fuzz targets
     runs-on: ubuntu-latest
@@ -267,8 +262,7 @@ jobs:
       - name: Build
         run: cargo build --release --locked --target wasm32-unknown-unknown
 
-  # What is written for Word, by the validator of Microsoft's Open XML SDK.
-  # It knows the schema of Word's files, and not what Word shows.
+  # What is written for Word, by the validator of Microsoft's Open XML SDK. It knows the schema of Word's files, and not what Word shows.
   omml-check:
     name: Validate Office Math
     runs-on: ubuntu-latest
@@ -293,8 +287,7 @@ jobs:
         env:
           MATHBRIDGE_OMML_OUT: ${{ runner.temp }}/formulas.txt
 
-  # The comparison with MathCAT is a separate workspace, so that MathCAT
-  # is never a dependency of the library.
+  # The comparison with MathCAT is a separate workspace, so that MathCAT is never a dependency of the library.
   mathcat-diff:
     name: Compare with MathCAT
     runs-on: ubuntu-latest

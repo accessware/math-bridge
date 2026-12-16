@@ -1,16 +1,8 @@
 //! Words and abbreviations in Nemeth.
 //!
-//! A word is written as its letters with no contractions (Rules 4.6.8.b and
-//! 10.5), which are the same cells as those letters multiplied together. No
-//! indicator tells the two apart. What does is mostly space: Rule 10.6 puts
-//! one around an abbreviation, words are spaced as in print, and between
-//! the parts of a product there is none. So a space that no sign of
-//! comparison, comma, mark of punctuation, function name, or ellipsis
-//! accounts for has a word on one side of it.
+//! A word is written as its letters with no contractions (Rules 4.6.8.b and 10.5), which are the same cells as those letters multiplied together. No indicator tells the two apart. What does is mostly space: Rule 10.6 puts one around an abbreviation, words are spaced as in print, and between the parts of a product there is none. So a space that no sign of comparison, comma, mark of punctuation, function name, or ellipsis accounts for has a word on one side of it.
 //!
-//! Where nothing around letters shows what they are, as in `(five+seven)`
-//! (Example 8-21), they are taken for a word if they spell one (see
-//! [`crate::words`]), and the other reading is reported.
+//! Where nothing around letters shows what they are, as in `(five+seven)` (Example 8-21), they are taken for a word if they spell one (see [`crate::words`]), and the other reading is reported.
 
 use super::{Context, FrameKind, Parser};
 use crate::{
@@ -36,8 +28,7 @@ struct Run {
 	all_capital: bool,
 }
 
-/// The longest word that is looked for, in characters. It keeps the work for
-/// each letter of `a4b4c4...` from growing with the input.
+/// The longest word that is looked for, in characters. It keeps the work for each letter of `a4b4c4...` from growing with the input.
 const LONGEST: usize = 64;
 
 /// Cells that have been found to be a word or an abbreviation.
@@ -85,8 +76,7 @@ impl Parser<'_> {
 		(!run.letters.is_empty()).then_some(run)
 	}
 
-	/// How many literary marks of punctuation are at `i`, if what follows
-	/// them shows that they are not digits.
+	/// How many literary marks of punctuation are at `i`, if what follows them shows that they are not digits.
 	fn literary_marks(&self, i: usize) -> usize {
 		let mut j = i;
 		// The last of them closes a quotation.
@@ -117,8 +107,7 @@ impl Parser<'_> {
 		if ends { j - i } else { 0 }
 	}
 
-	/// Where the next thing is after a space at `i`, if it is not something
-	/// that has a space before it whatever comes before that.
+	/// Where the next thing is after a space at `i`, if it is not something that has a space before it whatever comes before that.
 	fn after_plain_space(&self, i: usize) -> Option<usize> {
 		let mut j = i;
 		while self.is_blank(j) {
@@ -131,8 +120,7 @@ impl Parser<'_> {
 		plain.then_some(j)
 	}
 
-	/// The cell after a superscript or subscript that begins at `i`, if it
-	/// is a numeral or a letter.
+	/// The cell after a superscript or subscript that begins at `i`, if it is a numeral or a letter.
 	fn after_simple_script(&self, i: usize) -> usize {
 		let mut j = i;
 		while self.level_step(j).is_some() {
@@ -208,8 +196,7 @@ impl Parser<'_> {
 		let spelled = spells(&run.letters);
 		let after_unit = self.after_unit();
 		if let Some(name) = FUNCTION_NAMES.iter().find(|name| run.letters.ends_with(*name)) {
-			// `sec` is also an abbreviation. A numeral and a space come
-			// before one, or a unit and a slash.
+			// `sec` is also an abbreviation. A numeral and a space come before one, or a unit and a slash.
 			let is_name = run.letters == *name;
 			let unit = spelled == Spells::Known && (after_unit || (gap.is_some() && self.after_number()));
 			let shown = gap == Some(true) || after_word_in_list;
@@ -218,8 +205,7 @@ impl Parser<'_> {
 				return None;
 			}
 		}
-		// Without the punctuation indicator, a closing quotation mark shows
-		// that a word is what it closes (Rule 8.3.2).
+		// Without the punctuation indicator, a closing quotation mark shows that a word is what it closes (Rule 8.3.2).
 		let quoted = marks > 0
 			&& spelled > Spells::Nothing
 			&& (word.end..word.end + marks).any(|j| self.closes_quotation_at(j).is_some());
@@ -255,8 +241,7 @@ impl Parser<'_> {
 			return Some(word);
 		}
 		if after_word_in_list || (marks > 0 && next.is_some()) {
-			// The literary comma, where a comma between quantities would be
-			// the other one.
+			// The literary comma, where a comma between quantities would be the other one.
 			if spelled == Spells::Nothing && !periods {
 				word.doubt = word.doubt.or(Some(LETTERS));
 			}
@@ -309,9 +294,7 @@ impl Parser<'_> {
 		at < i && at > 0 && self.mark_after_word == Some(at - 1) && self.cell(at - 1) == Some(nem::LITERARY_COMMA)
 	}
 
-	/// True if a slash or a multiplication dot at `i` has an abbreviation of
-	/// one letter after it. The indicator of one shows what it is, since a
-	/// sign of operation has no subscript.
+	/// True if a slash or a multiplication dot at `i` has an abbreviation of one letter after it. The indicator of one shows what it is, since a sign of operation has no subscript.
 	fn before_unit(&self, i: usize) -> bool {
 		self.sign_at(i, OPERATION_SIGNS).is_some_and(|sign| {
 			let at = i + sign.braille.len();
@@ -323,8 +306,7 @@ impl Parser<'_> {
 		})
 	}
 
-	/// What continues a word: a mark, and the letters after it if there are
-	/// any.
+	/// What continues a word: a mark, and the letters after it if there are any.
 	fn joined_to_word(&self, word: &Word, count: usize) -> Option<(char, Option<Run>)> {
 		let at = word.end;
 		if word.text.ends_with(['-', '\'']) || word.text.len() >= LONGEST {
@@ -349,8 +331,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// A word of one letter, with the English-letter indicator (Rule 10.3)
-	/// or without.
+	/// A word of one letter, with the English-letter indicator (Rule 10.3) or without.
 	fn letter_word(
 		&self,
 		i: usize,
@@ -365,8 +346,7 @@ impl Parser<'_> {
 			return None;
 		}
 		if !indicator {
-			// A variable between two spaces, or at the beginning, would have
-			// the indicator (Rule 6.3.1).
+			// A variable between two spaces, or at the beginning, would have the indicator (Rule 6.3.1).
 			let place = gap == Some(true)
 				|| matches!(
 					self.context,
@@ -396,8 +376,7 @@ impl Parser<'_> {
 		let after_shape = self.context == Context::FunctionSpace
 			&& self.stack.last().and_then(|top| top.items.last()).is_some_and(sym::may_be_omission);
 		if after_shape || after_sign || self.after_unit() || self.begins_fraction_part(i) || (at_start && before_sign) {
-			// Nothing here could have a subscript, and a letter that stands
-			// for a quantity takes no indicator here.
+			// Nothing here could have a subscript, and a letter that stands for a quantity takes no indicator here.
 			return Some(word);
 		}
 		if gap == Some(false) {
@@ -411,8 +390,7 @@ impl Parser<'_> {
 		if scripted || gap == Some(true) || !self.level().is_empty() {
 			return None;
 		}
-		// Rule 6.4.7: a letter that stands for a quantity has no indicator
-		// next to a sign of comparison.
+		// Rule 6.4.7: a letter that stands for a quantity has no indicator next to a sign of comparison.
 		let place = matches!(
 			self.context,
 			Context::Start | Context::CommaSpace | Context::PunctuationSpace | Context::OpenQuote | Context::Dash
@@ -430,8 +408,7 @@ impl Parser<'_> {
 		None
 	}
 
-	/// A hyphen and the word after it, joined to what comes before them, as
-	/// in `xy-plane` (Example 8-36).
+	/// A hyphen and the word after it, joined to what comes before them, as in `xy-plane` (Example 8-36).
 	fn after_hyphen(&self, i: usize) -> Option<Word> {
 		let top = self.stack.last()?;
 		let joined = self.context == Context::Other
@@ -471,8 +448,7 @@ impl Parser<'_> {
 		((reads_as_word(&run.letters) && !names_function) || abbreviation).then_some(word)
 	}
 
-	/// True straight after a slash or a multiplication dot that follows a
-	/// word, or at the beginning of a denominator under one.
+	/// True straight after a slash or a multiplication dot that follows a word, or at the beginning of a denominator under one.
 	fn after_unit(&self) -> bool {
 		let Some(top) = self.stack.last() else { return false };
 		match top.items.as_slice() {
@@ -526,21 +502,18 @@ impl Parser<'_> {
 		})
 	}
 
-	/// True if an abbreviation of more than one letter that this crate knows
-	/// begins at `i`.
+	/// True if an abbreviation of more than one letter that this crate knows begins at `i`.
 	pub(super) fn unit_at(&self, i: usize) -> bool {
 		self.run_at(i)
 			.is_some_and(|run| run.letters.len() > 1 && !run.all_capital && spells(&run.letters) == Spells::Known)
 	}
 
-	/// True if dots 5-6 before `k` could be the English-letter indicator of a
-	/// letter on the baseline, and not a subscript indicator.
+	/// True if dots 5-6 before `k` could be the English-letter indicator of a letter on the baseline, and not a subscript indicator.
 	pub(super) fn could_begin_letter(&self, k: usize) -> bool {
 		self.run_at(k).is_some_and(|run| run.letters.len() == 1 && self.cell(run.end) != Some(nem::DOT5))
 	}
 
-	/// True if a word, or the scripts of one, comes before the space that is
-	/// being read.
+	/// True if a word, or the scripts of one, comes before the space that is being read.
 	pub(super) fn after_word(&self) -> bool {
 		let Some(top) = self.stack.last() else { return false };
 		top.items.last().is_some_and(ends_in_text)
@@ -577,8 +550,7 @@ impl Parser<'_> {
 					.with_alternatives(&[other]),
 			);
 		}
-		// Rule 3.5.1.c: a list with a word in it is not an enclosed list,
-		// except in set notation (Rule 3.5.4).
+		// Rule 3.5.1.c: a list with a word in it is not an enclosed list, except in set notation (Rule 3.5.4).
 		for frame in &mut self.stack {
 			if !matches!(frame.kind, FrameKind::Group { open } if open.print == "{") {
 				frame.rules_out_list = true;

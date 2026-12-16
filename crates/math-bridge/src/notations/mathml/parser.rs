@@ -1,19 +1,11 @@
 //! MathML to tree.
 //!
-//! Recursive descent over the tokens from [`xml::tokenize`]. MathML nests
-//! explicitly, so the tree mostly falls out of the element structure. Two
-//! things do not:
+//! Recursive descent over the tokens from [`xml::tokenize`]. MathML nests explicitly, so the tree mostly falls out of the element structure. Two things do not:
 //!
-//! * `<mrow>` has no printed form. Its children join the row they are in,
-//!   unless the `<mrow>` is an argument (a numerator, a script, ...), where
-//!   it marks the argument's extent.
-//! * MathML has no element for a parenthesised group. Delimiters are plain
-//!   `<mo>` elements, and [`Delimiters::pair`] pairs them within each
-//!   row so that the tree matches what the other notations produce.
+//! * `<mrow>` has no printed form. Its children join the row they are in, unless the `<mrow>` is an argument (a numerator, a script, ...), where it marks the argument's extent.
+//! * MathML has no element for a parenthesised group. Delimiters are plain `<mo>` elements, and [`Delimiters::pair`] pairs them within each row so that the tree matches what the other notations produce.
 //!
-//! Markup that is broken or cut off never stops the parser: an element with
-//! no end tag is closed where its parent ends or where the input does, and
-//! is reported.
+//! Markup that is broken or cut off never stops the parser: an element with no end tag is closed where its parent ends or where the input does, and is reported.
 
 use std::collections::HashSet;
 
@@ -65,8 +57,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	parser.sink.finish(root)
 }
 
-/// What one child element contributes: usually one node, several for an
-/// `<mrow>`, none for an empty token element.
+/// What one child element contributes: usually one node, several for an `<mrow>`, none for an empty token element.
 struct Argument {
 	items: Vec<Node>,
 	span: Span,
@@ -103,12 +94,10 @@ const UNSUPPORTED: &[&str] = &[
 	"annotation-xml",
 ];
 
-/// Elements that only say how what is in them looks, or where it goes,
-/// which is not notation: what is in them is read as if they were not there.
+/// Elements that only say how what is in them looks, or where it goes, which is not notation: what is in them is read as if they were not there.
 const LAYOUT: &[&str] = &["mstyle", "mpadded", "semantics"];
 
-/// Elements that print nothing: space, and what is laid out but not shown.
-/// They are passed over.
+/// Elements that print nothing: space, and what is laid out but not shown. They are passed over.
 const NOTHING: &[&str] = &["mspace", "mphantom"];
 
 struct Parser<'a> {
@@ -119,11 +108,9 @@ struct Parser<'a> {
 	/// The names of the elements that are open, outermost first.
 	open: Vec<&'a str>,
 	delimiters: Delimiters,
-	/// The `mathvariant` of each `<mstyle>` that is open and has one,
-	/// outermost first: the letters in it are in that face.
+	/// The `mathvariant` of each `<mstyle>` that is open and has one, outermost first: the letters in it are in that face.
 	variants: Vec<&'a str>,
-	/// `<mtext>` elements that hold only a function name and no
-	/// `mathvariant`: see [`Parser::names_in_text`].
+	/// `<mtext>` elements that hold only a function name and no `mathvariant`: see [`Parser::names_in_text`].
 	name_texts: HashSet<NodeId>,
 }
 
@@ -148,9 +135,7 @@ impl<'a> Parser<'a> {
 		self.degrees(items, depth)
 	}
 
-	/// [`Parser::degrees_here`] for `items` and for what is in the groups
-	/// among them, which pairing the delimiters made after their content was
-	/// read.
+	/// [`Parser::degrees_here`] for `items` and for what is in the groups among them, which pairing the delimiters made after their content was read.
 	fn degrees(&mut self, items: Vec<Node>, depth: usize) -> Vec<Node> {
 		let items = items
 			.into_iter()
@@ -169,10 +154,7 @@ impl<'a> Parser<'a> {
 		self.primes_here(items)
 	}
 
-	/// A function name in `<mtext>`, as in `<mtext>sin</mtext><mi>x</mi>`,
-	/// is one, as converters write it, except `min` and `sec` after a number
-	/// with nothing after them to apply to: `5 min` is minutes, and
-	/// `2 sec x` is a secant. With a `mathvariant`, it is words.
+	/// A function name in `<mtext>`, as in `<mtext>sin</mtext><mi>x</mi>`, is one, as converters write it, except `min` and `sec` after a number with nothing after them to apply to: `5 min` is minutes, and `2 sec x` is a secant. With a `mathvariant`, it is words.
 	fn names_in_text(&mut self, mut items: Vec<Node>) -> Vec<Node> {
 		if self.name_texts.is_empty() {
 			return items;
@@ -201,8 +183,7 @@ impl<'a> Parser<'a> {
 		items
 	}
 
-	/// A prime in a row is a superscript on what comes before it, as it is
-	/// in UnicodeMath and in print: `<mi>y</mi><mo>′</mo>` is `y′`.
+	/// A prime in a row is a superscript on what comes before it, as it is in UnicodeMath and in print: `<mi>y</mi><mo>′</mo>` is `y′`.
 	fn primes_here(&mut self, items: Vec<Node>) -> Vec<Node> {
 		if !items.iter().any(|item| prime_count(item) > 0) {
 			return items;
@@ -223,8 +204,7 @@ impl<'a> Parser<'a> {
 			let Some(mut base) = out.pop() else { continue };
 			let start = self.sink.span(base.id).start;
 			match &mut base.kind {
-				// More primes on a base with primes already, or a first
-				// superscript on one with a subscript.
+				// More primes on a base with primes already, or a first superscript on one with a subscript.
 				NodeKind::Scripts { sup: Some(sup), .. } if is_primes(sup) => {
 					if let NodeKind::Row(row) = &mut sup.kind {
 						row.extend(primes);
@@ -246,9 +226,7 @@ impl<'a> Parser<'a> {
 		out
 	}
 
-	/// A degree sign in a row is a ring in a superscript on what comes
-	/// before it, as TeX writes it, or on nothing, as in `°C`. One on its
-	/// own is a ring.
+	/// A degree sign in a row is a ring in a superscript on what comes before it, as TeX writes it, or on nothing, as in `°C`. One on its own is a ring.
 	fn degrees_here(&mut self, items: Vec<Node>, depth: usize) -> Vec<Node> {
 		if !items.iter().any(is_degree_sign) {
 			return items;
@@ -281,9 +259,7 @@ impl<'a> Parser<'a> {
 		out
 	}
 
-	/// Reads child elements until the end tag of the innermost open element,
-	/// the end tag of one further out, or the end of the input. Text between
-	/// them is attributed to `owner`.
+	/// Reads child elements until the end tag of the innermost open element, the end tag of one further out, or the end of the input. Text between them is attributed to `owner`.
 	fn children(&mut self, owner: NodeId, depth: usize) -> (Vec<Argument>, End) {
 		let mut arguments = Vec::new();
 		loop {
@@ -352,9 +328,7 @@ impl<'a> Parser<'a> {
 		result
 	}
 
-	/// Records how an element ended and returns whether it counts as closed.
-	/// `report` is false for elements whose tree node has its own way of
-	/// saying it was left open.
+	/// Records how an element ended and returns whether it counts as closed. `report` is false for elements whose tree node has its own way of saying it was left open.
 	fn end(&mut self, end: End, id: NodeId, part: Part, start: Span, name: &str, report: bool) -> bool {
 		match end {
 			End::Tag(span) => {
@@ -427,8 +401,7 @@ impl<'a> Parser<'a> {
 					);
 				}
 				if local == "mfrac" {
-					// Without its line, or with a slanted one, `<mfrac>` is
-					// different notation.
+					// Without its line, or with a slanted one, `<mfrac>` is different notation.
 					let no_line = xml::attribute(attributes, "linethickness").is_some_and(is_zero_length);
 					let bevelled = xml::attribute(attributes, "bevelled").is_some_and(|v| v.trim() == "true");
 					if no_line || bevelled {
@@ -480,8 +453,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// Builds the items of an `<mmultiscripts>` from its children: the base
-	/// with the scripts on its right, and before it those on its left.
+	/// Builds the items of an `<mmultiscripts>` from its children: the base with the scripts on its right, and before it those on its left.
 	#[allow(clippy::too_many_arguments)]
 	fn multiscripts(
 		&mut self,
@@ -504,8 +476,7 @@ impl<'a> Parser<'a> {
 				if argument.items.is_empty() {
 					continue;
 				}
-				// It is left open, most likely, and these are the scripts
-				// that were to come after it.
+				// It is left open, most likely, and these are the scripts that were to come after it.
 				let message = "<mprescripts> is always empty; what is in it was read as the scripts after it";
 				self.sink.diag(DiagnosticCode::WrongArity, argument.span, message);
 				for item in argument.items {
@@ -767,8 +738,7 @@ impl<'a> Parser<'a> {
 		}
 		let whole = Span::new(start.start, self.offset());
 
-		// The content is the text with references decoded and the white
-		// space around it removed (MathML 3, section 2.1.7).
+		// The content is the text with references decoded and the white space around it removed (MathML 3, section 2.1.7).
 		let raw: String = texts.iter().map(|s| &self.text[s.start..s.end]).collect();
 		let (decoded, unknown) = xml::decode(&raw, super::ENTITIES);
 		for reference in unknown {
@@ -781,25 +751,20 @@ impl<'a> Parser<'a> {
 		}
 		// A zero-width space is white space too, as converters use it.
 		let content = decoded.trim_matches(|c: char| c.is_whitespace() || c == '\u{200B}');
-		// Converters put signs and punctuation in tokens: a minus sign in a
-		// number, as in `<mn>−2</mn>`, and the comma or the full stop of a
-		// sentence after it, as in `<mn>2, </mn>` and `<mi>P.</mi>`. They are
-		// read as signs of their own, as they would be in `<mo>`.
+		// Converters put signs and punctuation in tokens: a minus sign in a number, as in `<mn>−2</mn>`, and the comma or the full stop of a sentence after it, as in `<mn>2, </mn>` and `<mi>P.</mi>`. They are read as signs of their own, as they would be in `<mo>`.
 		let simple = texts.len() == 1 && !raw.contains('&');
 		// The characters of the content, each with the text it comes from.
 		let units = match texts.as_slice() {
 			[span] => self.units(*span).filter(|units| units.iter().map(|u| u.1).eq(content.chars())),
 			_ => None,
 		};
-		// What the content is decides how it is read, whatever element it is
-		// in: converters put signs in `<mn>` and numbers in `<mo>`.
+		// What the content is decides how it is read, whatever element it is in: converters put signs in `<mn>` and numbers in `<mo>`.
 		let element = element_for(local, content);
 		// The face of the letter, its own or that of the `<mstyle>` it is in.
 		let own_variant = xml::attribute(attributes, "mathvariant").is_some();
 		let variant =
 			xml::attribute(attributes, "mathvariant").or_else(|| self.variants.last().copied()).map(str::trim);
-		// One letter in `<mtext>` in a face is a letter in that face, as in
-		// `<mstyle mathvariant="bold"><mtext>v</mtext></mstyle>` for a vector.
+		// One letter in `<mtext>` in a face is a letter in that face, as in `<mstyle mathvariant="bold"><mtext>v</mtext></mstyle>` for a vector.
 		let element = if element == "mtext"
 			&& variant.is_some_and(|v| v != "normal")
 			&& single_char(content).is_some_and(|c| c.is_ascii_alphabetic())
@@ -853,8 +818,7 @@ impl<'a> Parser<'a> {
 
 		let all = first..self.sink.mark();
 		if content.is_empty() {
-			// An empty token element is a placeholder: nothing is there yet.
-			// It makes no node, so its markup belongs to what it is in.
+			// An empty token element is a placeholder: nothing is there yet. It makes no node, so its markup belongs to what it is in.
 			self.sink.give(all, owner, true);
 			return Argument { items: Vec::new(), span: whole, divides: false };
 		}
@@ -868,8 +832,7 @@ impl<'a> Parser<'a> {
 			// It becomes a ring in a superscript: see `Parser::degrees`.
 			"mi" | "mo" if content == DEGREE => NodeKind::Operator(DEGREE.to_string()),
 			"mi" => {
-				// The letter in its face, if it is one letter and the face is one
-				// that braille shows. Italic is not: see `crate::faces`.
+				// The letter in its face, if it is one letter and the face is one that braille shows. Italic is not: see `crate::faces`.
 				let face = match variant {
 					None | Some("italic" | "normal") => None,
 					Some("bold" | "bold-italic") => Some(Face::Bold),
@@ -915,9 +878,7 @@ impl<'a> Parser<'a> {
 				}
 			}
 			"mtext" => NodeKind::Text(tidy(content)),
-			// The empty set, infinity, and the like are identifiers, whatever
-			// element they are in, and so is a name such as `lim`, which MathJax
-			// writes as an operator.
+			// The empty set, infinity, and the like are identifiers, whatever element they are in, and so is a name such as `lim`, which MathJax writes as an operator.
 			_ if is_sign_identifier(canonical_operator(content)) || is_function_name(content) => {
 				NodeKind::Identifier(canonical_operator(content).to_string())
 			}
@@ -928,8 +889,7 @@ impl<'a> Parser<'a> {
 		}
 		let node = self.sink.node_with(id, kind, whole);
 		let mut items = Vec::new();
-		// A double prime and a triple prime are two primes and three, as
-		// they are when typed as apostrophes.
+		// A double prime and a triple prime are two primes and three, as they are when typed as apostrophes.
 		let primes = prime_count(&node);
 		if primes >= 2 {
 			items.push(Node { id: node.id, kind: NodeKind::Operator(PRIME.to_string()) });
@@ -969,9 +929,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// The characters of the text at `span`, without the white space around
-	/// it, each with the text it comes from: itself, or a character reference.
-	/// `None` if a reference is not one character.
+	/// The characters of the text at `span`, without the white space around it, each with the text it comes from: itself, or a character reference. `None` if a reference is not one character.
 	fn units(&self, span: Span) -> Option<Vec<(Span, char)>> {
 		let text = &self.text[span.start..span.end];
 		let start = span.start + (text.len() - text.trim_start().len());
@@ -1001,8 +959,7 @@ impl<'a> Parser<'a> {
 		})
 	}
 
-	/// Passes over the element whose start tag is the current token and
-	/// returns the text it covers. Tags are counted, not matched by name.
+	/// Passes over the element whose start tag is the current token and returns the text it covers. Tags are counted, not matched by name.
 	fn skip_span(&mut self) -> Span {
 		let start = self.offset();
 		let mut open = 0usize;
@@ -1020,20 +977,14 @@ impl<'a> Parser<'a> {
 		Span::new(start, self.offset())
 	}
 
-	/// Keeps the element whose start tag is the current token as an unknown
-	/// node.
+	/// Keeps the element whose start tag is the current token as an unknown node.
 	fn skip_element(&mut self, code: DiagnosticCode, message: String) -> Argument {
 		let span = self.skip_span();
 		self.unknown(span, code, message)
 	}
 }
 
-/// A token's content as a sign before it, what is left, and the signs and
-/// marks of punctuation after it, for the converters that put those in the
-/// token, as in `<mn>−2</mn>`, `<mn>2,</mn>`, `<mn>45°</mn>`, and
-/// `<mi>P.</mi>`. A full stop after a number is split off only at the end,
-/// `at_end`, for elsewhere it may be a decimal point. Nothing is split unless
-/// what is left is a numeral, in `<mn>`, or letters, in `<mi>`.
+/// A token's content as a sign before it, what is left, and the signs and marks of punctuation after it, for the converters that put those in the token, as in `<mn>−2</mn>`, `<mn>2,</mn>`, `<mn>45°</mn>`, and `<mi>P.</mi>`. A full stop after a number is split off only at the end, `at_end`, for elsewhere it may be a decimal point. Nothing is split unless what is left is a numeral, in `<mn>`, or letters, in `<mi>`.
 fn split_token<'a>(local: &str, content: &'a str, at_end: bool) -> (Option<&'a str>, &'a str, Vec<&'a str>) {
 	const BEFORE: &[char] = SIGNS_BEFORE;
 	const AFTER: &[char] = PUNCTUATION;
@@ -1074,17 +1025,12 @@ fn split_token<'a>(local: &str, content: &'a str, at_end: bool) -> (Option<&'a s
 	(lead, body, trail)
 }
 
-/// The element a token is read as: its own, unless its content says
-/// otherwise. A numeral, perhaps with a sign before it and punctuation after
-/// it, is read as `<mn>`; a `<mn>` with no digits in it, as `<mi>` if it is
-/// a letter and as `<mo>` if not; and one character in `<mtext>` that is
-/// not an ASCII letter, as `<mi>` if it is a letter and `<mo>` if not.
+/// The element a token is read as: its own, unless its content says otherwise. A numeral, perhaps with a sign before it and punctuation after it, is read as `<mn>`; a `<mn>` with no digits in it, as `<mi>` if it is a letter and as `<mo>` if not; and one character in `<mtext>` that is not an ASCII letter, as `<mi>` if it is a letter and `<mo>` if not.
 fn element_for<'a>(local: &'a str, content: &str) -> &'a str {
 	let bare = content.trim_end_matches(PUNCTUATION).trim_start_matches(SIGNS_BEFORE);
 	let numeral = bare.starts_with(|c: char| c.is_ascii_digit())
 		&& bare.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',');
-	// The spacing marks, U+02B0 to U+02FF, such as `ˇ`, are letters to
-	// Unicode but accents here.
+	// The spacing marks, U+02B0 to U+02FF, such as `ˇ`, are letters to Unicode but accents here.
 	let letter = |c: char| c.is_alphabetic() && !('\u{02B0}'..='\u{02FF}').contains(&c);
 	let name = |c: char| letter(c) || c == '\u{221E}';
 	let mut chars = content.chars();
@@ -1133,8 +1079,7 @@ fn sign_kind(sign: &str) -> NodeKind {
 	if is_sign_identifier(sign) { NodeKind::Identifier(sign.to_string()) } else { NodeKind::Operator(sign.to_string()) }
 }
 
-/// Makes double bars of the parallel signs that [`parallels_around`] finds in
-/// `items`.
+/// Makes double bars of the parallel signs that [`parallels_around`] finds in `items`.
 fn parallels_as_bars(items: &mut [Node]) {
 	fn sign(node: &mut Node) -> Option<&mut String> {
 		match &mut node.kind {
@@ -1150,9 +1095,7 @@ fn parallels_as_bars(items: &mut [Node]) {
 	}
 }
 
-/// Where the parallel signs in `items` are that stand on either side of
-/// something, with nothing before the first for it to relate. MathJax and
-/// other converters write `∥` for double bars too.
+/// Where the parallel signs in `items` are that stand on either side of something, with nothing before the first for it to relate. MathJax and other converters write `∥` for double bars too.
 pub(super) fn parallels_around(items: &[Node]) -> Vec<usize> {
 	fn is_parallel(node: &Node) -> bool {
 		match &node.kind {

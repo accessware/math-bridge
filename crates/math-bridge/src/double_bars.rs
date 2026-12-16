@@ -1,14 +1,8 @@
 //! Double vertical bars, the ones of a norm, in braille.
 //!
-//! Braille writes `‖` as two single bars (Nemeth Example 24-20, and the
-//! double vertical line of section 15.1 of the UEB rules), so `‖x‖` is the
-//! same cells as `||x||`. The braille readers pair single bars, as
-//! [`crate::bars`] describes, and [`join`] then makes one pair of two that
-//! stand directly against each other on both sides. `||x|-|y||` does not
-//! become a norm that way, because its bars are apart inside.
+//! Braille writes `‖` as two single bars (Nemeth Example 24-20, and the double vertical line of section 15.1 of the UEB rules), so `‖x‖` is the same cells as `||x||`. The braille readers pair single bars, as [`crate::bars`] describes, and [`join`] then makes one pair of two that stand directly against each other on both sides. `||x|-|y||` does not become a norm that way, because its bars are apart inside.
 //!
-//! The braille writers do the reverse: [`split`] takes every double bar
-//! apart first, so that what they know about single bars holds for it too.
+//! The braille writers do the reverse: [`split`] takes every double bar apart first, so that what they know about single bars holds for it too.
 
 use std::{borrow::Cow, collections::HashMap};
 
@@ -20,8 +14,7 @@ use crate::{
 	tree::{Node, NodeId, NodeKind},
 };
 
-/// Puts double bars in a tree that was read from braille, where one single
-/// bar is `width` cells.
+/// Puts double bars in a tree that was read from braille, where one single bar is `width` cells.
 pub(crate) fn join(root: &mut Node, sink: &mut Sink, width: usize) {
 	let mut joiner = Joiner { sink, width, dropped: HashMap::new() };
 	joiner.visit(root);
@@ -32,8 +25,7 @@ pub(crate) fn join(root: &mut Node, sink: &mut Sink, width: usize) {
 struct Joiner<'s, 'a> {
 	sink: &'s mut Sink<'a>,
 	width: usize,
-	/// The nodes that are no longer in the tree, and those that took their
-	/// place.
+	/// The nodes that are no longer in the tree, and those that took their place.
 	dropped: HashMap<NodeId, NodeId>,
 }
 
@@ -122,8 +114,7 @@ impl Joiner<'_, '_> {
 					self.dropped.insert(id, last.id);
 					last.kind = NodeKind::Operator(DOUBLE_BAR.to_string());
 				}
-				// The second seems to be a left one because nothing has come
-				// after what it holds.
+				// The second seems to be a left one because nothing has come after what it holds.
 				(Node { id, kind: NodeKind::Group { open, body, close: None } }, Some(last))
 					if joins && open == BAR =>
 				{
@@ -142,8 +133,7 @@ impl Joiner<'_, '_> {
 	}
 }
 
-/// `tree` with two single bars for every double one. The parts of a pair
-/// have the same id.
+/// `tree` with two single bars for every double one. The parts of a pair have the same id.
 pub(crate) fn split(tree: &Node) -> Cow<'_, Node> {
 	if !has_double(tree) {
 		return Cow::Borrowed(tree);
@@ -153,9 +143,7 @@ pub(crate) fn split(tree: &Node) -> Cow<'_, Node> {
 	Cow::Owned(tree)
 }
 
-/// True if the bars in `tree` need [`read_back`](crate::notations) to show
-/// that they will be read as they are meant: double ones, and single pairs
-/// directly inside others.
+/// True if the bars in `tree` need [`read_back`](crate::notations) to show that they will be read as they are meant: double ones, and single pairs directly inside others.
 pub(crate) fn doubtful(tree: &Node) -> bool {
 	let mut found = has_double(tree);
 	tree.walk(&mut |node| {

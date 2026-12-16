@@ -1,9 +1,6 @@
 # math-bridge for JavaScript
 
-Translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math,
-that keeps working on unfinished input. It is the Rust library compiled to
-WebAssembly, in one ES module: there is no second file to serve, no bundler setting,
-and nothing to start before it is used.
+Translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math, that keeps working on unfinished input. It is the Rust library compiled to WebAssembly, in one ES module: there is no second file to serve, no bundler setting, and nothing to start before it is used.
 
 ```js
 import { translate, Editor } from "math-bridge";
@@ -16,13 +13,11 @@ t.problems;  // []
 translate("⠹⠂⠌", "nemeth", "latex").problems[0].kind; // "incomplete"
 ```
 
-It runs in browsers, Node 22 and later, Deno, and Bun. Under a content security
-policy it needs `'wasm-unsafe-eval'` in `script-src`.
+It runs in browsers, Node 22 and later, Deno, and Bun. Under a content security policy it needs `'wasm-unsafe-eval'` in `script-src`.
 
 ## Loading it later
 
-The module is about 270 KB with gzip, more than a page may want to download before
-anyone asks for braille. Import it when it is wanted, and the page loads as it did:
+The module is about 270 KB with gzip, more than a page may want to download before anyone asks for braille. Import it when it is wanted, and the page loads as it did:
 
 ```js
 button.addEventListener("click", async () => {
@@ -36,26 +31,18 @@ button.addEventListener("click", async () => {
 `translate(text, from, to, settings?)` gives a `Translation`:
 
 - `text` and `source`: what was written, and what was read.
-- `problems`: what was found, as `{ kind, code, message, start?, end?, alternatives }`.
-  `kind` is `incomplete`, `ambiguous`, `unsupported`, or `malformed`. Match on `code`;
-  the wording of `message` may change.
+- `problems`: what was found, as `{ kind, code, message, start?, end?, alternatives }`. `kind` is `incomplete`, `ambiguous`, `unsupported`, or `malformed`. Match on `code`; the wording of `message` may change.
 - `isClean`: true if nothing was found.
-- `toTarget(offset, after?)` and `toSource(offset, after?)`: where a position in one
-  text is in the other.
+- `toTarget(offset, after?)` and `toSource(offset, after?)`: where a position in one text is in the other.
 
-`new Editor(first, second, settings?)` keeps two texts of one expression in step, as
-on [the web page](https://accessware.org/math-bridge/): an edit to either is carried
-to the other, which keeps its own spelling where it can. A side is named `"first"`,
-`"second"`, or by its notation.
+`new Editor(first, second, settings?)` keeps two texts of one expression in step, as on [the web page](https://accessware.org/math-bridge/): an edit to either is carried to the other, which keeps its own spelling where it can. A side is named `"first"`, `"second"`, or by its notation.
 
 - `text(side)`, `notation(side)`
-- `setText(side, text)` and `replace(side, start, end, text)`, which say what happened
-  to the other text: `"none"`, `"merged"`, or `"rewritten"`.
+- `setText(side, text)` and `replace(side, start, end, text)`, which say what happened to the other text: `"none"`, `"merged"`, or `"rewritten"`.
 - `restore(first, second)`, as when a document is opened again.
 - `problems(side)`, `locate(side, offset)`, `render(side, notation)`.
 
-The notations are `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, `omml`, and `unicodemath`, in any
-case; `notations()` lists them. The settings, all optional:
+The notations are `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, `omml`, and `unicodemath`, in any case; `notations()` lists them. The settings, all optional:
 
 | Setting | What it does |
 | --- | --- |
@@ -64,17 +51,13 @@ case; `notations()` lists them. The settings, all optional:
 | `uebGrade1` | Grade 1 mode is in effect around the UEB already. |
 | `omitNamespaces` | Leave the namespace off the MathML and Office Math that are written. |
 
-Offsets count UTF-16 code units, as string indices do. Bad math is never an error:
-it is in the problems. An unknown notation or side, or an offset outside the text,
-throws a `RangeError`.
+Offsets count UTF-16 code units, as string indices do. Bad math is never an error: it is in the problems. An unknown notation or side, or an offset outside the text, throws a `RangeError`.
 
-Translations and editors are freed when they are collected. `free()`, or `using`,
-frees one sooner.
+Translations and editors are freed when they are collected. `free()`, or `using`, frees one sooner.
 
 ## Building it
 
-It needs Rust with the `wasm32-unknown-unknown` target, and the `wasm-bindgen`
-program at the version in `Cargo.toml`:
+It needs Rust with the `wasm32-unknown-unknown` target, and the `wasm-bindgen` program at the version in `Cargo.toml`:
 
 ```text
 cargo install wasm-bindgen-cli --locked --version 0.2.130
@@ -96,6 +79,4 @@ node build.mjs --features latex,nemeth
 
 A notation that is left out is reported as unsupported.
 
-The WebAssembly is compressed inside the module, and inflated with the platform's
-`DecompressionStream` when it is imported. In base64 as it is, it would make the
-download a third larger even with the server's compression.
+The WebAssembly is compressed inside the module, and inflated with the platform's `DecompressionStream` when it is imported. In base64 as it is, it would make the download a third larger even with the server's compression.

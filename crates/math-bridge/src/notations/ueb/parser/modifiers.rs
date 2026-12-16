@@ -1,9 +1,6 @@
 //! What is printed directly over and under an item: GTM 7.9 and 12.
 //!
-//! A bar, a dot, and the like are signs written after the item. Anything else
-//! comes after an indicator, as a script does. Two on the same item need
-//! grouping indicators to show which applies first (GTM 12.2), except that what
-//! is under and what is over a sum are written one after the other (GTM 7.9).
+//! A bar, a dot, and the like are signs written after the item. Anything else comes after an indicator, as a script does. Two on the same item need grouping indicators to show which applies first (GTM 12.2), except that what is under and what is over a sum are written one after the other (GTM 7.9).
 
 use super::Parser;
 use crate::{
@@ -37,9 +34,7 @@ impl Parser<'_> {
 		self.place_at(i).is_some() || self.mark_at(i).is_some()
 	}
 
-	/// True if what is at `i` is digits in grouping indicators, with
-	/// something over or under them. A numeral can begin before them, as in
-	/// GTM 12.1.
+	/// True if what is at `i` is digits in grouping indicators, with something over or under them. A numeral can begin before them, as in GTM 12.1.
 	pub(super) fn modified_digits_at(&self, mut i: usize) -> bool {
 		let start = i;
 		while self.at(i, ueb::GROUPING_OPEN) {
@@ -68,8 +63,7 @@ impl Parser<'_> {
 		let mark = self.mark_at(self.pos);
 		let Some(slot) = self.place_at(self.pos).or(mark.map(|(slot, _)| slot)) else { return };
 		let count = mark.map_or(2, |(_, sign)| sign.braille.len());
-		// Marks need grouping indicators too, one pair for each more, so as many
-		// of them as there can be levels is enough.
+		// Marks need grouping indicators too, one pair for each more, so as many of them as there can be levels is enough.
 		let full = items.last().is_some_and(|last| match &last.kind {
 			NodeKind::Modified { under, over, .. } => {
 				let row = if slot == Slot::Under { under } else { over };
@@ -140,8 +134,7 @@ impl Parser<'_> {
 		items.push(node);
 	}
 
-	/// Puts `row`, whose grouping indicators are not closed, in the place
-	/// `slot` of `base` if that is free, or of a new node.
+	/// Puts `row`, whose grouping indicators are not closed, in the place `slot` of `base` if that is free, or of a new node.
 	fn unfinished_modifier(&mut self, from: usize, id: NodeId, base: Node, row: Node, slot: Slot, span: Span) -> Node {
 		let row = Some(Box::new(row));
 		let open = Some(slot);
@@ -165,9 +158,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// Reports `base` if it is not in grouping indicators and should be. What
-	/// comes next is at `span`: a modifier, in a place and either a mark or
-	/// not, or else a script.
+	/// Reports `base` if it is not in grouping indicators and should be. What comes next is at `span`: a modifier, in a place and either a mark or not, or else a script.
 	pub(super) fn check_grouped(&mut self, base: &Node, modifier: Option<(Slot, bool)>, span: Span) {
 		if self.sealed == Some(base.id) {
 			return;
@@ -197,8 +188,7 @@ impl Parser<'_> {
 		self.sink.diag_full(diagnostic);
 	}
 
-	/// Reads two or three dots in grouping indicators, which are one sign in
-	/// print (GTM 12.1, `x.9<44>`).
+	/// Reads two or three dots in grouping indicators, which are one sign in print (GTM 12.1, `x.9<44>`).
 	pub(super) fn dots(&mut self, owner: NodeId, slot: Slot) -> Option<Node> {
 		let inside = |braille: &str| {
 			self.at(self.pos, ueb::GROUPING_OPEN)
@@ -215,8 +205,7 @@ impl Parser<'_> {
 	}
 }
 
-/// Print has one sign for a sum and another for the letter sigma, and braille
-/// does not. With limits it is a sum.
+/// Print has one sign for a sum and another for the letter sigma, and braille does not. With limits it is a sum.
 fn enlarge(node: &mut Node) {
 	let large = {
 		let (base, unders, overs) = layers(node);

@@ -1,12 +1,6 @@
 //! Things printed directly over and under an expression (Rule 15).
 //!
-//! The multipurpose indicator comes before the expression, and shows that
-//! something will be over or under it. What that is comes after it. The
-//! same cell also keeps a numeral from being read as a subscript, and
-//! returns to the baseline, so a dot 5 that could be any of these is noted
-//! as a [`Marker`], and nothing more. When the directly-over or
-//! directly-under indicator comes, the marker shows where the expression it
-//! belongs to began, and a [`FrameKind::Modifier`] is opened.
+//! The multipurpose indicator comes before the expression, and shows that something will be over or under it. What that is comes after it. The same cell also keeps a numeral from being read as a subscript, and returns to the baseline, so a dot 5 that could be any of these is noted as a [`Marker`], and nothing more. When the directly-over or directly-under indicator comes, the marker shows where the expression it belongs to began, and a [`FrameKind::Modifier`] is opened.
 
 use super::{
 	Context, DiagnosticCode, Frame, FrameKind, Node, NodeId, NodeKind, Parser, Part, Slot, Span, letters, nem,
@@ -17,12 +11,10 @@ use crate::{
 	symbols::{OperatorClass, single_char},
 };
 
-/// How far ahead to look for what a dot 5 or a directly-over indicator
-/// belongs to.
+/// How far ahead to look for what a dot 5 or a directly-over indicator belongs to.
 const FAR: usize = 1024;
 
-/// A dot 5 that an expression with something over or under it may begin
-/// after.
+/// A dot 5 that an expression with something over or under it may begin after.
 pub(super) struct Marker {
 	/// How many items the frame held.
 	at: usize,
@@ -84,16 +76,13 @@ impl Parser<'_> {
 		frame.markers.push(Marker { at: frame.items.len(), span, from, announces, baseline });
 	}
 
-	/// True if what follows the dot 5 at `i` is an expression that something
-	/// turns out to be over or under.
+	/// True if what follows the dot 5 at `i` is an expression that something turns out to be over or under.
 	pub(super) fn announces(&self, i: usize) -> bool {
-		// Some signs of comparison have a dot 5 in them, which is not waiting
-		// for anything: `""k<a]`.
+		// Some signs of comparison have a dot 5 in them, which is not waiting for anything: `""k<a]`.
 		if (i == 0 || self.is_blank(i - 1)) && self.modified_comparison_at(i) {
 			return true;
 		}
-		// What has to end before the expression does: radicals, and modifiers
-		// of other expressions.
+		// What has to end before the expression does: radicals, and modifiers of other expressions.
 		let mut inside = 0usize;
 		// The dots 5 that have not found their modifiers.
 		let mut waiting = 0usize;
@@ -125,8 +114,7 @@ impl Parser<'_> {
 		false
 	}
 
-	/// True if the `<` or `%` at `i` is an indicator of its own, and not part
-	/// of another sign or the beginning of the index of a radical.
+	/// True if the `<` or `%` at `i` is an indicator of its own, and not part of another sign or the beginning of the index of a radical.
 	fn begins_modifier(&self, i: usize) -> bool {
 		let before = i.checked_sub(1).and_then(|before| self.ascii(before));
 		if self.cell(i) == Some(nem::UNDER) {
@@ -135,15 +123,12 @@ impl Parser<'_> {
 		!matches!(before, Some('_' | '$' | '.')) && !self.radical_first(i + 1)
 	}
 
-	/// True if a radical sign comes at or after `i` before any termination
-	/// indicator.
+	/// True if a radical sign comes at or after `i` before any termination indicator.
 	fn radical_first(&self, i: usize) -> bool {
 		self.ends.get(i).is_some_and(|end| *end == Some(nem::RADICAL))
 	}
 
-	/// True if what begins at `i` comes to a termination indicator of its
-	/// own before any radical sign, so that it is not the index of a
-	/// radical.
+	/// True if what begins at `i` comes to a termination indicator of its own before any radical sign, so that it is not the index of a radical.
 	pub(super) fn termination_first(&self, i: usize) -> bool {
 		let mut inside = 0usize;
 		for j in i..self.cells.len().min(i + FAR) {
@@ -158,8 +143,7 @@ impl Parser<'_> {
 		false
 	}
 
-	/// The frame that a directly-over or directly-under indicator here
-	/// belongs to: one that is reading modifiers, or that has a dot 5 in it.
+	/// The frame that a directly-over or directly-under indicator here belongs to: one that is reading modifiers, or that has a dot 5 in it.
 	fn modifying_frame(&self) -> Option<usize> {
 		for (index, frame) in self.stack.iter().enumerate().rev() {
 			if matches!(frame.kind, FrameKind::Modifier(_)) || !frame.markers.is_empty() {
@@ -172,8 +156,7 @@ impl Parser<'_> {
 		None
 	}
 
-	/// True if there is something here that a directly-over indicator could
-	/// belong to.
+	/// True if there is something here that a directly-over indicator could belong to.
 	pub(super) fn waits_for_modifier(&self) -> bool {
 		self.modifying_frame().is_some()
 	}
@@ -187,9 +170,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// Whether the `<` at `i` is an index-of-radical indicator, where there
-	/// is something in the frame at `index` that it could as well put a
-	/// modifier over.
+	/// Whether the `<` at `i` is an index-of-radical indicator, where there is something in the frame at `index` that it could as well put a modifier over.
 	fn begins_index(&self, i: usize, index: usize) -> bool {
 		let frame = &self.stack[index];
 		let mut run = 1;
@@ -213,9 +194,7 @@ impl Parser<'_> {
 			// There is nothing yet for it to be over.
 			return radical_first;
 		}
-		// `"x<a>2]]` is a radical over x, and `"a<3>x]<:]` is a bar over a
-		// cube root: what comes after the radical tells. What is open here
-		// needs termination indicators of its own.
+		// `"x<a>2]]` is a radical over x, and `"a<3>x]<:]` is a bar over a cube root: what comes after the radical tells. What is open here needs termination indicators of its own.
 		let mut needed = self
 			.stack
 			.iter()
@@ -296,8 +275,7 @@ impl Parser<'_> {
 		}
 
 		let depth = self.stack.len() - 1;
-		// `(g;j"%a;j")` (Example 15-44): nothing but a return to the
-		// baseline, and nothing after that for anything to be under.
+		// `(g;j"%a;j")` (Example 15-44): nothing but a return to the baseline, and nothing after that for anything to be under.
 		let frame = self.top();
 		if frame.markers.iter().all(|marker| marker.baseline && marker.at >= frame.items.len()) {
 			return self.modifier_of_nothing(i);
@@ -354,8 +332,7 @@ impl Parser<'_> {
 		}
 	}
 
-	/// A directly-over or directly-under indicator that no expression was
-	/// announced for.
+	/// A directly-over or directly-under indicator that no expression was announced for.
 	fn modifier_of_nothing(&mut self, i: usize) -> usize {
 		let in_parentheses = self.stack.last().is_some_and(
 			|top| matches!(top.kind, FrameKind::Group { open } if open.print == "(" && !top.items.is_empty()),
@@ -390,8 +367,7 @@ impl Parser<'_> {
 	/// Builds the nodes of a [`FrameKind::Modifier`] whose last row is `row`.
 	pub(super) fn build_modified(&mut self, reading: Reading, row: Node, closed: bool, span: Span) -> Node {
 		let Reading { mut base, mut unders, mut overs, over, from, ids } = reading;
-		// One that is not closed is the last thing written, so it goes in the
-		// outermost node, whatever its place.
+		// One that is not closed is the last thing written, so it goes in the outermost node, whatever its place.
 		let (last, slot) = if over { (&mut overs, Slot::Over) } else { (&mut unders, Slot::Under) };
 		let mut unfinished = None;
 		if closed {
@@ -428,8 +404,7 @@ impl Parser<'_> {
 
 	// ----- signs that stand alone over or under something -----
 
-	/// Reads a sign that is all there is to a modifier, or one bar of
-	/// several.
+	/// Reads a sign that is all there is to a modifier, or one bar of several.
 	pub(super) fn modifier_sign(&mut self, i: usize) -> Option<usize> {
 		let top = self.stack.last()?;
 		if !matches!(top.kind, FrameKind::Modifier(_)) {
@@ -472,8 +447,7 @@ impl Parser<'_> {
 		if self.cell(bar) != Some(nem::HORIZONTAL_BAR) {
 			return None;
 		}
-		// `"x+y%:<:]` has both bars over and under all of it (Example
-		// 15-36).
+		// `"x+y%:<:]` has both bars over and under all of it (Example 15-36).
 		let goes_on =
 			matches!(self.cell(bar + 1), Some(nem::OVER | nem::UNDER | nem::TERMINATION | nem::HORIZONTAL_BAR));
 		if goes_on && under && self.modifying_frame().is_some() {
@@ -525,8 +499,7 @@ impl Parser<'_> {
 		Some(bar + 1)
 	}
 
-	/// Rules 18.3 and 23.12: a bar over or under `lim` or an integral sign,
-	/// which is part of the sign. `i` is where the `<` or `%` is.
+	/// Rules 18.3 and 23.12: a bar over or under `lim` or an integral sign, which is part of the sign. `i` is where the `<` or `%` is.
 	pub(super) fn sign_with_bar(&mut self, i: usize) -> Option<usize> {
 		let under = self.cell(i) == Some(nem::UNDER);
 		let integral = self.sign_at(i + 1, nem::INTEGRALS);
@@ -573,8 +546,7 @@ impl Parser<'_> {
 
 	// ----- modified signs of comparison (Rule 21.8) -----
 
-	/// True if `i` is the multipurpose indicator of a modified sign of
-	/// comparison that has a space, or an end, on its other side too.
+	/// True if `i` is the multipurpose indicator of a modified sign of comparison that has a space, or an end, on its other side too.
 	pub(super) fn modified_comparison_at(&self, i: usize) -> bool {
 		self.cell(i) == Some(nem::DOT5)
 			&& self
@@ -589,8 +561,7 @@ impl Parser<'_> {
 		Some(i + sign.braille.len())
 	}
 
-	/// True if the modifiers that begin at `i` end before a space, or before
-	/// something that closes or follows with no space.
+	/// True if the modifiers that begin at `i` end before a space, or before something that closes or follows with no space.
 	pub(super) fn stands_alone(&self, i: usize) -> bool {
 		let mut inside = 0usize;
 		let mut waiting = 0usize;
@@ -616,16 +587,12 @@ impl Parser<'_> {
 		i >= self.cells.len() || self.is_blank(i) || self.closes_at(i) || self.cell(i) == Some(nem::DOT5)
 	}
 
-	/// True if a sign that ends at `i`, after the multipurpose indicator and
-	/// before something over or under it, is a sign of comparison by the
-	/// spaces around all of it.
+	/// True if a sign that ends at `i`, after the multipurpose indicator and before something over or under it, is a sign of comparison by the spaces around all of it.
 	pub(super) fn sign_is_modified(&self, i: usize) -> bool {
 		self.comparison_could_begin() && self.stands_alone(i)
 	}
 
-	/// True if a sign here, straight after the multipurpose indicator, could
-	/// be a sign of comparison by what comes before that: a space, or
-	/// nothing.
+	/// True if a sign here, straight after the multipurpose indicator, could be a sign of comparison by what comes before that: a space, or nothing.
 	fn comparison_could_begin(&self) -> bool {
 		self.before_marker != Context::ComparisonSpace && self.before_marker.admits_comparison()
 	}

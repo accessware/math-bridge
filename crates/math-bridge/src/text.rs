@@ -1,23 +1,14 @@
 //! Positions in text: spans, offset units, and cursor affinity.
 //!
-//! Every position this crate reports or accepts is a **UTF-8 byte offset**
-//! into a string, and always falls on a `char` boundary. That is the unit
-//! Rust strings index by, so no conversion is needed to slice with it.
+//! Every position this crate reports or accepts is a **UTF-8 byte offset** into a string, and always falls on a `char` boundary. That is the unit Rust strings index by, so no conversion is needed to slice with it.
 //!
-//! Callers on other platforms count differently, so [`convert_offset`] turns
-//! an offset in one [`OffsetUnit`] into another:
+//! Callers on other platforms count differently, so [`convert_offset`] turns an offset in one [`OffsetUnit`] into another:
 //!
 //! * [`OffsetUnit::Utf8`]: bytes. What this crate uses everywhere.
-//! * [`OffsetUnit::Utf16`]: UTF-16 code units. What JavaScript, Java, .NET,
-//!   Objective-C `NSString`, and most platform accessibility APIs count.
-//! * [`OffsetUnit::Scalar`]: Unicode scalar values (`char`s). For braille
-//!   this is also the **cell index**: one braille cell is one scalar value
-//!   both in Unicode braille (U+2800..=U+283F) and in ASCII braille.
+//! * [`OffsetUnit::Utf16`]: UTF-16 code units. What JavaScript, Java, .NET, Objective-C `NSString`, and most platform accessibility APIs count.
+//! * [`OffsetUnit::Scalar`]: Unicode scalar values (`char`s). For braille this is also the **cell index**: one braille cell is one scalar value both in Unicode braille (U+2800..=U+283F) and in ASCII braille.
 //!
-//! A cursor sits *between* two characters, so an offset alone does not say
-//! which neighbour it belongs to. [`Affinity`] does, and it matters as soon as
-//! a translation inserts text (an indicator, a closing delimiter) at exactly
-//! that point.
+//! A cursor sits *between* two characters, so an offset alone does not say which neighbour it belongs to. [`Affinity`] does, and it matters as soon as a translation inserts text (an indicator, a closing delimiter) at exactly that point.
 
 use std::fmt;
 
@@ -66,8 +57,7 @@ impl Span {
 		self.start < other.end && other.start < self.end
 	}
 
-	/// The text this span covers, or `None` if the span does not fit `text`
-	/// or cuts a character in half.
+	/// The text this span covers, or `None` if the span does not fit `text` or cuts a character in half.
 	pub fn slice(self, text: &str) -> Option<&str> {
 		text.get(self.start..self.end)
 	}
@@ -93,14 +83,10 @@ impl From<std::ops::Range<usize>> for Span {
 
 /// Which neighbour a cursor position belongs to.
 ///
-/// In `x^2+1` the cursor between `2` and `+` is one position. In the Nemeth
-/// translation `⠭⠘⠆⠐⠬⠂` there are two candidates for it: before the baseline
-/// indicator `⠐` (still attached to the `2`) and after it (attached to the
-/// `+`). Affinity picks one.
+/// In `x^2+1` the cursor between `2` and `+` is one position. In the Nemeth translation `⠭⠘⠆⠐⠬⠂` there are two candidates for it: before the baseline indicator `⠐` (still attached to the `2`) and after it (attached to the `+`). Affinity picks one.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Affinity {
-	/// The cursor belongs to the character before it. This is where a cursor
-	/// naturally is after typing that character.
+	/// The cursor belongs to the character before it. This is where a cursor naturally is after typing that character.
 	#[default]
 	Before,
 	/// The cursor belongs to the character after it.
@@ -118,16 +104,11 @@ pub enum OffsetUnit {
 	Scalar,
 }
 
-/// Converts `offset`, counted in `from` units from the start of `text`, into
-/// `to` units.
+/// Converts `offset`, counted in `from` units from the start of `text`, into `to` units.
 ///
-/// Returns `None` if `offset` is past the end of `text` or does not fall on a
-/// character boundary (inside a multi-byte UTF-8 sequence, or between the two
-/// halves of a UTF-16 surrogate pair). It never panics.
+/// Returns `None` if `offset` is past the end of `text` or does not fall on a character boundary (inside a multi-byte UTF-8 sequence, or between the two halves of a UTF-16 surrogate pair). It never panics.
 ///
-/// This is a linear scan. That is fine for single expressions, which is what
-/// this crate handles; a caller converting many offsets into the same long
-/// text should build its own table.
+/// This is a linear scan. That is fine for single expressions, which is what this crate handles; a caller converting many offsets into the same long text should build its own table.
 ///
 /// ```
 /// use math_bridge::text::{convert_offset, OffsetUnit};

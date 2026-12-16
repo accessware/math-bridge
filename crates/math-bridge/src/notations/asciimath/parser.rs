@@ -1,8 +1,6 @@
 //! AsciiMath to tree.
 //!
-//! The grammar that asciimath.org publishes is, with `v` for a constant,
-//! `u` and `b` for symbols of one and two arguments, and `l` and `r` for
-//! brackets:
+//! The grammar that asciimath.org publishes is, with `v` for a constant, `u` and `b` for symbols of one and two arguments, and `l` and `r` for brackets:
 //!
 //! ```text
 //! S ::= v | l E r | u S | b S S
@@ -10,19 +8,9 @@
 //! E ::= I E | I/I
 //! ```
 //!
-//! [`Parser::simple`] reads an `S`, [`Parser::intermediate`] an `I`, and
-//! [`Parser::row`] an `E`. Brackets around an argument group it and are not
-//! printed, so they leave no group in the tree; any others are notation, and
-//! do. A function name is like a symbol of one argument: in `sin x/2`, all
-//! of `sin x` is over the line.
+//! [`Parser::simple`] reads an `S`, [`Parser::intermediate`] an `I`, and [`Parser::row`] an `E`. Brackets around an argument group it and are not printed, so they leave no group in the tree; any others are notation, and do. A function name is like a symbol of one argument: in `sin x/2`, all of `sin x` is over the line.
 //!
-//! The reference implementation reads anything, and where the grammar has
-//! no place for a symbol, it prints the symbol. A script or a fraction with
-//! a part missing is kept here as what it is, with the part left empty. In
-//! two places what is read is not quite what the reference implementation
-//! would print, because what was meant is plain and the other is not, and
-//! both are reported: `y'/2`, where it puts only the prime over the line,
-//! and `x^2_1`, where it prints the `_`.
+//! The reference implementation reads anything, and where the grammar has no place for a symbol, it prints the symbol. A script or a fraction with a part missing is kept here as what it is, with the part left empty. In two places what is read is not quite what the reference implementation would print, because what was meant is plain and the other is not, and both are reported: `y'/2`, where it puts only the prime over the line, and `x^2_1`, where it prints the `_`.
 //!
 //! [`Parser::simple`]: Parser::simple
 
@@ -90,9 +78,7 @@ struct Simple {
 	/// What goes before the last part: function names, in the main.
 	before: Vec<Node>,
 	last: Last,
-	/// It begins with a function name, which goes on to what comes after
-	/// the scripts it has. True for one of a single letter, for which only
-	/// brackets count.
+	/// It begins with a function name, which goes on to what comes after the scripts it has. True for one of a single letter, for which only brackets count.
 	function: Option<bool>,
 	/// Scripts go over and under it.
 	limits: bool,
@@ -105,8 +91,7 @@ enum Last {
 	Many(Vec<Node>, Span),
 }
 
-/// A pair of brackets that is all there is of an `I`, and which is not
-/// printed if the `I` is a part of a fraction.
+/// A pair of brackets that is all there is of an `I`, and which is not printed if the `I` is a part of a fraction.
 struct Brackets {
 	group: NodeId,
 	/// Where its segments begin: see [`Sink::mark`].
@@ -139,8 +124,7 @@ struct Parser<'a> {
 	colons: HashSet<NodeId>,
 	/// The groups that AsciiMath prints as matrices.
 	matrices: HashSet<NodeId>,
-	/// The nodes with invisible brackets straight inside them, which what
-	/// AsciiMath prints as a matrix does not have.
+	/// The nodes with invisible brackets straight inside them, which what AsciiMath prints as a matrix does not have.
 	apart: HashSet<NodeId>,
 	/// Where the letters that the text so far ends in begin.
 	letters: Vec<usize>,
@@ -198,8 +182,7 @@ impl<'a> Parser<'a> {
 		self.unknown(span, DiagnosticCode::UnsupportedConstruct, message)
 	}
 
-	/// Several letters at the end of the input can be a name that is still
-	/// being typed. They are letters for now.
+	/// Several letters at the end of the input can be a name that is still being typed. They are letters for now.
 	fn name_in_progress(&mut self) {
 		/// Fewer letters than this begin too many names to be worth a word.
 		const FEWEST: usize = 3;
@@ -216,9 +199,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// An `E`: parses items until something in `stop` (which is left unread)
-	/// or the end of the input. `depth` counts the constructs the row is
-	/// inside.
+	/// An `E`: parses items until something in `stop` (which is left unread) or the end of the input. `depth` counts the constructs the row is inside.
 	fn row(&mut self, owner: NodeId, stop: Stop, depth: usize) -> Vec<Node> {
 		let mut items = Vec::new();
 		let mut after_primed_function = false;
@@ -253,8 +234,7 @@ impl<'a> Parser<'a> {
 				if stop.bar && after_operand {
 					break;
 				}
-				// What is between two bars does not begin with a script or a
-				// comma, so in `f(x)|_a^b` the bar carries the scripts.
+				// What is between two bars does not begin with a script or a comma, so in `f(x)|_a^b` the bar carries the scripts.
 				let next = lexer::next(self.text, span.end).kind;
 				let alone = matches!(next, Kind::Char(',') | Kind::Symbol(Symbol::Sub | Symbol::Sup));
 				if alone {
@@ -276,8 +256,7 @@ impl<'a> Parser<'a> {
 				after_primed_function = found.primed_function;
 			}
 			if self.pos == span.start {
-				// Every path above consumes something. This keeps a mistake
-				// there from becoming an endless loop.
+				// Every path above consumes something. This keeps a mistake there from becoming an endless loop.
 				debug_assert!(false, "the AsciiMath parser stalled at {}", span.start);
 				let node = self.unknown(span, DiagnosticCode::UnexpectedToken, "this could not be read");
 				items.push(node);
@@ -371,8 +350,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// The row for what is over or under a fraction line, without the
-	/// brackets around it, and whether it is closed.
+	/// The row for what is over or under a fraction line, without the brackets around it, and whether it is closed.
 	fn part(
 		&mut self,
 		id: NodeId,
@@ -398,9 +376,7 @@ impl<'a> Parser<'a> {
 		(row, closed)
 	}
 
-	/// An `I`: an `S` with the scripts attached to it and, if it is a
-	/// function name with scripts, the `I` it applies to. `after_infix` is
-	/// true directly after `/`.
+	/// An `I`: an `S` with the scripts attached to it and, if it is a function name with scripts, the `I` it applies to. `after_infix` is true directly after `/`.
 	fn intermediate(
 		&mut self,
 		owner: NodeId,
@@ -477,8 +453,7 @@ impl<'a> Parser<'a> {
 				out.push(self.unknown(next.span, DiagnosticCode::NestingTooDeep, TOO_DEEP));
 				break;
 			}
-			// A degree sign after a sign of operation or comparison is on
-			// nothing: `1+°C`.
+			// A degree sign after a sign of operation or comparison is on nothing: `1+°C`.
 			if next.kind == Kind::Symbol(Symbol::Degree)
 				&& let Last::One(node) = &last
 				&& !sym::bears_degree(node)
@@ -519,8 +494,7 @@ impl<'a> Parser<'a> {
 		found
 	}
 
-	/// An `S`. `None` if there is none here: at the end of the input, and at
-	/// a right bracket, a script mark, or a fraction line.
+	/// An `S`. `None` if there is none here: at the end of the input, and at a right bracket, a script mark, or a fraction line.
 	fn simple(&mut self, owner: NodeId, stop: Stop, depth: usize, after_infix: bool) -> Option<Simple> {
 		let mut before: Vec<Node> = Vec::new();
 		let mut function = None;
@@ -689,8 +663,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// Whether the function name just read has what comes next for its
-	/// argument. One that is a single `letter` has only brackets.
+	/// Whether the function name just read has what comes next for its argument. One that is a single `letter` has only brackets.
 	fn applies(&self, letter: bool) -> bool {
 		match self.next_char() {
 			None | Some('^' | '_' | '/' | '|' | ',') => false,
@@ -716,9 +689,7 @@ impl<'a> Parser<'a> {
 				let written = c.to_string();
 				let node = self.operator(canonical_operator(&written), span, "operator");
 				if c == ',' && self.comma_may_group_digits(span) {
-					// AsciiMath sets `1,000` as two numbers with a comma
-					// between them, and that is how it is read. Whoever
-					// typed it may have meant one numeral.
+					// AsciiMath sets `1,000` as two numbers with a comma between them, and that is how it is read. Whoever typed it may have meant one numeral.
 					self.sink.diag_full(
 						Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, "read as a comma between two numbers")
 							.with_node(node.id)
@@ -750,16 +721,13 @@ impl<'a> Parser<'a> {
 		})
 	}
 
-	/// A `` ` `` around the whole input, as in a web page, is accepted and
-	/// ignored.
+	/// A `` ` `` around the whole input, as in a web page, is accepted and ignored.
 	fn is_outer_delimiter(&self, span: Span) -> bool {
 		let blank = |s: &str| s.chars().all(|c| c == '`' || is_blank(c));
 		blank(&self.text[..span.start]) || blank(&self.text[span.end..])
 	}
 
-	/// True if the comma at `span` stands where a comma that groups the
-	/// digits of a numeral would: one to three digits directly before it and
-	/// exactly three directly after.
+	/// True if the comma at `span` stands where a comma that groups the digits of a numeral would: one to three digits directly before it and exactly three directly after.
 	fn comma_may_group_digits(&self, span: Span) -> bool {
 		let bytes = self.text.as_bytes();
 		let before = bytes[..span.start].iter().rev().take(4).take_while(|b| b.is_ascii_digit()).count();
@@ -768,9 +736,7 @@ impl<'a> Parser<'a> {
 		(1..=3).contains(&before) && !led_by_point && after == 3
 	}
 
-	/// True if a numeral with something over or under it is at `pos`, as in
-	/// `bar(3)`: a decimal point before it is the beginning of the same
-	/// numeral.
+	/// True if a numeral with something over or under it is at `pos`, as in `bar(3)`: a decimal point before it is the beginning of the same numeral.
 	fn modified_digit_at(&self, mut pos: usize) -> bool {
 		/// How many symbols ahead to look.
 		const FAR: usize = 64;
@@ -858,8 +824,7 @@ impl<'a> Parser<'a> {
 		node
 	}
 
-	/// Text in quotation marks or in the brackets of `text`. `None` if there
-	/// is nothing in it but spaces.
+	/// Text in quotation marks or in the brackets of `text`. `None` if there is nothing in it but spaces.
 	fn quoted(&mut self, span: Span, inside: Span, closed: bool, owner: NodeId) -> Option<Node> {
 		let written = &self.text[inside.start..inside.end];
 		let text = words::tidy(written);
@@ -903,8 +868,7 @@ impl<'a> Parser<'a> {
 		self.sink.diag(DiagnosticCode::NestingTooDeep, span, message);
 	}
 
-	/// What brackets enclose, up to the right bracket. Says so if AsciiMath
-	/// prints it as a matrix.
+	/// What brackets enclose, up to the right bracket. Says so if AsciiMath prints it as a matrix.
 	fn inside(&mut self, owner: NodeId, open: Span, depth: usize) -> (Vec<Node>, bool) {
 		let outer = self.apart.remove(&owner);
 		let items = self.row(owner, Stop { close: true, bar: false }, depth + 1);
@@ -927,8 +891,7 @@ impl<'a> Parser<'a> {
 		(items, is_matrix)
 	}
 
-	/// The sign for a right bracket that closes a visible one, if the tree
-	/// has it.
+	/// The sign for a right bracket that closes a visible one, if the tree has it.
 	fn right_bracket(kind: Kind) -> Option<&'static str> {
 		match kind {
 			Kind::Symbol(Symbol::Close(close)) => Some(close),
@@ -937,8 +900,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// A left bracket, what it encloses, and the right bracket if there is
-	/// one. Any right bracket will do, and `:}` prints nothing.
+	/// A left bracket, what it encloses, and the right bracket if there is one. Any right bracket will do, and `:}` prints nothing.
 	fn group(&mut self, open: &'static str, open_span: Span, depth: usize) -> Node {
 		let id = self.sink.fresh();
 		self.take(open_span, id, Part::Open, "left bracket");
@@ -963,9 +925,7 @@ impl<'a> Parser<'a> {
 		self.sink.node_with(id, kind, Span::new(open_span.start, self.pos))
 	}
 
-	/// Brackets that leave no group in the tree: `{:` and `:}`, those that
-	/// the tree has nothing for, and those around the argument of a symbol
-	/// that it has nothing for.
+	/// Brackets that leave no group in the tree: `{:` and `:}`, those that the tree has nothing for, and those around the argument of a symbol that it has nothing for.
 	fn enclosed(&mut self, owner: NodeId, symbol: Symbol, open: Span, depth: usize) -> Last {
 		let mut all = Vec::new();
 		if symbol == Symbol::OpenUnsupported {
@@ -996,10 +956,7 @@ impl<'a> Parser<'a> {
 		Last::Many(all, Span::new(open.start, self.pos))
 	}
 
-	/// A vertical bar, what comes after it, and the right bar if there is
-	/// one. If something around the bar closes first, or if it comes after
-	/// an operand and the input ends, the bar was not one of a pair, and it
-	/// and what follows it are items of the row it is in.
+	/// A vertical bar, what comes after it, and the right bar if there is one. If something around the bar closes first, or if it comes after an operand and the input ends, the bar was not one of a pair, and it and what follows it are items of the row it is in.
 	fn bar(&mut self, open: Span, stop: Stop, depth: usize) -> Last {
 		if self.single == Some(open.start) {
 			return Last::One(self.operator(sym::BAR, open, "vertical bar"));
@@ -1040,9 +997,7 @@ impl<'a> Parser<'a> {
 		Last::One(self.sink.node_with(id, kind, Span::new(open.start, self.pos)))
 	}
 
-	/// One argument of a symbol: an `S`, without the brackets around it.
-	/// `None` if nothing is there. The flag is false if a bracket was left
-	/// open, or something in it was.
+	/// One argument of a symbol: an `S`, without the brackets around it. `None` if nothing is there. The flag is false if a bracket was left open, or something in it was.
 	fn argument(
 		&mut self,
 		id: NodeId,
@@ -1087,8 +1042,7 @@ impl<'a> Parser<'a> {
 		Some((row, kind != Kind::End))
 	}
 
-	/// The scripts and primes on `base`, which is put in `out` with them.
-	/// Returns whether there are primes, and whether there is anything else.
+	/// The scripts and primes on `base`, which is put in `out` with them. Returns whether there are primes, and whether there is anything else.
 	#[allow(clippy::too_many_arguments)]
 	fn scripts(
 		&mut self,
@@ -1137,8 +1091,7 @@ impl<'a> Parser<'a> {
 		let mut sub: Option<Node> = None;
 		let mut sup: Option<Node> = None;
 		let mut open = None;
-		// A prime is a superscript, and so is a script on it: `x'^2` prints
-		// as `x` with both.
+		// A prime is a superscript, and so is a script on it: `x'^2` prints as `x` with both.
 		let mut after_prime = false;
 		loop {
 			let Token { kind, span } = self.peek();
@@ -1224,8 +1177,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// What follows `^` and `_` after a symbol that has them over and under
-	/// it.
+	/// What follows `^` and `_` after a symbol that has them over and under it.
 	fn limits(&mut self, from: usize, base: Node, stop: Stop, depth: usize) -> Node {
 		let id = self.sink.fresh();
 		let start = self.sink.span(base.id).start;
@@ -1331,8 +1283,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// `bar(x)` and its like, with the one argument that the sign goes over
-	/// or under.
+	/// `bar(x)` and its like, with the one argument that the sign goes over or under.
 	fn accent(&mut self, name: Span, place: Slot, sign: &'static str, stop: Stop, depth: usize) -> Node {
 		let from = self.sink.mark();
 		let sign = self.operator(sign, name, "accent symbol");
@@ -1348,9 +1299,7 @@ impl<'a> Parser<'a> {
 		self.sink.item(node, depth)
 	}
 
-	/// `bb` and its like: the letters of the one argument, in the face. The
-	/// symbol and the brackets are the letter's if there is one letter, and
-	/// otherwise the row's.
+	/// `bb` and its like: the letters of the one argument, in the face. The symbol and the brackets are the letter's if there is one letter, and otherwise the row's.
 	fn face(&mut self, owner: NodeId, name: Span, face: Face, stop: Stop, depth: usize) -> Last {
 		let from = self.sink.mark();
 		self.take(name, owner, Part::Extra, "typeface symbol");
@@ -1393,8 +1342,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// `overset(a)(x)` and its like: first what goes over or under, and then
-	/// what it goes over or under.
+	/// `overset(a)(x)` and its like: first what goes over or under, and then what it goes over or under.
 	fn placed(&mut self, name: Span, place: Slot, stop: Stop, depth: usize) -> Node {
 		let from = self.sink.mark();
 		let id = self.sink.fresh();

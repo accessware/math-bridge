@@ -1,5 +1,4 @@
-//! Any text in any notation is read and written in all of them without a
-//! panic, with nothing lost, and with a valid tree, segments, and map.
+//! Any text in any notation is read and written in all of them without a panic, with nothing lost, and with a valid tree, segments, and map.
 
 #![no_main]
 

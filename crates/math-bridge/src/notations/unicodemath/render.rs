@@ -1,15 +1,8 @@
 //! Tree to UnicodeMath.
 //!
-//! The output is what a person types into Word: `x^2`, `(a+b)/2`,
-//! `√(x+1)`, `∑_(k=1)^n a_k`. Letters are written plainly, as Word italicises
-//! them itself, a minus sign as `-`, and a function name with a space
-//! before its argument, not U+2061.
+//! The output is what a person types into Word: `x^2`, `(a+b)/2`, `√(x+1)`, `∑_(k=1)^n a_k`. Letters are written plainly, as Word italicises them itself, a minus sign as `-`, and a function name with a space before its argument, not U+2061.
 //!
-//! Two things take care. An operand runs on until a sign or a space, so a
-//! space is written after a script, a root, or a fraction that something
-//! follows: `x^2 y` and not `x^2y`. And brackets that are all there is of
-//! the part of a fraction, a script, or a root are not printed, so the
-//! brackets that are printed there are written twice: `((a+b))/2`.
+//! Two things take care. An operand runs on until a sign or a space, so a space is written after a script, a root, or a fraction that something follows: `x^2 y` and not `x^2y`. And brackets that are all there is of the part of a fraction, a script, or a root are not printed, so the brackets that are printed there are written twice: `((a+b))/2`.
 
 use super::{BRACKETS_OVER_UNDER, OVER_MARKS, UNDER_MARKS, lexer};
 use crate::{
@@ -45,22 +38,16 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 
 struct Renderer {
 	w: Writer,
-	/// What was written last ends in an operand that a factor written
-	/// straight after it would join: a script, a root, or the denominator of
-	/// a fraction. A space has to come between.
+	/// What was written last ends in an operand that a factor written straight after it would join: a script, a root, or the denominator of a fraction. A space has to come between.
 	reach: bool,
 	/// What was written last is a function name, with any scripts it has.
 	after_function: bool,
-	/// A script was the last thing written: what follows it is not the
-	/// argument of a function name it is on, and needs a space.
+	/// A script was the last thing written: what follows it is not the argument of a function name it is on, and needs a space.
 	after_script: bool,
-	/// Whether the item written next is text that needs a space inside its
-	/// quotation marks, before it and after it.
+	/// Whether the item written next is text that needs a space inside its quotation marks, before it and after it.
 	text_spaces: (bool, bool),
 	close_unclosed: bool,
-	/// The right brackets left out so far, because the tree says that what
-	/// they close is open. If anything is written after all, they are written
-	/// before it.
+	/// The right brackets left out so far, because the tree says that what they close is open. If anything is written after all, they are written before it.
 	owed: Vec<(NodeId, Part)>,
 	max_height: usize,
 }
@@ -69,13 +56,11 @@ struct Renderer {
 #[derive(Clone, Copy, PartialEq)]
 enum Place {
 	Numerator,
-	/// The denominator of a fraction, a root's radicand, or what a mark such
-	/// as `¯` is over.
+	/// The denominator of a fraction, a root's radicand, or what a mark such as `¯` is over.
 	Operand,
 	/// A script, or what is under or over something.
 	Script,
-	/// What a mark written before it, such as `¯`, is over. Like a script,
-	/// it takes no scripts of its own.
+	/// What a mark written before it, such as `¯`, is over. Like a script, it takes no scripts of its own.
 	Prefixed,
 }
 
@@ -88,8 +73,7 @@ fn is_function(node: &Node) -> bool {
 	}
 }
 
-/// True if scripts on `base` are written `_` and `^` when they go under and
-/// over it, since that is how they are read.
+/// True if scripts on `base` are written `_` and `^` when they go under and over it, since that is how they are read.
 fn has_limits(base: &Node) -> bool {
 	match &base.kind {
 		NodeKind::Operator(op) => is_large_operator(op) && !is_integral(op),
@@ -176,8 +160,7 @@ fn has_prefix(node: &Node) -> bool {
 	}
 }
 
-/// True for a node that is written as one factor, with nothing after it
-/// that a factor written next would join.
+/// True for a node that is written as one factor, with nothing after it that a factor written next would join.
 fn is_closed_factor(node: &Node) -> bool {
 	match &node.kind {
 		NodeKind::Identifier(name) => !is_function_name(name),
@@ -197,8 +180,7 @@ fn reaches(node: &Node) -> bool {
 	!is_closed_factor(node)
 }
 
-/// True if `items` can be written as one operand, side by side, with no
-/// brackets: in `place`, they then are what is read there.
+/// True if `items` can be written as one operand, side by side, with no brackets: in `place`, they then are what is read there.
 fn is_bare(items: &[Node], place: Place) -> bool {
 	if items.is_empty() {
 		return false;
@@ -231,8 +213,7 @@ fn is_bare(items: &[Node], place: Place) -> bool {
 		NodeKind::Number(_) | NodeKind::Text(_) | NodeKind::Group { .. } => true,
 		// In a script, what follows `√x` or `¯x` would be on the x.
 		NodeKind::Radical { .. } => place != Place::Script,
-		// Limits would go on what has the factor, and a prefix take the next script.
-		// A sum is not a factor: it begins an element of its own.
+		// Limits would go on what has the factor, and a prefix take the next script. A sum is not a factor: it begins an element of its own.
 		NodeKind::Modified { base, .. } if matches!(base.kind, NodeKind::Operator(_)) => false,
 		NodeKind::Modified { open: None, .. } => match place {
 			Place::Script => only_combining(node),
@@ -280,8 +261,7 @@ fn begins_factor(c: char) -> bool {
 		|| sym::is_sign_identifier(&c.to_string())
 }
 
-/// True if `c`, written last, ends a factor, which a script or a fraction
-/// line written next would take.
+/// True if `c`, written last, ends a factor, which a script or a fraction line written next would take.
 fn ends_factor(c: char) -> bool {
 	c.is_alphanumeric()
 		|| matches!(c, ')' | ']' | '}' | '|' | '\u{2016}' | '"' | '\'' | '!' | '\u{3017}' | '\u{200B}')
@@ -330,8 +310,7 @@ impl Renderer {
 		self.after_script = false;
 	}
 
-	/// Writes a sign, escaped if it would make a shorthand with the one
-	/// before it, or be read as something else alone.
+	/// Writes a sign, escaped if it would make a shorthand with the one before it, or be read as something else alone.
 	fn sign(&mut self, text: &str, node: NodeId, label: &'static str) {
 		let first = text.chars().next().unwrap_or(' ');
 		let shorthand = self.last_char().is_some_and(|last| lexer::is_shorthand(last, first));
@@ -359,8 +338,7 @@ impl Renderer {
 			self.text_spaces = printed_spaces(items, i);
 			let scripts_on_nothing = matches!(&item.kind, NodeKind::Scripts { base, .. } if base.is_empty_row());
 			let fraction = matches!(item.kind, NodeKind::Fraction { .. });
-			// A fraction line or a script would take what is before it.
-			// And scripts right after a sign are on the sign.
+			// A fraction line or a script would take what is before it. And scripts right after a sign are on the sign.
 			let after_sign = i > 0 && matches!(items[i - 1].kind, NodeKind::Operator(_));
 			// `.5` after a script would be part of it.
 			if matches!(&item.kind, NodeKind::Number(n) if n.starts_with('.'))
@@ -369,8 +347,7 @@ impl Renderer {
 			{
 				self.space(item.id);
 			}
-			// A comma or a full stop after a script, with something after it,
-			// would be part of the script: `a_i,j`.
+			// A comma or a full stop after a script, with something after it, would be part of the script: `a_i,j`.
 			if matches!(&item.kind, NodeKind::Operator(op) if op == "," || op == ".")
 				&& i > 0
 				&& i + 1 < items.len()
@@ -392,8 +369,7 @@ impl Renderer {
 				self.space(item.id);
 			}
 			if fraction && self.after_function {
-				// What a function applies to is all one operand with it, so a
-				// fraction after it goes in brackets that are not printed.
+				// What a function applies to is all one operand with it, so a fraction after it goes in brackets that are not printed.
 				self.put("\u{3016}", item.id, Part::Extra, "left grouping bracket");
 				self.node(item, height);
 				self.put("\u{3017}", item.id, Part::Extra, "right grouping bracket");
@@ -433,8 +409,7 @@ impl Renderer {
 			NodeKind::Identifier(name) => match single_char(name) {
 				Some(c) => self.letter(c, node),
 				None => {
-					// A name of several letters that is no function name is
-					// read back as letters.
+					// A name of several letters that is no function name is read back as letters.
 					for c in name.chars() {
 						self.letter(c, node);
 					}
@@ -443,8 +418,7 @@ impl Renderer {
 			NodeKind::Text(text) => self.text(node, text, text_spaces),
 			NodeKind::Operator(op) => self.operator(node, op),
 			NodeKind::Group { open, body, close } => {
-				// Bars around what does not end an operand, such as a function
-				// name, would not be paired; `├` and `┤` say which is which.
+				// Bars around what does not end an operand, such as a function name, would not be paired; `├` and `┤` say which is which.
 				let items = body.row_items().unwrap_or(std::slice::from_ref(body.as_ref()));
 				let bars = matches!(open.as_str(), sym::BAR | sym::DOUBLE_BAR) && close.is_some();
 				let explicit = bars && !crate::bars::ends_operand(items);
@@ -523,8 +497,7 @@ impl Renderer {
 		}
 	}
 
-	/// A letter. Letters side by side that spell a function name would be
-	/// read as it, so a space with no width goes between them.
+	/// A letter. Letters side by side that spell a function name would be read as it, so a space with no width goes between them.
 	fn letter(&mut self, c: char, node: &Node) {
 		if c.is_ascii_alphabetic() {
 			// No function name is longer than six letters.
@@ -538,8 +511,7 @@ impl Renderer {
 		self.put(&c.to_string(), node.id, Part::Atom, "letter");
 	}
 
-	/// Writes `row`, the part of a structure, with brackets if it needs them
-	/// to be read as that part.
+	/// Writes `row`, the part of a structure, with brackets if it needs them to be read as that part.
 	fn part(&mut self, row: &Node, place: Place, closed: bool, id: NodeId, [before, after]: [Part; 2], height: usize) {
 		let items = row.row_items().unwrap_or(std::slice::from_ref(row));
 		if closed && is_bare(items, place) {
@@ -588,9 +560,7 @@ impl Renderer {
 			};
 			self.put(&"'".repeat(count), prime.id, Part::Atom, "prime");
 		}
-		// A ring in a superscript is a degree, which UnicodeMath writes as
-		// the sign. Like a prime, it goes before a subscript, which would
-		// take it.
+		// A ring in a superscript is a degree, which UnicodeMath writes as the sign. Like a prime, it goes before a subscript, which would take it.
 		let degree = sup.as_deref().filter(|sup| open.is_none() && is_degree(sup));
 		if let Some(sup) = degree {
 			let ring = sup.row_items().and_then(<[Node]>::first).unwrap_or(sup);
@@ -609,8 +579,7 @@ impl Renderer {
 		self.after_function = function;
 	}
 
-	/// What scripts go on: one factor, or several in brackets that are not
-	/// printed.
+	/// What scripts go on: one factor, or several in brackets that are not printed.
 	fn base(&mut self, base: &Node, height: usize) {
 		if base.is_empty_row() {
 			return;
@@ -708,8 +677,7 @@ impl Renderer {
 				Marked::Limits => {}
 			}
 		}
-		// The reader gives a mark, and the brackets after a prefix, to the
-		// sign in the row over or under, so the two pair up.
+		// The reader gives a mark, and the brackets after a prefix, to the sign in the row over or under, so the two pair up.
 		let sign = |row: &Node| row.row_items().and_then(<[Node]>::first).map_or(row.id, |sign| sign.id);
 		if !prefixes.is_empty() {
 			for (c, count, row) in &prefixes {
@@ -742,8 +710,7 @@ impl Renderer {
 			self.reach = true;
 			return;
 		}
-		// A combining mark goes on one factor, and on what brackets hold
-		// with them taken off.
+		// A combining mark goes on one factor, and on what brackets hold with them taken off.
 		let items = base.row_items().unwrap_or(std::slice::from_ref(base));
 		match items {
 			[only]
@@ -762,8 +729,7 @@ impl Renderer {
 		}
 	}
 
-	/// Text goes in quotation marks, with the spaces that print needs around
-	/// it.
+	/// Text goes in quotation marks, with the spaces that print needs around it.
 	fn text(&mut self, node: &Node, text: &str, (before, after): (bool, bool)) {
 		self.put("\"", node.id, Part::Extra, "quotation mark");
 		if before {

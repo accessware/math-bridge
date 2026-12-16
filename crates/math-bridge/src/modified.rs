@@ -1,10 +1,6 @@
 //! Things printed directly over and under an expression.
 //!
-//! The same print can be spelled in several ways: a bar over a letter that
-//! also has a bar under it is `\overline{\underline{x}}` or
-//! `\underline{\overline{x}}`, and a dot over something may be given as any
-//! of half a dozen characters. The parsers build every
-//! [`NodeKind::Modified`] here, so that the same print gives the same tree.
+//! The same print can be spelled in several ways: a bar over a letter that also has a bar under it is `\overline{\underline{x}}` or `\underline{\overline{x}}`, and a dot over something may be given as any of half a dozen characters. The parsers build every [`NodeKind::Modified`] here, so that the same print gives the same tree.
 
 use crate::{
 	sink::Sink,
@@ -13,8 +9,7 @@ use crate::{
 	tree::{Node, NodeId, NodeKind, Slot},
 };
 
-/// Other characters for what may stand alone over or under something, each
-/// with the one the tree has there.
+/// Other characters for what may stand alone over or under something, each with the one the tree has there.
 const SPELLINGS: &[(&str, &str)] = &[
 	("\u{203E}", sym::MACRON),
 	("\u{0304}", sym::MACRON),
@@ -44,11 +39,7 @@ const SPELLINGS: &[(&str, &str)] = &[
 	("\u{FE38}", sym::BRACE_UNDER),
 ];
 
-/// Signs of comparison that are another with something directly under it,
-/// over it, or both: the sign, then the other, what is under it, and what
-/// is over it. Print gives either the one character or the other with its
-/// marks, and the tree has the character. Braille that has no sign for one
-/// writes it as what it is made of.
+/// Signs of comparison that are another with something directly under it, over it, or both: the sign, then the other, what is under it, and what is over it. Print gives either the one character or the other with its marks, and the tree has the character. Braille that has no sign for one writes it as what it is made of.
 const COMPOUNDS: &[(&str, &str, Option<&str>, Option<&str>)] = &[
 	(sym::LESS_EQUAL, sym::LESS, Some(sym::MACRON), None),
 	(sym::GREATER_EQUAL, sym::GREATER, Some(sym::MACRON), None),
@@ -68,14 +59,12 @@ const COMPOUNDS: &[(&str, &str, Option<&str>, Option<&str>)] = &[
 	(sym::QUESTIONED_EQUAL, sym::EQUALS, None, Some(sym::QUESTION)),
 ];
 
-/// What the sign `op` is made of, if it is one of [`COMPOUNDS`]: the sign
-/// under the others, and what is under and over it.
+/// What the sign `op` is made of, if it is one of [`COMPOUNDS`]: the sign under the others, and what is under and over it.
 pub(crate) fn decompose(op: &str) -> Option<(&'static str, Option<&'static str>, Option<&'static str>)> {
 	COMPOUNDS.iter().find(|&&(sign, ..)| sign == op).map(|&(_, base, under, over)| (base, under, over))
 }
 
-/// The sign that `base` with `under` and `over` is, if it is one of
-/// [`COMPOUNDS`].
+/// The sign that `base` with `under` and `over` is, if it is one of [`COMPOUNDS`].
 fn compose(base: &Node, under: Option<&Node>, over: Option<&Node>) -> Option<&'static str> {
 	let NodeKind::Operator(base) = &base.kind else { return None };
 	let (under, over) = (only(under).ok()?, only(over).ok()?);
@@ -92,8 +81,7 @@ fn compose(base: &Node, under: Option<&Node>, over: Option<&Node>) -> Option<&'s
 	COMPOUNDS.iter().find(|&&(_, b, u, o)| b == base && u == under && o == over).map(|&(sign, ..)| sign)
 }
 
-/// The one sign or shape in `row`: `Ok(None)` if there is no row, and
-/// `Err` if it is anything else.
+/// The one sign or shape in `row`: `Ok(None)` if there is no row, and `Err` if it is anything else.
 fn only(row: Option<&Node>) -> Result<Option<&str>, ()> {
 	let Some(row) = row else { return Ok(None) };
 	match row.row_items() {
@@ -121,14 +109,12 @@ pub(crate) fn bars(row: &Node) -> Option<usize> {
 	items.iter().all(|n| matches!(&n.kind, NodeKind::Operator(op) if op == sym::MACRON)).then_some(items.len())
 }
 
-/// True if `row` is a mark that changes what it is over or under, such as a
-/// bar or a hat, and not a limit or a label.
+/// True if `row` is a mark that changes what it is over or under, such as a bar or a hat, and not a limit or a label.
 pub(crate) fn is_accent(row: &Node) -> bool {
 	bars(row).is_some() || only_sign(row).is_some_and(|op| is_mark(op) || sym::is_arrow(op))
 }
 
-/// True for a sign, not an arrow or a bar, that print puts over or under an
-/// expression to change it.
+/// True for a sign, not an arrow or a bar, that print puts over or under an expression to change it.
 pub(crate) fn is_mark(op: &str) -> bool {
 	matches!(
 		op,
@@ -148,12 +134,10 @@ pub(crate) fn is_mark(op: &str) -> bool {
 	)
 }
 
-/// True for digits with something over or under them, so that a numeral may
-/// have begun before them.
+/// True for digits with something over or under them, so that a numeral may have begun before them.
 pub(crate) fn is_modified_numeral(node: &Node) -> bool {
 	match &node.kind {
-		// One that is itself modified, but not one with scripts, which are not
-		// part of a numeral.
+		// One that is itself modified, but not one with scripts, which are not part of a numeral.
 		NodeKind::Modified { base, .. } => {
 			matches!(base.kind, NodeKind::Number(_))
 				|| (matches!(base.kind, NodeKind::Modified { .. }) && is_modified_numeral(base))
@@ -163,8 +147,7 @@ pub(crate) fn is_modified_numeral(node: &Node) -> bool {
 	}
 }
 
-/// The sign that decides how an expression behaves in a row: itself, or
-/// what the modifiers it has are over or under.
+/// The sign that decides how an expression behaves in a row: itself, or what the modifiers it has are over or under.
 pub(crate) fn core_sign(node: &Node) -> Option<&str> {
 	match &node.kind {
 		NodeKind::Operator(op) => Some(op),
@@ -182,9 +165,7 @@ pub(crate) fn large_operator(node: &Node) -> Option<&str> {
 	}
 }
 
-/// The modifiers of a [`NodeKind::Modified`], and of those that are its
-/// base: what they are all over or under, what is under it from the nearest
-/// out, and what is over it.
+/// The modifiers of a [`NodeKind::Modified`], and of those that are its base: what they are all over or under, what is under it from the nearest out, and what is over it.
 pub(crate) fn layers(node: &Node) -> (&Node, Vec<&Node>, Vec<&Node>) {
 	let (mut unders, mut overs) = (Vec::new(), Vec::new());
 	let mut at = node;
@@ -210,17 +191,14 @@ pub(crate) struct Modifiers {
 	pub(crate) open: Option<Slot>,
 }
 
-/// Builds the node for `base` with `modifiers`, at least one of which there
-/// must be. Its id is `id`, unless they join modifiers that `base` has. The
-/// segments from `from` on are those of what is being built.
+/// Builds the node for `base` with `modifiers`, at least one of which there must be. Its id is `id`, unless they join modifiers that `base` has. The segments from `from` on are those of what is being built.
 pub(crate) fn modify(sink: &mut Sink, from: usize, id: NodeId, base: Node, modifiers: Modifiers, span: Span) -> Node {
 	let Modifiers { under, over, open } = modifiers;
 	let under = under.map(|row| tidy(sink, from, row));
 	let over = over.map(|row| tidy(sink, from, row));
 	let (base, under, over) = if open.is_none() { join(sink, base, under, over, span) } else { (base, under, over) };
 	if open.is_none() {
-		// What is over and under may all have gone into a base that has
-		// them.
+		// What is over and under may all have gone into a base that has them.
 		let (main, inner, rows) = match (&base.kind, &under, &over) {
 			(NodeKind::Modified { base: inner, under: u, over: o, open: None }, None, None) => {
 				(base.id, inner.as_ref(), [u.as_deref(), o.as_deref()])
@@ -228,8 +206,7 @@ pub(crate) fn modify(sink: &mut Sink, from: usize, id: NodeId, base: Node, modif
 			_ => (id, &base, [under.as_ref(), over.as_ref()]),
 		};
 		if let Some(sign) = compose(inner, rows[0], rows[1]) {
-			// One sign, which keeps the node of what was its base: what was
-			// written for the rest is written for it too.
+			// One sign, which keeps the node of what was its base: what was written for the rest is written for it too.
 			let mut parts = vec![id, main];
 			for row in rows.into_iter().flatten() {
 				parts.push(row.id);
@@ -268,9 +245,7 @@ fn tidy(sink: &mut Sink, from: usize, mut row: Node) -> Node {
 	row
 }
 
-/// Puts what it can of `under` and `over` into `base`: a side that is still
-/// free at some remove, or a bar next to a bar, which makes a double one.
-/// Returns the rest.
+/// Puts what it can of `under` and `over` into `base`: a side that is still free at some remove, or a bar next to a bar, which makes a double one. Returns the rest.
 fn join(
 	sink: &mut Sink,
 	base: Node,
@@ -321,9 +296,7 @@ fn join(
 	(sink.node_with(id, kind, span), under, over)
 }
 
-/// The large operator that a letter or a sign of ordinary size is when it
-/// has `modifiers` that are limits: braille has the same cells for
-/// `Σ` and `∑`.
+/// The large operator that a letter or a sign of ordinary size is when it has `modifiers` that are limits: braille has the same cells for `Σ` and `∑`.
 pub(crate) fn enlarged<'a>(base: &Node, mut modifiers: impl Iterator<Item = &'a Node>) -> Option<&'static str> {
 	if modifiers.all(is_accent) {
 		return None;
@@ -332,10 +305,7 @@ pub(crate) fn enlarged<'a>(base: &Node, mut modifiers: impl Iterator<Item = &'a 
 	sym::LARGE.iter().find(|(_, small)| small == text).map(|&(large, _)| large)
 }
 
-/// True for a bar, an arrow, or a tilde directly over or under a sign of
-/// comparison, which makes one sign with it, "compounded vertically"
-/// (Nemeth Rules 15.12, 15.13.2, and 15.19), or over or under a cup, a cap,
-/// or the like (20.4 and 20.5).
+/// True for a bar, an arrow, or a tilde directly over or under a sign of comparison, which makes one sign with it, "compounded vertically" (Nemeth Rules 15.12, 15.13.2, and 15.19), or over or under a cup, a cap, or the like (20.4 and 20.5).
 pub(crate) fn compounds(base: &Node, modifier: &Node) -> bool {
 	let NodeKind::Operator(op) = &base.kind else { return false };
 	let comparison = operator_class(op) == OperatorClass::Comparison;

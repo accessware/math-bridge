@@ -1,12 +1,6 @@
 //! Words and abbreviations in UEB.
 //!
-//! GTM 1.7.6 prefers words "in their usual contracted form". Which
-//! contractions a word takes depends on how it is divided and pronounced
-//! (RUEB 10.7.3, 10.11), which its letters do not say, so this crate
-//! contracts only the words it has a form for (see
-//! [`crate::ueb::contractions`]). Every other word is spelled out, which is
-//! correct braille in grade 1 mode, as in the passages of GTM 1.7.5 (c), and
-//! wherever no contraction could be used, as in most units.
+//! GTM 1.7.6 prefers words "in their usual contracted form". Which contractions a word takes depends on how it is divided and pronounced (RUEB 10.7.3, 10.11), which its letters do not say, so this crate contracts only the words it has a form for (see [`crate::ueb::contractions`]). Every other word is spelled out, which is correct braille in grade 1 mode, as in the passages of GTM 1.7.5 (c), and wherever no contraction could be used, as in most units.
 
 use super::{Kind, Linearizer, Token};
 use crate::{
@@ -73,8 +67,7 @@ impl Linearizer {
 		}
 	}
 
-	/// Writes the word that begins at `chars[i]` contracted, if it has a
-	/// contracted form and may have it here, and says where it ends.
+	/// Writes the word that begins at `chars[i]` contracted, if it has a contracted form and may have it here, and says where it ends.
 	fn contracted(&mut self, node: &Node, chars: &[char], i: usize) -> Option<usize> {
 		let letter = |j: usize| chars.get(j).is_some_and(char::is_ascii_alphabetic);
 		if !self.baseline || !letter(i) || (i > 0 && letter(i - 1)) {
@@ -82,8 +75,7 @@ impl Linearizer {
 		}
 		let end = (i..chars.len()).find(|&j| !letter(j)).unwrap_or(chars.len());
 		let word: String = chars[i..end].iter().collect();
-		// `it's` and `don't` are contracted otherwise (RUEB 10.2.3), and the
-		// reader joins the words of `one-to-one` only where they are letters.
+		// `it's` and `don't` are contracted otherwise (RUEB 10.2.3), and the reader joins the words of `one-to-one` only where they are letters.
 		let joined = |c: Option<&char>| matches!(c, Some('\'' | '-'));
 		let before = i.checked_sub(1).and_then(|j| chars.get(j));
 		if joined(before) || joined(chars.get(end)) || !word.bytes().all(|b| b.is_ascii_lowercase()) {
@@ -104,10 +96,7 @@ impl Linearizer {
 	}
 }
 
-/// True if `unit` is the unit of `quantity`. GTM 3.1.5 (2018): signs of
-/// operation may be spaced in "an expression which includes spaces between
-/// quantities and their units". In its examples those straight after a unit
-/// are, so they are here.
+/// True if `unit` is the unit of `quantity`. GTM 3.1.5 (2018): signs of operation may be spaced in "an expression which includes spaces between quantities and their units". In its examples those straight after a unit are, so they are here.
 pub(super) fn is_unit(quantity: &Node, unit: &Node) -> bool {
 	let text = match &unit.kind {
 		NodeKind::Scripts { base, .. } => &base.kind,
@@ -121,15 +110,13 @@ pub(super) fn is_unit(quantity: &Node, unit: &Node) -> bool {
 	}
 }
 
-/// True if `op` is spaced by GTM 3.1.5. Its examples do not have the slash of
-/// `km/h`, which GTM 2.10 leaves unspaced, or a dot between two units.
+/// True if `op` is spaced by GTM 3.1.5. Its examples do not have the slash of `km/h`, which GTM 2.10 leaves unspaced, or a dot between two units.
 pub(super) fn may_be_spaced(op: &str) -> bool {
 	matches!(operator_class(op), OperatorClass::Operation | OperatorClass::Sign)
 		&& !matches!(op, sym::SLASH | sym::DOT | sym::BAR)
 }
 
-/// True if `node` is text of more than one character, which is more than
-/// one item.
+/// True if `node` is text of more than one character, which is more than one item.
 pub(super) fn is_long_text(node: &Node) -> bool {
 	is_text(node) && !matches!(&node.kind, NodeKind::Text(text) if is_one_letter(text))
 }
@@ -138,9 +125,7 @@ pub(super) fn is_one_letter(text: &str) -> bool {
 	text.len() == 1 && text.bytes().all(|b| b.is_ascii_alphabetic())
 }
 
-/// True if the letters of a word, in lower case, could be contracted, so that
-/// spelling them out calls for grade 1 mode. It says so too often and not too
-/// seldom: an indicator that is not needed is correct (RUEB 5.10).
+/// True if the letters of a word, in lower case, could be contracted, so that spelling them out calls for grade 1 mode. It says so too often and not too seldom: an indicator that is not needed is correct (RUEB 5.10).
 pub(super) fn could_be_contracted(word: &str, before_mark: bool) -> bool {
 	let inside = |part: &str, from: usize, to_end: bool| {
 		word.match_indices(part).any(|(i, _)| i >= from && (to_end || i + part.len() < word.len()))

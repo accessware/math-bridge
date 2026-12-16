@@ -1,8 +1,6 @@
 # mathbridge
 
-Python bindings of [math-bridge](https://github.com/accessware/math-bridge):
-translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML,
-and Office Math, that keeps working on unfinished input.
+Python bindings of [math-bridge](https://github.com/accessware/math-bridge): translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math, that keeps working on unfinished input.
 
 ```python
 import mathbridge
@@ -24,12 +22,7 @@ editor.replace("nemeth", 1, 2, "⠒")   # the numerator
 editor.text("latex")                  # '\\frac{3}{2}'
 ```
 
-`Notation`, `ProblemKind`, and `Change` are `StrEnum`s (before Python 3.11, enums of
-`str` that work the same), so a plain string such as `"latex"` does as well as
-`Notation.LATEX`. Offsets are counted as Python counts the characters of a `str`. Bad math is
-never an exception: it is reported in `problems`. `MathBridgeError`, a
-`ValueError`, is raised only for an unknown notation or side, or an offset
-outside the text.
+`Notation`, `ProblemKind`, and `Change` are `StrEnum`s (before Python 3.11, enums of `str` that work the same), so a plain string such as `"latex"` does as well as `Notation.LATEX`. Offsets are counted as Python counts the characters of a `str`. Bad math is never an exception: it is reported in `problems`. `MathBridgeError`, a `ValueError`, is raised only for an unknown notation or side, or an offset outside the text.
 
 One build works with every Python from 3.9 on, including the one NVDA brings.
 

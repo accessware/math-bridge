@@ -1,21 +1,13 @@
 //! Diagnostics: what a parser or renderer wants the caller to know.
 //!
-//! Nothing in this crate fails on bad input. Parsing always yields a tree and
-//! rendering always yields text; a [`Diagnostic`] is how either one reports
-//! that the result is partial, uncertain, or lossy.
+//! Nothing in this crate fails on bad input. Parsing always yields a tree and rendering always yields text; a [`Diagnostic`] is how either one reports that the result is partial, uncertain, or lossy.
 //!
-//! Each diagnostic belongs to exactly one [`DiagnosticClass`], and the class
-//! is the part an interactive caller acts on:
+//! Each diagnostic belongs to exactly one [`DiagnosticClass`], and the class is the part an interactive caller acts on:
 //!
-//! * [`Incomplete`](DiagnosticClass::Incomplete): more typing can fix it. Do
-//!   not treat it as an error while the user is still entering the expression.
-//! * [`Ambiguous`](DiagnosticClass::Ambiguous): there was more than one
-//!   reading and one was chosen. The alternatives are listed.
-//! * [`Unsupported`](DiagnosticClass::Unsupported): the input may well be
-//!   valid, but this crate does not handle it. The translation is missing
-//!   something.
-//! * [`Malformed`](DiagnosticClass::Malformed): the input breaks a rule of its
-//!   notation in a way that more typing at the end cannot repair.
+//! * [`Incomplete`](DiagnosticClass::Incomplete): more typing can fix it. Do not treat it as an error while the user is still entering the expression.
+//! * [`Ambiguous`](DiagnosticClass::Ambiguous): there was more than one reading and one was chosen. The alternatives are listed.
+//! * [`Unsupported`](DiagnosticClass::Unsupported): the input may well be valid, but this crate does not handle it. The translation is missing something.
+//! * [`Malformed`](DiagnosticClass::Malformed): the input breaks a rule of its notation in a way that more typing at the end cannot repair.
 
 use std::fmt;
 
@@ -63,8 +55,7 @@ pub enum DiagnosticCode {
 	UnclosedFraction,
 	/// A radical was started and not terminated.
 	UnclosedRadical,
-	/// A superscript or subscript was enclosed, and the enclosing not
-	/// finished.
+	/// A superscript or subscript was enclosed, and the enclosing not finished.
 	UnclosedScript,
 	/// A LaTeX `{` or a MathML element was opened and not closed.
 	UnclosedDelimiter,
@@ -80,13 +71,11 @@ pub enum DiagnosticCode {
 	MissingIndex,
 	/// A subscript or superscript was announced but is empty.
 	MissingScript,
-	/// Something over or under an expression was enclosed, or the expression
-	/// was, and the enclosing not finished.
+	/// Something over or under an expression was enclosed, or the expression was, and the enclosing not finished.
 	UnclosedModified,
 	/// Something over or under an expression was announced but is empty.
 	MissingModifier,
-	/// A subscript, a superscript, or something over or under an expression
-	/// has nothing to attach to.
+	/// A subscript, a superscript, or something over or under an expression has nothing to attach to.
 	MissingBase,
 	/// The input ends in the middle of a symbol, command, tag, or indicator.
 	PartialToken,
@@ -104,8 +93,7 @@ pub enum DiagnosticCode {
 	NotRepresentable,
 	/// A space that carries meaning the tree cannot hold.
 	SignificantSpace,
-	/// Structures are nested more deeply than the configured limit. The
-	/// notation may be perfectly good; this crate declines to follow it.
+	/// Structures are nested more deeply than the configured limit. The notation may be perfectly good; this crate declines to follow it.
 	NestingTooDeep,
 	/// The input is longer than the configured limit.
 	InputTooLong,
@@ -155,9 +143,7 @@ pub struct Diagnostic {
 	pub code: DiagnosticCode,
 	/// A sentence for people. The wording is not stable; match on `code`.
 	pub message: String,
-	/// Where in the **source** text, if known. Parsers always set this. For a
-	/// renderer's finding it is the source span of the node concerned, which
-	/// only exists if the tree came from parsing.
+	/// Where in the **source** text, if known. Parsers always set this. For a renderer's finding it is the source span of the node concerned, which only exists if the tree came from parsing.
 	pub span: Option<Span>,
 	/// The tree node concerned, if any.
 	pub node: Option<NodeId>,
@@ -208,8 +194,7 @@ impl fmt::Display for Diagnostic {
 	}
 }
 
-/// How many diagnostics one parse or render keeps. Hostile input could
-/// otherwise produce one per byte; past this the list just stops growing.
+/// How many diagnostics one parse or render keeps. Hostile input could otherwise produce one per byte; past this the list just stops growing.
 pub(crate) const MAX_DIAGNOSTICS: usize = 256;
 
 /// Appends `d` unless the list is full.

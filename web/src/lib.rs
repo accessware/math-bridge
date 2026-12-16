@@ -1,8 +1,6 @@
 //! What the web page needs of `math-bridge`, in terms that JavaScript has.
 //!
-//! The page has two texts of one expression: the braille, in Nemeth or UEB, and
-//! the print, in LaTeX, AsciiMath, UnicodeMath, MathML, or Office Math. Positions in them are counted as
-//! JavaScript counts them, in UTF-16 units.
+//! The page has two texts of one expression: the braille, in Nemeth or UEB, and the print, in LaTeX, AsciiMath, UnicodeMath, MathML, or Office Math. Positions in them are counted as JavaScript counts them, in UTF-16 units.
 
 use math_bridge::{
 	Change, DiagnosticClass, Linked, Notation, OffsetUnit, Options, Side, parse,
@@ -43,8 +41,7 @@ fn code_notation(code: &str) -> Notation {
 	if code == "ueb" { Notation::Ueb } else { Notation::Nemeth }
 }
 
-/// The print notations the page offers, by name: `latex`, `asciimath`,
-/// `unicodemath`, `mathml`, or `omml`. Anything else is LaTeX.
+/// The print notations the page offers, by name: `latex`, `asciimath`, `unicodemath`, `mathml`, or `omml`. Anything else is LaTeX.
 fn print_notation(print: &str) -> Notation {
 	match print {
 		"asciimath" => Notation::AsciiMath,
@@ -70,8 +67,7 @@ fn name(change: Change) -> String {
 
 #[wasm_bindgen]
 impl Editor {
-	/// Two empty texts. `code` is `nemeth` or `ueb`, and `print` is `latex`,
-	/// `asciimath`, `unicodemath`, `mathml`, or `omml`.
+	/// Two empty texts. `code` is `nemeth` or `ueb`, and `print` is `latex`, `asciimath`, `unicodemath`, `mathml`, or `omml`.
 	#[wasm_bindgen(constructor)]
 	pub fn new(code: &str, print: &str) -> Editor {
 		Editor { linked: linked(code, print), past: Vec::new(), future: Vec::new() }
@@ -106,8 +102,7 @@ impl Editor {
 		self.linked.set_text(Side::Second, &print);
 	}
 
-	/// Changes to another print notation, and writes the print anew in it. The
-	/// braille stays as it is.
+	/// Changes to another print notation, and writes the print anew in it. The braille stays as it is.
 	pub fn set_print(&mut self, print: &str) {
 		if print_notation(print).name() == self.print() {
 			return;
@@ -118,8 +113,7 @@ impl Editor {
 		self.linked.set_text(Side::First, &braille);
 	}
 
-	/// Puts an expression given in LaTeX, such as an example, in the print, in
-	/// the print notation.
+	/// Puts an expression given in LaTeX, such as an example, in the print, in the print notation.
 	pub fn set_latex(&mut self, latex: &str) -> String {
 		let print = parse(latex, Notation::Latex, self.linked.options())
 			.render(self.linked.parsed(Side::Second).notation, self.linked.options())
@@ -132,8 +126,7 @@ impl Editor {
 		self.linked.text(side(braille)).to_string()
 	}
 
-	/// Replaces one of the texts, and carries the change to the other. Says what
-	/// became of that: `none`, `merged`, or `rewritten`.
+	/// Replaces one of the texts, and carries the change to the other. Says what became of that: `none`, `merged`, or `rewritten`.
 	pub fn set_text(&mut self, braille: bool, text: &str) -> String {
 		if self.linked.text(side(braille)) == text {
 			return name(Change::None);
@@ -171,8 +164,7 @@ impl Editor {
 		to_utf16(that, there)
 	}
 
-	/// What there is to say about one of the texts, and about carrying it to the
-	/// other.
+	/// What there is to say about one of the texts, and about carrying it to the other.
 	pub fn problems(&self, braille: bool) -> Vec<Problem> {
 		let text = self.linked.text(side(braille));
 		let mut problems: Vec<Problem> = Vec::new();
@@ -197,8 +189,7 @@ impl Editor {
 		problems
 	}
 
-	/// True if the braille is just what the print translates to, so that a link
-	/// needs only the print.
+	/// True if the braille is just what the print translates to, so that a link needs only the print.
 	pub fn braille_follows(&self) -> bool {
 		let print = self.linked.parsed(Side::Second);
 		print.render(self.linked.parsed(Side::First).notation, self.linked.options()).text == self.text(true)

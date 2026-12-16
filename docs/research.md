@@ -1,47 +1,23 @@
 # Research record
 
-This document records the background research for MathBridge: the
-specifications that define the notations it translates, the existing
-software that translates braille mathematics, the Rust libraries that were
-evaluated, and the licence terms of each of them. The research date is
-2026-12-11. Every URL was accessed on that date unless a snapshot date is
-given.
+This document records the background research for MathBridge: the specifications that define the notations it translates, the existing software that translates braille mathematics, the Rust libraries that were evaluated, and the licence terms of each of them. The research date is 2026-12-11. Every URL was accessed on that date unless a snapshot date is given.
 
 Each statement belongs to one of four classes.
 
-- **Verified.** The URL was fetched, or the downloaded file was read, on the
-  research date, and the stated fact was seen in it. A statement with no
-  marker is verified.
-- **Verified from archive.** The live page refused automated access, and an
-  Internet Archive snapshot of the stated date was read instead. The current
-  wording of the live page is not confirmed.
-- **Snippet only.** The fact was seen only in a search-engine excerpt. It is
-  a lead, not a fact.
-- **Unverified.** The URL did not resolve, the site blocked automated
-  clients, or the fact could not be confirmed from any source that could be
-  read. A search that found nothing is reported as "not found", which is
-  also unverified, because it does not show that the thing is absent.
+- Verified. The URL was fetched, or the downloaded file was read, on the research date, and the stated fact was seen in it. A statement with no marker is verified.
+- Verified from archive. The live page refused automated access, and an Internet Archive snapshot of the stated date was read instead. The current wording of the live page is not confirmed.
+- Snippet only. The fact was seen only in a search-engine excerpt. It is a lead, not a fact.
+- Unverified. The URL did not resolve, the site blocked automated clients, or the fact could not be confirmed from any source that could be read. A search that found nothing is reported as "not found", which is also unverified, because it does not show that the thing is absent.
 
-Quotations are verbatim. Paragraphs that begin "Reading" are a practical
-interpretation of licence terms, not legal advice. Statements about MathCAT
-that are marked "checkout" were read from a local clone of its repository,
-which was not built or run.
+Quotations are verbatim. Paragraphs that begin "Reading" are a practical interpretation of licence terms, not legal advice. Statements about MathCAT that are marked "checkout" were read from a local clone of its repository, which was not built or run.
 
-Contents: [Authoritative specifications](#authoritative-specifications),
-[MathCAT](#mathcat), [Desmos's Abraham](#desmoss-abraham), [Other systems
-and the limits of braille mathematics
-input](#other-systems-and-the-limits-of-braille-mathematics-input), [Rust
-libraries](#rust-libraries), [Licensing summary](#licensing-summary), and
-[What the project decided](#what-the-project-decided).
+Contents: [Authoritative specifications](#authoritative-specifications), [MathCAT](#mathcat), [Desmos's Abraham](#desmoss-abraham), [Other systems and the limits of braille mathematics input](#other-systems-and-the-limits-of-braille-mathematics-input), [Rust libraries](#rust-libraries), [Licensing summary](#licensing-summary), and [What the project decided](#what-the-project-decided).
 
 ## Authoritative specifications
 
 ### Nemeth Code
 
-The Nemeth Code is published by the Braille Authority of North America
-(BANA) and printed by the American Printing House for the Blind (APH). BANA
-distributes it as PDF and as BRF files, which are text files of Braille
-ASCII (see [Braille encodings](#braille-encodings)).
+The Nemeth Code is published by the Braille Authority of North America (BANA) and printed by the American Printing House for the Blind (APH). BANA distributes it as PDF and as BRF files, which are text files of Braille ASCII (see [Braille encodings](#braille-encodings)).
 
 | Document | Edition and date | Location | Copyright holder and terms |
 |---|---|---|---|
@@ -53,36 +29,13 @@ ASCII (see [Braille encodings](#braille-encodings)).
 | "Guidance for Transcription Using the Nemeth Code within UEB Contexts" | Approved and revised April 2018, posted 2018-08-19, 21 pages. UEB is Unified English Braille. Superseded by Rule 4, "Code Switching", of the 2022 edition. | <https://www.brailleauthority.org/node/235> and PDF <https://www.brailleauthority.org/ueb/nemeth-guidance/Nemeth%20Guidance%20Final.pdf> | BANA. The document has no copyright or licence statement. |
 | "Chemical Notation Using the Nemeth Braille Code 2023" | Approved April 2023, with errata of September 2025. | Linked from <https://www.brailleauthority.org/nemeth-code> (the PDF URLs were not individually checked) | BANA. Terms were not recorded. |
 
-The landing page says of the 2022 edition: "This document replaces the 1972
-edition, as well as any updates and provisional guidance previously
-published by BANA." BANA's release announcement
-(<https://www.brailleauthority.org/sites/default/files/2024-02/NEMETH%202022%20ANNOUNCEMENT%202-6-2024_0.pdf>)
-says the PDF and BRF versions "are available without charge". No HTML or
-DOCX version is offered. The BRF edition carries a further notice that
-restricts reproduction and distribution to accessible formats; it was read
-by back-translating contracted braille, so its exact wording is not
-confirmed. No site-wide terms page was found on brailleauthority.org
-(unverified whether one exists). APH sells print and braille copies
-(<https://www.aph.org/product/the-nemeth-braille-code-for-mathematics-and-science-notation-2022-print/>).
+The landing page says of the 2022 edition: "This document replaces the 1972 edition, as well as any updates and provisional guidance previously published by BANA." BANA's release announcement (<https://www.brailleauthority.org/sites/default/files/2024-02/NEMETH%202022%20ANNOUNCEMENT%202-6-2024_0.pdf>) says the PDF and BRF versions "are available without charge". No HTML or DOCX version is offered. The BRF edition carries a further notice that restricts reproduction and distribution to accessible formats; it was read by back-translating contracted braille, so its exact wording is not confirmed. No site-wide terms page was found on brailleauthority.org (unverified whether one exists). APH sells print and braille copies (<https://www.aph.org/product/the-nemeth-braille-code-for-mathematics-and-science-notation-2022-print/>).
 
-The 1972 Revision still matters because most existing software, and rule
-numbering such as "Rule XIV §86", refers to it. The current BANA page no
-longer lists it.
+The 1972 Revision still matters because most existing software, and rule numbering such as "Rule XIV §86", refers to it. The current BANA page no longer lists it.
 
-In the 2022 PDF and in the UEB technical guidelines PDF, the braille
-examples are set in a braille font, so text extraction yields Braille ASCII
-and not Unicode braille. This makes it practical to read print and braille
-example pairs out of the PDF during local test development, subject to the
-terms above.
+In the 2022 PDF and in the UEB technical guidelines PDF, the braille examples are set in a braille font, so text extraction yields Braille ASCII and not Unicode braille. This makes it practical to read print and braille example pairs out of the PDF during local test development, subject to the terms above.
 
-Reading. Verbatim duplication of the 2022 edition is permitted, and
-alteration and sale are not. The MIT licence grants the rights to modify and
-to sell, so the document, and modified excerpts or tables of its text,
-cannot be placed in an MIT repository. The workable course is to cite rule
-numbers, link to BANA, and keep downloaded copies out of the repository.
-Whether single symbol-to-dots facts and short quoted examples can be reused
-is a copyright judgment for the project owner, and BANA can be asked for
-permission through the contact printed on its announcement.
+Reading. Verbatim duplication of the 2022 edition is permitted, and alteration and sale are not. The MIT licence grants the rights to modify and to sell, so the document, and modified excerpts or tables of its text, cannot be placed in an MIT repository. The workable course is to cite rule numbers, link to BANA, and keep downloaded copies out of the repository. Whether single symbol-to-dots facts and short quoted examples can be reused is a copyright judgment for the project owner, and BANA can be asked for permission through the contact printed on its announcement.
 
 Several secondary sources give print and braille example pairs.
 
@@ -95,15 +48,11 @@ Several secondary sources give print and braille example pairs.
 | Nemeth Braille Code Curriculum and Nemeth Symbol Library | A curriculum for pre-kindergarten to grade 2, and a symbol library from kindergarten to calculus with print and braille examples. | <https://www.pathstoliteracy.org/nemeth-curriculum/> and <https://www.pathstoliteracy.org/nemeth-symbol-library/> | The same Perkins terms. The Pearson-hosted copy and Pearson's terms are unverified. |
 | Texas School for the Blind and Visually Impaired (TSBVI) | Nemeth reference sheets and online modules. | tsbvi.edu returned 403 on every page tried (unverified). A pointer that resolves: <https://www.pathstoliteracy.org/resource/nemeth-reference-sheets/> | Unverified. |
 
-Reading. None of these is openly licensed. They can be studied and used as a
-guide for writing test cases independently. Their example sets cannot be
-copied into an MIT repository without permission.
+Reading. None of these is openly licensed. They can be studied and used as a guide for writing test cases independently. Their example sets cannot be copied into an MIT repository without permission.
 
 ### Unified English Braille
 
-UEB technical notation is defined by the International Council on English
-Braille (ICEB) in its Guidelines for Technical Material (GTM), which sit
-beside the general UEB rulebook.
+UEB technical notation is defined by the International Council on English Braille (ICEB) in its Guidelines for Technical Material (GTM), which sit beside the general UEB rulebook.
 
 | Document | Edition and date | Location | Copyright holder and terms |
 |---|---|---|---|
@@ -112,15 +61,11 @@ beside the general UEB rulebook.
 | "The Rules of Unified English Braille, Third Edition 2024" | 408 PDF pages. The Second Edition (2013) is no longer offered on the ICEB page, and its old URL leads to a 404. | <https://iceb.org/wp-content/uploads/2025/10/Rules-of-Unified-English-Braille-2024.pdf> | "Third Edition © 2024, International Council on English Braille." "This publication is licensed under the Creative Commons Attribution-Noncommercial-No Derivative Works 2.5 Australia Licence." (<https://creativecommons.org/licenses/by-nc-nd/2.5/au/>) |
 | "Guidance on Transcribing Mathematics and Science in UEB" | BANA, May 2026, 11 pages. It supplements the rulebook and the GTM for the United States and Canada. | Landing page <https://www.brailleauthority.org/unified-english-braille-codebooks> and PDF <https://www.brailleauthority.org/sites/default/files/2026-07/Guidance%20on%20Transcribing%20Math%20and%20Science%20in%20UEB%202026.pdf> | BANA. No terms were seen in the pages read (unverified). |
 
-Reading. The rulebook's licence forbids derivatives and commercial use, so
-it cannot be included in an MIT repository. The GTM is free to download, and
-nothing more is granted in writing. Both are referred to by section number
-and link.
+Reading. The rulebook's licence forbids derivatives and commercial use, so it cannot be included in an MIT repository. The GTM is free to download, and nothing more is granted in writing. Both are referred to by section number and link.
 
 ### Presentation MathML
 
-MathML is a specification of the World Wide Web Consortium (W3C), which
-holds the copyright in all four documents below.
+MathML is a specification of the World Wide Web Consortium (W3C), which holds the copyright in all four documents below.
 
 | Specification | Status and date | Location | Licence named on the document |
 |---|---|---|---|
@@ -129,40 +74,17 @@ holds the copyright in all four documents below.
 | "Mathematical Markup Language (MathML) Version 4.0" | W3C Working Draft, 2026-12-10 (work in progress) | <https://www.w3.org/TR/mathml4/> and <https://www.w3.org/TR/2026/WD-mathml4-20261210/> | The same notice with the years 1998 to 2026, and the same licence. |
 | "XML Entity Definitions for Characters (3rd Edition)" | W3C Recommendation, 2023-03-07 | <https://www.w3.org/TR/xml-entity-names/>, with source data at <https://github.com/w3c/xml-entities> and <https://www.w3.org/2003/entities/2007xml/unicode.xml> | The same notice with the years 1998 to 2023, and the same licence. |
 
-The W3C Software and Document License says: "Permission to copy, modify, and
-distribute this work, with or without modification, for any purpose and
-without fee or royalty is hereby granted", on condition that the full
-notice, any existing notices, and a notice of changes are included. The W3C
-Document License allows copying with a link, the copyright notice, and the
-status, but says: "No right to create modifications or derivatives of W3C
-documents is granted pursuant to this license, except as follows". The
-exception covers derivative works in software, in material that accompanies
-software, and in software documentation. Code examples in a document under
-the Document License fall under the Software License.
+The W3C Software and Document License says: "Permission to copy, modify, and distribute this work, with or without modification, for any purpose and without fee or royalty is hereby granted", on condition that the full notice, any existing notices, and a notice of changes are included. The W3C Document License allows copying with a link, the copyright notice, and the status, but says: "No right to create modifications or derivatives of W3C documents is granted pursuant to this license, except as follows". The exception covers derivative works in software, in material that accompanies software, and in software documentation. Code examples in a document under the Document License fall under the Software License.
 
-The master table `unicode.xml`, which maps Unicode characters to entity
-names and to LaTeX names, has this header: "Copyright David Carlisle
-1999-2025. Use and distribution of this code are permitted under the terms
-of the W3C Software Notice and License."
-(<https://raw.githubusercontent.com/w3c/xml-entities/gh-pages/unicode.xml>).
-The list of named characters in HTML is also at
+The master table `unicode.xml`, which maps Unicode characters to entity names and to LaTeX names, has this header: "Copyright David Carlisle 1999-2025. Use and distribution of this code are permitted under the terms of the W3C Software Notice and License." (<https://raw.githubusercontent.com/w3c/xml-entities/gh-pages/unicode.xml>). The list of named characters in HTML is also at
 <https://html.spec.whatwg.org/entities.json>, and its licence was not
 checked (unverified).
 
-Reading. Examples and tables from MathML Core, MathML 4, and the entity
-definitions can be copied or adapted in an MIT project if the W3C notice and
-an attribution line are included. MathML 3 prose is under the stricter
-Document License, so equivalent examples are better taken from MathML Core
-or MathML 4. Entity tables are best generated from `unicode.xml`, keeping
-its copyright header.
+Reading. Examples and tables from MathML Core, MathML 4, and the entity definitions can be copied or adapted in an MIT project if the W3C notice and an attribution line are included. MathML 3 prose is under the stricter Document License, so equivalent examples are better taken from MathML Core or MathML 4. Entity tables are best generated from `unicode.xml`, keeping its copyright header.
 
 ### LaTeX mathematics
 
-LaTeX mathematics has no single formal standard. The authoritative layers
-are TeX itself (The TeXbook, chapters 16 to 19 and Appendix G), the LaTeX2e
-kernel sources, the amsmath package, and the unicode-math symbol table for
-Unicode mappings. The rest are reference aids. CTAN is the TeX archive at
-ctan.org, and LPPL is the LaTeX Project Public License.
+LaTeX mathematics has no single formal standard. The authoritative layers are TeX itself (The TeXbook, chapters 16 to 19 and Appendix G), the LaTeX2e kernel sources, the amsmath package, and the unicode-math symbol table for Unicode mappings. The rest are reference aids. CTAN is the TeX archive at ctan.org, and LPPL is the LaTeX Project Public License.
 
 | Reference | Title and version | Location | Copyright holder and licence |
 |---|---|---|---|
@@ -173,79 +95,33 @@ ctan.org, and LPPL is the LaTeX Project Public License.
 | unicode-math symbol table | "Symbols defined by unicode-math", Will Robertson, v0.8r (2023-08-13), generated from `unicode-math-table.tex`, which has one line per symbol with its code point, macro, and mathematics class. | <https://ctan.org/pkg/unicode-math> and <https://mirrors.ctan.org/macros/unicodetex/latex/unicode-math/unicode-math-table.tex> | Will Robertson and others. LPPL 1.3c per CTAN. The table file has no licence header of its own. |
 | Symbol list | "The Comprehensive LaTeX Symbol List", Scott Pakin, v16.0 (2026-04-12), with a plain-text list of commands, `SYMLIST`. | <https://ctan.org/pkg/comprehensive> | Scott Pakin. LPPL 1.3c. |
 
-Reading. LPPL 1.3c is a free licence but is not the MIT licence, and it puts
-conditions on distributing modified versions. Reading these sources in order
-to write a parser raises no issue. A table derived from
-`unicode-math-table.tex` or `SYMLIST` would be an LPPL-derived work, so such
-data either stays in a separately licensed file with attribution, or the
-mappings are derived from the W3C `unicode.xml` instead. The TeXbook is
-cited and never copied.
+Reading. LPPL 1.3c is a free licence but is not the MIT licence, and it puts conditions on distributing modified versions. Reading these sources in order to write a parser raises no issue. A table derived from `unicode-math-table.tex` or `SYMLIST` would be an LPPL-derived work, so such data either stays in a separately licensed file with attribution, or the mappings are derived from the W3C `unicode.xml` instead. The TeXbook is cited and never copied.
 
-The related AsciiMath notation is described at <https://asciimath.org/>,
-with an informal grammar. The reference implementation is `ASCIIMathML.js`
-(<https://github.com/asciimath/asciimathml>), under the MIT licence,
-"Copyright (c) 2014 Peter Jipsen and other ASCIIMathML.js contributors".
-Version 2.5.2 was read on 2026-12-12, and run to compare its output with this
-library's (see `docs/coverage.md`). The names of the symbols in
-`asciimath.rs` are those of the language, taken from the site and from
-that source. The code and the arrangement of the table are this project's own.
+The related AsciiMath notation is described at <https://asciimath.org/>, with an informal grammar. The reference implementation is `ASCIIMathML.js` (<https://github.com/asciimath/asciimathml>), under the MIT licence, "Copyright (c) 2014 Peter Jipsen and other ASCIIMathML.js contributors". Version 2.5.2 was read on 2026-12-12, and run to compare its output with this library's (see `docs/coverage.md`). The names of the symbols in `asciimath.rs` are those of the language, taken from the site and from that source. The code and the arrangement of the table are this project's own.
 
 ### Braille encodings
 
-**Unicode braille patterns.** The code chart is "Braille Patterns, Range:
-2800–28FF", from The Unicode Standard, Version 18.0
-(<https://www.unicode.org/charts/PDF/U2800.pdf>). The chart's terms say:
-"You may not make copies of or modifications to this publication for public
-distribution, or incorporate it in whole or in part into any product or
-publication without the express written permission of Unicode." The data
-files of the Unicode Character Database, such as
+Unicode braille patterns. The code chart is "Braille Patterns, Range: 2800–28FF", from The Unicode Standard, Version 18.0 (<https://www.unicode.org/charts/PDF/U2800.pdf>). The chart's terms say: "You may not make copies of or modifications to this publication for public distribution, or incorporate it in whole or in part into any product or publication without the express written permission of Unicode." The data files of the Unicode Character Database, such as
 <https://www.unicode.org/Public/UCD/latest/ucd/NamesList.txt>, are under the
-Unicode License V3 (<https://www.unicode.org/license.txt>), which grants
-permission "to deal in the Data Files or Software without restriction" if
-the copyright and permission notice accompanies them. A cell's code point is
-U+2800 plus a bit mask in which dot 1 is 0x01, dot 2 is 0x02, dot 3 is 0x04,
-dot 4 is 0x08, dot 5 is 0x10, dot 6 is 0x20, dot 7 is 0x40, and dot 8 is
-0x80. The 64 six-dot cells are U+2800 to U+283F.
+Unicode License V3 (<https://www.unicode.org/license.txt>), which grants permission "to deal in the Data Files or Software without restriction" if the copyright and permission notice accompanies them. A cell's code point is U+2800 plus a bit mask in which dot 1 is 0x01, dot 2 is 0x02, dot 3 is 0x04, dot 4 is 0x08, dot 5 is 0x10, dot 6 is 0x20, dot 7 is 0x40, and dot 8 is 0x80. The 64 six-dot cells are U+2800 to U+283F.
 
-**Braille ASCII.** No Unicode technical note and no current BANA web page
-that defines Braille ASCII was found (unverified that none exists). The
-sources used are these.
+Braille ASCII. No Unicode technical note and no current BANA web page that defines Braille ASCII was found (unverified that none exists). The sources used are these.
 
-- The liblouis display table `en-us-brf.dis`
-  (<https://raw.githubusercontent.com/liblouis/liblouis/master/tables/en-us-brf.dis>)
-  is the machine-readable source. Its header calls the encoding "The North
-  American Braille ASCII Code", and it lists all 64 cells. The file is under
-  the GNU Lesser General Public License (LGPL), version 2.1 or later. Its
-  eight-dot companion is `text_nabcc.dis`.
-- BANA's "Computer Braille Code, Revised 2000"
-  (<https://www.brailleauthority.org/cbc/cbc2000.pdf>) has a table of ASCII
-  characters with their dot numbers. Its terms are: "Copyright © 1987, 2000
-  by the Braille Authority of North America. This material may be duplicated
-  but not altered." A cross-check of 38 entries against the liblouis table
-  found no mismatch. It is a transcription code and not the definition of
-  Braille ASCII, so it serves as corroboration only.
-- <https://en.wikipedia.org/wiki/Braille_ASCII> says the encoding "uses 64
-  of the printable ASCII characters to represent all possible dot
-  combinations in six-dot braille" (the page's licence was not checked).
+- The liblouis display table `en-us-brf.dis` (<https://raw.githubusercontent.com/liblouis/liblouis/master/tables/en-us-brf.dis>) is the machine-readable source. Its header calls the encoding "The North American Braille ASCII Code", and it lists all 64 cells. The file is under the GNU Lesser General Public License (LGPL), version 2.1 or later. Its eight-dot companion is `text_nabcc.dis`.
+- BANA's "Computer Braille Code, Revised 2000" (<https://www.brailleauthority.org/cbc/cbc2000.pdf>) has a table of ASCII characters with their dot numbers. Its terms are: "Copyright © 1987, 2000 by the Braille Authority of North America. This material may be duplicated but not altered." A cross-check of 38 entries against the liblouis table found no mismatch. It is a transcription code and not the definition of Braille ASCII, so it serves as corroboration only.
+- <https://en.wikipedia.org/wiki/Braille_ASCII> says the encoding "uses 64 of the printable ASCII characters to represent all possible dot combinations in six-dot braille" (the page's licence was not checked).
 
-The mapping, indexed by the dot bit mask from 0 to 63 (the first character
-is a space, the blank cell), is:
+The mapping, indexed by the dot bit mask from 0 to 63 (the first character is a space, the blank cell), is:
 
 ```
  A1B'K2L@CIF/MSP"E3H9O6R^DJG>NTQ,*5<-U8V.%[$+X!&;:4\0Z7(_?W]#Y)=
 ```
 
-BRF files conventionally use capital letters. The common practice of
-treating lower-case letters and the characters `` ` { | } ~ `` as the same
-cells was not verified. Reading: the mapping is a 64-entry de facto
-standard, and writing it out as a constant avoids copying the LGPL table
-file.
+BRF files conventionally use capital letters. The common practice of treating lower-case letters and the characters `` ` { | } ~ `` as the same cells was not verified. Reading: the mapping is a 64-entry de facto standard, and writing it out as a constant avoids copying the LGPL table file.
 
 ### Other national codes
 
-Only the location of each code was researched. The licence terms of these
-documents were not examined, and no ICEB list of national mathematics codes
-was found.
+Only the location of each code was researched. The licence terms of these documents were not examined, and no ICEB list of national mathematics codes was found.
 
 | Code | Authoritative document | Authority | Location and status |
 |---|---|---|---|
@@ -257,219 +133,66 @@ was found.
 
 ### Office Math
 
-Office Math (OMML) is specified in section 22.1 of ECMA-376 Part 1, 5th edition, which is
-free to download (<https://ecma-international.org/publications-and-standards/standards/ecma-376/>)
-and the same as ISO/IEC 29500-1. Some of its printed examples have misprints, such as
-`</r>` for `</m:r>` and `&#22EF;`. The tests use them corrected.
+Office Math (OMML) is specified in section 22.1 of ECMA-376 Part 1, 5th edition, which is free to download (<https://ecma-international.org/publications-and-standards/standards/ecma-376/>) and the same as ISO/IEC 29500-1. Some of its printed examples have misprints, such as `</r>` for `</m:r>` and `&#22EF;`. The tests use them corrected.
 
-Microsoft's Open XML SDK has a validator for the schema of Word's files
-(<https://learn.microsoft.com/en-us/office/open-xml/word/how-to-validate-a-word-processing-document>).
-`tools/omml-check` uses it. It reads a file and does not show one. Pandoc, whose library
-`texmath` (<https://github.com/jgm/texmath>) reads and writes Office Math, could be a
-second opinion, run as a separate program. It has not been used.
+Microsoft's Open XML SDK has a validator for the schema of Word's files (<https://learn.microsoft.com/en-us/office/open-xml/word/how-to-validate-a-word-processing-document>). `tools/omml-check` uses it. It reads a file and does not show one. Pandoc, whose library `texmath` (<https://github.com/jgm/texmath>) reads and writes Office Math, could be a second opinion, run as a separate program. It has not been used.
 
 ## MathCAT
 
-MathCAT ("Math Capable Assistive Technology") is a Rust library that
-converts MathML to speech, braille, and navigation output. Its repository is
+MathCAT ("Math Capable Assistive Technology") is a Rust library that converts MathML to speech, braille, and navigation output. Its repository is
 <https://github.com/daisy/MathCAT>, to which the older address
-NSoiffer/MathCAT now redirects
-(<https://api.github.com/repos/NSoiffer/MathCAT>). Its documentation is at
+NSoiffer/MathCAT now redirects (<https://api.github.com/repos/NSoiffer/MathCAT>). Its documentation is at
 <https://daisy.github.io/MathCAT/>. The published crate is `mathcat` 0.7.8
 (2026-11-16).
 
-**What was inspected.** A local clone was read without building or running
-it. Its `HEAD` is the branch `main` at commit `b4f7f96` (committed
-2026-12-09), and its manifest gives version 0.7.15-alpha.1. The clone is
-shallow, and its remote is the older NSoiffer address. It also holds
-single-commit copies of two branches that are not checked out:
-`braille-parser` at `04a544c` (committed 2026-12-11 UTC) and `brl2mml` at
-`44b5369` (committed 2025-12-16). "Checkout" below means the `main` working
-tree unless a branch is named.
+What was inspected. A local clone was read without building or running it. Its `HEAD` is the branch `main` at commit `b4f7f96` (committed 2026-12-09), and its manifest gives version 0.7.15-alpha.1. The clone is shallow, and its remote is the older NSoiffer address. It also holds single-commit copies of two branches that are not checked out: `braille-parser` at `04a544c` (committed 2026-12-11 UTC) and `brl2mml` at `44b5369` (committed 2025-12-16). "Checkout" below means the `main` working tree unless a branch is named.
 
-**Licence.** MIT. The `LICENSE` file reads "Copyright (c) 2022 NSoiffer",
-and the manifest says `license = "MIT"` (checkout). The `braille-parser`
-branch has the same file.
+Licence. MIT. The `LICENSE` file reads "Copyright (c) 2022 NSoiffer", and the manifest says `license = "MIT"` (checkout). The `braille-parser` branch has the same file.
 
-**Architecture (checkout).**
+Architecture (checkout).
 
-- `src/interface.rs` is the public interface. A caller sets the rules
-  directory and preferences, passes MathML to `set_mathml`, and then asks
-  for speech (`get_spoken_text`), braille (`get_braille`), or navigation.
-- `set_mathml` replaces named entities from a table in `src/entities.in`,
-  removes namespace prefixes, and parses the text with a fork of the
-  `sxd-document` XML parser. Text that is not well-formed XML is an error,
-  as is an unknown entity name, and input over 1 MB is refused.
-- `src/canonicalize.rs` (about 420 KB) then rewrites the tree. Its module
-  comment lists the changes: white space at the ends of tokens is trimmed,
-  equivalent characters are mapped to one chosen character, known bad MathML
-  is cleaned up, and `mrow` elements are added from operator priorities in
-  the MathML operator dictionary. The project documentation adds that a
-  number split at a comma is rejoined into one `mn`, and that invisible
-  function application, multiplication, addition (for mixed fractions), and
-  separators are inserted. Elements without an `id` are given one.
-- One rule engine, in `src/speech.rs`, produces both speech and braille.
-  Rules are YAML files read at run time. A rule has a `name`, a `tag` (the
-  element it applies to), a `match` (an XPath expression), and a `replace`
-  list whose items output text (`t:`), evaluate XPath (`x:`), branch
-  (`test:`), or bind variables (`with:`).
-- `Rules/` holds `Languages/<code>/` for speech, `Intent/`, and
-  `Braille/<Code>/` for nine output codes: ASCIIMath, CMU, French, LaTeX,
-  Nemeth, Russian, Swedish, UEB, and Vietnam. Each braille directory has a
-  rules file, `unicode.yaml`, `unicode-full.yaml`, and `definitions.yaml`.
-- Braille is generated in two stages. The rules emit a string in which ASCII
-  letters stand for indicators that may or may not be needed (for Nemeth,
-  `N` before a digit, `L` before a letter, and `C` for a capital). A cleanup
-  function for each code (`nemeth_cleanup` in `src/braille.rs`, built from
-  regular expressions) then decides which indicators and spaces remain.
-- `build.rs` packs the rules into `rules.zip` for embedding when the
-  `include-zip` feature is on. Otherwise the rules directory is found at run
-  time.
+- `src/interface.rs` is the public interface. A caller sets the rules directory and preferences, passes MathML to `set_mathml`, and then asks for speech (`get_spoken_text`), braille (`get_braille`), or navigation.
+- `set_mathml` replaces named entities from a table in `src/entities.in`, removes namespace prefixes, and parses the text with a fork of the `sxd-document` XML parser. Text that is not well-formed XML is an error, as is an unknown entity name, and input over 1 MB is refused.
+- `src/canonicalize.rs` (about 420 KB) then rewrites the tree. Its module comment lists the changes: white space at the ends of tokens is trimmed, equivalent characters are mapped to one chosen character, known bad MathML is cleaned up, and `mrow` elements are added from operator priorities in the MathML operator dictionary. The project documentation adds that a number split at a comma is rejoined into one `mn`, and that invisible function application, multiplication, addition (for mixed fractions), and separators are inserted. Elements without an `id` are given one.
+- One rule engine, in `src/speech.rs`, produces both speech and braille. Rules are YAML files read at run time. A rule has a `name`, a `tag` (the element it applies to), a `match` (an XPath expression), and a `replace` list whose items output text (`t:`), evaluate XPath (`x:`), branch (`test:`), or bind variables (`with:`).
+- `Rules/` holds `Languages/<code>/` for speech, `Intent/`, and `Braille/<Code>/` for nine output codes: ASCIIMath, CMU, French, LaTeX, Nemeth, Russian, Swedish, UEB, and Vietnam. Each braille directory has a rules file, `unicode.yaml`, `unicode-full.yaml`, and `definitions.yaml`.
+- Braille is generated in two stages. The rules emit a string in which ASCII letters stand for indicators that may or may not be needed (for Nemeth, `N` before a digit, `L` before a letter, and `C` for a capital). A cleanup function for each code (`nemeth_cleanup` in `src/braille.rs`, built from regular expressions) then decides which indicators and spaces remain.
+- `build.rs` packs the rules into `rules.zip` for embedding when the `include-zip` feature is on. Otherwise the rules directory is found at run time.
 
-**Nemeth rules (checkout).** `Rules/Braille/Nemeth/` holds
-`Nemeth_Rules.yaml` (43,164 bytes, 1,078 lines, about 50 rules),
-`unicode.yaml` (18,501 bytes, about 150 character entries),
-`unicode-full.yaml` (74,160 bytes, about 980 entries), and
-`definitions.yaml` (429 bytes). The crate survey recorded
-`Nemeth_Rules.yaml` as 48.7 KB in the published 0.7.8 crate, so that file
-differs between the release and this checkout.
+Nemeth rules (checkout). `Rules/Braille/Nemeth/` holds `Nemeth_Rules.yaml` (43,164 bytes, 1,078 lines, about 50 rules), `unicode.yaml` (18,501 bytes, about 150 character entries), `unicode-full.yaml` (74,160 bytes, about 980 entries), and `definitions.yaml` (429 bytes). The crate survey recorded `Nemeth_Rules.yaml` as 48.7 KB in the published 0.7.8 crate, so that file differs between the release and this checkout.
 
-**Nemeth tests (checkout).** `tests/braille/Nemeth/` holds six files with
-784 test functions: `AataNemeth.rs` (340), `rules.rs` (273),
-`SRE_NemethBase.rs` (79, of which 24 are marked `#[ignore]`),
-`SRE_Nemeth72.rs` (48), `chemistry.rs` (31), and `other.rs` (13). They total
-about 242 KB. Nearly every case is a MathML string and the expected Unicode
-braille, compared by a helper named `test_braille`. A comment at the head of
-`rules.rs` says its numbering follows "the Nemeth green book in most cases"
-and names the February 2024 posting of the 2022 edition as a newer source.
-In all, `tests/braille/` has 2,080 test functions, 290 of them for UEB.
+Nemeth tests (checkout). `tests/braille/Nemeth/` holds six files with 784 test functions: `AataNemeth.rs` (340), `rules.rs` (273), `SRE_NemethBase.rs` (79, of which 24 are marked `#[ignore]`), `SRE_Nemeth72.rs` (48), `chemistry.rs` (31), and `other.rs` (13). They total about 242 KB. Nearly every case is a MathML string and the expected Unicode braille, compared by a helper named `test_braille`. A comment at the head of `rules.rs` says its numbering follows "the Nemeth green book in most cases" and names the February 2024 posting of the 2022 edition as a newer source. In all, `tests/braille/` has 2,080 test functions, 290 of them for UEB.
 
-**Position mapping.** The published interface has `get_braille_position` and
-`get_navigation_node_from_braille_position`, which map between braille cells
-and MathML node ids
-(<https://docs.rs/mathcat/latest/libmathcat/interface/index.html>). The
-second one regenerates the braille with a candidate node highlighted and
-searches for the position; the author reported at most 11 probes of about 1
-ms each
-(<https://github.com/daisy/MathCAT/issues/125#issuecomment-1951789626>). The
-documentation says the offset inside a token is "always '0'"
-(<https://daisy.github.io/MathCAT/callers.html>). In the checkout the same
-sentence is in `docs/callers.md`, while the code returns the cell distance
-from the start of the leaf's braille, under a comment that leaves of several
-characters are not handled yet. Two routing defects are on record: a Nemeth
-superscript that is not fully highlighted
-(<https://github.com/daisy/MathCAT/issues/364>), and grouping indicators
-that belong to no node (<https://github.com/daisy/MathCAT/issues/370>).
+Position mapping. The published interface has `get_braille_position` and `get_navigation_node_from_braille_position`, which map between braille cells and MathML node ids (<https://docs.rs/mathcat/latest/libmathcat/interface/index.html>). The second one regenerates the braille with a candidate node highlighted and searches for the position; the author reported at most 11 probes of about 1 ms each (<https://github.com/daisy/MathCAT/issues/125#issuecomment-1951789626>). The documentation says the offset inside a token is "always '0'" (<https://daisy.github.io/MathCAT/callers.html>). In the checkout the same sentence is in `docs/callers.md`, while the code returns the cell distance from the start of the leaf's braille, under a comment that leaves of several characters are not handled yet. Two routing defects are on record: a Nemeth superscript that is not fully highlighted (<https://github.com/daisy/MathCAT/issues/364>), and grouping indicators that belong to no node (<https://github.com/daisy/MathCAT/issues/370>).
 
-**Back-translation: public statements.**
+Back-translation: public statements.
 
-- The documentation lists, under future work: "Conversion from braille to
-  MathML, with support for partially typed braille. Experimental support for
-  UEB and Nemeth has been developed" (<https://daisy.github.io/MathCAT/>,
-  status dated 11/14/26). The published crate and its interface page have no
-  function that reads braille.
-- Issue 318 (<https://github.com/daisy/MathCAT/issues/318>, opened
-  2024-11-28, closed 2026-12-03) records the work. The author asked: "what
-  should the output be if the braille doesn't make sense? What should it be
-  if it is partial input?" On 2026-08-25 the author reported a UEB round trip in
-  which "all but 5 tests pass", and a Nemeth round trip of about 293 cases
-  with 204 exact matches (69.6%), with the caveat that the Nemeth figure is
-  "not trustworthy". An independent test on 2026-11-30 of 251 UEB examples
-  from the APH tutorial found that "79% had the same symbols and structure".
-  Reported Nemeth misreadings included a lost negation and the element-of
-  sign read as a euro sign, which the author traced to signs that share
-  cells: "like "="/kappa, they need to check spacing around them."
-- An external pull request (<https://github.com/daisy/MathCAT/pull/419>)
-  added a parser built on the pest parser generator. It was merged into a
-  side branch, `brl2mml`, on 2025-12-16, and the maintainer's review said
-  that "the code works on only the most trivial of examples."
-- The current work is on the `braille-parser` branch. Its manifest (version
-  0.7.9-beta.1) defines opt-in features `from-braille`,
-  `from-braille-nemeth`, `from-braille-ueb`, `from-braille-latex`, and
-  `from-braille-asciimath`
-  (<https://raw.githubusercontent.com/daisy/MathCAT/braille-parser/Cargo.toml>).
-  The manifests of `main` and of the `beta-0.7.9` branch have none of them,
-  and the published crate's interface has no such function.
-- Issues and pull requests filed in December 2026 against that branch show
-  the difficulty of partial input. A capital-Greek prefix with no letter
-  after it caused a panic (<https://github.com/daisy/MathCAT/issues/1223>),
-  and after the fix one of the two typed cells is dropped from the output
-  (<https://github.com/daisy/MathCAT/pull/1224>). A bold letter was read
-  through a colliding reverse-table entry
-  (<https://github.com/daisy/MathCAT/issues/1208>). An extra closing brace
-  inside an environment sent the LaTeX reader into an endless loop
-  (<https://github.com/daisy/MathCAT/issues/1204>). A later round-trip
-  figure is "612 cases and 477 matches" (pull request 1224). Several of
-  these items are labelled by their authors as AI-assisted summaries, so
-  they are cited as public statements and not as confirmed results.
-- On 2026-12-11 the four input parsers on that branch were rewritten as grammars for
-  the `peg` crate, a parsing expression grammar
-  (<https://github.com/daisy/MathCAT/commit/0d50d94b>). The commit message says that
-  the parsers read unfinished or mistaken Nemeth and UEB up to three times (strict,
-  unfinished, recovering), that the Nemeth parser went from 2,699 lines to 1,114 and the
-  UEB one from 3,335 to 1,222, that the slowest input takes 0.36 ms, and that of 1,284
-  tests of reading braille the old parsers fail 246 and the new ones none. It also adds
-  tests of every beginning of each input. So the issues above are about code that has
-  since been replaced. These are the author's figures. What this project measured on that code is in
-  `docs/coverage.md`, under "MathCAT's next version".
-- No public statement was found of a mapping from a typed braille cell to a
-  MathML node on the editing side (not found).
+- The documentation lists, under future work: "Conversion from braille to MathML, with support for partially typed braille. Experimental support for UEB and Nemeth has been developed" (<https://daisy.github.io/MathCAT/>, status dated 11/14/26). The published crate and its interface page have no function that reads braille.
+- Issue 318 (<https://github.com/daisy/MathCAT/issues/318>, opened 2024-11-28, closed 2026-12-03) records the work. The author asked: "what should the output be if the braille doesn't make sense? What should it be if it is partial input?" On 2026-08-25 the author reported a UEB round trip in which "all but 5 tests pass", and a Nemeth round trip of about 293 cases with 204 exact matches (69.6%), with the caveat that the Nemeth figure is "not trustworthy". An independent test on 2026-11-30 of 251 UEB examples from the APH tutorial found that "79% had the same symbols and structure". Reported Nemeth misreadings included a lost negation and the element-of sign read as a euro sign, which the author traced to signs that share cells: "like "="/kappa, they need to check spacing around them."
+- An external pull request (<https://github.com/daisy/MathCAT/pull/419>) added a parser built on the pest parser generator. It was merged into a side branch, `brl2mml`, on 2025-12-16, and the maintainer's review said that "the code works on only the most trivial of examples."
+- The current work is on the `braille-parser` branch. Its manifest (version 0.7.9-beta.1) defines opt-in features `from-braille`, `from-braille-nemeth`, `from-braille-ueb`, `from-braille-latex`, and `from-braille-asciimath` (<https://raw.githubusercontent.com/daisy/MathCAT/braille-parser/Cargo.toml>). The manifests of `main` and of the `beta-0.7.9` branch have none of them, and the published crate's interface has no such function.
+- Issues and pull requests filed in December 2026 against that branch show the difficulty of partial input. A capital-Greek prefix with no letter after it caused a panic (<https://github.com/daisy/MathCAT/issues/1223>), and after the fix one of the two typed cells is dropped from the output (<https://github.com/daisy/MathCAT/pull/1224>). A bold letter was read through a colliding reverse-table entry (<https://github.com/daisy/MathCAT/issues/1208>). An extra closing brace inside an environment sent the LaTeX reader into an endless loop (<https://github.com/daisy/MathCAT/issues/1204>). A later round-trip figure is "612 cases and 477 matches" (pull request 1224). Several of these items are labelled by their authors as AI-assisted summaries, so they are cited as public statements and not as confirmed results.
+- On 2026-12-11 the four input parsers on that branch were rewritten as grammars for the `peg` crate, a parsing expression grammar (<https://github.com/daisy/MathCAT/commit/0d50d94b>). The commit message says that the parsers read unfinished or mistaken Nemeth and UEB up to three times (strict, unfinished, recovering), that the Nemeth parser went from 2,699 lines to 1,114 and the UEB one from 3,335 to 1,222, that the slowest input takes 0.36 ms, and that of 1,284 tests of reading braille the old parsers fail 246 and the new ones none. It also adds tests of every beginning of each input. So the issues above are about code that has since been replaced. These are the author's figures. What this project measured on that code is in `docs/coverage.md`, under "MathCAT's next version".
+- No public statement was found of a mapping from a typed braille cell to a MathML node on the editing side (not found).
 
-**Back-translation: what the checkout shows.**
+Back-translation: what the checkout shows.
 
-- The `main` working tree has no parser for braille input: no `src/parser/`
-  directory, no `from-braille` feature, and no `tests/FromBraille/`
-  directory. The traces are a helper named `test_from_braille` in
-  `tests/common/mod.rs`, whose body still holds the placeholder comment
-  "FIX: call from_braille", a workflow file that names the `braille-parser`
-  branch, and the future-work sentence in `docs/index.md`.
-- The stored `braille-parser` commit, from before the rewrite described above, does contain
-  the parser. It has
-  `src/parser/` with one module for each input notation (`nemeth.rs` at
-  about 130 KB, `ueb.rs` at about 141 KB, `latex.rs`, and `asciimath.rs`), a
-  shared expression tree (`expr.rs`), symbol tables built by reversing the
-  forward `unicode.yaml` files, and an architecture note. The entry points
-  are `Braille_to_MathML` and `set_mathml_from_braille`. Its tests are in
-  `tests/FromBraille/`, with 356 test functions for Nemeth (11 of them in
-  `partial.rs`) and 253 for UEB, and a round-trip audit in
-  `tests/from_braille_roundtrip.rs`.
-- That branch's architecture note says that a parse does not fail because
-  the user stopped typing: a missing item becomes U+FFFD in an `mtext`,
-  cells that the UEB lexer does not recognize are kept as `mtext`, and an
-  unclosed fence gets no invented closer. It also lists Nemeth cells whose
-  reading depends on the spaces around them, among them the equals sign and
-  kappa.
-- The stored `brl2mml` commit (manifest version 0.7.6-beta.1) has
-  `src/back_translate/` with pest grammars for Nemeth, UEB, and CMU, which
-  matches the pull request above.
+- The `main` working tree has no parser for braille input: no `src/parser/` directory, no `from-braille` feature, and no `tests/FromBraille/` directory. The traces are a helper named `test_from_braille` in `tests/common/mod.rs`, whose body still holds the placeholder comment "FIX: call from_braille", a workflow file that names the `braille-parser` branch, and the future-work sentence in `docs/index.md`.
+- The stored `braille-parser` commit, from before the rewrite described above, does contain the parser. It has `src/parser/` with one module for each input notation (`nemeth.rs` at about 130 KB, `ueb.rs` at about 141 KB, `latex.rs`, and `asciimath.rs`), a shared expression tree (`expr.rs`), symbol tables built by reversing the forward `unicode.yaml` files, and an architecture note. The entry points are `Braille_to_MathML` and `set_mathml_from_braille`. Its tests are in `tests/FromBraille/`, with 356 test functions for Nemeth (11 of them in `partial.rs`) and 253 for UEB, and a round-trip audit in `tests/from_braille_roundtrip.rs`.
+- That branch's architecture note says that a parse does not fail because the user stopped typing: a missing item becomes U+FFFD in an `mtext`, cells that the UEB lexer does not recognize are kept as `mtext`, and an unclosed fence gets no invented closer. It also lists Nemeth cells whose reading depends on the spaces around them, among them the equals sign and kappa.
+- The stored `brl2mml` commit (manifest version 0.7.6-beta.1) has `src/back_translate/` with pest grammars for Nemeth, UEB, and CMU, which matches the pull request above.
 
-**How this project can and cannot use MathCAT.**
+How this project can and cannot use MathCAT.
 
-- It can be used as a development-only test oracle for Nemeth output. The
-  crate survey recommends putting it in a separate comparison-test crate, so
-  that its dependency tree never reaches the library.
-- It cannot be a dependency of the library. The survey counted about 101
-  transitive crates for version 0.7.8 (the checkout's lock file lists 122
-  packages, development dependencies included), among them a command-line
-  parser, a regular-expression engine, XML and XPath forks, a YAML reader,
-  and a zip reader. The source has five `unsafe` sites, which the checkout
-  confirms: four calls to `char::from_u32_unchecked` and one to
-  `env::set_var`.
-- It cannot serve as a reader of unfinished input. `set_mathml` requires
-  well-formed XML, and the published interface runs in one direction, from
-  MathML to speech and braille.
-- Its licence allows its code, rules, and tests to be read as a reference,
-  and to be reused if the copyright notice is kept. Its expected outputs are
-  a second implementation's reading of the code book, not the code book.
-- The repository's `BrailleDocs/` directory holds files named for braille
-  specifications, among them the 1972 Nemeth Code and several national
-  codes. The manifest excludes that directory from the published crate.
+- It can be used as a development-only test oracle for Nemeth output. The crate survey recommends putting it in a separate comparison-test crate, so that its dependency tree never reaches the library.
+- It cannot be a dependency of the library. The survey counted about 101 transitive crates for version 0.7.8 (the checkout's lock file lists 122 packages, development dependencies included), among them a command-line parser, a regular-expression engine, XML and XPath forks, a YAML reader, and a zip reader. The source has five `unsafe` sites, which the checkout confirms: four calls to `char::from_u32_unchecked` and one to `env::set_var`.
+- It cannot serve as a reader of unfinished input. `set_mathml` requires well-formed XML, and the published interface runs in one direction, from MathML to speech and braille.
+- Its licence allows its code, rules, and tests to be read as a reference, and to be reused if the copyright notice is kept. Its expected outputs are a second implementation's reading of the code book, not the code book.
+- The repository's `BrailleDocs/` directory holds files named for braille specifications, among them the 1972 Nemeth Code and several national codes. The manifest excludes that directory from the published crate.
 
 ## Desmos's Abraham
 
-Abraham is the braille translation library behind the braille mode of the
-Desmos calculators. Everything below comes from public documentation. The
-library itself was not read.
+Abraham is the braille translation library behind the braille mode of the Desmos calculators. Everything below comes from public documentation. The library itself was not read.
 
 | Topic | What is publicly documented | Source |
 |---|---|---|
@@ -492,220 +215,80 @@ library itself was not read.
 
 What is not public:
 
-- **The source code.** The address <https://github.com/desmosinc/abraham>
-  returned 404 to unauthenticated requests, the repository is absent from
-  the organisation's list of 20 public repositories, the Internet Archive
-  has no snapshot of that address, and the npm registry has no such package
-  (<https://registry.npmjs.org/@desmos%2fabraham>).
-- **The licence.** The documentation states none. Its footer reads "©
-  Copyright 2026, Desmos Studio, PBC". It says: "If you are interested in
-  using this library, please contact us", and gives a partnerships address.
-  No public statement of an open-source licence was found (unverified). The
-  Desmos API terms page is rendered by script and could not be read.
-- **The current internals.** The only description is the patent text from
-  2017, and whether the present code still works that way is unconfirmed.
-- **Dates and announcements.** The calendar dates of the braille releases
-  are unverified, and no Desmos blog post or conference talk about Abraham
-  was found (not found).
-- **The current Help Center wording.** The live site returned 403, so the
-  two quotations above come from archived copies.
+- The source code. The address <https://github.com/desmosinc/abraham> returned 404 to unauthenticated requests, the repository is absent from the organisation's list of 20 public repositories, the Internet Archive has no snapshot of that address, and the npm registry has no such package (<https://registry.npmjs.org/@desmos%2fabraham>).
+- The licence. The documentation states none. Its footer reads "© Copyright 2026, Desmos Studio, PBC". It says: "If you are interested in using this library, please contact us", and gives a partnerships address. No public statement of an open-source licence was found (unverified). The Desmos API terms page is rendered by script and could not be read.
+- The current internals. The only description is the patent text from 2017, and whether the present code still works that way is unconfirmed.
+- Dates and announcements. The calendar dates of the braille releases are unverified, and no Desmos blog post or conference talk about Abraham was found (not found).
+- The current Help Center wording. The live site returned 403, so the two quotations above come from archived copies.
 
 ## Other systems and the limits of braille mathematics input
 
 ### liblouis and liblouisutdml
 
-- The liblouis README says: "Liblouis also supports math braille (Nemeth and
-  Marburg)."
-  (<https://raw.githubusercontent.com/liblouis/liblouis/master/README>). The
-  Nemeth tables are in liblouisutdml, not in liblouis, and an issue to move
-  them back has been open since 2019-08-14
-  (<https://github.com/liblouis/liblouis/issues/815>).
-- The mathematics pipeline runs forward, from MathML. No documented facility
-  of either library turns Nemeth or UEB mathematics back into MathML or
-  LaTeX (unverified as a strict negative: it is inferred from the manuals
-  and an issue search).
-- The liblouisutdml manual says of interlining that back-translation "is
-  inadequate for mathematics and depends too much on the quality of the
-  liblouis tables."
-  (<https://raw.githubusercontent.com/liblouis/liblouisutdml/master/doc/liblouisutdml.texi>).
-- The liblouis manual says: "Back-translation is generally harder to do in a
-  computer program than forward translation." and "no matter how you bend
-  the Braille code, the back-translation process may not be perfect."
-  (<https://raw.githubusercontent.com/liblouis/liblouis/master/doc/liblouis.texi>).
-- An issue open since 2020-06-07 quotes the statement "Liblouis has no
-  support for UEB mathematics"
-  (<https://github.com/liblouis/liblouis/issues/967>).
-- A numeric defect is open: "In back-translation, a number ends at the first
-  character that is not a digit, even when that character was produced by a
-  midnum rule." (<https://github.com/liblouis/liblouis/issues/2135>).
+- The liblouis README says: "Liblouis also supports math braille (Nemeth and Marburg)." (<https://raw.githubusercontent.com/liblouis/liblouis/master/README>). The Nemeth tables are in liblouisutdml, not in liblouis, and an issue to move them back has been open since 2019-08-14 (<https://github.com/liblouis/liblouis/issues/815>).
+- The mathematics pipeline runs forward, from MathML. No documented facility of either library turns Nemeth or UEB mathematics back into MathML or LaTeX (unverified as a strict negative: it is inferred from the manuals and an issue search).
+- The liblouisutdml manual says of interlining that back-translation "is inadequate for mathematics and depends too much on the quality of the liblouis tables." (<https://raw.githubusercontent.com/liblouis/liblouisutdml/master/doc/liblouisutdml.texi>).
+- The liblouis manual says: "Back-translation is generally harder to do in a computer program than forward translation." and "no matter how you bend the Braille code, the back-translation process may not be perfect." (<https://raw.githubusercontent.com/liblouis/liblouis/master/doc/liblouis.texi>).
+- An issue open since 2020-06-07 quotes the statement "Liblouis has no support for UEB mathematics" (<https://github.com/liblouis/liblouis/issues/967>).
+- A numeric defect is open: "In back-translation, a number ends at the first character that is not a digit, even when that character was produced by a midnum rule." (<https://github.com/liblouis/liblouis/issues/2135>).
 
 ### Screen readers
 
-- **JAWS Braille Math Editor.** It was introduced in May 2021 for Nemeth:
-  "you can immediately begin typing the equation in Nemeth braille from your
-  braille display's keyboard." (a third-party quotation of the vendor text,
+- JAWS Braille Math Editor. It was introduced in May 2021 for Nemeth: "you can immediately begin typing the equation in Nemeth braille from your braille display's keyboard." (a third-party quotation of the vendor text,
   <https://nfbnet.org/pipermail/blindmath_nfbnet.org/2021-May/009838.html>).
   The remaining JAWS statements are verified from archive (2026-10-11) at
   <https://www.freedomscientific.com/training/teachers/accessing-math-content-with-jaws-and-fusion/>.
-  The editor now takes Nemeth or UEB, and "a preview pane below the edit
-  field visually displays the equation". The result is inserted into the
-  document and copied to the clipboard, as MathML by default, or as LaTeX or
-  Braille ASCII. It needs a braille display with a keyboard and an English
-  braille setting, and editing an existing equation is tied to Word. After
-  insertion the braille cursor "always remains at the beginning of the math
-  content, even as you move by character".
-- UEB input reached JAWS around late 2024 through MathCAT (a conference
-  abstract, verified from archive 2026-07-12,
+  The editor now takes Nemeth or UEB, and "a preview pane below the edit field visually displays the equation". The result is inserted into the document and copied to the clipboard, as MathML by default, or as LaTeX or Braille ASCII. It needs a braille display with a keyboard and an English braille setting, and editing an existing equation is tied to Word. After insertion the braille cursor "always remains at the beginning of the math content, even as you move by character".
+- UEB input reached JAWS around late 2024 through MathCAT (a conference abstract, verified from archive 2026-07-12,
   <https://accessinghigherground.org/digital-ueb-math-braille-math-editor-in-word-with-jaws-ueb-input-output-with-mathcat/>).
-  The exact build is unverified. A Norwegian user reported that no
-  mathematics code can be set with a Norwegian braille table
-  (<https://github.com/daisy/MathCAT/issues/1059#issuecomment-7041604962>).
-- Not documented anywhere that could be read: which component parses the
-  typed braille, what the editor does with invalid or half-typed braille,
-  and any cell-level cursor link between the edit field and the preview
-  (unverified).
-- **NVDA.** "NVDA uses MathCAT for reading mathematical content." No braille
-  mathematics input is documented. NVDA's braille input is literary and
-  works one word at a time: "translation can only reflect the braille word
-  you are typing and cannot consider existing text."
-  (<https://raw.githubusercontent.com/nvaccess/nvda/master/user_docs/en/userGuide.md>).
-- **Access8Math**, an NVDA add-on under the GNU General Public License (GPL)
-  version 2.0, lists "Convert LaTeX/Nemeth to MathML."
-  (<https://raw.githubusercontent.com/tsengwoody/Access8Math/master/readme.md>).
-  Its Nemeth reader is a grammar of 62 lines for the Lark parser library
-  that produces LaTeX. No error recovery or handling of partial input was
-  seen in the three files read (unverified as behaviour), and UEB input is
-  not listed
-  (<https://github.com/tsengwoody/Access8Math/tree/master/addon/globalPlugins/Access8Math/lib/nemeth>).
+  The exact build is unverified. A Norwegian user reported that no mathematics code can be set with a Norwegian braille table (<https://github.com/daisy/MathCAT/issues/1059#issuecomment-7041604962>).
+- Not documented anywhere that could be read: which component parses the typed braille, what the editor does with invalid or half-typed braille, and any cell-level cursor link between the edit field and the preview (unverified).
+- NVDA. "NVDA uses MathCAT for reading mathematical content." No braille mathematics input is documented. NVDA's braille input is literary and works one word at a time: "translation can only reflect the braille word you are typing and cannot consider existing text." (<https://raw.githubusercontent.com/nvaccess/nvda/master/user_docs/en/userGuide.md>).
+- Access8Math, an NVDA add-on under the GNU General Public License (GPL) version 2.0, lists "Convert LaTeX/Nemeth to MathML." (<https://raw.githubusercontent.com/tsengwoody/Access8Math/master/readme.md>). Its Nemeth reader is a grammar of 62 lines for the Lark parser library that produces LaTeX. No error recovery or handling of partial input was seen in the three files read (unverified as behaviour), and UEB input is not listed (<https://github.com/tsengwoody/Access8Math/tree/master/addon/globalPlugins/Access8Math/lib/nemeth>).
 
 ### Notetakers
 
-- **HumanWare KeyMath** (BrailleNote Touch Plus guide,
+- HumanWare KeyMath (BrailleNote Touch Plus guide,
   <https://www.humanware.com/wp-content/uploads/2024/10/EN-UG-BNTouch-Update-4.html>):
-  "While typing in KeyMath, no speech or visual math is immediately
-  available." The print rendering appears after Enter. The codes are Nemeth,
-  UEB, French mathematics, untranslated braille, and LaTeX in computer
-  braille. The guide also says: "you must write your function while
-  respecting the syntax of your selected Braille code … for it to be parsed
-  properly."
-- **KeySoft version 6** moved mathematics entry into the word processor
-  (<https://www.humanware.com/news/braillenote-touch-plus-update-v-6/>).
-  Whether the print rendering updates on each keystroke is unverified.
-- **APH Monarch.** The word processor translates Nemeth or UEB mathematics
-  to MathML for the teacher
-  (<https://www.aph.org/making-math-more-accessible-monarchs-word-processor/>).
-  Its KeyMath gives two-letter feedback: "ge" when an equation can be
-  graphed and "er" when it cannot
-  (<https://www.aph.org/cultivating-math-skills-on-the-monarch-with-keymath/>).
-- **HIMS** devices have a mathematics mode with UEB and Nemeth, according to
-  a reseller's knowledge base
-  (<https://sastltd.zohodesk.eu/portal/en/kb/articles/polaris-maths>). The
-  official manual was not located (unverified). No documentation of
-  mathematics entry on Orbit Research devices was found (not found).
+  "While typing in KeyMath, no speech or visual math is immediately available." The print rendering appears after Enter. The codes are Nemeth, UEB, French mathematics, untranslated braille, and LaTeX in computer braille. The guide also says: "you must write your function while respecting the syntax of your selected Braille code … for it to be parsed properly."
+- KeySoft version 6 moved mathematics entry into the word processor (<https://www.humanware.com/news/braillenote-touch-plus-update-v-6/>). Whether the print rendering updates on each keystroke is unverified.
+- APH Monarch. The word processor translates Nemeth or UEB mathematics to MathML for the teacher (<https://www.aph.org/making-math-more-accessible-monarchs-word-processor/>). Its KeyMath gives two-letter feedback: "ge" when an equation can be graphed and "er" when it cannot (<https://www.aph.org/cultivating-math-skills-on-the-monarch-with-keymath/>).
+- HIMS devices have a mathematics mode with UEB and Nemeth, according to a reseller's knowledge base (<https://sastltd.zohodesk.eu/portal/en/kb/articles/polaris-maths>). The official manual was not located (unverified). No documentation of mathematics entry on Orbit Research devices was found (not found).
 
 ### Transcription software
 
-- **Duxbury DBT** has a batch path from Nemeth within UEB to print. The
-  documented failure on an unfinished construct is that an export option is
-  disabled: "The problem might be caused by an error in the text such as
-  starting a square root and not ending it."
-  (<https://duxburysystems.com/documentation/dbt12.5/mathematics/math_brl_UEB_nemeth_print.htm>).
-  Duxbury also says: "DBT does not offer an extensive array of tools to help
-  you with direct math entry." (<https://duxburysystems.com/dbt_math.asp>).
-  No equivalent page for UEB technical notation was found (not found).
-- **BrailleBlaster** takes mathematics as ASCIIMath, not braille:
-  "BrailleBlaster uses ASCII Math to create mathematical equations." Its
-  six-key entry is not translated
-  (<https://brailleblaster.org/docs/manual/manualV2_1.php>). It uses MathCAT
-  to generate Nemeth and UEB from MathML
-  (<https://daisy.github.io/MathCAT/>).
+- Duxbury DBT has a batch path from Nemeth within UEB to print. The documented failure on an unfinished construct is that an export option is disabled: "The problem might be caused by an error in the text such as starting a square root and not ending it." (<https://duxburysystems.com/documentation/dbt12.5/mathematics/math_brl_UEB_nemeth_print.htm>). Duxbury also says: "DBT does not offer an extensive array of tools to help you with direct math entry." (<https://duxburysystems.com/dbt_math.asp>). No equivalent page for UEB technical notation was found (not found).
+- BrailleBlaster takes mathematics as ASCIIMath, not braille: "BrailleBlaster uses ASCII Math to create mathematical equations." Its six-key entry is not translated (<https://brailleblaster.org/docs/manual/manualV2_1.php>). It uses MathCAT to generate Nemeth and UEB from MathML (<https://daisy.github.io/MathCAT/>).
 
 ### Pearson's Accessible Equation Editor
 
-The live site reset every connection, so these statements are verified from
-archive (2025-02-15 for the FAQ page and 2025-05-20 for the others) at
+The live site reset every connection, so these statements are verified from archive (2025-02-15 for the FAQ page and 2025-05-20 for the others) at
 <https://accessibility.pearson.com/resources/aee/about>, `/faq`, and
 `/instructions`.
 
-- The editor "accepts Nemeth braille input, which it translates into printed
-  math notation that it displays for a sighted user." Its own rule-based
-  translator works from Content MathML, which is its internal format.
-- It is limited to one line, to Nemeth ("we are not certain if similar
-  support for UEB math is possible"), and to no LaTeX in either direction.
-- It is a structure editor, not a parser of typed text. A full cell
-  (dots 123456) marks a place that waits for input, typing an opening parenthesis
-  also inserts the closing one, and a finished expression is marked with dot
-  8 under each cell.
-- Live entry forced two departures from standard Nemeth. "Dot 5 is required
-  to terminate an exponent." Because the equals sign and the lower-case
-  Greek kappa are the same cells, "it is necessary to enter Dots 46 two
-  times followed by Dots 13 in order to produce Kappa."
-- On navigation the FAQ says: "Arrowing through a math expression is another
-  area where we have some substantial work to do."
-- No repository or licence was found, so it is treated as proprietary
-  (unverified). The same developer's later Equalize Editor is described as
-  "Compiled JavaScript, not open source"
-  (<https://docs.google.com/presentation/d/1SUlnvRPu-V3cpsYkhp7jDZ325LGhp6Gb/htmlpresent>).
+- The editor "accepts Nemeth braille input, which it translates into printed math notation that it displays for a sighted user." Its own rule-based translator works from Content MathML, which is its internal format.
+- It is limited to one line, to Nemeth ("we are not certain if similar support for UEB math is possible"), and to no LaTeX in either direction.
+- It is a structure editor, not a parser of typed text. A full cell (dots 123456) marks a place that waits for input, typing an opening parenthesis also inserts the closing one, and a finished expression is marked with dot 8 under each cell.
+- Live entry forced two departures from standard Nemeth. "Dot 5 is required to terminate an exponent." Because the equals sign and the lower-case Greek kappa are the same cells, "it is necessary to enter Dots 46 two times followed by Dots 13 in order to produce Kappa."
+- On navigation the FAQ says: "Arrowing through a math expression is another area where we have some substantial work to do."
+- No repository or licence was found, so it is treated as proprietary (unverified). The same developer's later Equalize Editor is described as "Compiled JavaScript, not open source" (<https://docs.google.com/presentation/d/1SUlnvRPu-V3cpsYkhp7jDZ325LGhp6Gb/htmlpresent>).
 
 ### Microsoft Office and other tools
 
-- Microsoft's RichEdit component accepts Nemeth input, per a 2017 post by M.
-  Sargent: "the equations build up on screen as soon as the math braille
-  input becomes unambiguous." At that time "the math braille facility isn't
-  hooked up to Narrator or other screen readers."
-  (<https://learn.microsoft.com/en-us/archive/blogs/murrays/setting-and-getting-math-speech-braille-unicodemath-latex>).
-  Its present status is unverified.
-- A companion post gives the most explicit public design for an insertion
-  point on a braille line: dots 7 and 8 mark the insertion point, and dot 8
-  can be turned on for the cells of the innermost argument that contains it,
-  which settles whether a position is at the start of a base or of its
-  superscript
-  (<https://learn.microsoft.com/en-us/archive/blogs/murrays/math-braille-ui>).
-- BackNem is a back-translator from Nemeth to MathML built on the ANTLR 4
-  parser generator, with 7 commits, a last push on 2018-06-03, and no
-  licence detected (<https://github.com/SusanJ/Baknem>). brl2mml converts
-  between braille and MathML for UK mathematics braille only, under GPL
-  version 2 (<https://sourceforge.net/projects/brl2mml/>).
-- A GitHub organisation at the University of Washington publishes
-  `braille-bridge`, described as a "Braille to LaTeX/Markdown converter"
-  with Nemeth support. Only the descriptions were read, and the licences are
-  unverified (<https://github.com/brailletools>).
-- Snippet only: latex2nemeth on CTAN (GPL version 3, LaTeX to Nemeth only),
-  the MAVIS work of 1998 on Nemeth to LaTeX, and the reverse direction of
-  the Universal Maths Conversion Library.
+- Microsoft's RichEdit component accepts Nemeth input, per a 2017 post by M. Sargent: "the equations build up on screen as soon as the math braille input becomes unambiguous." At that time "the math braille facility isn't hooked up to Narrator or other screen readers." (<https://learn.microsoft.com/en-us/archive/blogs/murrays/setting-and-getting-math-speech-braille-unicodemath-latex>). Its present status is unverified.
+- A companion post gives the most explicit public design for an insertion point on a braille line: dots 7 and 8 mark the insertion point, and dot 8 can be turned on for the cells of the innermost argument that contains it, which settles whether a position is at the start of a base or of its superscript (<https://learn.microsoft.com/en-us/archive/blogs/murrays/math-braille-ui>).
+- BackNem is a back-translator from Nemeth to MathML built on the ANTLR 4 parser generator, with 7 commits, a last push on 2018-06-03, and no licence detected (<https://github.com/SusanJ/Baknem>). brl2mml converts between braille and MathML for UK mathematics braille only, under GPL version 2 (<https://sourceforge.net/projects/brl2mml/>).
+- A GitHub organisation at the University of Washington publishes `braille-bridge`, described as a "Braille to LaTeX/Markdown converter" with Nemeth support. Only the descriptions were read, and the licences are unverified (<https://github.com/brailletools>).
+- Snippet only: latex2nemeth on CTAN (GPL version 3, LaTeX to Nemeth only), the MAVIS work of 1998 on Nemeth to LaTeX, and the reverse direction of the Universal Maths Conversion Library.
 
 ### Academic work
 
-- **Winsight** (Gopal, Wang, Gupta, Chitnis, Guo, and Karshmer, HCII 2007,
-  LNCS 4556, pages 309 to 318,
+- Winsight (Gopal, Wang, Gupta, Chitnis, Guo, and Karshmer, HCII 2007, LNCS 4556, pages 309 to 318,
   <https://rd.springer.com/content/pdf/10.1007/978-3-540-73283-9_35.pdf>)
-  explains why parsing Nemeth is hard. "The Nemeth code notation falls in
-  the class of languages known as context sensitive languages", and "it is
-  not an LALR(1) language." Of script levels it says that a context-free
-  grammar that counts the level indicators "cannot be written". On failure,
-  an expression "is output unchanged", and the paper says that "automatic
-  error detection and correction during parsing is extremely difficult." It
-  also shows that separating text from mathematics is ambiguous. Winsight is
-  a batch tool that turns scanned paper braille into LaTeX.
-- **S. Jolly, "Nemeth braille math and LaTeX source as braille"**, TUGboat
-  40(1), 2019 (<https://tug.org/TUGboat/tb40-1/tb124jolly-braille.pdf>): "An
-  urgent need for future work is accurate and free automated backtranslation
-  from braille math to print math." Her BackNem parsers "can recognize input
-  errors" and "continue processing despite encountering input errors."
-- **W3C www-math list, July 2021.** N. Soiffer: "back translation of Nemeth
-  requires a back tracking parser because context is needed in some cases to
-  understand what the braille cell(s) represent."
-  (<https://lists.w3.org/Archives/Public/www-math/2021Jul/0034.html>). S.
-  Dooley: "Examples exist where the same printed notation results in
-  different Braille encodings"
-  (<https://lists.w3.org/Archives/Public/www-math/2021Jul/0031.html>). M.
-  Sargent describes deciding where an integrand ends as "admittedly a
-  heuristic"
-  (<https://lists.w3.org/Archives/Public/www-math/2021Jul/0014.html>).
-- **A 2023 CSUN conference session** (Perkins and NWEA): "A major barrier is
-  the lack of an adequate, two-way method for getting math equations to and
-  from a refreshable braille display."
-  (<https://www.csun.edu/cod/conference/sessions/2023/index.php/public/presentations/view/1283.html>).
+  explains why parsing Nemeth is hard. "The Nemeth code notation falls in the class of languages known as context sensitive languages", and "it is not an LALR(1) language." Of script levels it says that a context-free grammar that counts the level indicators "cannot be written". On failure, an expression "is output unchanged", and the paper says that "automatic error detection and correction during parsing is extremely difficult." It also shows that separating text from mathematics is ambiguous. Winsight is a batch tool that turns scanned paper braille into LaTeX.
+- S. Jolly, "Nemeth braille math and LaTeX source as braille", TUGboat 40(1), 2019 (<https://tug.org/TUGboat/tb40-1/tb124jolly-braille.pdf>): "An urgent need for future work is accurate and free automated backtranslation from braille math to print math." Her BackNem parsers "can recognize input errors" and "continue processing despite encountering input errors."
+- W3C www-math list, July 2021. N. Soiffer: "back translation of Nemeth requires a back tracking parser because context is needed in some cases to understand what the braille cell(s) represent." (<https://lists.w3.org/Archives/Public/www-math/2021Jul/0034.html>). S. Dooley: "Examples exist where the same printed notation results in different Braille encodings" (<https://lists.w3.org/Archives/Public/www-math/2021Jul/0031.html>). M. Sargent describes deciding where an integrand ends as "admittedly a heuristic" (<https://lists.w3.org/Archives/Public/www-math/2021Jul/0014.html>).
+- A 2023 CSUN conference session (Perkins and NWEA): "A major barrier is the lack of an adequate, two-way method for getting math equations to and from a refreshable braille display." (<https://www.csun.edu/cod/conference/sessions/2023/index.php/public/presentations/view/1283.html>).
 
 ### Summary of documented behaviour
 
@@ -719,29 +302,11 @@ archive (2025-02-15 for the FAQ page and 2025-05-20 for the others) at
 
 ## Rust libraries
 
-The survey judged each crate against these constraints for the library: no
-`unsafe` code, a build for Windows, macOS, Linux, Android, iOS, and
-WebAssembly without a JavaScript runtime, a C toolchain, or network access,
-few dependencies, and licences compatible with MIT (no GPL or LGPL linkage).
-Licence identifiers are given as the registry reports them. AGPL is the GNU
-Affero General Public License, and MPL is the Mozilla Public License.
+The survey judged each crate against these constraints for the library: no `unsafe` code, a build for Windows, macOS, Linux, Android, iOS, and WebAssembly without a JavaScript runtime, a C toolchain, or network access, few dependencies, and licences compatible with MIT (no GPL or LGPL linkage). Licence identifiers are given as the registry reports them. AGPL is the GNU Affero General Public License, and MPL is the Mozilla Public License.
 
-Versions, release dates, and licences come from the crates.io registry and
-are verified. The other figures are weaker. A count of `unsafe` is a keyword
-scan of the published source that does not cover dependencies. A dependency
-count is an approximate resolution over all targets with default features.
-No crate was build-tested for WebAssembly. GitHub archive status and
-last-push dates could not be retrieved for five repositories
-(katex-rs/katex-rs, erweixin/RaTeX, matheusmota-dev-br/mathra,
-xu-cheng/katex-rs, and whentze/liblouis-rust) and are unverified.
+Versions, release dates, and licences come from the crates.io registry and are verified. The other figures are weaker. A count of `unsafe` is a keyword scan of the published source that does not cover dependencies. A dependency count is an approximate resolution over all targets with default features. No crate was build-tested for WebAssembly. GitHub archive status and last-push dates could not be retrieved for five repositories (katex-rs/katex-rs, erweixin/RaTeX, matheusmota-dev-br/mathra, xu-cheng/katex-rs, and whentze/liblouis-rust) and are unverified.
 
-The verdict column says what the project did: used, used in development only
-(a development dependency does not reach users of the library), or not used.
-The survey recommended no runtime dependency for the library in any area,
-and the library has none. Two crates are used in development: `proptest`,
-for the property tests, and `mathcat`, in the separate comparison tool.
-Where the survey named a crate as a candidate and the project has not taken
-it up, the row says so.
+The verdict column says what the project did: used, used in development only (a development dependency does not reach users of the library), or not used. The survey recommended no runtime dependency for the library in any area, and the library has none. Two crates are used in development: `proptest`, for the property tests, and `mathcat`, in the separate comparison tool. Where the survey named a crate as a candidate and the project has not taken it up, the row says so.
 
 ### Lossless syntax trees
 
@@ -873,10 +438,7 @@ No crate was found that back-translates Nemeth to MathML or LaTeX.
 | `crossterm`, `termion` | 0.29.0, 4.0.6 | MIT, MIT | Not used. They are needed only to build a custom line editor, and termion has no Windows support. |
 | `linefeed`, `noline` | 0.6.0, 0.5.1 | MIT/Apache-2.0, MPL-2.0 | Not used. The first is unmaintained, and the second is meant for embedded targets. |
 
-Several crates that overlap this project's scope were first released in
-2026: `rust-latex-parser`, `techy`, `badness-parser`, `mt-mathml`, `mathra`,
-`uast-math`, `katex-rs`, `ratex-parser`, and `xmloxide`. None has a track
-record yet, and the survey advises looking at them again in six months.
+Several crates that overlap this project's scope were first released in 2026: `rust-latex-parser`, `techy`, `badness-parser`, `mt-mathml`, `mathra`, `uast-math`, `katex-rs`, `ratex-parser`, and `xmloxide`. None has a track record yet, and the survey advises looking at them again in six months.
 
 ## Licensing summary
 
@@ -912,168 +474,67 @@ record yet, and the survey advises looking at them again in six months.
 | Pearson Accessible Equation Editor, Equalize Editor, JAWS, KeyMath, Duxbury DBT, and BackNem | Proprietary, or no licence found | Only their public documentation can be read. |
 | Papers, list posts, and vendor documentation quoted above | The copyright of their authors and publishers | They can be quoted briefly with attribution, and linked. |
 
-Reading. Rust links statically by default, and static linking is the only
-option on iOS and WebAssembly. Section 6 of the LGPL version 2.1 then
-requires that recipients be able to relink against a modified library, which
-an MIT library cannot promise on behalf of its users. The survey excluded
-the LGPL braille libraries for this reason, and noted that one of them could
-later sit behind a separate, separately licensed adapter crate. A
-development dependency does not reach downstream users, so the licence and
-`unsafe` concerns of the test tools affect only this project's own test
-builds.
+Reading. Rust links statically by default, and static linking is the only option on iOS and WebAssembly. Section 6 of the LGPL version 2.1 then requires that recipients be able to relink against a modified library, which an MIT library cannot promise on behalf of its users. The survey excluded the LGPL braille libraries for this reason, and noted that one of them could later sit behind a separate, separately licensed adapter crate. A development dependency does not reach downstream users, so the licence and `unsafe` concerns of the test tools affect only this project's own test builds.
 
 ### What this repository does not contain
 
-- No copy of any specification: no PDF or BRF file of the Nemeth Code, the
-  UEB documents, or a national code, and no copy of a W3C, LaTeX, or Unicode
-  document. They are cited by title, by rule or section number, and by URL.
-- No rule text from a braille specification. Rules are referred to by number
-  and title.
-- No example collection copied from the tutorials, courses, and symbol
-  libraries listed above.
-- No code, rule file, or table file from another translator. That covers
-  liblouis, liblouisutdml, and louis-rs (LGPL), Access8Math, brl2mml, and
-  texlab (GPL), and MathCAT (MIT), and it covers Abraham and the Pearson and
-  Equalize editors, whose code is not public.
-- No dependency of the library or of the command-line tool on code under the
-  GPL, LGPL, AGPL, or MPL, and no linkage to such code.
+- No copy of any specification: no PDF or BRF file of the Nemeth Code, the UEB documents, or a national code, and no copy of a W3C, LaTeX, or Unicode document. They are cited by title, by rule or section number, and by URL.
+- No rule text from a braille specification. Rules are referred to by number and title.
+- No example collection copied from the tutorials, courses, and symbol libraries listed above.
+- No code, rule file, or table file from another translator. That covers liblouis, liblouisutdml, and louis-rs (LGPL), Access8Math, brl2mml, and texlab (GPL), and MathCAT (MIT), and it covers Abraham and the Pearson and Equalize editors, whose code is not public.
+- No dependency of the library or of the command-line tool on code under the GPL, LGPL, AGPL, or MPL, and no linkage to such code.
 
-Two things that the repository does contain are stated here, so that the
-list is not read more broadly than it is meant.
+Two things that the repository does contain are stated here, so that the list is not read more broadly than it is meant.
 
-- The test suite holds individual examples from the UEB documents, described
-  under [The UEB examples in the tests](#the-ueb-examples-in-the-tests), and
-  from the 2022 Nemeth Code, each
-  cited by its example number, with the print transcribed by hand into LaTeX
-  and the braille written in Braille ASCII
-  (`crates/math-bridge/tests/support/code_book.rs` and
-  `crates/math-bridge/tests/nemeth_spec.rs`). The decision to include them,
-  and its reasons, are under [What the project
-  decided](#what-the-project-decided).
-- The comparison tool in `tools/mathcat-diff` is a separate workspace that
-  names the `mathcat` crate as a dependency, and two unit tests compare a
-  few signs and three short expressions with the braille in named MathCAT
-  tests. No MathCAT source, rule, or test file is in the source tree.
+- The test suite holds individual examples from the UEB documents, described under [The UEB examples in the tests](#the-ueb-examples-in-the-tests), and from the 2022 Nemeth Code, each cited by its example number, with the print transcribed by hand into LaTeX and the braille written in Braille ASCII (`crates/math-bridge/tests/support/code_book.rs` and `crates/math-bridge/tests/nemeth_spec.rs`). The decision to include them, and its reasons, are under [What the project decided](#what-the-project-decided).
+- The comparison tool in `tools/mathcat-diff` is a separate workspace that names the `mathcat` crate as a dependency, and two unit tests compare a few signs and three short expressions with the braille in named MathCAT tests. No MathCAT source, rule, or test file is in the source tree.
 
 ## What the project decided
 
-This section records what was done with the research above. The reasoning
-behind the design itself is in `docs/architecture.md`.
+This section records what was done with the research above. The reasoning behind the design itself is in `docs/architecture.md`.
 
 ### Nothing is reused in the library
 
-The library has no dependencies and contains no code, rule, or table taken
-from another project. The reasons are in the sections above: the existing
-translators run in one direction or are not available, the permissively
-licensed parsing crates either stop at the first error or bring `unsafe`
-code and dependencies that the library's constraints exclude, and the parts
-that could have been reused (a 64-entry braille table, offset conversion, a
-tolerant XML tokenizer) are each smaller than the dependency that would
-replace them. The Braille ASCII table in `braille.rs` was written out from
-the 64-character sequence given above, not copied from the liblouis file.
-The MathML entity names in `mathml.rs` are a short list for the characters
-in the subset, checked against the HTML named-character list.
+The library has no dependencies and contains no code, rule, or table taken from another project. The reasons are in the sections above: the existing translators run in one direction or are not available, the permissively licensed parsing crates either stop at the first error or bring `unsafe` code and dependencies that the library's constraints exclude, and the parts that could have been reused (a 64-entry braille table, offset conversion, a tolerant XML tokenizer) are each smaller than the dependency that would replace them. The Braille ASCII table in `braille.rs` was written out from the 64-character sequence given above, not copied from the liblouis file. The MathML entity names in `mathml.rs` are a short list for the characters in the subset, checked against the HTML named-character list.
 
 ### MathCAT is a test oracle and nothing more
 
-MathCAT is the only other implementation used, and only by
-`tools/mathcat-diff`, which is a workspace of its own so that MathCAT's
-dependencies never enter the library's build. The comparison and its result
-are described in `docs/coverage.md`. Where the two programs differ, the code
-book decides; agreement between them is treated as corroboration and not as
-proof, because both could share a misreading. The experimental
-back-translation on MathCAT's `braille-parser` branch was read about, as
-recorded above, and run on this project's examples to compare the results
-(`docs/coverage.md`). None of it was copied.
+MathCAT is the only other implementation used, and only by `tools/mathcat-diff`, which is a workspace of its own so that MathCAT's dependencies never enter the library's build. The comparison and its result are described in `docs/coverage.md`. Where the two programs differ, the code book decides; agreement between them is treated as corroboration and not as proof, because both could share a misreading. The experimental back-translation on MathCAT's `braille-parser` branch was read about, as recorded above, and run on this project's examples to compare the results (`docs/coverage.md`). None of it was copied.
 
 ### Abraham was read about, not read
 
-Only Desmos's public documentation was consulted. The source is not public,
-its licence is unknown, and nothing here is derived from it. Its documented
-behaviour on unfinished input (inserting the missing delimiters and listing
-them as warnings) is the nearest prior art for this project's central
-requirement, and the two differ in one respect that matters: this library
-keeps the unfinished state in its tree and reports it, and does not insert
-what was not typed unless an option asks for closed output.
+Only Desmos's public documentation was consulted. The source is not public, its licence is unknown, and nothing here is derived from it. Its documented behaviour on unfinished input (inserting the missing delimiters and listing them as warnings) is the nearest prior art for this project's central requirement, and the two differ in one respect that matters: this library keeps the unfinished state in its tree and reports it, and does not insert what was not typed unless an option asks for closed output.
 
 ### The code-book examples in the tests
 
-The requirement that every implemented braille rule be tested against the
-authoritative specification cannot be met without the specification's
-examples. The tests therefore hold more than 500 examples from the 2022 Nemeth Code:
-for each, its example number, the print transcribed by hand into LaTeX, and
-the braille cells exactly as the book gives them, without the opening and
-closing Nemeth Code indicators that surround every example.
+The requirement that every implemented braille rule be tested against the authoritative specification cannot be met without the specification's examples. The tests therefore hold more than 500 examples from the 2022 Nemeth Code: for each, its example number, the print transcribed by hand into LaTeX, and the braille cells exactly as the book gives them, without the opening and closing Nemeth Code indicators that surround every example.
 
-BANA's notice on the book is "This material may be duplicated, but not
-altered or sold." The project's reading is that quoting individual examples,
-unaltered and with their source, for the purpose of checking software
-against the code, is within that notice and within ordinary fair quotation.
-The project also treats them as BANA's material and not its own:
+BANA's notice on the book is "This material may be duplicated, but not altered or sold." The project's reading is that quoting individual examples, unaltered and with their source, for the purpose of checking software against the code, is within that notice and within ordinary fair quotation. The project also treats them as BANA's material and not its own:
 
-- The examples are **not covered by this repository's MIT licence**. The
-  files that hold them say so, and so does the README.
-- No rule text or prose from the book is in the repository. Rules are cited
-  by number, and the symbol tables in the code state which cells stand for
-  which signs in the code's own form.
-- The examples are 410 of the roughly 1,200 in the book. Some of them
-  (3-48, 3-102, 4-64, 6-9, 8-50, 8-63, 9-7, 10-57, 14-68, 21-18, 21-38, 24-11, 25-72,
-  26-7, 26-10, 26-12, and 26-23) are quoted in part: the mathematics without the
-  words or punctuation around it, or a line or two of a list of exercises. They
-  are marked so in the table.
+- The examples are not covered by this repository's MIT licence. The files that hold them say so, and so does the README.
+- No rule text or prose from the book is in the repository. Rules are cited by number, and the symbol tables in the code state which cells stand for which signs in the code's own form.
+- The examples are 410 of the roughly 1,200 in the book. Some of them (3-48, 3-102, 4-64, 6-9, 8-50, 8-63, 9-7, 10-57, 14-68, 21-18, 21-38, 24-11, 25-72, 26-7, 26-10, 26-12, and 26-23) are quoted in part: the mathematics without the words or punctuation around it, or a line or two of a list of exercises. They are marked so in the table.
 
-This is a judgement, not legal advice, and the project owner can revisit it.
-If BANA objects, the examples can be removed and the tests reduced to
-citations, at the cost of the traceability they provide. BANA's announcement
-of the 2022 edition gives a contact for questions about the code.
+This is a judgement, not legal advice, and the project owner can revisit it. If BANA objects, the examples can be removed and the tests reduced to citations, at the cost of the traceability they provide. BANA's announcement of the 2022 edition gives a contact for questions about the code.
 
 ### The UEB examples in the tests
 
-The same need applies to UEB. `crates/math-bridge/tests/support/ueb_book.rs`
-holds 176 rows: 153 from the *Guidelines for Technical Material* and its
-revised sections, 11 from *The Rules of Unified English Braille*, and 12 from
-BANA's guidance. Each has its section or example number, the print
-transcribed by hand into LaTeX, and the braille exactly as the document gives
-it. Where an example is a sentence or a chain of several expressions, the row
-may hold one of them.
+The same need applies to UEB. `crates/math-bridge/tests/support/ueb_book.rs` holds 176 rows: 153 from the *Guidelines for Technical Material* and its revised sections, 11 from *The Rules of Unified English Braille*, and 12 from BANA's guidance. Each has its section or example number, the print transcribed by hand into LaTeX, and the braille exactly as the document gives it. Where an example is a sentence or a chain of several expressions, the row may hold one of them.
 
-The terms are less clear than for the Nemeth Code. The *Guidelines* and BANA's
-guidance state none. The *Rules* are under a licence that forbids commercial
-use and derivative works. The project's reading is that single short
-expressions, quoted unaltered and with their source in order to check software
-against the rules, are ordinary quotation, and not a copy or a derivative of
-the documents. They are treated as ICEB's and BANA's material: the file and the
-README say that they are not covered by the MIT licence, and no rule text is in
-the repository.
+The terms are less clear than for the Nemeth Code. The *Guidelines* and BANA's guidance state none. The *Rules* are under a licence that forbids commercial use and derivative works. The project's reading is that single short expressions, quoted unaltered and with their source in order to check software against the rules, are ordinary quotation, and not a copy or a derivative of the documents. They are treated as ICEB's and BANA's material: the file and the README say that they are not covered by the MIT licence, and no rule text is in the repository.
 
-This is a judgement too, and not legal advice. If ICEB or BANA objects, the
-file can be removed without touching the library.
+This is a judgement too, and not legal advice. If ICEB or BANA objects, the file can be removed without touching the library.
 
 ### Errata
 
-The October 2025 errata are applied. They delete Rule 24.1.e and the two
-examples under it, on the grounds that the fraction line is no longer
-treated as a sign of operation and that the dot 5 between signs of operation
-applies only to plus and minus signs (Rule 20.6). The library follows Rule
-20.6, and the two deleted examples are not in the tests.
+The October 2025 errata are applied. They delete Rule 24.1.e and the two examples under it, on the grounds that the fraction line is no longer treated as a sign of operation and that the dot 5 between signs of operation applies only to plus and minus signs (Rule 20.6). The library follows Rule 20.6, and the two deleted examples are not in the tests.
 
 ### Braille ASCII spellings
 
-Braille ASCII has two characters for some cells. The research above could
-not find a formal statement of that. The evidence the project relies on is
-the code book itself: its electronic text writes the same indicator
-sometimes with one character and sometimes with the other (the superscript
-indicator appears as `^` and as `~`, dot 4 as `@` and as a grave accent, and
-the termination indicator as `]` and as `}`), and lower-case letters stand
-for the same cells as capitals throughout. The library accepts both
-spellings on input and writes one of them.
+Braille ASCII has two characters for some cells. The research above could not find a formal statement of that. The evidence the project relies on is the code book itself: its electronic text writes the same indicator sometimes with one character and sometimes with the other (the superscript indicator appears as `^` and as `~`, dot 4 as `@` and as a grave accent, and the termination indicator as `]` and as `}`), and lower-case letters stand for the same cells as capitals throughout. The library accepts both spellings on input and writes one of them.
 
 ### Open questions
 
-- No certified transcriber has reviewed the output (see
-  `docs/limitations.md`).
-- The licence terms of the errata and of the documents for other national
-  codes were not examined, and would need to be before those codes are
-  implemented.
-- Whether to ask BANA and ICEB for explicit permission for the test examples
-  is undecided.
+- No certified transcriber has reviewed the output (see `docs/limitations.md`).
+- The licence terms of the errata and of the documents for other national codes were not examined, and would need to be before those codes are implemented.
+- Whether to ask BANA and ICEB for explicit permission for the test examples is undecided.

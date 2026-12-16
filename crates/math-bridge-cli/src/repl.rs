@@ -1,9 +1,6 @@
-//! The interactive editor: a line-oriented session in which each command
-//! edits the source text and the translation is shown again.
+//! The interactive editor: a line-oriented session in which each command edits the source text and the translation is shown again.
 //!
-//! It deliberately draws nothing on the screen. Every command is a line and
-//! every answer is a few lines of text, which is what works with speech and
-//! braille.
+//! It deliberately draws nothing on the screen. Every command is a line and every answer is a few lines of text, which is what works with speech and braille.
 
 use std::io::{self, BufRead, Write};
 
@@ -28,8 +25,7 @@ Commands. Positions count characters from 0; for braille they count cells.
   quit               leave
 ";
 
-/// Runs the editor, reading commands from `input` and writing to `out`.
-/// With `prompt`, a `> ` is written before each command is read.
+/// Runs the editor, reading commands from `input` and writing to `out`. With `prompt`, a `> ` is written before each command is read.
 pub fn run(
 	from: Notation,
 	to: Notation,
@@ -67,9 +63,7 @@ enum Outcome {
 	Quit,
 }
 
-/// Splits off the first word of `text`. The rest is everything after the
-/// single space that follows the word, kept exactly, because spaces can be
-/// part of what is being typed.
+/// Splits off the first word of `text`. The rest is everything after the single space that follows the word, kept exactly, because spaces can be part of what is being typed.
 fn word(text: &str) -> (&str, &str) {
 	text.split_once(' ').unwrap_or((text, ""))
 }
@@ -186,8 +180,7 @@ fn command(session: &mut Session, to: &mut Notation, line: &str, out: &mut impl 
 	match edit {
 		Ok(Some(edit)) => match session.apply(&edit) {
 			Ok(()) => {
-				// A cursor that was at the end of the replaced range is now
-				// at the end of what replaced it.
+				// A cursor that was at the end of the replaced range is now at the end of what replaced it.
 				let cursor = edit.transform_offset(edit.range.end, Affinity::Before);
 				show(session, *to, Some(cursor), out)?;
 			}

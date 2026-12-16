@@ -1,8 +1,6 @@
 # Architecture
 
-This document describes how MathBridge is built, why it is built that way,
-and which alternatives were considered and set aside. It describes the code
-as it is; the code's own documentation comments are the detailed reference.
+This document describes how MathBridge is built, why it is built that way, and which alternatives were considered and set aside. It describes the code as it is; the code's own documentation comments are the detailed reference.
 
 MathBridge is experimental. Nothing here is a promise of stability.
 
@@ -26,19 +24,10 @@ MathBridge is experimental. Nothing here is a promise of stability.
 
 Four requirements decided most of the architecture.
 
-- **Input is usually unfinished.** A person typing braille or LaTeX passes
-  through many states that are not yet valid. Every one of those states has
-  to produce a useful translation, and none of them may lose what was typed.
-- **Positions must carry across notations.** A cursor in the braille has to
-  be placeable in the LaTeX and the other way round, including next to
-  indicators and delimiters that exist on one side only.
-- **Braille correctness comes before breadth.** Every braille rule in the
-  code has to be traceable to its rulebook, so the rules are written as
-  explicit, commented code that can be read next to the rule, not derived
-  from a generic engine.
-- **It has to run anywhere.** No unsafe code, no dependencies in the
-  library, no reliance on an operating system service, a JavaScript
-  runtime, or an external program.
+- Input is usually unfinished. A person typing braille or LaTeX passes through many states that are not yet valid. Every one of those states has to produce a useful translation, and none of them may lose what was typed.
+- Positions must carry across notations. A cursor in the braille has to be placeable in the LaTeX and the other way round, including next to indicators and delimiters that exist on one side only.
+- Braille correctness comes before breadth. Every braille rule in the code has to be traceable to its rulebook, so the rules are written as explicit, commented code that can be read next to the rule, not derived from a generic engine.
+- It has to run anywhere. No unsafe code, no dependencies in the library, no reliance on an operating system service, a JavaScript runtime, or an external program.
 
 ## Overview
 
@@ -54,38 +43,20 @@ Four requirements decided most of the architecture.
                          write the same part of the same node
 ```
 
-Each notation is a module in `notations/` with two entry points: `parse(&str, &Options) ->
-Parsed` and `render(&Node, &Options) -> Rendered`. The notation modules do
-not refer to each other. The only things they share are the tree
-(`tree.rs`), the segment and source-map types (`map.rs`), the diagnostic
-types (`diag.rs`), a table that classifies operator characters
-(`symbols.rs`), the cells of the letters, which Nemeth and UEB have in
-common (`letters.rs`), the rule for telling a left vertical bar from a right
-one (`bars.rs`), and two small helpers that collect segments and diagnostics
-while parsing and rendering (`sink.rs`).
+Each notation is a module in `notations/` with two entry points: `parse(&str, &Options) -> Parsed` and `render(&Node, &Options) -> Rendered`. The notation modules do not refer to each other. The only things they share are the tree (`tree.rs`), the segment and source-map types (`map.rs`), the diagnostic types (`diag.rs`), a table that classifies operator characters (`symbols.rs`), the cells of the letters, which Nemeth and UEB have in common (`letters.rs`), the rule for telling a left vertical bar from a right one (`bars.rs`), and two small helpers that collect segments and diagnostics while parsing and rendering (`sink.rs`).
 
-Because they do not refer to each other, each notation can be a Cargo feature,
-and `parse` and `render` are the only places that name them all. A notation
-whose feature is off is not compiled; reading it keeps the input whole as one
-unknown node, writing it gives nothing, and both report it as unsupported. The
-settings of every notation stay in `Options` in every build
-(`notations/options.rs`), so that code which sets them compiles whatever
-features it is built with. The XML reader is built only with MathML or Office
-Math.
+Because they do not refer to each other, each notation can be a Cargo feature, and `parse` and `render` are the only places that name them all. A notation whose feature is off is not compiled; reading it keeps the input whole as one unknown node, writing it gives nothing, and both report it as unsupported. The settings of every notation stay in `Options` in every build (`notations/options.rs`), so that code which sets them compiles whatever features it is built with. The XML reader is built only with MathML or Office Math.
 
-Translation is `parse`, then `render`, then pairing the two segment lists.
-There is no translation code for any particular pair of notations.
+Translation is `parse`, then `render`, then pairing the two segment lists. There is no translation code for any particular pair of notations.
 
 The public API has two layers over the same machinery:
 
 - Stateless: `parse`, `render`, `translate`.
-- Stateful: `Session`, which owns a source text, applies `Edit`s to it, and
-  reparses.
+- Stateful: `Session`, which owns a source text, applies `Edit`s to it, and reparses.
 
 ## The notation tree
 
-The tree records what is written, not what it means. It has ten kinds of
-node:
+The tree records what is written, not what it means. It has ten kinds of node:
 
 | Kind | What it is |
 |---|---|
@@ -103,44 +74,19 @@ node:
 
 Three properties matter.
 
-**It models notation.** `x^2` is "a base with something raised after it",
-not "x squared". There is no node for multiplication, function application,
-or a derivative. The tree is deliberately close to the token and layout
-elements of Presentation MathML, because that vocabulary is the one all
-the notations share. A semantic tree would need to guess meaning that the
-notations do not carry (is `f(x)` a product?), and the guess would have to
-be undone to write braille, which is itself presentational.
+It models notation. `x^2` is "a base with something raised after it", not "x squared". There is no node for multiplication, function application, or a derivative. The tree is deliberately close to the token and layout elements of Presentation MathML, because that vocabulary is the one all the notations share. A semantic tree would need to guess meaning that the notations do not carry (is `f(x)` a product?), and the guess would have to be undone to write braille, which is itself presentational.
 
-**Incompleteness is in the tree.** A group has `close: None` until its
-closing delimiter is typed. A fraction has `denominator: None` before its
-fraction line, `Some(empty row)` after the line, and `closed: false` until
-its end. A script that was enclosed and not finished (`x^{a+`) is named in
-the `open` field of its node. This is what lets a renderer write `⠹⠂⠌` for `\frac{1}{` and not
-have to invent or drop anything. A separate pass (`analysis.rs`) turns the
-gaps in the tree into `Incomplete` diagnostics, so every notation reports
-them the same way.
+Incompleteness is in the tree. A group has `close: None` until its closing delimiter is typed. A fraction has `denominator: None` before its fraction line, `Some(empty row)` after the line, and `closed: false` until its end. A script that was enclosed and not finished (`x^{a+`) is named in the `open` field of its node. This is what lets a renderer write `⠹⠂⠌` for `\frac{1}{` and not have to invent or drop anything. A separate pass (`analysis.rs`) turns the gaps in the tree into `Incomplete` diagnostics, so every notation reports them the same way.
 
-**Every node has an id.** Ids are how text is tied to the tree (see the
-next section). They are assigned by the parser and mean nothing outside one
-parse.
+Every node has an id. Ids are how text is tied to the tree (see the next section). They are assigned by the parser and mean nothing outside one parse.
 
-The tree's invariants (`Node::check_invariants`) are checked by the tests
-after every parse: the root is a row, the parts of a fraction, radical,
-group, and script are rows, a script's base is not a one-item row, and ids
-are unique.
+The tree's invariants (`Node::check_invariants`) are checked by the tests after every parse: the root is a row, the parts of a fraction, radical, group, and script are rows, a script's base is not a one-item row, and ids are unique.
 
-What is over and under an expression can be said in several ways: MathML may nest
-`<mover>` in `<munder>` or use `<munderover>`, LaTeX nests commands in either order,
-and Nemeth counts layers outward. `modified.rs` gives each print one tree. The
-nearest thing over and the nearest thing under are in the same node, what is
-farther out is in a node around that one, and bars next to each other are one
-modifier. Every parser builds these nodes through it.
+What is over and under an expression can be said in several ways: MathML may nest `<mover>` in `<munder>` or use `<munderover>`, LaTeX nests commands in either order, and Nemeth counts layers outward. `modified.rs` gives each print one tree. The nearest thing over and the nearest thing under are in the same node, what is farther out is in a node around that one, and bars next to each other are one modifier. Every parser builds these nodes through it.
 
 ## Segments: the lossless layer
 
-A parser cuts its whole input into **segments**: consecutive spans that
-between them cover every byte exactly once. Each segment names the tree
-node it belongs to and the **part** of that node it writes:
+A parser cuts its whole input into segments: consecutive spans that between them cover every byte exactly once. Each segment names the tree node it belongs to and the part of that node it writes:
 
 | Part | Example |
 |---|---|
@@ -157,31 +103,17 @@ A renderer does the same for its output. So for any parse or rendering:
 - concatenating the segment texts gives back the text exactly, and
 - every character can say which node it belongs to and what role it plays.
 
-This is the layer that guarantees nothing typed is ever lost. It does the
-job a concrete syntax tree would do, without a second tree (see
-[Alternatives considered](#alternatives-considered)).
+This is the layer that guarantees nothing typed is ever lost. It does the job a concrete syntax tree would do, without a second tree (see [Alternatives considered](#alternatives-considered)).
 
 ## Source mapping
 
-Two segments, one in the source and one in the target, **correspond** when
-they have the same node id and the same part. `SourceMap` is that pairing
-and nothing else; no offset arithmetic is involved. The consequences are
-the ones the problem demands:
+Two segments, one in the source and one in the target, correspond when they have the same node id and the same part. `SourceMap` is that pairing and nothing else; no offset arithmetic is involved. The consequences are the ones the problem demands:
 
-- **Unmappable text.** A segment may have no counterpart: the Nemeth
-  numeric indicator has none in LaTeX, and a LaTeX brace has none in
-  Nemeth.
-- **One to many.** The boundary between two source segments can correspond
-  to a stretch of target text, when the target has segments between them
-  that the source lacks. In `x^2+1` the position after `2` corresponds, in
-  `⠭⠘⠆⠐⠬⠂`, to both sides of the baseline indicator `⠐`.
-- **Reordering.** LaTeX allows `x^2_1`; Nemeth writes the subscript first.
-  Pairing by node and part is indifferent to order.
+- Unmappable text. A segment may have no counterpart: the Nemeth numeric indicator has none in LaTeX, and a LaTeX brace has none in Nemeth.
+- One to many. The boundary between two source segments can correspond to a stretch of target text, when the target has segments between them that the source lacks. In `x^2+1` the position after `2` corresponds, in `⠭⠘⠆⠐⠬⠂`, to both sides of the baseline indicator `⠐`.
+- Reordering. LaTeX allows `x^2_1`; Nemeth writes the subscript first. Pairing by node and part is indifferent to order.
 
-Mapping a position (`SourceMap::to_target`, `to_source`) takes an
-**affinity**: whether the cursor belongs to the character before it or the
-one after. Affinity chooses the end of a one-to-many stretch. The result
-carries a `MapKind` saying how it was reached:
+Mapping a position (`SourceMap::to_target`, `to_source`) takes an affinity: whether the cursor belongs to the character before it or the one after. Affinity chooses the end of a one-to-many stretch. The result carries a `MapKind` saying how it was reached:
 
 | Kind | Meaning |
 |---|---|
@@ -190,25 +122,15 @@ carries a `MapKind` saying how it was reached:
 | `Snapped` | The position touched only text with no counterpart; the result is the edge of the nearest text that has one. |
 | `Unmapped` | Nothing corresponds; the result is a safe default. |
 
-A mapped offset is always on a character boundary of the other text, for
-every input. The tests check that for every position of every test input.
+A mapped offset is always on a character boundary of the other text, for every input. The tests check that for every position of every test input.
 
 ### Offset units
 
-All offsets in the API are UTF-8 byte offsets, because that is what Rust
-strings index by. `text::convert_offset` converts to and from UTF-16 code
-units (for editors and web views) and Unicode scalar values (which, for
-braille text, are cells). A conversion or an edit given an offset inside a
-character is refused. The source map has no error for that case: it treats
-the offset as lying inside an indivisible symbol, and answers with a
-character boundary and a kind that is not `Exact`.
+All offsets in the API are UTF-8 byte offsets, because that is what Rust strings index by. `text::convert_offset` converts to and from UTF-16 code units (for editors and web views) and Unicode scalar values (which, for braille text, are cells). A conversion or an edit given an offset inside a character is refused. The source map has no error for that case: it treats the offset as lying inside an indivisible symbol, and answers with a character boundary and a kind that is not `Exact`.
 
 ## Diagnostics
 
-Parsing and rendering never fail; they report. A `Diagnostic` has a code, a
-message, a span or a node, and sometimes a list of alternative readings.
-Each code belongs to one of four classes, which is the distinction an
-editor needs:
+Parsing and rendering never fail; they report. A `Diagnostic` has a code, a message, a span or a node, and sometimes a list of alternative readings. Each code belongs to one of four classes, which is the distinction an editor needs:
 
 | Class | Meaning | Example |
 |---|---|---|
@@ -217,480 +139,201 @@ editor needs:
 | `Unsupported` | Valid notation outside the supported subset. | `<mtable>`, a Nemeth binomial coefficient, `\oint`. |
 | `Malformed` | The notation's own rules are broken. | A closing parenthesis with nothing to close, a closing indicator at the wrong level. |
 
-Diagnostics come from three places: the parser (things only it can see,
-such as a misplaced indicator), the shared tree analysis (missing parts and
-operands), and the renderer (things the target notation cannot write, class
-`Unsupported`, code `NotRepresentable`). A renderer that leaves something
-out always says so.
+Diagnostics come from three places: the parser (things only it can see, such as a misplaced indicator), the shared tree analysis (missing parts and operands), and the renderer (things the target notation cannot write, class `Unsupported`, code `NotRepresentable`). A renderer that leaves something out always says so.
 
-The number of diagnostics from one parse or rendering is capped (256), so
-hostile input cannot make the list grow with the input.
+The number of diagnostics from one parse or rendering is capped (256), so hostile input cannot make the list grow with the input.
 
 ## The notations
 
-The files named here are in `src/notations/`. The modules that the notations share are in
-`src/` itself, except `read_back.rs`, which checks what each of them writes.
+The files named here are in `src/notations/`. The modules that the notations share are in `src/` itself, except `read_back.rs`, which checks what each of them writes.
 
 ### LaTeX
 
-`latex/parser.rs` is a recursive-descent parser that reads tokens as it
-goes. Braces bound everything, as in TeX. Parentheses and brackets are only
-characters to TeX, but they are notation, so the parser pairs them into
-`Group` nodes; one that is never closed stays open in the tree. An argument
-without braces takes one token, as in TeX (`\frac12`, `x^12`).
+`latex/parser.rs` is a recursive-descent parser that reads tokens as it goes. Braces bound everything, as in TeX. Parentheses and brackets are only characters to TeX, but they are notation, so the parser pairs them into `Group` nodes; one that is never closed stays open in the tree. An argument without braces takes one token, as in TeX (`\frac12`, `x^12`).
 
-`latex/render.rs` is a tree walk. By default it writes the closing braces
-of unfinished structures, so its output is always loadable LaTeX
-(`\frac{1}{}`); `Unclosed::AsTyped` leaves them off.
+`latex/render.rs` is a tree walk. By default it writes the closing braces of unfinished structures, so its output is always loadable LaTeX (`\frac{1}{}`); `Unclosed::AsTyped` leaves them off.
 
 The command table is data (`latex.rs`).
 
 ### AsciiMath
 
-`asciimath/lexer.rs` takes the longest name in the table (`asciimath.rs`) that fits.
-`asciimath/parser.rs` follows the published grammar: simple expressions, those with scripts,
-and fractions of those. Brackets are read as a `Group` first, and the group is undone
-if it turns out to be an argument or a part of a fraction, since the line in
-`(a+b)/c` comes after what is over it. Its segments are then given to the fraction.
+`asciimath/lexer.rs` takes the longest name in the table (`asciimath.rs`) that fits. `asciimath/parser.rs` follows the published grammar: simple expressions, those with scripts, and fractions of those. Brackets are read as a `Group` first, and the group is undone if it turns out to be an argument or a part of a fraction, since the line in `(a+b)/c` comes after what is over it. Its segments are then given to the fraction.
 
-`asciimath/render.rs` is a tree walk with one addition. AsciiMath has no mark for the
-end of a name, so the writer reads its last few symbols again with the lexer,
-and puts a space where they would be cut differently.
+`asciimath/render.rs` is a tree walk with one addition. AsciiMath has no mark for the end of a name, so the writer reads its last few symbols again with the lexer, and puts a space where they would be cut differently.
 
 ### UnicodeMath
 
-`unicodemath/lexer.rs` turns keywords, shorthands, and escaped characters into
-characters. The keywords (`unicodemath/keywords.rs`) are the note's appendix B, sorted
-for a binary search. `unicodemath/parser.rs` is recursive descent by the note's
-precedence: an element is an n-ary operator, a sign, or operands with fraction lines
-between them; an operand is factors; a factor is something with its scripts and
-marks. As in AsciiMath, brackets are read as a `Group` first, and the group is undone
-if it turns out to be all there is of a fraction's part, a script, or a radicand.
+`unicodemath/lexer.rs` turns keywords, shorthands, and escaped characters into characters. The keywords (`unicodemath/keywords.rs`) are the note's appendix B, sorted for a binary search. `unicodemath/parser.rs` is recursive descent by the note's precedence: an element is an n-ary operator, a sign, or operands with fraction lines between them; an operand is factors; a factor is something with its scripts and marks. As in AsciiMath, brackets are read as a `Group` first, and the group is undone if it turns out to be all there is of a fraction's part, a script, or a radicand.
 
-`unicodemath/render.rs` is a tree walk that puts a space wherever two operands would
-otherwise run together, and `〖 〗` around what would otherwise be taken apart.
+`unicodemath/render.rs` is a tree walk that puts a space wherever two operands would otherwise run together, and `〖 〗` around what would otherwise be taken apart.
 
 ### Presentation MathML
 
-`xml.rs` is a small tokenizer for XML that never fails: markup cut
-off by the end of the input is a `Partial` token, and a `<` that begins
-nothing is a `Stray` one. It is not a conforming XML parser and does not
-try to be one.
+`xml.rs` is a small tokenizer for XML that never fails: markup cut off by the end of the input is a `Partial` token, and a `<` that begins nothing is a `Stray` one. It is not a conforming XML parser and does not try to be one.
 
-`mathml/parser.rs` is recursive descent over the tokens. Two things do not
-fall out of the element structure. `<mrow>` has no printed form, so its
-children join the row they are in. And MathML has no element for a
-parenthesised group, so delimiters written as `<mo>` are paired within each
-row, including the common output of TeX converters in which a script is
-attached to the closing delimiter alone.
+`mathml/parser.rs` is recursive descent over the tokens. Two things do not fall out of the element structure. `<mrow>` has no printed form, so its children join the row they are in. And MathML has no element for a parenthesised group, so delimiters written as `<mo>` are paired within each row, including the common output of TeX converters in which a script is attached to the closing delimiter alone.
 
-`mathml/render.rs` always writes well-formed MathML. A missing part is an
-empty `<mrow>`, because `<mfrac>` and the script elements require a fixed
-number of children; what was incomplete is in the diagnostics.
+`mathml/render.rs` always writes well-formed MathML. A missing part is an empty `<mrow>`, because `<mfrac>` and the script elements require a fixed number of children; what was incomplete is in the diagnostics.
 
 ### Nemeth
 
-Nemeth is the notation where the design matters most, because the same cell
-means different things in different places and because much of what is
-written is not content at all but indicators that follow from context.
+Nemeth is the notation where the design matters most, because the same cell means different things in different places and because much of what is written is not content at all but indicators that follow from context.
 
-`nemeth/symbols.rs` holds the symbol tables as data: letters, digits, signs
-of operation and comparison, and grouping signs. A sign is one entry that
-both directions use.
+`nemeth/symbols.rs` holds the symbol tables as data: letters, digits, signs of operation and comparison, and grouping signs. A sign is one entry that both directions use.
 
-`nemeth/parser.rs` reads the cells in one pass with an explicit stack of
-open constructs. A recursive-descent parser fits badly: a level indicator
-does not open a bracketed region, it states which level is in effect from
-here on, and one indicator can end several scripts and begin others. The
-level in effect is the sequence of script frames on the stack. What a cell
-means is decided by what came before it (the numeric indicator and the
-closing fraction indicator are the same cell; so are the comparison sign
-"equals" and the Greek letter kappa after its indicator), and where the
-choice is a guess the parser says so with an `Ambiguous` diagnostic.
+`nemeth/parser.rs` reads the cells in one pass with an explicit stack of open constructs. A recursive-descent parser fits badly: a level indicator does not open a bracketed region, it states which level is in effect from here on, and one indicator can end several scripts and begin others. The level in effect is the sequence of script frames on the stack. What a cell means is decided by what came before it (the numeric indicator and the closing fraction indicator are the same cell; so are the comparison sign "equals" and the Greek letter kappa after its indicator), and where the choice is a guess the parser says so with an `Ambiguous` diagnostic.
 
-An expression with something over or under it is the one construct that is only
-known from its middle. Its first cell, dot 5, has two other uses. The parser
-notes where each dot 5 was. When a directly-over or directly-under indicator
-comes, what has been read since the right one becomes the base, and a frame is
-opened for what is over or under it (`nemeth/parser/modifiers.rs`). A bounded look
-ahead tells which dot 5 is meant and tells the directly-over indicator from the
-beginning of a radical's index, which is the same cell.
+An expression with something over or under it is the one construct that is only known from its middle. Its first cell, dot 5, has two other uses. The parser notes where each dot 5 was. When a directly-over or directly-under indicator comes, what has been read since the right one becomes the base, and a frame is opened for what is over or under it (`nemeth/parser/modifiers.rs`). A bounded look ahead tells which dot 5 is meant and tells the directly-over indicator from the beginning of a radical's index, which is the same cell.
 
-`nemeth/render.rs` works in two passes. The first walks the tree and
-produces a flat list of tokens, each tagged with the level it is written
-at. The second writes the cells and decides, between each pair of
-neighbouring tokens, which indicators the rules require: level indicators,
-the baseline indicator, the numeric indicator, the multipurpose indicator,
-the English-letter indicator, and the spaces around comparison signs.
-Deciding these between neighbours, after the structure is flat, is what
-keeps each rule in one place.
+`nemeth/render.rs` works in two passes. The first walks the tree and produces a flat list of tokens, each tagged with the level it is written at. The second writes the cells and decides, between each pair of neighbouring tokens, which indicators the rules require: level indicators, the baseline indicator, the numeric indicator, the multipurpose indicator, the English-letter indicator, and the spaces around comparison signs. Deciding these between neighbours, after the structure is flat, is what keeps each rule in one place.
 
-The Nemeth renderer also reads back what it wrote, as the UEB one does (see below),
-and reports it if it would be read as something that prints differently.
+The Nemeth renderer also reads back what it wrote, as the UEB one does (see below), and reports it if it would be read as something that prints differently.
 
-The two directions are separate programs. They share the symbol tables and
-nothing else, because the contextual rules do not reverse mechanically: the
-rule that says when to write a numeric indicator is not the rule that says
-what dots 3-4-5-6 means when it is read.
+The two directions are separate programs. They share the symbol tables and nothing else, because the contextual rules do not reverse mechanically: the rule that says when to write a numeric indicator is not the rule that says what dots 3-4-5-6 means when it is read.
 
-Every rule in both files cites its number in the code book, and
-`docs/coverage.md` lists the examples that test it.
+Every rule in both files cites its number in the code book, and `docs/coverage.md` lists the examples that test it.
 
 ### UEB
 
-UEB encloses things. A fraction has an opening and a closing indicator, and
-a level indicator applies to the next item, which is one symbol unless
-something encloses more. So `ueb/parser.rs` is recursive descent, and looks
-more like the LaTeX parser than the Nemeth one.
+UEB encloses things. A fraction has an opening and a closing indicator, and a level indicator applies to the next item, which is one symbol unless something encloses more. So `ueb/parser.rs` is recursive descent, and looks more like the LaTeX parser than the Nemeth one.
 
-What is hard is grade 1 mode. Most of the indicators are contractions too
-(the superscript indicator is `in`), and an indicator has to say where the
-mathematical meaning is in force. The number and kind of those indicators
-depend on everything between two spaces, and then on how many such stretches
-need one. `ueb/render.rs` therefore works in two steps, as the Nemeth
-renderer does: the tree is flattened into signs, and then the needs are
-counted and the indicators placed.
+What is hard is grade 1 mode. Most of the indicators are contractions too (the superscript indicator is `in`), and an indicator has to say where the mathematical meaning is in force. The number and kind of those indicators depend on everything between two spaces, and then on how many such stretches need one. `ueb/render.rs` therefore works in two steps, as the Nemeth renderer does: the tree is flattened into signs, and then the needs are counted and the indicators placed.
 
-The renderer then reads its own output back. If that gives another tree, or
-the reader had to guess, the output carries an `Ambiguous` diagnostic. The
-Nemeth renderer foresees each such case by itself, and the property tests
-kept finding ones it had missed. Reading back finds every one that this
-library's own reader would stumble on. The danger is that it would also cover for mistakes in the renderer, so a property test
-requires that generated trees come out with no such diagnostic, except for
-the one thing UEB really has two readings for: vertical bars.
+The renderer then reads its own output back. If that gives another tree, or the reader had to guess, the output carries an `Ambiguous` diagnostic. The Nemeth renderer foresees each such case by itself, and the property tests kept finding ones it had missed. Reading back finds every one that this library's own reader would stumble on. The danger is that it would also cover for mistakes in the renderer, so a property test requires that generated trees come out with no such diagnostic, except for the one thing UEB really has two readings for: vertical bars.
 
-The reader always takes the mathematical meaning, since it reads nothing
-else, and reports where an indicator is missing.
+The reader always takes the mathematical meaning, since it reads nothing else, and reports where an indicator is missing.
 
 ### Office Math
 
-`omml/parser.rs` is recursive descent over the same XML tokens. The structures of Word
-are elements whose parts have names, so most of it is a table of names. The rest is the
-text: Word divides it into runs by formatting and history, so the runs that follow one
-another are read as one text, which is then divided into numerals, letters, and signs.
+`omml/parser.rs` is recursive descent over the same XML tokens. The structures of Word are elements whose parts have names, so most of it is a table of names. The rest is the text: Word divides it into runs by formatting and history, so the runs that follow one another are read as one text, which is then divided into numerals, letters, and signs.
 
-`omml/render.rs` is a tree walk. Word's sum, integral, and function hold what they apply
-to, which neither print nor the tree shows. The writer ends a function's argument at the
-next sign, a sum's at the next plus, minus, or comparison, and an integral's at
-the next comparison (`argument_end`). A large operator with nothing after it is
-written as an ordinary sign, since Word's structure would ask for something to go there.
+`omml/render.rs` is a tree walk. Word's sum, integral, and function hold what they apply to, which neither print nor the tree shows. The writer ends a function's argument at the next sign, a sum's at the next plus, minus, or comparison, and an integral's at the next comparison (`argument_end`). A large operator with nothing after it is written as an ordinary sign, since Word's structure would ask for something to go there.
 
 ## Adding a notation
 
 A new notation (another national braille code, for instance) needs:
 
-1. A module in `notations/` with `parse` and `render`, its options struct, and its symbol
-   tables.
-2. A variant of `Notation`, and its lines in `lib.rs`: its name, its place in
-   `Notation::ALL`, its options, and the two `match` expressions that
-   dispatch on it.
+1. A module in `notations/` with `parse` and `render`, its options struct, and its symbol tables.
+2. A variant of `Notation`, and its lines in `lib.rs`: its name, its place in `Notation::ALL`, its options, and the two `match` expressions that dispatch on it.
 3. Tests for it.
 
-Nothing in the other notations should have to change. If the new notation has notation
-the tree cannot represent, the tree has to grow, and that is a change to
-shared code that every renderer then has to answer for (even if only by
-reporting `NotRepresentable`); see the roadmap for the cases already known.
+Nothing in the other notations should have to change. If the new notation has notation the tree cannot represent, the tree has to grow, and that is a change to shared code that every renderer then has to answer for (even if only by reporting `NotRepresentable`); see the roadmap for the cases already known.
 
-Braille codes share `braille.rs` (cells, Unicode and ASCII braille) and
-`letters.rs`, but not rules: the codes differ in exactly the contextual rules
-that are hard to get right.
+Braille codes share `braille.rs` (cells, Unicode and ASCII braille) and `letters.rs`, but not rules: the codes differ in exactly the contextual rules that are hard to get right.
 
 ### What adding UEB showed
 
 UEB was added to test this design, over the subset that Nemeth already had.
 
-**What held.** The translation core, the segments, the diagnostics, and the
-sessions did not change, and no code for any pair of notations was needed.
-The eight kinds of node that stand for notation were enough: simultaneous
-and nested scripts, primes as the beginning of a superscript, and bars as a
-group all carried over.
+What held. The translation core, the segments, the diagnostics, and the sessions did not change, and no code for any pair of notations was needed. The eight kinds of node that stand for notation were enough: simultaneous and nested scripts, primes as the beginning of a superscript, and bars as a group all carried over.
 
-**What was wrong, and was fixed.**
+What was wrong, and was fixed.
 
-- *An open script had no place in the tree.* A fraction and a radical record
-  that they are unfinished, and a script did not, so `x^{a+b` written back
-  as typed came out as `x^{a+b}`. LaTeX had this fault from the beginning.
-  Nemeth could not show it, because its scripts have no closing sign. UEB
-  has one, and it was being supplied when nobody had typed it.
-- *The LaTeX renderer left out braces in the wrong places.* A `}` closes the
-  innermost brace, so an open brace can be left open only at the very end of
-  the text. A property test now writes every prefix of an expression back in
-  its own notation, for LaTeX and UEB, and requires the same tree.
-- *The Greek letters belonged to Nemeth.* The table was in
-  `nemeth/symbols.rs`, though both codes spell the letters alike.
-- *A cursor in the middle of a closing mark* (inside `</mfrac>`) could land
-  outside the structure that the mark closes.
+- *An open script had no place in the tree.* A fraction and a radical record that they are unfinished, and a script did not, so `x^{a+b` written back as typed came out as `x^{a+b}`. LaTeX had this fault from the beginning. Nemeth could not show it, because its scripts have no closing sign. UEB has one, and it was being supplied when nobody had typed it.
+- *The LaTeX renderer left out braces in the wrong places.* A `}` closes the innermost brace, so an open brace can be left open only at the very end of the text. A property test now writes every prefix of an expression back in its own notation, for LaTeX and UEB, and requires the same tree.
+- *The Greek letters belonged to Nemeth.* The table was in `nemeth/symbols.rs`, though both codes spell the letters alike.
+- *A cursor in the middle of a closing mark* (inside `</mfrac>`) could land outside the structure that the mark closes.
 
-**Single vertical bars, later.** Both codes space the bar that means "such
-that" and not the one that means "divides" or "given", and print shows them
-alike. So the tree has two operators, U+2223 for the first and `|` for the second.
-The braille readers tell them apart by the spaces. The print readers read every
-bar first, and then `bars.rs` settles which each one is from where it stands,
-and reports the ones in doubt. The print writers use the same function to
-report a bar that will come back as the other kind.
+Single vertical bars, later. Both codes space the bar that means "such that" and not the one that means "divides" or "given", and print shows them alike. So the tree has two operators, U+2223 for the first and `|` for the second. The braille readers tell them apart by the spaces. The print readers read every bar first, and then `bars.rs` settles which each one is from where it stands, and reports the ones in doubt. The print writers use the same function to report a bar that will come back as the other kind.
 
-**Quantifiers, logic, and arrows, later.** These fitted the tree as it was, as
-operators. What they needed was one more class of operator: a sign such as `∀`
-stands before what it applies to, so it needs an operand on its right and none
-on its left. The tilde is in that class, or is a comparison, by whether an
-operand comes before it, and every reader and writer asks that same question. `∃!` is two
-operators, since that is what print has, and the Nemeth renderer and parser turn
-the second into the bar that the code asks for.
+Quantifiers, logic, and arrows, later. These fitted the tree as it was, as operators. What they needed was one more class of operator: a sign such as `∀` stands before what it applies to, so it needs an operand on its right and none on its left. The tilde is in that class, or is a comparison, by whether an operand comes before it, and every reader and writer asks that same question. `∃!` is two operators, since that is what print has, and the Nemeth renderer and parser turn the second into the bar that the code asks for.
 
-**Punctuation, later.** The marks are operators in the class the comma had to
-itself. The ratio sign is a comparison of its own, U+2236, since Nemeth gives it
-other cells than the colon, and print and UEB do not. It is settled as a single
-bar is: the LaTeX and MathML readers read a colon, `bars.rs` says from where it
-stands whether it is a ratio sign, and the writers use the same function. The
-tree does not keep the spaces around punctuation, which both codes take from
-print. That is a loss, and `docs/limitations.md` says what is written instead.
+Punctuation, later. The marks are operators in the class the comma had to itself. The ratio sign is a comparison of its own, U+2236, since Nemeth gives it other cells than the colon, and print and UEB do not. It is settled as a single bar is: the LaTeX and MathML readers read a colon, `bars.rs` says from where it stands whether it is a ratio sign, and the writers use the same function. The tree does not keep the spaces around punctuation, which both codes take from print. That is a loss, and `docs/limitations.md` says what is written instead.
 
-**Words, later.** These needed a node, `Text`. Print shows by its typeface that `ft`
-is feet and not f times t, and braille does not: the cells are the same. So the
-difference is in the tree, and the Nemeth reader has to find it. It goes by the
-spaces first, since no product has one, and then by the two lists in `words.rs`;
-what rests on the lists alone is reported as `ambiguous`. The Nemeth writer reads
-back what it wrote when there are words in it, as the UEB writer always does,
-and reports what would come back as something else. `read_back.rs` is the code
-they share.
+Words, later. These needed a node, `Text`. Print shows by its typeface that `ft` is feet and not f times t, and braille does not: the cells are the same. So the difference is in the tree, and the Nemeth reader has to find it. It goes by the spaces first, since no product has one, and then by the two lists in `words.rs`; what rests on the lists alone is reported as `ambiguous`. The Nemeth writer reads back what it wrote when there are words in it, as the UEB writer always does, and reports what would come back as something else. `read_back.rs` is the code they share.
 
-**Every writer reads back, later.** Fuzzing showed that the Nemeth writer had to do so
-for more than words: a script on a sign, for one, is the same braille as a script to the left
-of what comes next. It showed the same of print. LaTeX makes a dash of two hyphens in
-text, and a `{` that is on its own in the tree reads as the first of a pair. So `render`
-now does this for the print notations as well, for trees with nothing unfinished in them.
-What it costs is a second parse. It could also hide a mistake in a writer behind
-a report, so a property test requires that it finds nothing in ordinary expressions in print,
-and another that it finds little in Nemeth.
+Every writer reads back, later. Fuzzing showed that the Nemeth writer had to do so for more than words: a script on a sign, for one, is the same braille as a script to the left of what comes next. It showed the same of print. LaTeX makes a dash of two hyphens in text, and a `{` that is on its own in the tree reads as the first of a pair. So `render` now does this for the print notations as well, for trees with nothing unfinished in them. What it costs is a second parse. It could also hide a mistake in a writer behind a report, so a property test requires that it finds nothing in ordinary expressions in print, and another that it finds little in Nemeth.
 
-**Quotation marks and dashes, later.** They are operators, in two classes of their own
-and in the comma's. A pair of marks is not a group: print often has one without the
-other, and what is between them need not be an expression (`“+”`). Print has them inside
-text, where braille has them between words, so the print readers share a pass,
-`quotes.rs`, that takes text apart at them and settles which way a straight mark faces.
-In Nemeth the marks share their cells with a digit, a question mark, and the empty set.
-The reader keeps a list of the marks that are open and uses it, with the rules for the
-two indicators, to tell them apart (`nemeth/parser/quotes.rs`). One that nothing closes
-is reported.
+Quotation marks and dashes, later. They are operators, in two classes of their own and in the comma's. A pair of marks is not a group: print often has one without the other, and what is between them need not be an expression (`“+”`). Print has them inside text, where braille has them between words, so the print readers share a pass, `quotes.rs`, that takes text apart at them and settles which way a straight mark faces. In Nemeth the marks share their cells with a digit, a question mark, and the empty set. The reader keeps a list of the marks that are open and uses it, with the rules for the two indicators, to tell them apart (`nemeth/parser/quotes.rs`). One that nothing closes is reported.
 
-**Double bars and blanks, later.** Double vertical bars are a group with another sign. Braille
-spells each as two single ones, so the braille readers pair single bars as always, and
-`double_bars.rs` joins what is nested, and takes it apart again for the writers. A blank is an
-operator, `_`, in the class of the ellipsis, which also stands where an operand would. A question
-mark has no second form in the tree: where it stands says whether it is punctuation, as it does
-for the tilde.
+Double bars and blanks, later. Double vertical bars are a group with another sign. Braille spells each as two single ones, so the braille readers pair single bars as always, and `double_bars.rs` joins what is nested, and takes it apart again for the writers. A blank is an operator, `_`, in the class of the ellipsis, which also stands where an operand would. A question mark has no second form in the tree: where it stands says whether it is punctuation, as it does for the tilde.
 
-**Left scripts, later.** These needed no node. A script on the left is printed
-before what it belongs to, with nothing on its own left, and that is what the
-tree has: `Scripts` with an empty base, and then the next item. TeX writes it so
-(`{}^{14}C`), and so do both braille codes. Only MathML puts the two in one
-element, `<mmultiscripts>`, and its reader and writer convert. `left.rs` says what
-can have scripts on its left, and the analysis reports a script with nothing
-after it to belong to, as it did before. Where a script could belong to either
-neighbour, braille does not say which, and the Nemeth reader reports it.
+Left scripts, later. These needed no node. A script on the left is printed before what it belongs to, with nothing on its own left, and that is what the tree has: `Scripts` with an empty base, and then the next item. TeX writes it so (`{}^{14}C`), and so do both braille codes. Only MathML puts the two in one element, `<mmultiscripts>`, and its reader and writer convert. `left.rs` says what can have scripts on its left, and the analysis reports a script with nothing after it to belong to, as it did before. Where a script could belong to either neighbour, braille does not say which, and the Nemeth reader reports it.
 
-**Things over and under in UEB, later.** These fitted the node that Nemeth had
-brought. What differs is where the grouping goes. Nemeth counts the order of each
-modifier with more indicators (Rule 15.3), and UEB puts grouping indicators around
-the item and the first one (GTM 12.2). So neither code's way is in the tree, which
-says only what is over and under what.
+Things over and under in UEB, later. These fitted the node that Nemeth had brought. What differs is where the grouping goes. Nemeth counts the order of each modifier with more indicators (Rule 15.3), and UEB puts grouping indicators around the item and the first one (GTM 12.2). So neither code's way is in the tree, which says only what is over and under what.
 
-**Words in UEB, later.** `Text` served as it was. The UEB reader finds words mostly by
-space, as the Nemeth reader does, with a rule that is shorter because UEB puts fewer
-spaces in mathematics. The two share the lists and not the code, since what explains a
-space differs. The tree keeps letters and never contractions, so contracted words,
-when they came, concerned only the UEB reader and writer: the writer gives each
-piece of a word a token that can still be written as its letters, once it is known
-whether grade 1 mode is in effect, and the reader looks for the listed forms before
-it looks for letters.
+Words in UEB, later. `Text` served as it was. The UEB reader finds words mostly by space, as the Nemeth reader does, with a rule that is shorter because UEB puts fewer spaces in mathematics. The two share the lists and not the code, since what explains a space differs. The tree keeps letters and never contractions, so contracted words, when they came, concerned only the UEB reader and writer: the writer gives each piece of a word a token that can still be written as its letters, once it is known whether grade 1 mode is in effect, and the reader looks for the listed forms before it looks for letters.
 
-**AsciiMath, later.** The tree did not change. The reader can tell what is over a fraction line only afterwards, which the segments had to allow for:
-a bracket is first the group's and then the fraction's. One fault came to light in
-the source map, which took the nearest mapped text as the edge of a node, even where
-more of the node followed; so a cursor between two closing tags could leave a fraction
-that it was in.
+AsciiMath, later. The tree did not change. The reader can tell what is over a fraction line only afterwards, which the segments had to allow for: a bracket is first the group's and then the fraction's. One fault came to light in the source map, which took the nearest mapped text as the edge of a node, even where more of the node followed; so a cursor between two closing tags could leave a fraction that it was in.
 
-**Office Math, later.** The tree did not change here either. Three parts of it say more
-than print does, and what they say is not kept: how far a sum or a function goes, that
-something is a box, and that the separators between one pair of delimiters divide
-what is there into parts. They are kept as signs like any others. The XML tokenizer and the pairing of delimiters, which had been the MathML
-reader's, moved out of it to be shared.
+Office Math, later. The tree did not change here either. Three parts of it say more than print does, and what they say is not kept: how far a sum or a function goes, that something is a box, and that the separators between one pair of delimiters divide what is there into parts. They are kept as signs like any others. The XML tokenizer and the pairing of delimiters, which had been the MathML reader's, moved out of it to be shared.
 
-**What is still missing.** These are outside the subset in every notation, or
-are told only by a diagnostic:
+What is still missing. These are outside the subset in every notation, or are told only by a diagnostic:
 
-- A radical's index, and a base in grouping indicators, that are cut off
-  before they are closed. These are reported, but the tree does not record
-  them.
+- A radical's index, and a base in grouping indicators, that are cut off before they are closed. These are reported, but the tree does not record them.
 - A function name with a capital (`Sin`).
 
 ## Editing sessions
 
-`Session` holds the source text, applies edits (`insert`, `delete`,
-`replace`, with offsets validated against character boundaries), and
-reparses the whole text after each one. `Edit::transform_offset` carries a
-cursor position across an edit.
+`Session` holds the source text, applies edits (`insert`, `delete`, `replace`, with offsets validated against character boundaries), and reparses the whole text after each one. `Edit::transform_offset` carries a cursor position across an edit.
 
-Reparsing everything is a deliberate choice. A single expression is tens or
-hundreds of bytes, all the parsers are linear in the input, and a full
-parse is far below anything a person could notice. Incremental reparsing
-would add the most intricate kind of state to the part of the system that
-most needs to be obviously correct. The session interface does not expose
-how the parse is obtained, so this can change without changing callers.
+Reparsing everything is a deliberate choice. A single expression is tens or hundreds of bytes, all the parsers are linear in the input, and a full parse is far below anything a person could notice. Incremental reparsing would add the most intricate kind of state to the part of the system that most needs to be obviously correct. The session interface does not expose how the parse is obtained, so this can change without changing callers.
 
-Node ids are not stable across reparses; callers should hold positions, not
-ids.
+Node ids are not stable across reparses; callers should hold positions, not ids.
 
 ### Two texts of one expression
 
-`Linked` holds two texts, in two notations, and carries an edit to either over to
-the other. Writing the other one anew each time would be simpler, and wrong for
-whoever wrote it: their spacing would go, `\dfrac` would become `\frac`, and
-`\boldsymbol{v}` would become `\mathbf{v}`.
+`Linked` holds two texts, in two notations, and carries an edit to either over to the other. Writing the other one anew each time would be simpler, and wrong for whoever wrote it: their spacing would go, `\dfrac` would become `\frac`, and `\boldsymbol{v}` would become `\mathbf{v}`.
 
-So it merges. The edited text is translated as it was and as it is, and the
-difference between the two translations is made in the other text, as a three-way
-merge of their segments. Two segments match if they write the same part of the
-same kind of node, so `\dfrac` matches `\frac`. Where the edit touches something
-that is the author's own, there are several ways to merge, and they are tried in turn.
+So it merges. The edited text is translated as it was and as it is, and the difference between the two translations is made in the other text, as a three-way merge of their segments. Two segments match if they write the same part of the same kind of node, so `\dfrac` matches `\frac`. Where the edit touches something that is the author's own, there are several ways to merge, and they are tried in turn.
 
-The merge knows nothing of any notation's grammar, and does not have to: each
-result is parsed, and is used only if it says the same as the new translation in one
-of the two notations, with no more wrong or missing than there was. If none does, the new translation replaces
-the text, and the caller is told.
+The merge knows nothing of any notation's grammar, and does not have to: each result is parsed, and is used only if it says the same as the new translation in one of the two notations, with no more wrong or missing than there was. If none does, the new translation replaces the text, and the caller is told.
 
-An unfinished construct stays open on both sides, so print is written as typed here,
-and not with its braces closed.
+An unfinished construct stays open on both sides, so print is written as typed here, and not with its braces closed.
 
 ## Limits and safety
 
-- The library forbids unsafe code (`#![forbid(unsafe_code)]` through the
-  workspace lints) and has no dependencies.
-- No function in the public API panics on any input; the property tests
-  exercise this with generated and arbitrary text.
-- `Limits::max_depth` (64) bounds how deeply constructs may nest. Past it,
-  input is kept as an unknown node and reported, not parsed further.
-- `Limits::max_tree_height()` bounds the height of any tree a parser
-  builds. Chains such as `{{x^2}^2}^2...` nest without opening a construct,
-  so the parsers also check height before wrapping a node, and the code
-  that creates nodes checks again as a backstop.
-- `Limits::max_input_bytes` (1 MiB) bounds the input. Longer input is not
-  truncated: the whole text becomes one unknown node with one diagnostic.
+- The library forbids unsafe code (`#![forbid(unsafe_code)]` through the workspace lints) and has no dependencies.
+- No function in the public API panics on any input; the property tests exercise this with generated and arbitrary text.
+- `Limits::max_depth` (64) bounds how deeply constructs may nest. Past it, input is kept as an unknown node and reported, not parsed further.
+- `Limits::max_tree_height()` bounds the height of any tree a parser builds. Chains such as `{{x^2}^2}^2...` nest without opening a construct, so the parsers also check height before wrapping a node, and the code that creates nodes checks again as a backstop.
+- `Limits::max_input_bytes` (1 MiB) bounds the input. Longer input is not truncated: the whole text becomes one unknown node with one diagnostic.
 - The number of diagnostics is capped.
-- The parsers' own recursion is bounded by `max_depth`. The methods of
-  `Node`, and dropping or cloning a tree, recurse over the tree; that is
-  bounded for any tree a parser returns. A tree built by hand through
-  `TreeBuilder` can be made deeper than that. The renderers refuse to
-  descend past `max_tree_height` and report it, but the tree's own methods
-  do not guard against such a tree.
+- The parsers' own recursion is bounded by `max_depth`. The methods of `Node`, and dropping or cloning a tree, recurse over the tree; that is bounded for any tree a parser returns. A tree built by hand through `TreeBuilder` can be made deeper than that. The renderers refuse to descend past `max_tree_height` and report it, but the tree's own methods do not guard against such a tree.
 
 ## Equivalence
 
-"Round trip" means different things, and the tests say which one they
-check.
+"Round trip" means different things, and the tests say which one they check.
 
-- **Exact text.** The same characters come back. This holds for Nemeth
-  written by this library and read back and written again, and likewise
-  for UEB, LaTeX, and MathML. It does not hold for arbitrary input: `x^{2}` comes
-  back as `x^2`, and `\left(` as `(`.
-- **Structure.** The same tree comes back (`Node::same_structure`, which
-  ignores ids). This holds when a tree is written in a notation without any
-  diagnostic and read back from it, and is what the property tests check.
-- **Presentation.** The two would print the same, though their trees
-  differ. LaTeX `{ab}^2` and `ab^2` print identically; the tree keeps the
-  braces' grouping, Nemeth has no way to write it and no need to, and what
-  comes back from Nemeth is the second form. Two numerals written side by
-  side print as one numeral and are read back as one. Cases like these are
-  listed in `docs/limitations.md`.
-- **Meaning.** Not modelled, and never claimed.
+- Exact text. The same characters come back. This holds for Nemeth written by this library and read back and written again, and likewise for UEB, LaTeX, and MathML. It does not hold for arbitrary input: `x^{2}` comes back as `x^2`, and `\left(` as `(`.
+- Structure. The same tree comes back (`Node::same_structure`, which ignores ids). This holds when a tree is written in a notation without any diagnostic and read back from it, and is what the property tests check.
+- Presentation. The two would print the same, though their trees differ. LaTeX `{ab}^2` and `ab^2` print identically; the tree keeps the braces' grouping, Nemeth has no way to write it and no need to, and what comes back from Nemeth is the second form. Two numerals written side by side print as one numeral and are read back as one. Cases like these are listed in `docs/limitations.md`.
+- Meaning. Not modelled, and never claimed.
 
 ## Alternatives considered
 
 ### A semantic tree as the shared representation
 
-Content MathML, or an "intent" tree of the kind speech systems build, would
-make some translations more idiomatic. It was rejected because the three
-notations are all presentational, incomplete input has no meaning yet to
-represent, and inferring meaning is a source of confident wrong answers,
-which is the failure this project most wants to avoid.
+Content MathML, or an "intent" tree of the kind speech systems build, would make some translations more idiomatic. It was rejected because the three notations are all presentational, incomplete input has no meaning yet to represent, and inferring meaning is a source of confident wrong answers, which is the failure this project most wants to avoid.
 
 ### Presentation MathML itself as the shared representation
 
-MathCAT canonicalizes MathML and generates braille from it, and for a
-one-directional system reading finished MathML that is a sound choice (see
-`docs/research.md`). It was not adopted here because valid MathML cannot
-express an unfinished expression, because `<mrow>` nesting carries no
-notation and would have to be normalized anyway, and because an XML
-document is an awkward thing to attach node ids, diagnostics, and segment
-lists to. The tree stays close to MathML's vocabulary so that the mapping
-to and from it is direct.
+MathCAT canonicalizes MathML and generates braille from it, and for a one-directional system reading finished MathML that is a sound choice (see `docs/research.md`). It was not adopted here because valid MathML cannot express an unfinished expression, because `<mrow>` nesting carries no notation and would have to be normalized anyway, and because an XML document is an awkward thing to attach node ids, diagnostics, and segment lists to. The tree stays close to MathML's vocabulary so that the mapping to and from it is direct.
 
 ### A lossless concrete syntax tree per notation, lowered to a normalized tree
 
-This is the design of modern compiler front ends (a full-fidelity tree
-holding every token and space, with a typed view over it), and it was the
-main alternative. Its advantages are real: exact source fidelity, a natural
-home for trivia, and a path to incremental reparsing.
+This is the design of modern compiler front ends (a full-fidelity tree holding every token and space, with a typed view over it), and it was the main alternative. Its advantages are real: exact source fidelity, a natural home for trivia, and a path to incremental reparsing.
 
-It was set aside for the proof of concept for three reasons. It needs a
-concrete grammar and a lowering pass for each notation, roughly doubling
-the code that has to be correct. For Nemeth a concrete tree is not obvious
-at all: level indicators do not nest, so the "tree" of the braille text is
-not the tree of the expression. And the two things a concrete tree was
-wanted for, losslessness and source mapping, are provided by the segment
-list at a fraction of the cost. The libraries that implement such trees in
-Rust also rely on unsafe code internally, which is not disqualifying for a
-dependency but is one more thing to justify.
+It was set aside for the proof of concept for three reasons. It needs a concrete grammar and a lowering pass for each notation, roughly doubling the code that has to be correct. For Nemeth a concrete tree is not obvious at all: level indicators do not nest, so the "tree" of the braille text is not the tree of the expression. And the two things a concrete tree was wanted for, losslessness and source mapping, are provided by the segment list at a fraction of the cost. The libraries that implement such trees in Rust also rely on unsafe code internally, which is not disqualifying for a dependency but is one more thing to justify.
 
-If incremental reparsing or source-preserving edits (rewriting part of an
-expression while keeping the user's own spacing and spelling elsewhere)
-become requirements, this decision should be revisited. The segment list
-is a sound base to grow such a tree from.
+If incremental reparsing or source-preserving edits (rewriting part of an expression while keeping the user's own spacing and spelling elsewhere) become requirements, this decision should be revisited. The segment list is a sound base to grow such a tree from.
 
 ### Declarative rules instead of code
 
-Rule files, as liblouis tables and MathCAT's YAML rules are, make a
-translator extensible by people who do not program, and they suit forward
-translation of finished input. They were adopted here only for the part
-that is truly declarative: the symbol tables. The contextual rules are
-code, for two reasons. A forward rule does not determine its inverse, so a
-bidirectional system written as rules needs two rule sets anyway, with
-nothing to keep them consistent. And the behaviour on incomplete or
-ambiguous input is most of the difficulty; it is far easier to state, test,
-and review as explicit code beside a citation of the rule than as an
-interaction between rules and a generic engine.
+Rule files, as liblouis tables and MathCAT's YAML rules are, make a translator extensible by people who do not program, and they suit forward translation of finished input. They were adopted here only for the part that is truly declarative: the symbol tables. The contextual rules are code, for two reasons. A forward rule does not determine its inverse, so a bidirectional system written as rules needs two rule sets anyway, with nothing to keep them consistent. And the behaviour on incomplete or ambiguous input is most of the difficulty; it is far easier to state, test, and review as explicit code beside a citation of the rule than as an interaction between rules and a generic engine.
 
 ### Parser generators and parser combinators
 
-These were rejected for all the parsers. Error recovery is the main
-requirement, not an addition, and generated parsers make the recovery
-behaviour the hardest part to control. Nemeth in particular resists a
-context-free grammar (see the note on earlier parsing work in
-`docs/research.md`). The hand-written parsers are a few hundred lines each
-and have no dependencies.
+These were rejected for all the parsers. Error recovery is the main requirement, not an addition, and generated parsers make the recovery behaviour the hardest part to control. Nemeth in particular resists a context-free grammar (see the note on earlier parsing work in `docs/research.md`). The hand-written parsers are a few hundred lines each and have no dependencies.
 
 ### An existing XML parser
 
-An XML library would be the right choice for reading finished MathML
-documents. This library has to read MathML that is cut off or being edited,
-where a conforming parser must stop at the first error. The tokenizer here
-is about a hundred lines and is fuzzed by the property tests. It does not
-handle document type declarations, entity declarations, or namespaces
-beyond ignoring prefixes, and says so.
+An XML library would be the right choice for reading finished MathML documents. This library has to read MathML that is cut off or being edited, where a conforming parser must stop at the first error. The tokenizer here is about a hundred lines and is fuzzed by the property tests. It does not handle document type declarations, entity declarations, or namespaces beyond ignoring prefixes, and says so.
 
 ### Returning errors
 
-`Result`-returning parsers force callers to handle a failure case that, by
-the requirements, must not exist: there is always a partial result. So
-parsing and rendering return values that always contain a result and a list
-of diagnostics. The only fallible operations are those given a position
-that does not exist (`EditError`, `OffsetOutOfRange`).
+`Result`-returning parsers force callers to handle a failure case that, by the requirements, must not exist: there is always a partial result. So parsing and rendering return values that always contain a result and a list of diagnostics. The only fallible operations are those given a position that does not exist (`EditError`, `OffsetOutOfRange`).
 
 ## Dependencies
 
-The library has none, and its features (one for each notation) turn on no
-dependencies. The command-line tool depends only on the library.
-`proptest` is a development dependency of the library, used by the
-property tests. MathCAT is used as an optional test oracle by a separate
-tool in `tools/mathcat-diff`, which is its own workspace so that MathCAT's
-dependency tree never becomes part of the library's build.
+The library has none, and its features (one for each notation) turn on no dependencies. The command-line tool depends only on the library. `proptest` is a development dependency of the library, used by the property tests. MathCAT is used as an optional test oracle by a separate tool in `tools/mathcat-diff`, which is its own workspace so that MathCAT's dependency tree never becomes part of the library's build.

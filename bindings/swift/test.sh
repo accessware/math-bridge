@@ -1,6 +1,5 @@
 #!/bin/sh
-# Builds the library, writes its Swift with UniFFI, and compiles and runs
-# main.swift with it. Needs macOS (or Linux with Swift) and Rust.
+# Builds the library, writes its Swift with UniFFI, and compiles and runs main.swift with it. Needs macOS (or Linux with Swift) and Rust.
 set -e
 cd "$(dirname "$0")/.."
 cargo build --release --locked -p math-bridge-uniffi

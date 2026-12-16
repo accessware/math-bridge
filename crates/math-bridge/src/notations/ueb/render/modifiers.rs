@@ -16,14 +16,12 @@ enum Modifier<'a> {
 	Mark(&'static Sign, NodeId),
 	/// Dots, after an indicator.
 	Dots(&'static Sign, NodeId),
-	/// Anything else, after an indicator. The flag says whether it is
-	/// finished.
+	/// Anything else, after an indicator. The flag says whether it is finished.
 	Row(&'a Node, bool),
 }
 
 impl Linearizer {
-	/// Writes a [`NodeKind::Modified`]. With `after_number`, it comes after
-	/// digits, which what is over it is not over.
+	/// Writes a [`NodeKind::Modified`]. With `after_number`, it comes after digits, which what is over it is not over.
 	pub(super) fn modified(&mut self, node: &Node, after_number: bool, height: usize) {
 		let NodeKind::Modified { base, under, over, open } = &node.kind else { return };
 		self.incomplete |= open.is_some();
@@ -34,12 +32,9 @@ impl Linearizer {
 				self.find_modifiers(node, slot, row, open != Some(slot), &mut modifiers);
 			}
 		}
-		// A bar or the like belongs to the item, and a limit to the item with
-		// its bar.
+		// A bar or the like belongs to the item, and a limit to the item with its bar.
 		modifiers.sort_by_key(|(_, modifier)| !matches!(modifier, Modifier::Mark(..)));
-		// What is under and what is over a sum follow each other (GTM 7.9).
-		// Any other two on the same item need grouping indicators (GTM 12.2).
-		// There is at most one on each side that is not a mark.
+		// What is under and what is over a sum follow each other (GTM 7.9). Any other two on the same item need grouping indicators (GTM 12.2). There is at most one on each side that is not a mark.
 		let pair = match modifiers.as_slice() {
 			[.., (_, a), _] => !matches!(a, Modifier::Mark(..)),
 			_ => false,
@@ -55,8 +50,7 @@ impl Linearizer {
 				NodeKind::Text(_) => super::words::is_long_text(base),
 				// Nor are two integral signs one.
 				NodeKind::Operator(op) => marked && matches!(op.as_str(), sym::DOUBLE_INTEGRAL | sym::TRIPLE_INTEGRAL),
-				// GTM 12.1: "otherwise the dot would refer to the entire
-				// number".
+				// GTM 12.1: "otherwise the dot would refer to the entire number".
 				NodeKind::Number(_) => after_number,
 				_ => false,
 			};

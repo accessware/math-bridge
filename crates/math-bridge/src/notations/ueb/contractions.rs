@@ -1,35 +1,20 @@
 //! Words of mathematics in their contracted form.
 //!
-//! GTM 1.7.6 prefers the words around mathematics "in their usual
-//! contracted form". Which contractions a word takes depends on how it is
-//! divided and pronounced (RUEB 10.7.3 and 10.11), which its letters do not
-//! say, so this crate contracts only the words in [`WORDS`], whose forms
-//! were worked out by hand from RUEB 10 and checked against its examples.
-//! Every other word is spelled out, in grade 1 mode.
+//! GTM 1.7.6 prefers the words around mathematics "in their usual contracted form". Which contractions a word takes depends on how it is divided and pronounced (RUEB 10.7.3 and 10.11), which its letters do not say, so this crate contracts only the words in [`WORDS`], whose forms were worked out by hand from RUEB 10 and checked against its examples. Every other word is spelled out, in grade 1 mode.
 //!
-//! Each form is a list of pieces with spaces between them. A piece is
-//! letters written as they are, or letters, a bar, and the ASCII braille of
-//! the contraction for them.
+//! Each form is a list of pieces with spaces between them. A piece is letters written as they are, or letters, a bar, and the ASCII braille of the contraction for them.
 //!
-//! The list is not every word that UEB contracts, and should not be taken
-//! for a reference. These are left out by this crate's choice, not by any
-//! rule of UEB, which would contract them:
+//! The list is not every word that UEB contracts, and should not be taken for a reference. These are left out by this crate's choice, not by any rule of UEB, which would contract them:
 //!
-//! * Words whose contraction is a letter on its own, as `x` is for `it`
-//!   (RUEB 10.1), or letters, as `ab` is for `about` (RUEB 10.9). The reader
-//!   would take those for letters that stand for quantities.
-//! * Words in a script or an index, though GTM 1.7.9 does write the `cone` of
-//!   `V_cone` in full.
+//! * Words whose contraction is a letter on its own, as `x` is for `it` (RUEB 10.1), or letters, as `ab` is for `about` (RUEB 10.9). The reader would take those for letters that stand for quantities.
+//! * Words in a script or an index, though GTM 1.7.9 does write the `cone` of `V_cone` in full.
 //! * Words with a capital, an apostrophe, or a hyphen.
 
 use std::sync::OnceLock;
 
 use crate::braille::Cell;
 
-/// The words that are contracted, and how. RUEB 10.10.2 to 10.10.5 decide
-/// between two ways of contracting the same letters, as in `ye>` for `year`,
-/// where the strong groupsign `ar` is used rather than the lower groupsign
-/// `ea`.
+/// The words that are contracted, and how. RUEB 10.10.2 to 10.10.5 decide between two ways of contracting the same letters, as in `ye>` for `year`, where the strong groupsign `ar` is used rather than the lower groupsign `ea`.
 pub(crate) static WORDS: &[(&str, &str)] = &[
 	("and", "and|&"),
 	("are", "ar|> e"),
@@ -193,27 +178,15 @@ pub(crate) static WORDS: &[(&str, &str)] = &[
 	("zero", "z er|] o"),
 ];
 
-/// Other forms of words in [`WORDS`], for where theirs may not be used. The
-/// lower groupsigns for `con` and `dis` are used only at the beginning of a
-/// word (RUEB 10.6.2), which an opening fraction indicator is not: GTM 1.7.5
-/// (a) writes `distance` as `di/.e` after one. And the shortform for `great`
-/// in a longer word is used only where that word stands alone (RUEB 10.9.2).
+/// Other forms of words in [`WORDS`], for where theirs may not be used. The lower groupsigns for `con` and `dis` are used only at the beginning of a word (RUEB 10.6.2), which an opening fraction indicator is not: GTM 1.7.5 (a) writes `distance` as `di/.e` after one. And the shortform for `great` in a longer word is used only where that word stands alone (RUEB 10.9.2).
 pub(crate) static INSIDE: &[(&str, &str)] =
 	&[("constant", "con st|/ ant"), ("distance", "di st|/ ance|.e"), ("greater", "gr ea|1 t er|]")];
 
-/// The words whose contraction is used only where the word stands alone (RUEB
-/// 2.6): the shortforms (RUEB 10.9.1 and 10.9.2) and the strong wordsign for
-/// `which` (RUEB 10.2). This crate adds `of` and `with`, strong contractions
-/// that RUEB 10.3.1 uses anywhere, since `(` and `)` are also the fraction
-/// indicators, which the reader finds without their grade 1 indicators.
+/// The words whose contraction is used only where the word stands alone (RUEB 2.6): the shortforms (RUEB 10.9.1 and 10.9.2) and the strong wordsign for `which` (RUEB 10.2). This crate adds `of` and `with`, strong contractions that RUEB 10.3.1 uses anywhere, since `(` and `)` are also the fraction indicators, which the reader finds without their grade 1 indicators.
 pub(crate) static ALONE: &[&str] =
 	&["because", "before", "below", "between", "first", "greater", "of", "such", "which", "with"];
 
-/// The words whose contraction this crate uses only where a space, a mark of
-/// punctuation, or the end comes after them: the strong contractions for
-/// `and`, `for`, and `the`, which RUEB 10.3.1 uses anywhere. A cell on its
-/// own that is followed by more would be taken for a sign, as `!` is the
-/// integral sign.
+/// The words whose contraction this crate uses only where a space, a mark of punctuation, or the end comes after them: the strong contractions for `and`, `for`, and `the`, which RUEB 10.3.1 uses anywhere. A cell on its own that is followed by more would be taken for a sign, as `!` is the integral sign.
 pub(crate) static BEFORE_SPACE: &[&str] = &["and", "for", "the"];
 
 /// Where the contraction of a word may be used.
@@ -262,8 +235,7 @@ pub(crate) fn pieces(form: &'static str) -> impl Iterator<Item = Piece> {
 	})
 }
 
-/// How `word` is contracted, where it begins a word (RUEB 10.6.2) or where
-/// it does not.
+/// How `word` is contracted, where it begins a word (RUEB 10.6.2) or where it does not.
 pub(crate) fn form(word: &str, begins: bool) -> Option<&'static str> {
 	if begins { None } else { inside(word) }.or_else(|| WORDS.iter().find(|&&(w, _)| w == word).map(|&(_, form)| form))
 }
@@ -330,8 +302,7 @@ mod tests {
 		}
 	}
 
-	/// Each word is written contracted, read back as the same word, and
-	/// spelled out in grade 1 mode.
+	/// Each word is written contracted, read back as the same word, and spelled out in grade 1 mode.
 	#[cfg(feature = "latex")]
 	#[test]
 	fn each_word_is_written_and_read() {

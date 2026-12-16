@@ -1,5 +1,4 @@
-// Tests of the Swift that UniFFI writes for math-bridge. test.sh compiles
-// this together with it, and runs it.
+// Tests of the Swift that UniFFI writes for math-bridge. test.sh compiles this together with it, and runs it.
 
 import Foundation
 

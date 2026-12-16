@@ -1,5 +1,4 @@
-//! Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath,
-//! UnicodeMath, MathML, and Office Math.
+//! Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math.
 //!
 //! Offsets are counted as Python counts the characters of a `str`.
 
@@ -27,14 +26,12 @@ fn error(e: api::Error) -> PyErr {
 /// Python counts characters.
 const UNIT: OffsetUnit = OffsetUnit::Scalar;
 
-/// The enums of fixed names, made when the module is loaded. Each member is
-/// also a `str`, so a plain string can be given wherever one is taken.
+/// The enums of fixed names, made when the module is loaded. Each member is also a `str`, so a plain string can be given wherever one is taken.
 static NOTATION: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static PROBLEM_KIND: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static CHANGE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
-/// A `StrEnum` from Python 3.11 on, and before that an `Enum` of `str` that
-/// prints as one.
+/// A `StrEnum` from Python 3.11 on, and before that an `Enum` of `str` that prints as one.
 fn str_enum<'py>(py: Python<'py>, name: &str, doc: &str, values: &[&str]) -> PyResult<Bound<'py, PyAny>> {
 	let module = py.import("enum")?;
 	let members: Vec<(String, &str)> = values.iter().map(|&v| (v.to_ascii_uppercase(), v)).collect();
@@ -115,8 +112,7 @@ fn problems(found: Vec<api::Problem>) -> Vec<Problem> {
 		.collect()
 }
 
-/// A translation of one text, with the problems found and a map between
-/// positions in the two texts.
+/// A translation of one text, with the problems found and a map between positions in the two texts.
 #[pyclass(frozen, module = "mathbridge")]
 struct Translation {
 	inner: api::Translation,
@@ -136,22 +132,19 @@ impl Translation {
 		self.inner.source()
 	}
 
-	/// What was found in reading the source, then what could not be written.
-	/// All of the positions are in the source.
+	/// What was found in reading the source, then what could not be written. All of the positions are in the source.
 	#[getter]
 	fn problems(&self) -> Vec<Problem> {
 		problems(self.inner.problems())
 	}
 
-	/// True if nothing was found: the only case in which the translation can
-	/// be taken at face value.
+	/// True if nothing was found: the only case in which the translation can be taken at face value.
 	#[getter]
 	fn is_clean(&self) -> bool {
 		self.inner.is_clean()
 	}
 
-	/// Where a position in the source is in the text that was written. With
-	/// after=True, a position between two things goes with the one after it.
+	/// Where a position in the source is in the text that was written. With after=True, a position between two things goes with the one after it.
 	#[pyo3(signature = (offset, after = false))]
 	fn to_target(&self, offset: usize, after: bool) -> PyResult<usize> {
 		self.inner.to_target(offset, after).map_err(error)
@@ -174,12 +167,7 @@ impl Translation {
 
 /// Translates text from one notation to another.
 ///
-/// The notations are named as in NOTATIONS. Braille that is read may be
-/// Unicode braille or Braille ASCII; ascii_braille=True writes Braille ASCII.
-/// close_unfinished says whether to write the closing signs of what the input
-/// left open (None leaves it to each notation). ueb_grade1=True says that grade
-/// 1 mode is in effect around the UEB already. omit_namespaces=True leaves the
-/// namespace declaration off MathML and Office Math.
+/// The notations are named as in NOTATIONS. Braille that is read may be Unicode braille or Braille ASCII; ascii_braille=True writes Braille ASCII. close_unfinished says whether to write the closing signs of what the input left open (None leaves it to each notation). ueb_grade1=True says that grade 1 mode is in effect around the UEB already. omit_namespaces=True leaves the namespace declaration off MathML and Office Math.
 #[pyfunction]
 #[pyo3(signature = (text, from_notation, to_notation, *, ascii_braille = false, close_unfinished = None, ueb_grade1 = false, omit_namespaces = false))]
 fn translate(
@@ -196,12 +184,9 @@ fn translate(
 	Ok(Translation { inner })
 }
 
-/// Two texts of one expression, such as its braille and its LaTeX, kept in
-/// step: an edit to either is carried to the other, and changes the other
-/// only where it makes a difference.
+/// Two texts of one expression, such as its braille and its LaTeX, kept in step: an edit to either is carried to the other, and changes the other only where it makes a difference.
 ///
-/// A side is named "first" or "second", or by its notation when the two
-/// notations differ: editor.set_text("latex", r"\frac{1}{2}").
+/// A side is named "first" or "second", or by its notation when the two notations differ: editor.set_text("latex", r"\frac{1}{2}").
 #[pyclass(module = "mathbridge")]
 struct Editor {
 	inner: api::Editor,
@@ -215,8 +200,7 @@ impl Editor {
 
 #[pymethods]
 impl Editor {
-	/// Two empty texts, in these notations. The settings are those of
-	/// translate().
+	/// Two empty texts, in these notations. The settings are those of translate().
 	#[new]
 	#[pyo3(signature = (first, second, *, ascii_braille = false, close_unfinished = None, ueb_grade1 = false, omit_namespaces = false))]
 	fn new(
@@ -244,44 +228,35 @@ impl Editor {
 		Ok(self.inner.text(self.side(side)?).to_string())
 	}
 
-	/// Replaces the text of a side, and carries the difference to the other.
-	/// Returns a Change, what happened to the other: NONE, MERGED (changed
-	/// only where the edit made a difference), or REWRITTEN (translated
-	/// again).
+	/// Replaces the text of a side, and carries the difference to the other. Returns a Change, what happened to the other: NONE, MERGED (changed only where the edit made a difference), or REWRITTEN (translated again).
 	fn set_text(&mut self, py: Python<'_>, side: &str, text: &str) -> PyResult<Py<PyAny>> {
 		let side = self.side(side)?;
 		member(py, &CHANGE, self.inner.set_text(side, text).name())
 	}
 
-	/// Replaces text[start:end] of a side, and carries that to the other.
-	/// Returns what happened to the other, as set_text() does. On error
-	/// nothing changes.
+	/// Replaces text[start:end] of a side, and carries that to the other. Returns what happened to the other, as set_text() does. On error nothing changes.
 	fn replace(&mut self, py: Python<'_>, side: &str, start: usize, end: usize, text: &str) -> PyResult<Py<PyAny>> {
 		let side = self.side(side)?;
 		let change = self.inner.replace(side, start, end, text).map_err(error)?;
 		member(py, &CHANGE, change.name())
 	}
 
-	/// Sets both texts as they were saved. The second is kept if it still
-	/// says the same as the first, and translated again if not.
+	/// Sets both texts as they were saved. The second is kept if it still says the same as the first, and translated again if not.
 	fn restore(&mut self, py: Python<'_>, first: &str, second: &str) -> PyResult<Py<PyAny>> {
 		member(py, &CHANGE, self.inner.restore(first, second).name())
 	}
 
-	/// What was found in reading the text of a side, and then what could not
-	/// be carried to the other. The positions are in the text of that side.
+	/// What was found in reading the text of a side, and then what could not be carried to the other. The positions are in the text of that side.
 	fn problems(&self, side: &str) -> PyResult<Vec<Problem>> {
 		Ok(problems(self.inner.problems(self.side(side)?)))
 	}
 
-	/// Where a cursor at offset in the text of a side belongs in the other,
-	/// so that typing there does what typing here would.
+	/// Where a cursor at offset in the text of a side belongs in the other, so that typing there does what typing here would.
 	fn locate(&self, side: &str, offset: usize) -> PyResult<usize> {
 		self.inner.locate(self.side(side)?, offset).map_err(error)
 	}
 
-	/// The text of a side in another notation, such as "mathml" for a screen
-	/// reader to speak.
+	/// The text of a side in another notation, such as "mathml" for a screen reader to speak.
 	fn render(&self, side: &str, notation: &str) -> PyResult<String> {
 		self.inner.render(self.side(side)?, notation).map_err(error)
 	}
@@ -297,8 +272,7 @@ impl Editor {
 	}
 }
 
-/// Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath,
-/// UnicodeMath, MathML, and Office Math, that keeps working on unfinished input.
+/// Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math, that keeps working on unfinished input.
 #[pymodule]
 fn mathbridge(m: &Bound<'_, PyModule>) -> PyResult<()> {
 	m.add_function(wrap_pyfunction!(translate, m)?)?;

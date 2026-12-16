@@ -1,8 +1,6 @@
 //! AsciiMath text to symbols.
 //!
-//! A symbol is the longest name in the table that the text goes on with, so
-//! `inf` is `in` and `f`, and `sinh` is not `sin` and `h`. What no name fits
-//! is a numeral or a single character.
+//! A symbol is the longest name in the table that the text goes on with, so `inf` is `in` and `f`, and `sinh` is not `sin` and `h`. What no name fits is a numeral or a single character.
 
 use std::sync::OnceLock;
 
@@ -17,8 +15,7 @@ pub(super) enum Kind {
 	Number,
 	/// `::`, for which there is no name.
 	Proportion,
-	/// `text(...)` or `"..."`, with where its words are and whether it is
-	/// closed.
+	/// `text(...)` or `"..."`, with where its words are and whether it is closed.
 	Quoted(Span, bool),
 	/// A backslash with nothing after it.
 	Backslash,
@@ -28,8 +25,7 @@ pub(super) enum Kind {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) struct Token {
 	pub(super) kind: Kind,
-	/// Where it is. The white space before it is not part of it, and a
-	/// backslash before its name is.
+	/// Where it is. The white space before it is not part of it, and a backslash before its name is.
 	pub(super) span: Span,
 }
 
@@ -72,9 +68,7 @@ fn numeral(text: &str) -> usize {
 	}
 }
 
-/// What is in the brackets that `text` begins with, after any white space:
-/// where it begins, where it ends, and whether the bracket is closed. Other
-/// brackets in it do not count.
+/// What is in the brackets that `text` begins with, after any white space: where it begins, where it ends, and whether the bracket is closed. Other brackets in it do not count.
 fn bracketed(text: &str) -> Option<(usize, usize, bool)> {
 	let open = text.len() - text.trim_start_matches(is_blank).len();
 	let close = match text[open..].chars().next()? {

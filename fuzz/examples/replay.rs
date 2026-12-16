@@ -1,5 +1,4 @@
-//! Runs the checks of both targets on files, such as those in `artifacts/`,
-//! and prints what each has to say, the shortest input first.
+//! Runs the checks of both targets on files, such as those in `artifacts/`, and prints what each has to say, the shortest input first.
 //!
 //! ```text
 //! cargo run --release --example replay artifacts/*/*
