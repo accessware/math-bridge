@@ -1,5 +1,5 @@
 """Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath,
-MathML, and Office Math, that keeps working on unfinished input.
+UnicodeMath, MathML, and Office Math, that keeps working on unfinished input.
 
 Offsets are counted as Python counts the characters of a str."""
 
@@ -21,6 +21,7 @@ class Notation(StrEnum):
 	UEB = "ueb"
 	ASCIIMATH = "asciimath"
 	OMML = "omml"
+	UNICODEMATH = "unicodemath"
 
 class ProblemKind(StrEnum):
 	"""The four kinds of problem. Each is also a str."""

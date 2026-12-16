@@ -61,6 +61,17 @@ const ASCIIMATH: &[&str] = &[
 	"x",
 ];
 
+/// And in UnicodeMath.
+const UNICODEMATH: &[&str] = &[
+	"x=(-b±√(b^2-4ac))/2a",
+	"∑_(k=1)^n▒a_k^2 +∫_0^∞ e^-x ⅆx",
+	"sin^2⁡x/2 +lim_(n→∞)⁡(1+1/n)^n",
+	"√(n&x+1)+¯(AB)+x̂+⏞(a+b)^n +|x|_a^b",
+	r#"\alpha <=\beta ┬a "if "x/=y \/ 〖a/b〗'"#,
+	"■(a&b@c&d)+(_2^4)He",
+	"x",
+];
+
 const MATHML: &[&str] = &[
 	"<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>x</mi><mo>=</mo><mfrac><mrow><mo>&minus;</mo><mi>b</mi><mo>&pm;</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>-</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math>",
 	"<math><mroot><mrow><mi>x</mi><mo>+</mo><mn>1</mn></mrow><mn>3</mn></mroot><mo>&#x2264;</mo><msubsup><mi>a</mi><mi>n</mi><mn>2</mn></msubsup></math>",
@@ -86,6 +97,7 @@ fn all_inputs() -> Vec<(Notation, String)> {
 	inputs.extend(ASCIIMATH.iter().map(|s| (Notation::AsciiMath, s.to_string())));
 	inputs.extend(MATHML.iter().map(|s| (Notation::MathMl, s.to_string())));
 	inputs.extend(OMML.iter().map(|s| (Notation::Omml, s.to_string())));
+	inputs.extend(UNICODEMATH.iter().map(|s| (Notation::UnicodeMath, s.to_string())));
 	inputs
 }
 
@@ -110,6 +122,11 @@ fn the_representative_expressions_are_complete() {
 	}
 	for input in ASCIIMATH {
 		let parsed = checked_parse(input, Notation::AsciiMath, &options);
+		assert!(parsed.diagnostics.is_empty(), "{input}: {:?}", parsed.diagnostics);
+	}
+	// The last but one has a matrix, which is kept and reported.
+	for input in UNICODEMATH.iter().filter(|input| !input.contains('■')) {
+		let parsed = checked_parse(input, Notation::UnicodeMath, &options);
 		assert!(parsed.diagnostics.is_empty(), "{input}: {:?}", parsed.diagnostics);
 	}
 }
@@ -169,6 +186,10 @@ fn every_single_insertion() {
 		(
 			Notation::MathMl,
 			&["<", ">", "</", "<mfrac>", "</mfrac>", "<mo>(</mo>", "<mo>)</mo>", "&", "&amp;", "x", "<!--", "é"],
+		),
+		(
+			Notation::UnicodeMath,
+			&["(", ")", "/", "^", "_", "√", "∑", "▒", "&", "|", "\\", "\"", "〖", "̂", "┬", "■", "sin", " ", "1", "é"],
 		),
 		(
 			Notation::Omml,
@@ -331,6 +352,20 @@ fn incomplete_structures_are_incomplete_not_malformed() {
 		(Notation::MathMl, "<math><mo>(</mo><mi>a</mi>"),
 		(Notation::MathMl, "<math><mfr"),
 		(Notation::MathMl, "<"),
+		(Notation::UnicodeMath, "√("),
+		(Notation::UnicodeMath, "√(n&"),
+		(Notation::UnicodeMath, "x/"),
+		(Notation::UnicodeMath, "(a+b)/("),
+		(Notation::UnicodeMath, "x^("),
+		(Notation::UnicodeMath, "∑_(k=1"),
+		(Notation::UnicodeMath, "〖a"),
+		(Notation::UnicodeMath, "|x"),
+		(Notation::UnicodeMath, "¯("),
+		(Notation::UnicodeMath, "⏞(a"),
+		(Notation::UnicodeMath, "■(a&b"),
+		(Notation::UnicodeMath, r#""ab"#),
+		(Notation::UnicodeMath, r"\alp"),
+		(Notation::UnicodeMath, r"x\"),
 		(Notation::Omml, "<m:oMath>"),
 		(Notation::Omml, "<m:oMath><m:f>"),
 		(Notation::Omml, "<m:oMath><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num>"),
@@ -503,9 +538,50 @@ fn deep_nesting_is_bounded() {
 		(Notation::Omml, format!("<m:r><m:t>{}", "'".repeat(n))),
 		(Notation::Omml, "<m:r><m:t>1</m:t></m:r>".repeat(n)),
 		(Notation::Omml, "</m:f>".repeat(n)),
+		(Notation::UnicodeMath, "(".repeat(n)),
+		(Notation::UnicodeMath, ")".repeat(n)),
+		(Notation::UnicodeMath, "〖".repeat(n)),
+		(Notation::UnicodeMath, "├(".repeat(n)),
+		(Notation::UnicodeMath, "√".repeat(n)),
+		(Notation::UnicodeMath, "√(".repeat(n)),
+		(Notation::UnicodeMath, "√(x&".repeat(n)),
+		(Notation::UnicodeMath, "∛".repeat(n)),
+		(Notation::UnicodeMath, "x/".repeat(n)),
+		(Notation::UnicodeMath, "(x/".repeat(n)),
+		(Notation::UnicodeMath, "x^".repeat(n)),
+		(Notation::UnicodeMath, "a_".repeat(n)),
+		(Notation::UnicodeMath, "x^(".repeat(n)),
+		(Notation::UnicodeMath, "x'".repeat(n)),
+		(Notation::UnicodeMath, format!("x{}", "\u{302}".repeat(n))),
+		(Notation::UnicodeMath, format!("x{}", "'".repeat(n))),
+		(Notation::UnicodeMath, "sin ".repeat(n)),
+		(Notation::UnicodeMath, "sin^2⁡".repeat(n)),
+		(Notation::UnicodeMath, "∑_".repeat(n)),
+		(Notation::UnicodeMath, "∑▒".repeat(n)),
+		(Notation::UnicodeMath, "¯".repeat(n)),
+		(Notation::UnicodeMath, "¯(".repeat(n)),
+		(Notation::UnicodeMath, "⏞".repeat(n)),
+		(Notation::UnicodeMath, "⒜".repeat(n)),
+		(Notation::UnicodeMath, "|".repeat(n)),
+		(Notation::UnicodeMath, "a|".repeat(n)),
+		(Notation::UnicodeMath, "|(".repeat(n)),
+		(Notation::UnicodeMath, "x┬".repeat(n)),
+		(Notation::UnicodeMath, "■(".repeat(n)),
+		(Notation::UnicodeMath, "#".repeat(n)),
+		(Notation::UnicodeMath, "\"".repeat(n)),
+		(Notation::UnicodeMath, "\\".repeat(n)),
+		(Notation::UnicodeMath, "\\alpha ".repeat(n)),
+		(Notation::UnicodeMath, "\\root ".repeat(n)),
+		(Notation::UnicodeMath, "⒭".repeat(n)),
+		(Notation::UnicodeMath, "sinx".repeat(n)),
+		(Notation::UnicodeMath, "a".repeat(n)),
+		(Notation::UnicodeMath, "1,000".repeat(n)),
+		(Notation::UnicodeMath, "_".repeat(n)),
+		(Notation::UnicodeMath, format!("{}x{}", "(".repeat(n), ")/2".repeat(n))),
+		(Notation::UnicodeMath, format!("{}x{}", "(".repeat(n), ")^2".repeat(n))),
 	];
 	for (notation, input) in cases {
-		let label = format!("{notation} input beginning {:?}", &input[..input.len().min(24)]);
+		let label = format!("{notation} input beginning {:?}", input.chars().take(12).collect::<String>());
 		within(20, &label, || {
 			let parsed = checked_parse(&input, notation, &options);
 			assert!(parsed.diagnostics.len() <= 256, "{label}: {} diagnostics", parsed.diagnostics.len());

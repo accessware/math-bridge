@@ -1,6 +1,6 @@
 [package]
 name = "math-bridge"
-description = "Experimental bidirectional translation between mathematical notations (Nemeth braille, UEB, LaTeX, AsciiMath, Presentation MathML, and the Office Math of Word) that keeps working on incomplete input"
+description = "Experimental bidirectional translation between mathematical notations (Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, Presentation MathML, and the Office Math of Word) that keeps working on incomplete input"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -18,13 +18,14 @@ categories = ["accessibility", "parser-implementations", "text-processing"]
 # features = ["latex", "nemeth"]`. One that is left out is reported as
 # unsupported by `parse` and `render`.
 [features]
-default = ["latex", "mathml", "nemeth", "ueb", "asciimath", "omml"]
+default = ["latex", "mathml", "nemeth", "ueb", "asciimath", "omml", "unicodemath"]
 latex = []
 mathml = []
 nemeth = []
 ueb = []
 asciimath = []
 omml = []
+unicodemath = []
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }

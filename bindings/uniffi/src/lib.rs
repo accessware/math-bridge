@@ -27,6 +27,8 @@ pub enum Notation {
 	AsciiMath,
 	/// The Office Math of Word.
 	Omml,
+	/// UnicodeMath, the linear format of Word's equation editor.
+	UnicodeMath,
 }
 
 impl Notation {
@@ -38,6 +40,7 @@ impl Notation {
 			Notation::Ueb => "ueb",
 			Notation::AsciiMath => "asciimath",
 			Notation::Omml => "omml",
+			Notation::UnicodeMath => "unicodemath",
 		}
 	}
 
@@ -48,6 +51,7 @@ impl Notation {
 			"ueb" => Notation::Ueb,
 			"asciimath" => Notation::AsciiMath,
 			"omml" => Notation::Omml,
+			"unicodemath" => Notation::UnicodeMath,
 			_ => Notation::Latex,
 		}
 	}
@@ -62,7 +66,7 @@ pub struct Settings {
 	pub ascii_braille: bool,
 	/// Whether to write the closing signs of what the input left open. Null
 	/// leaves it to each notation: the braille codes write what was typed,
-	/// and LaTeX and AsciiMath close their braces and brackets.
+	/// and LaTeX, AsciiMath, and UnicodeMath close their brackets.
 	#[uniffi(default = None)]
 	pub close_unfinished: Option<bool>,
 	/// Whether grade 1 mode is in effect around UEB already.

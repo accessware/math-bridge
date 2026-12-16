@@ -1,5 +1,5 @@
 //! Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath,
-//! MathML, and Office Math.
+//! UnicodeMath, MathML, and Office Math.
 //!
 //! Offsets are counted as Python counts the characters of a `str`.
 
@@ -298,7 +298,7 @@ impl Editor {
 }
 
 /// Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath,
-/// MathML, and Office Math, that keeps working on unfinished input.
+/// UnicodeMath, MathML, and Office Math, that keeps working on unfinished input.
 #[pymodule]
 fn mathbridge(m: &Bound<'_, PyModule>) -> PyResult<()> {
 	m.add_function(wrap_pyfunction!(translate, m)?)?;

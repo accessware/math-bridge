@@ -49,7 +49,7 @@ class Translate(unittest.TestCase):
 		self.assertTrue(issubclass(mathbridge.MathBridgeError, ValueError))
 
 	def test_notations(self):
-		self.assertEqual(mathbridge.NOTATIONS, ("latex", "mathml", "nemeth", "ueb", "asciimath", "omml"))
+		self.assertEqual(mathbridge.NOTATIONS, ("latex", "mathml", "nemeth", "ueb", "asciimath", "omml", "unicodemath"))
 		self.assertEqual(mathbridge.NOTATIONS, tuple(mathbridge.Notation))
 
 

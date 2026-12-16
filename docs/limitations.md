@@ -585,6 +585,24 @@ spell out. Each could turn out to be wrong.
 - Line breaks, backquotes around mathematics in a page, and options that a page can
   set, such as a comma for the decimal point, are not known to the reader.
 
+## UnicodeMath
+
+- **Nothing here has been typed into Word.** The reader follows the note, and where
+  Word does otherwise, Word is what people will meet.
+- Matrices, equation arrays, boxes, phantoms, smashes, colour, and sizes are kept as
+  they are written, not read.
+- A space between operands is not printed, so `a b` is read as `ab`, as the note says.
+  Spaces for their own sake, such as `\thinsp`, are not kept.
+- Function names are only the ones the library knows. The note lets a document
+  add more.
+- Unusual combinations, such as a bar over an equals sign or a prime on `lim` that
+  has a limit, are sometimes written in a way that would be read back as
+  something else. That is reported each time as `ambiguous`, but the property
+  test that checks for no such reports on ordinary trees leaves UnicodeMath out
+  for now.
+- Scripts directly after a sign are on the sign, as in LaTeX: `=_2` is a subscript on
+  the equals sign. Scripts on the left after a sign need a space first.
+
 ## Office Math
 
 - **Nothing here has been opened in Word.** The reader and the writer follow the

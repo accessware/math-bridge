@@ -58,7 +58,7 @@ test("an unknown notation throws", () => {
 });
 
 test("notations", () => {
-	assert.deepEqual(notations(), ["latex", "mathml", "nemeth", "ueb", "asciimath", "omml"]);
+	assert.deepEqual(notations(), ["latex", "mathml", "nemeth", "ueb", "asciimath", "omml", "unicodemath"]);
 });
 
 test("an editor keeps two texts in step", () => {

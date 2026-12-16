@@ -257,6 +257,19 @@ if it turns out to be an argument or a part of a fraction, since the line in
 end of a name, so the writer reads its last few symbols again with the lexer,
 and puts a space where they would be cut differently.
 
+### UnicodeMath
+
+`unicodemath/lexer.rs` turns keywords, shorthands, and escaped characters into
+characters. The keywords (`unicodemath/keywords.rs`) are the note's appendix B, sorted
+for a binary search. `unicodemath/parser.rs` is recursive descent by the note's
+precedence: an element is an n-ary operator, a sign, or operands with fraction lines
+between them; an operand is factors; a factor is something with its scripts and
+marks. As in AsciiMath, brackets are read as a `Group` first, and the group is undone
+if it turns out to be all there is of a fraction's part, a script, or a radicand.
+
+`unicodemath/render.rs` is a tree walk that puts a space wherever two operands would
+otherwise run together, and `〖 〗` around what would otherwise be taken apart.
+
 ### Presentation MathML
 
 `xml.rs` is a small tokenizer for XML that never fails: markup cut

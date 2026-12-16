@@ -1,6 +1,6 @@
 # math-bridge for JavaScript
 
-Translation between Nemeth braille, UEB, LaTeX, AsciiMath, MathML, and Office Math,
+Translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math,
 that keeps working on unfinished input. It is the Rust library compiled to
 WebAssembly, in one ES module: there is no second file to serve, no bundler setting,
 and nothing to start before it is used.
@@ -54,13 +54,13 @@ to the other, which keeps its own spelling where it can. A side is named `"first
 - `restore(first, second)`, as when a document is opened again.
 - `problems(side)`, `locate(side, offset)`, `render(side, notation)`.
 
-The notations are `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, and `omml`, in any
+The notations are `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, `omml`, and `unicodemath`, in any
 case; `notations()` lists them. The settings, all optional:
 
 | Setting | What it does |
 | --- | --- |
 | `asciiBraille` | Write braille in North American Braille ASCII. Braille that is read may be either. |
-| `closeUnfinished` | Whether to write the closing signs of what was left open. Left out, braille is written as typed, and LaTeX and AsciiMath are closed. |
+| `closeUnfinished` | Whether to write the closing signs of what was left open. Left out, braille is written as typed, and LaTeX, AsciiMath, and UnicodeMath are closed. |
 | `uebGrade1` | Grade 1 mode is in effect around the UEB already. |
 | `omitNamespaces` | Leave the namespace off the MathML and Office Math that are written. |
 
@@ -90,7 +90,7 @@ node build.mjs --features latex,nemeth
 
 | Notations | With gzip |
 | --- | --- |
-| All six | 271 KB |
+| All seven | 295 KB |
 | LaTeX, Nemeth, UEB | 200 KB |
 | LaTeX, Nemeth | 166 KB |
 

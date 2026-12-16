@@ -18,6 +18,8 @@ pub mod nemeth;
 pub mod omml;
 #[cfg(feature = "ueb")]
 pub mod ueb;
+#[cfg(feature = "unicodemath")]
+pub mod unicodemath;
 
 pub(crate) mod options;
 pub(crate) mod read_back;

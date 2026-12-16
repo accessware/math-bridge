@@ -387,6 +387,7 @@ fn not_built_message(notation: Notation) -> String {
 		Notation::Ueb => "UEB",
 		Notation::AsciiMath => "AsciiMath",
 		Notation::Omml => "Office Math",
+		Notation::UnicodeMath => "UnicodeMath",
 	};
 	format!("this build of math-bridge leaves out {shown}, which its `{}` feature puts in", notation.name())
 }

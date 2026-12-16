@@ -1,7 +1,8 @@
 //! MathBridge translates mathematical notation between Nemeth braille, Unified
-//! English Braille (UEB), LaTeX, AsciiMath, Presentation MathML, and Office
-//! Math, the XML of equations in Word, and keeps doing so while the expression
-//! is still being typed.
+//! English Braille (UEB), LaTeX, AsciiMath, Presentation MathML, Office Math
+//! (the XML of equations in Word), and UnicodeMath (the linear format of Word's
+//! equation editor), and keeps doing so while the expression is still being
+//! typed.
 //!
 //! **Experimental.** The supported subset is small and documented in
 //! `docs/coverage.md`. The API will change.
@@ -44,7 +45,7 @@
 //! # Features
 //!
 //! Each notation has a feature of its own, named as [`Notation::name`] gives
-//! it, and all six are on by default. A build that needs only some of them
+//! it, and all seven are on by default. A build that needs only some of them
 //! can leave the others out, to be smaller, with `default-features = false`
 //! and `features = ["latex", "nemeth", "ueb"]`, say. [`parse`] and [`render`]
 //! report a notation that is left out as unsupported.
@@ -57,7 +58,8 @@
 		feature = "nemeth",
 		feature = "ueb",
 		feature = "asciimath",
-		feature = "omml"
+		feature = "omml",
+		feature = "unicodemath"
 	)),
 	allow(dead_code, unused_imports)
 )]
@@ -108,6 +110,8 @@ use notations::nemeth;
 use notations::omml;
 #[cfg(feature = "ueb")]
 use notations::ueb;
+#[cfg(feature = "unicodemath")]
+use notations::unicodemath;
 pub use session::{Edit, EditError, Session};
 pub use text::{Affinity, OffsetUnit, Span};
 pub use tree::{Node, NodeId, NodeKind, Slot};
@@ -129,12 +133,22 @@ pub enum Notation {
 	AsciiMath,
 	/// Office Math, the XML in which Word keeps an equation.
 	Omml,
+	/// UnicodeMath, the linear format of Word's equation editor: Unicode
+	/// Technical Note 28.
+	UnicodeMath,
 }
 
 impl Notation {
 	/// Every notation, in a fixed order.
-	pub const ALL: [Notation; 6] =
-		[Notation::Latex, Notation::MathMl, Notation::Nemeth, Notation::Ueb, Notation::AsciiMath, Notation::Omml];
+	pub const ALL: [Notation; 7] = [
+		Notation::Latex,
+		Notation::MathMl,
+		Notation::Nemeth,
+		Notation::Ueb,
+		Notation::AsciiMath,
+		Notation::Omml,
+		Notation::UnicodeMath,
+	];
 
 	/// A lower-case name: `latex`, `mathml`, `nemeth`, `ueb`, `asciimath`, or
 	/// `omml`.
@@ -146,6 +160,7 @@ impl Notation {
 			Notation::Ueb => "ueb",
 			Notation::AsciiMath => "asciimath",
 			Notation::Omml => "omml",
+			Notation::UnicodeMath => "unicodemath",
 		}
 	}
 
@@ -217,6 +232,8 @@ pub struct Options {
 	pub asciimath: notations::options::AsciiMathOptions,
 	/// Office Math settings.
 	pub omml: notations::options::OmmlOptions,
+	/// UnicodeMath settings.
+	pub unicodemath: notations::options::UnicodeMathOptions,
 }
 
 /// The result of parsing: the tree, plus everything needed to relate it back
@@ -350,6 +367,8 @@ pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 		Notation::AsciiMath => asciimath::parse(input, options),
 		#[cfg(feature = "omml")]
 		Notation::Omml => omml::parse(input, options),
+		#[cfg(feature = "unicodemath")]
+		Notation::UnicodeMath => unicodemath::parse(input, options),
 		#[allow(unreachable_patterns, reason = "reached when a feature is off")]
 		_ => sink::not_built(input, notation, &options.limits),
 	}
@@ -380,6 +399,8 @@ pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
 		Notation::AsciiMath => (asciimath::render(tree, options), Some(asciimath::parse)),
 		#[cfg(feature = "omml")]
 		Notation::Omml => (omml::render(tree, options), Some(omml::parse)),
+		#[cfg(feature = "unicodemath")]
+		Notation::UnicodeMath => (unicodemath::render(tree, options), Some(unicodemath::parse)),
 		#[allow(unreachable_patterns, reason = "reached when a feature is off")]
 		_ => (sink::not_built_render(tree, notation), None),
 	};

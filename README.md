@@ -2,8 +2,8 @@
 
 MathBridge (`math-bridge`) is a Rust library that translates mathematical
 notation between Nemeth braille, Unified English Braille (UEB), LaTeX,
-AsciiMath, Presentation MathML, and Office Math (the XML of an equation in
-Microsoft Word), in every direction, and keeps translating while an expression is
+AsciiMath, Presentation MathML, Office Math (the XML of an equation in
+Microsoft Word), and UnicodeMath (what is typed into Word's equation editor), in every direction, and keeps translating while an expression is
 still being typed.
 
 > **Experimental.** This is a proof of concept. It handles a small,
@@ -66,7 +66,7 @@ missing or uncertain.
 
 ## Examples
 
-The same expression in five of the six notations (the braille is shown as
+The same expression in five of the seven notations (the braille is shown as
 Unicode braille and, in parentheses, as ASCII braille):
 
 | LaTeX | AsciiMath | Nemeth | UEB | MathML |
@@ -143,7 +143,7 @@ cargo run -p math-bridge --example typing
 
 The library has no dependencies and forbids unsafe code.
 
-Each notation is a feature, and all six are on by default. A program that needs
+Each notation is a feature, and all seven are on by default. A program that needs
 only some of them can leave the rest out of its build, which makes it smaller:
 
 ```toml
@@ -234,6 +234,9 @@ cargo test
   ECMA-376 are tests, and what the library writes is checked with the validator in
   Microsoft's Open XML SDK (`tools/omml-check`). That shows that the XML is well
   made. Nobody has yet looked at it in Word.
+- **Against the note that defines UnicodeMath.** Examples from each section of
+  Unicode Technical Note 28 are tests. Nobody has yet compared them with what Word
+  builds from them.
 - **Unfinished and damaged input.** Every prefix, every suffix, every
   single deletion, and every single insertion of representative
   expressions in each notation, plus generated and arbitrary text, must

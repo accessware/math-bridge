@@ -65,7 +65,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// The names of the notations: `latex`, `mathml`, `nemeth`, `ueb`,
-/// `asciimath`, and `omml`.
+/// `asciimath`, `omml`, and `unicodemath`.
 pub fn notation_names() -> Vec<&'static str> {
 	Notation::ALL.iter().map(|n| n.name()).collect()
 }
@@ -83,7 +83,7 @@ pub struct Settings {
 	pub ascii_braille: bool,
 	/// Whether to write the closing signs of what the input left open.
 	/// `None` leaves it to each notation: the braille codes write what was
-	/// typed, and LaTeX and AsciiMath close their braces and brackets.
+	/// typed, and LaTeX, AsciiMath, and UnicodeMath close their brackets.
 	pub close_unfinished: Option<bool>,
 	/// Whether grade 1 mode is in effect around UEB already, as in a work
 	/// without contractions.
@@ -109,6 +109,7 @@ impl Settings {
 			options.ueb.unclosed = unclosed;
 			options.latex.unclosed = unclosed;
 			options.asciimath.unclosed = unclosed;
+			options.unicodemath.unclosed = unclosed;
 		}
 		options
 	}

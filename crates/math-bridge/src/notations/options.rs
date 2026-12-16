@@ -99,6 +99,22 @@ impl Default for AsciiMathOptions {
 	}
 }
 
+/// Settings for reading and writing UnicodeMath.
+#[derive(Clone, Debug)]
+pub struct UnicodeMathOptions {
+	/// What to do about the brackets around an argument, such as those of
+	/// `√(x`, that the source left open. The default, [`Unclosed::Close`],
+	/// writes them. A missing bracket that is part of the mathematics is
+	/// never supplied.
+	pub unclosed: Unclosed,
+}
+
+impl Default for UnicodeMathOptions {
+	fn default() -> Self {
+		UnicodeMathOptions { unclosed: Unclosed::Close }
+	}
+}
+
 /// Settings for reading and writing Office Math.
 #[derive(Clone, Debug)]
 pub struct OmmlOptions {

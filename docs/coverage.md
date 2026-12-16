@@ -191,6 +191,56 @@ pair goes before brackets within brackets that would be printed as a matrix
 (`({::}(a,b))`). A sign with no name is written as the character itself. What the source left open is
 closed by default; `Unclosed::AsTyped` leaves it open.
 
+## UnicodeMath
+
+UnicodeMath is the linear format of Word's equation editor, the text that is typed
+before it is built up: Unicode Technical Note 28, version 3.3. Where the note leaves
+something open, the reader does what UnicodeMathML, the implementation it points to,
+does.
+
+### Read
+
+| Input | Read as |
+|---|---|
+| Letters and digits side by side | One operand. A space ends one, and is not printed. |
+| `a/b`, `⁄` | A fraction of the operands on each side. Brackets that are all there is of a part are not printed; two pairs leave one. Fractions go from left to right: `a/b/c` has `a/b` over the second line. |
+| `\/` | A solidus that is not a fraction line. |
+| `_`, `^` | Scripts. A script is an operand or what brackets hold; scripts go from right to left, so `a^b^c` is a to the b to the c. `a^b_c` is the same as `a_c^b`. A `,` or `.` with a letter or a digit after it belongs to a subscript, as in `a_i,j`. |
+| `_2^4 He`, `(_2^4)He` | Scripts on the left. |
+| `²`, `₁` and the other script characters | Scripts. |
+| `'`, `″`, `‴` | Primes. |
+| `┬`, `┴` | Something under or over what is before. |
+| `√x`, `√(x+1)`, `∛x`, `∜x`, `√(n&x)`, `\root n\of x` | Radicals. |
+| `∑ ∏ ⋃` and the other large operators, `lim`, `max`, `min` | Their `_` and `^` are under and over them. What they apply to follows `▒` or a space. |
+| `∫ ∬ ∮` and the other integrals | Their `_` and `^` are scripts. |
+| `sin`, `log`, and the other function names | A name, when the letters are exactly the name. What it applies to follows U+2061, a space, or brackets, and is one operand with it: `sin x/2` has `sin x` over the line. |
+| `( ) [ ] { }` | Brackets. They need not match: `[0,1)`. Other brackets, such as `⟨ ⟩`, are read as signs. |
+| `├`, `┤` | Make what follows them a left or a right bracket, or with a space, none. |
+| `〖 〗` | Brackets that are not printed. |
+| `\|`, `‖` | Vertical bars, paired as in AsciiMath. A bar with scripts is "evaluated at". |
+| `x̂`, `x⃗`, and the other combining marks | A mark over or under what is before. |
+| `¯x`, `▁x`, `⏞ ⏟ ⎴ ⎵ ⏜ ⏝` | A bar over or under, and a brace or a bracket over or under, what follows. Scripts after a brace are its labels. |
+| `⒜x` | An absolute value. |
+| `\alpha`, `\le`, and the other keywords of the note's appendix B | The characters they stand for. A space after one is taken with it. |
+| `<= >= /= +- -+ -> << >> ~= ::` | The signs they stand for. A `/` before a sign puts a stroke through it. |
+| `\` before a sign | Only that sign: `a+\-b` is a plus and a minus. |
+| `"..."` | Words. `\"` is a quotation mark in them. |
+| `ⅆ ⅇ ⅈ ⅉ ⅅ` | The letters d, e, i, j, D. |
+| Math italic letters, U+2212 | Letters and a minus sign, as Word writes them. |
+
+Kept as they are written and reported as unsupported: matrices (`■`), equation arrays
+(`█`), boxes (`□`, `▭`), phantoms and smashes, colour, sizes, `#` labels, and keywords
+that are not in the appendix.
+
+### Written
+
+As few spaces and brackets as will be read back the same: `x^2`, `x_(n+1)`, `(a+b)/2`,
+`x^2 y`. `∛` and `∜` for those indices, `√(n&x)` for others. A fraction after a function
+name is in `〖 〗`. The signs of the shorthands, a solidus, and bars that would be
+read otherwise are written with a backslash. Letters that would spell a function
+name have a space of no width between them. What the source left open is closed by
+default; `Unclosed::AsTyped` leaves it open.
+
 ## Office Math
 
 Office Math, or OMML, is the XML in which Word keeps an equation: section 22.1 of

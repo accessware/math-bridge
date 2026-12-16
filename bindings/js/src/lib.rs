@@ -12,7 +12,7 @@ const UNIT: OffsetUnit = OffsetUnit::Utf16;
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = r#"
 /** A notation. The names are those of `notations()`, in any case. */
-export type Notation = "latex" | "mathml" | "nemeth" | "ueb" | "asciimath" | "omml";
+export type Notation = "latex" | "mathml" | "nemeth" | "ueb" | "asciimath" | "omml" | "unicodemath";
 
 /** A side of an Editor: "first", "second", or the notation of one of them. */
 export type SideName = "first" | "second" | Notation;
@@ -24,7 +24,7 @@ export type Change = "none" | "merged" | "rewritten";
 export interface Settings {
 	/** Write braille in North American Braille ASCII, not Unicode braille. Braille that is read may be either. */
 	asciiBraille?: boolean;
-	/** Whether to write the closing signs of what the input left open. Left out, the braille codes write what was typed, and LaTeX and AsciiMath close their braces and brackets. */
+	/** Whether to write the closing signs of what the input left open. Left out, the braille codes write what was typed, and LaTeX, AsciiMath, and UnicodeMath close their brackets. */
 	closeUnfinished?: boolean;
 	/** Whether grade 1 mode is in effect around UEB already, as in a work without contractions. */
 	uebGrade1?: boolean;

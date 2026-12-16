@@ -37,7 +37,9 @@ it is called supported.
 - **Word documents**: a separate tool that takes the equations out of a `.docx` file and
   puts them in, so that the library keeps to the equations themselves. Before it, someone
   with Word should look at what the library writes.
-- **UnicodeMath**, the linear format that can be typed in Word.
+- **UnicodeMath in Word.** The reader follows Unicode Technical Note 28; what Word
+  itself builds from the same text has still to be compared. Matrices, equation
+  arrays, boxes, phantoms, and colour are kept but not read.
 - **Other national braille codes** (French, Spanish, and others), each
   from its own authority's specification. UEB was the test of whether a
   second code fits; `docs/architecture.md` says what it showed.

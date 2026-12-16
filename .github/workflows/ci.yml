@@ -51,7 +51,7 @@ jobs:
           rustup default stable
       - name: Clippy and the unit tests, for each notation alone, none, and some together
         run: |
-          for features in latex mathml nemeth ueb asciimath omml "" latex,nemeth,ueb latex,mathml,nemeth,ueb; do
+          for features in latex mathml nemeth ueb asciimath omml unicodemath "" latex,nemeth,ueb latex,mathml,nemeth,ueb; do
             echo "::group::features: [$features]"
             cargo clippy -p math-bridge --lib --tests --no-default-features --features "$features" --locked -- -D warnings
             cargo test -p math-bridge --lib --no-default-features --features "$features" --locked
