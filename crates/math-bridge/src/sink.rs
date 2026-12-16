@@ -240,6 +240,16 @@ impl<'a> Sink<'a> {
 		}
 	}
 
+	/// Gives the segments from `from` on that belong to `others` to `main`,
+	/// as standing for no part of it. For when several nodes turn out to be
+	/// one.
+	pub(crate) fn fold(&mut self, from: usize, others: &[NodeId], main: NodeId) {
+		for segment in self.segments.iter_mut().skip(from).filter(|s| others.contains(&s.node)) {
+			segment.node = main;
+			segment.part = Part::Extra;
+		}
+	}
+
 	/// Gives the segments from `from` on that belong to `old` to `new`, for
 	/// when `old` turns out not to be in the tree.
 	pub(crate) fn reassign(&mut self, from: usize, old: NodeId, new: NodeId) {

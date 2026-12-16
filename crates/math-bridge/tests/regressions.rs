@@ -2064,3 +2064,50 @@ fn a_space_before_a_full_stop_in_text() {
 	assert!(there.parsed.tree.to_string().contains("(text \"if .\")"), "{}", there.parsed.tree);
 	assert!(back.parsed.tree.to_string().contains("(text \"if.\")"), "{}", back.parsed.tree);
 }
+
+/// A sign of comparison with another sign, a tilde, a dot, or the like
+/// directly under or over it is one sign, however print gives it: the
+/// character, or the other sign with its marks. Nemeth writes those
+/// compounded vertically from the top down (Rule 21.9) and the modified
+/// ones as Rule 15 has it (Rule 21.8); UEB has signs for two of them, and
+/// writes the others as what they are made of.
+#[test]
+fn signs_compounded_from_comparison_signs() {
+	let signs = [
+		("≦", r"\leqq", r"\underset{=}{<}", r#""k.k"#, r#"@<.5"7"#),
+		("≧", r"\geqq", r"\underset{=}{>}", ".1.k", r#"@>.5"7"#),
+		("≲", r"\lesssim", r"\underset{\sim}{<}", r#""k@:"#, "@<,_:"),
+		("≳", r"\gtrsim", r"\underset{\sim}{>}", ".1@:", "@>,_:"),
+		("⫅", r"\subseteqq", r"\underset{=}{\subset}", r#"_"k.k"#, r#"^<.5"7"#),
+		("⫆", r"\supseteqq", r"\underset{=}{\supset}", "_.1.k", r#"^>.5"7"#),
+		("≐", r"\doteq", r"\dot{=}", r#"".k<*]"#, r#""7^4"#),
+		("≑", r"\doteqdot", r"\underset{.}{\dot{=}}", r#"".k%*<*]"#, r#"."7"#),
+		("≗", r"\circeq", r"\mathring{=}", r#"".k<.*]"#, r#""7.9"0"#),
+		("≜", r"\triangleq", r"\overset{\triangle}{=}", r#"".k<$t]"#, r#""7.9$#c"#),
+		("≟", r"\overset{?}{=}", r"\stackrel{?}{=}", r#"".k<_8]"#, r#""7.9<8>"#),
+		("≅", r"\cong", r"\overset{\sim}{=}", "@:.k", r#""_9"#),
+		("≤", r"\le", r"\underline{<}", r#""k:"#, "_@<"),
+	];
+	for (sign, latex, marked, nemeth, ueb) in signs {
+		let one = translate(&format!("x{sign}y"), Notation::UnicodeMath, Latex, &ascii());
+		assert_eq!(one.text(), format!("x{latex}{}y", if latex.ends_with('}') { "" } else { " " }), "{sign}");
+		for (notation, braille) in [(Nemeth, nemeth), (Ueb, ueb)] {
+			for input in [latex, marked] {
+				let t = translate(&format!("x{input} y"), Latex, notation, &ascii());
+				assert!(t.parsed.tree.same_structure(&one.parsed.tree), "{input}: {}", t.parsed.tree);
+				assert!(t.text().contains(&canonical(braille)), "{input} in {notation:?}: {}", t.text());
+				let back = translate(t.text(), notation, Latex, &ascii());
+				assert!(back.parsed.tree.same_structure(&one.parsed.tree), "{}: {}", t.text(), back.parsed.tree);
+				assert!(back.parsed.diagnostics.is_empty(), "{}: {:?}", t.text(), back.parsed.diagnostics);
+			}
+		}
+		for notation in [MathMl, Omml, AsciiMath, Notation::UnicodeMath] {
+			let there = translate(&format!("x{marked} y"), Latex, notation, &ascii());
+			let back = translate(there.text(), notation, Latex, &ascii());
+			assert!(back.parsed.tree.same_structure(&one.parsed.tree), "{}: {}", there.text(), back.parsed.tree);
+		}
+	}
+	// A marked sign that is no one sign is left as it is.
+	let t = translate(r"x\overline{=}y", Latex, Latex, &ascii());
+	assert_eq!(t.text(), r"x\overline{=}y");
+}

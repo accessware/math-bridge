@@ -703,6 +703,7 @@ pub const DOUBTFUL_SHAPES: &[(&str, &str, &str)] = &[
 pub const LONE_SIGNS: &[(&str, &str, &str)] = &[
 	("21-1", r"\ne", "/.k"),
 	("21-3", r"\notin", "/`e"),
+	("21-21", r"\overset{?}{=}", r#"".k<_8]"#),
 	("22-4", r"\to", "$o"),
 	("22-6", r"\leftarrow", "$[33"),
 	("22-7", r"\leftrightarrow", "$[33o"),

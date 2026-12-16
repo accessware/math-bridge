@@ -17,7 +17,7 @@ use crate::{
 	diag::DiagnosticCode,
 	faces,
 	map::Part,
-	modified::{bars, is_accent, is_modified_numeral, large_operator, only_sign},
+	modified::{self, bars, is_accent, is_modified_numeral, large_operator, only_sign},
 	sink::Writer,
 	symbols::{
 		self as sym, OperatorClass, is_function_name, is_grouped_number, is_primes, leading_primes, operator_class,
@@ -613,6 +613,18 @@ impl Renderer {
 			self.put(op, node.id, Part::Atom, "operator");
 		} else if prime_count(op) > 1 {
 			self.put(&"\\prime".repeat(prime_count(op)), node.id, Part::Atom, "operator command");
+		} else if let Some((base, under, over)) = modified::decompose(op) {
+			// LaTeX has no command for it, as for `≟`.
+			let mut text = String::new();
+			for (place, sign) in [("under", under), ("over", over)] {
+				if let Some(sign) = sign {
+					let sign = command_for_operator(sign).map_or_else(|| sign.to_string(), |name| format!("\\{name}"));
+					text.push_str(&format!("\\{place}set{{{sign}}}{{"));
+				}
+			}
+			text.push_str(base);
+			text.push_str(&"}".repeat(usize::from(under.is_some()) + usize::from(over.is_some())));
+			self.put(&text, node.id, Part::Atom, "operator");
 		} else if operator_class(op) != OperatorClass::Invisible {
 			self.problem(node, format!("the sign {op:?} is not supported and was left out"));
 		}

@@ -199,6 +199,19 @@ pub(crate) static COMPARISON_SIGNS: &[Sign] = &[
 	sign(sym::ASYMPTOTIC, "@::", "tilde over a bar"),
 	sign(sym::NOT_ASYMPTOTIC, "/@::", "negated tilde over a bar"),
 	sign(sym::NOT_TILDE, "/@:", "negated tilde"),
+	// Signs compounded vertically, from top to bottom (Rule 21 list, 21.9).
+	sign(sym::LESS_OVER_EQUAL, "\"k.k", "less-than sign over an equals sign"),
+	sign(sym::GREATER_OVER_EQUAL, ".1.k", "greater-than sign over an equals sign"),
+	sign(sym::LESS_TILDE, "\"k@:", "less-than sign over a tilde"),
+	sign(sym::GREATER_TILDE, ".1@:", "greater-than sign over a tilde"),
+	sign(sym::SUBSET_OVER_EQUAL, "_\"k.k", "inclusion sign over an equals sign"),
+	sign(sym::SUPERSET_OVER_EQUAL, "_.1.k", "reverse inclusion sign over an equals sign"),
+	// Modified signs of comparison (Rule 21 list, 21.8; Example 21-21).
+	sign(sym::DOT_EQUAL, "\".k<*]", "equals sign with a dot over it"),
+	sign(sym::DOTS_EQUAL, "\".k%*<*]", "equals sign with a dot over and under it"),
+	sign(sym::RING_EQUAL, "\".k<.*]", "equals sign with a degree sign over it"),
+	sign(sym::DELTA_EQUAL, "\".k<$t]", "equals sign with a triangle over it"),
+	sign(sym::QUESTIONED_EQUAL, "\".k<_8]", "equals sign with a question mark over it"),
 	// "Variation (varies as)" (Rule 21 list; Example 21-36).
 	sign(sym::PROPORTIONAL, "_=", "variation sign"),
 	// "Parallel To" and "Perpendicular To" (Rule 21 list; Examples 17-57, 17-58, and 21-4).

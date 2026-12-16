@@ -152,6 +152,29 @@ pub const ASYMPTOTIC: &str = "\u{2243}";
 pub const NOT_ASYMPTOTIC: &str = "\u{2244}";
 /// `≁` NOT TILDE, U+2241.
 pub const NOT_TILDE: &str = "\u{2241}";
+/// `≦` LESS-THAN OVER EQUAL TO, U+2266.
+pub const LESS_OVER_EQUAL: &str = "\u{2266}";
+/// `≧` GREATER-THAN OVER EQUAL TO, U+2267.
+pub const GREATER_OVER_EQUAL: &str = "\u{2267}";
+/// `≲` LESS-THAN OR EQUIVALENT TO, U+2272: a tilde under a less-than sign.
+pub const LESS_TILDE: &str = "\u{2272}";
+/// `≳` GREATER-THAN OR EQUIVALENT TO, U+2273.
+pub const GREATER_TILDE: &str = "\u{2273}";
+/// `⫅` SUBSET OF ABOVE EQUALS SIGN, U+2AC5.
+pub const SUBSET_OVER_EQUAL: &str = "\u{2AC5}";
+/// `⫆` SUPERSET OF ABOVE EQUALS SIGN, U+2AC6.
+pub const SUPERSET_OVER_EQUAL: &str = "\u{2AC6}";
+/// `≐` APPROACHES THE LIMIT, U+2250: a dot over an equals sign.
+pub const DOT_EQUAL: &str = "\u{2250}";
+/// `≑` GEOMETRICALLY EQUAL TO, U+2251: a dot over and a dot under an
+/// equals sign.
+pub const DOTS_EQUAL: &str = "\u{2251}";
+/// `≗` RING EQUAL TO, U+2257.
+pub const RING_EQUAL: &str = "\u{2257}";
+/// `≜` DELTA EQUAL TO, U+225C: a triangle over an equals sign.
+pub const DELTA_EQUAL: &str = "\u{225C}";
+/// `≟` QUESTIONED EQUAL TO, U+225F.
+pub const QUESTIONED_EQUAL: &str = "\u{225F}";
 /// `∝` PROPORTIONAL TO, U+221D: "varies as".
 pub const PROPORTIONAL: &str = "\u{221D}";
 /// `∥` PARALLEL TO, U+2225.
@@ -469,6 +492,8 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		| NOT_GREATER | NOT_LESS_EQUAL | NOT_GREATER_EQUAL | MUCH_LESS | MUCH_GREATER | THEREFORE | BECAUSE => {
 			OperatorClass::Comparison
 		}
+		LESS_OVER_EQUAL | GREATER_OVER_EQUAL | LESS_TILDE | GREATER_TILDE | SUBSET_OVER_EQUAL | SUPERSET_OVER_EQUAL
+		| DOT_EQUAL | DOTS_EQUAL | RING_EQUAL | DELTA_EQUAL | QUESTIONED_EQUAL => OperatorClass::Comparison,
 		_ if is_arrow(op) => OperatorClass::Comparison,
 		"(" | "[" | "{" => OperatorClass::Open,
 		")" | "]" | "}" => OperatorClass::Close,

@@ -32,14 +32,14 @@ use crate::{
 	left::is_left_script,
 	letters,
 	map::Part,
-	modified::is_modified_numeral,
+	modified::{self, is_modified_numeral},
 	notations::read_back::{Notices, read_back},
 	sink::Writer,
 	symbols::{
 		self as sym, OperatorClass, is_degree, is_function_name, is_grouped_number, is_numeral_start, is_primes,
 		leading_primes, operator_class, prime_count, single_char,
 	},
-	tree::{Node, NodeId, NodeKind, Slot},
+	tree::{Node, NodeId, NodeIds, NodeKind, Slot},
 	words::ends_in_text,
 };
 
@@ -627,8 +627,39 @@ impl Linearizer {
 		} else if let Some(sign) = sign_for(BRACKETS, op) {
 			let kind = if class == OperatorClass::Open { Kind::OpenBracket } else { Kind::CloseBracket };
 			self.sign(kind, sign, id, Part::Atom);
+		} else if let Some(parts) = modified::decompose(op) {
+			self.compound(id, parts);
 		} else if class != OperatorClass::Invisible {
 			self.unsupported(node, format!("the sign {op:?} is not supported and was left out"));
+		}
+	}
+
+	/// Writes a sign of comparison that UEB has no sign for as the sign
+	/// it is made of, with what is under and over it.
+	fn compound(&mut self, id: NodeId, (base, under, over): (&str, Option<&str>, Option<&str>)) {
+		let ids = &mut NodeIds::default();
+		let row = |ids: &mut NodeIds, sign: Option<&str>| {
+			sign.map(|sign| {
+				let kind = if sym::is_sign_identifier(sign) {
+					NodeKind::Identifier(sign.to_string())
+				} else {
+					NodeKind::Operator(sign.to_string())
+				};
+				let item = Node { id: ids.fresh(), kind };
+				Box::new(Node { id: ids.fresh(), kind: NodeKind::Row(vec![item]) })
+			})
+		};
+		let base = Box::new(Node { id: ids.fresh(), kind: NodeKind::Operator(base.to_string()) });
+		let (under, over) = (row(ids, under), row(ids, over));
+		let node = Node { id: ids.fresh(), kind: NodeKind::Modified { base, under, over, open: None } };
+		let (start, problems) = (self.tokens.len(), self.problems.len());
+		self.modified(&node, false, 0);
+		for token in &mut self.tokens[start..] {
+			token.node = id;
+			token.part = if token.part == Part::Atom { Part::Atom } else { Part::Extra };
+		}
+		for problem in &mut self.problems[problems..] {
+			problem.1 = id;
 		}
 	}
 

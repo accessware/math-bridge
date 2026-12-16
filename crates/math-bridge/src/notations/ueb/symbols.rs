@@ -196,6 +196,8 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::NOT_ASYMPTOTIC, "_9@:", "negated tilde over a bar"),
 	sign(sym::ASYMPTOTIC, "_9", "tilde over a bar"),
 	sign(sym::PROPORTIONAL, "_\"7", "proportionality sign"),
+	// RUEB Appendix 3.
+	sign(sym::DOTS_EQUAL, ".\"7", "equals sign with a dot over and under it"),
 	sign(sym::NOT_PARALLEL, "#l@:", "negated parallel sign"),
 	sign(sym::PARALLEL, "#l", "parallel sign"),
 	sign(sym::PERPENDICULAR, "#-", "perpendicular sign"),

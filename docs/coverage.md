@@ -19,7 +19,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Letters in a typeface | English letters in bold, double-struck, script, Fraktur, and sans-serif type, and Greek letters in bold, held as Unicode's mathematical letters (`𝐯`, `ℝ`, `ℒ`, `𝔤`, `𝗁`, `𝛂`). A letter in italic is the plain letter, and one in bold italic the bold one, since letters in mathematics are italic anyway. Not bold script or Fraktur, monospace, or digits in a typeface. |
 | Shapes | `∠`, `△`, `□`, `○`, `⬠`, `⬡`, `▭`, `▱`, `◊`, `☆`, and the filled `▲`, `■`, and `●`. They are identifiers in the tree, whether they name something (`△ABC`) or stand for something left out (`2+□=5`). UEB has no sign for `▭`, `◊`, or `☆`. |
 | Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, `∗`, the signs in a circle `⊕ ⊖ ⊗ ⊙`, and the single vertical bar `\|` that means "divides" or "given". |
-| Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, `≡`, `≈`, `≅`, `≃`, `∝`, `∥`, `⟂`, `≪`, `≫`, the negations `≢ ≉ ≇ ≄ ≁ ∦ ≮ ≯ ≰ ≱`, `∴` and `∵`, which need nothing before them, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ⇑ ⇓ ⇕ ↗ ↘ ↖ ↙ ⇄ ⇌ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
+| Signs of comparison | `=`, `≠`, `<`, `>`, `≤`, `≥`, `∈`, `∉`, `∋`, `∌`, `⊂`, `⊄`, `⊃`, `⊅`, `⊆`, `⊈`, `⊇`, `⊉`, `≡`, `≈`, `≅`, `≃`, `∝`, `∥`, `⟂`, `≪`, `≫`, the compounded and modified signs `≦ ≧ ≲ ≳ ⫅ ⫆ ≐ ≑ ≗ ≜ ≟`, which are the same whether print gives the character or the sign with its marks (`\underset{=}{<}`, `\overset{?}{=}`), the negations `≢ ≉ ≇ ≄ ≁ ∦ ≮ ≯ ≰ ≱`, `∴` and `∵`, which need nothing before them, the arrows `→ ← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔ ⇑ ⇓ ⇕ ↗ ↘ ↖ ↙ ⇄ ⇌ ↦` and the long forms `⟶ ⟵ ⟷ ⟹ ⟸ ⟺ ⟼`, ratio `∶` and proportion `∷`, `∼` after an operand, and the single vertical bar `∣` that means "such that". |
 | Signs before an operand | `∀`, `∃`, `¬`, `∼` with no operand before it (it means "not"), and the `!` of `∃!`. |
 | Punctuation | `,`, `:`, `;`, `.`, and `?`. |
 | Something left out | A blank to be filled in, `_` in the tree, whatever its length in print, and a `?` where an operand would be. |
@@ -49,6 +49,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `'`, `\prime` | A prime. As in TeX, `'` begins the superscript, and a `^` straight after primes continues it (`x'^2`). |
 | `!`, `\ldots`, `\dots`, `\cdots` | The factorial sign; the ellipsis (`\ldots` and `\dots`) and the midline ellipsis. |
 | `\le \leq \ge \geq \ne \neq \lt \gt` | Signs of comparison. |
+| `\leqq \geqq \lesssim \gtrsim \subseteqq \supseteqq \doteq \doteqdot \Doteq \circeq \triangleq` | Signs of comparison. `≟` has no command, and is written `\overset{?}{=}`. |
 | `\equiv \approx \cong \ncong \simeq \nsim \propto \varpropto \parallel \nparallel \perp \bot \nless \ngtr \nleq \ngeq \ll \gg \therefore \because` | Signs of comparison. |
 | `\cup \cap \setminus \smallsetminus \backslash` | Signs of operation. |
 | `\in \notin \ni \owns \subset \supset \subseteq \supseteq \nsubseteq \nsupseteq` | Signs of comparison. |
@@ -421,6 +422,7 @@ wrong, the script is wrong; the example number is the reference.
 | 21.7, 21.13 | A vertical bar that means "such that": a sign of comparison, with a space on each side. | 21-18 (the mathematics; tested separately), 21-19, 21-38 (the set only), 23-55 |
 | 21 | Ratio and proportion, as signs of comparison. | 21-34, 21-35 |
 | 21 | `≡ ≈ ≅ ≃ ∝ ∥ ⟂ ≪ ≫` and the negations of these and of `∼ < > ≤ ≥`. | 17-57, 17-58, 21-11, 21-36 |
+| 21.8, 21.9 | Modified signs of comparison (`≐ ≑ ≗ ≜ ≟`) as Rule 15 has them, and signs compounded vertically (`≦ ≧ ≲ ≳ ⫅ ⫆`), from the top down and unspaced. | 21-21 (a sign on its own, tested separately) |
 | 23.5, 23.14, 23.15 | Del, the partial derivative, and the percent sign, unspaced. | 8-23, 8-59, 23-6, 23-30, 23-31, 23-32 |
 | 23.18 | `∴` and `∵`, with a space after them. | 23-49, 23-50 |
 | 21.6 | A tilde as a sign of comparison, spaced. | 21-16 |
@@ -460,7 +462,8 @@ Notes:
   negated signs other than `≠`, `∉`, and `∦`.** The cells are
   from the symbol list of Rule 21 and, for the negations, Rule 21.1. No example
   in the tests has them, so they are checked only in round trips and in
-  `tests/regressions.rs`.
+  `tests/regressions.rs`. So are the signs compounded vertically, `≦ ≧ ≲ ≳ ⫅ ⫆`,
+  and the modified ones other than `≟`, put together by Rules 21.8 and 21.9.
 - **Rule 24.1.e** was deleted by the errata, together with Examples 24-9
   and 24-10. The dot 5 between plus and minus signs is Rule 20.6.
 
@@ -547,6 +550,7 @@ exactly, unless the table says otherwise.
 | GTM 3.6, RUEB 7.2.3, 7.5.2 to 7.5.4 | Something left out: one low line for a blank of any length, and a question mark, with a grade 1 indicator where it stands alone or after a space or an opening bracket. | 2 |
 | GTM 14, 3.6, RUEB 11.7 | Shapes, with a terminator if anything but a space follows, and a grade 1 indicator unless the shape is a filled one. They are written unspaced from what follows. | 3, and 1 read only |
 | GTM 11, 11.5.1, RUEB 3.21 | `∂`, `∇`, `∠`, and the percent sign, unspaced. | 4. None for `∇` and `∠` |
+| GTM 3, RUEB Appendix 3 | `≅` and `≑` as signs of their own. The other compounded and modified signs of comparison, which UEB has no sign for, are written as the sign with what is under and over it (GTM 12), and read back as one sign. | Tested in `tests/regressions.rs` |
 | RUEB 3.10, GTM 2.10 | Currency signs, before or after a numeral, as print has them. | 15 |
 | RUEB 3.11, GTM 2.10, 9.3.1 | The degree sign, after what it is on and with no level indicator; on nothing, as in `°C`. | 9, and 1 in GTM 9.4 read only |
 | RUEB 15.1 | Double vertical bars, each of two vertical lines. | None |

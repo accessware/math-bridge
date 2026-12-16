@@ -639,12 +639,14 @@ const LETTERS: &[&str] = &[
 	"△", "□", "●", "$", "¢", "€", "£",
 ];
 const MARKS: &[&str] = &["^", "ˇ", "∼", "˙", "¨", "⃛", "∘", "⌒", "⌣", "→", "←", "↔"];
+/// Signs of comparison with marks over them that are one sign.
+const COMPOUNDS: &[(&str, &str, &str)] = &[("=", "∼", "≅"), ("=", "˙", "≐"), ("=", "∘", "≗"), ("=", "△", "≜")];
 const LIMIT_TAKERS: &[&str] = &["lim", "max", "sup", "∑", "∏", "⋂", "⋁", "∫", "∬"];
 const OPERATORS: &[&str] = &[
 	"+", "−", "×", "⋅", "÷", "/", "±", "∓", "=", "<", ">", "≤", "≥", "≠", ",", "∪", "∩", "∖", "∈", "∉", "⊂", "⊇", "|",
 	"‖", "∣", "∧", "∨", "→", "⇔", "↦", "↑", "∼", ":", ";", ".", "?", "∶", "∷", "–", "—", "≡", "≢", "≈", "≅", "≃", "≁",
-	"∝", "∥", "∦", "⟂", "≮", "≯", "≰", "≪", "≫", "∴", "∵", "∗", "⇑", "⇓", "⇕", "↗", "↘", "↖", "↙", "⇄", "⇌", "⊕", "⊖",
-	"⊗", "⊙",
+	"≦", "≧", "≲", "≳", "⫅", "⫆", "≐", "≑", "≗", "≜", "≟", "∝", "∥", "∦", "⟂", "≮", "≯", "≰", "≪", "≫", "∴", "∵", "∗",
+	"⇑", "⇓", "⇕", "↗", "↘", "↖", "↙", "⇄", "⇌", "⊕", "⊖", "⊗", "⊙",
 ];
 const QUOTES: &[(&str, &str)] = &[("“", "”"), ("“", "”"), ("‘", "’"), ("«", "»")];
 /// Signs that come before an operand. `¬` has no Nemeth symbol, so it only
@@ -822,9 +824,19 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 				items.push(b.operator(close));
 			}
 			Expr::Compared(sign, modifier, inner) => {
-				let sign = b.operator(sign);
+				// What is over an equals sign may make one sign with it.
 				let over = modifier_row(b, modifier);
-				items.push(b.modified(sign, None, Some(over)));
+				let mark = match over.as_slice() {
+					[Node { kind: NodeKind::Operator(text) | NodeKind::Identifier(text), .. }] => Some(text.as_str()),
+					_ => None,
+				};
+				let one = COMPOUNDS.iter().find(|&&(s, m, _)| s == *sign && Some(m) == mark);
+				if let Some(&(_, _, compound)) = one {
+					items.push(b.operator(compound));
+				} else {
+					let sign = b.operator(sign);
+					items.push(b.modified(sign, None, Some(over)));
+				}
 				items.push(into_node(b, inner));
 			}
 			Expr::Left(sub, sup, inner) => {

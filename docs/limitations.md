@@ -38,7 +38,7 @@ Not supported in any notation:
   `\limsup` and `\liminf` among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
   read as the letters a, r, c and the function name `sec`.
-- `⊢` and `⊨`, `⊊` and `⊋`, `≺` and `≻`, `≦` and `≧`, `⊘` and `⊚`, and every other sign of
+- `⊢` and `⊨`, `⊊` and `⊋`, `≺` and `≻`, `⊘` and `⊚`, and every other sign of
   operation or comparison that is not in `docs/coverage.md`.
 - The signs `$`, `‰`, `∡`, and `▽`. An inverted triangle is the same braille as del in Nemeth
   (Example 17-54), and the library does not read one print sign as the other.
@@ -56,10 +56,10 @@ Not supported in any notation:
   and left out, and what they are over or under is kept.
 - Large operators other than the six, and integral signs other than the three, in
   `docs/coverage.md`, such as `∯` and `⨁`.
-- A bar, an arrow, or a tilde directly over or under a sign of comparison, and a
-  bar over or under `∪ ∩ ∧ ∨`, in Nemeth. They make a new sign of comparison with
-  it (Rules 20.4, 20.5, and 21.9). The writer writes a modifier and says that it
-  is not right.
+- In Nemeth, a bar, an arrow, or a tilde directly over or under a sign of
+  comparison, other than those that make `≤ ≥ ⊆ ⊇ ≅ ≦ ≧ ≲ ≳ ⫅ ⫆`, and a bar over or
+  under `∪ ∩ ∧ ∨`. They make a new sign of comparison with it (Rules 20.4, 20.5,
+  and 21.9). The writer writes a modifier and says that it is not right.
 - Binomial coefficients, and signs printed one on another (Rules 15.6 and 15.9).
 - `\prescript` and `\sideset` in LaTeX. Left scripts are read and written as
   `{}_a^b x`.
@@ -363,6 +363,14 @@ spell out. Each could turn out to be wrong.
   `ambiguous`. `1{,}000` is one numeral.
 - **Braille that breaks the rules.** What the reader does with malformed
   braille (see `docs/coverage.md`) is the library's own choice throughout.
+- **Signs compounded vertically.** The Rule 21 list has `≤`, `≥`, the
+  inclusion signs with a bar or an equals sign under them, and a few more.
+  `≲` and `≳`, a tilde under a less-than or greater-than sign, are put
+  together from Rule 21.9 in the same way, from the top down: `"k@:`.
+- **One sign, however it is printed.** A less-than sign with a bar under it
+  is `≤`, and an equals sign with a question mark over it is `≟`, whether the
+  print has the character or the sign with its marks. The tree has the
+  character, so `\underline{<}` comes back from braille as `\le`.
 
 ## Judgements where the UEB documents do not decide
 
@@ -514,7 +522,12 @@ spell out. Each could turn out to be wrong.
   shortform may be part of (RUEB Appendix 1).
 - **A hyphen** is read as a minus sign and reported as `ambiguous`, and so is
   a less-than sign that may be an opening angle bracket, and a decimal point
-  that may be a full stop.
+  that may be a full stop. A less-than sign with a mark under or over it is
+  not taken for a bracket.
+- **Signs of comparison UEB has no sign for.** The GTM lists `≅` and RUEB
+  Appendix 3 lists `≑`. The others, such as `≦`, `≲`, and `≟`, are written as
+  the sign with what is under and over it (GTM 12), `@<.5"7`, and are read back
+  as one sign.
 
 ## Things that are read, but not kept
 

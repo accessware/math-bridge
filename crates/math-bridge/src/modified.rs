@@ -44,6 +44,64 @@ const SPELLINGS: &[(&str, &str)] = &[
 	("\u{FE38}", sym::BRACE_UNDER),
 ];
 
+/// Signs of comparison that are another with something directly under it,
+/// over it, or both: the sign, then the other, what is under it, and what
+/// is over it. Print gives either the one character or the other with its
+/// marks, and the tree has the character. Braille that has no sign for one
+/// writes it as what it is made of.
+const COMPOUNDS: &[(&str, &str, Option<&str>, Option<&str>)] = &[
+	(sym::LESS_EQUAL, sym::LESS, Some(sym::MACRON), None),
+	(sym::GREATER_EQUAL, sym::GREATER, Some(sym::MACRON), None),
+	(sym::SUBSET_EQUAL, sym::SUBSET, Some(sym::MACRON), None),
+	(sym::SUPERSET_EQUAL, sym::SUPERSET, Some(sym::MACRON), None),
+	(sym::CONGRUENT, sym::EQUALS, None, Some(sym::TILDE)),
+	(sym::LESS_OVER_EQUAL, sym::LESS, Some(sym::EQUALS), None),
+	(sym::GREATER_OVER_EQUAL, sym::GREATER, Some(sym::EQUALS), None),
+	(sym::LESS_TILDE, sym::LESS, Some(sym::TILDE), None),
+	(sym::GREATER_TILDE, sym::GREATER, Some(sym::TILDE), None),
+	(sym::SUBSET_OVER_EQUAL, sym::SUBSET, Some(sym::EQUALS), None),
+	(sym::SUPERSET_OVER_EQUAL, sym::SUPERSET, Some(sym::EQUALS), None),
+	(sym::DOT_EQUAL, sym::EQUALS, None, Some(sym::ONE_DOT)),
+	(sym::DOTS_EQUAL, sym::EQUALS, Some(sym::ONE_DOT), Some(sym::ONE_DOT)),
+	(sym::RING_EQUAL, sym::EQUALS, None, Some(sym::RING)),
+	(sym::DELTA_EQUAL, sym::EQUALS, None, Some(sym::TRIANGLE)),
+	(sym::QUESTIONED_EQUAL, sym::EQUALS, None, Some(sym::QUESTION)),
+];
+
+/// What the sign `op` is made of, if it is one of [`COMPOUNDS`]: the sign
+/// under the others, and what is under and over it.
+pub(crate) fn decompose(op: &str) -> Option<(&'static str, Option<&'static str>, Option<&'static str>)> {
+	COMPOUNDS.iter().find(|&&(sign, ..)| sign == op).map(|&(_, base, under, over)| (base, under, over))
+}
+
+/// The sign that `base` with `under` and `over` is, if it is one of
+/// [`COMPOUNDS`].
+fn compose(base: &Node, under: Option<&Node>, over: Option<&Node>) -> Option<&'static str> {
+	let NodeKind::Operator(base) = &base.kind else { return None };
+	let (under, over) = (only(under).ok()?, only(over).ok()?);
+	// A base that is itself one of them, as in `\underset{.}{\dot{=}}`.
+	let (base, inner_under, inner_over) = decompose(base).unwrap_or((base, None, None));
+	let under = match (inner_under, under) {
+		(Some(_), Some(_)) => return None,
+		(inner, under) => inner.or(under),
+	};
+	let over = match (inner_over, over) {
+		(Some(_), Some(_)) => return None,
+		(inner, over) => inner.or(over),
+	};
+	COMPOUNDS.iter().find(|&&(_, b, u, o)| b == base && u == under && o == over).map(|&(sign, ..)| sign)
+}
+
+/// The one sign or shape in `row`: `Ok(None)` if there is no row, and
+/// `Err` if it is anything else.
+fn only(row: Option<&Node>) -> Result<Option<&str>, ()> {
+	let Some(row) = row else { return Ok(None) };
+	match row.row_items() {
+		Some([Node { kind: NodeKind::Operator(text) | NodeKind::Identifier(text), .. }]) => Ok(Some(text)),
+		_ => Err(()),
+	}
+}
+
 /// The sign that stands over or under something for `op`.
 pub(crate) fn mark(op: &str) -> &str {
 	SPELLINGS.iter().find(|(other, _)| *other == op).map_or(ordinary_length(op), |&(_, mark)| mark)
@@ -160,6 +218,28 @@ pub(crate) fn modify(sink: &mut Sink, from: usize, id: NodeId, base: Node, modif
 	let under = under.map(|row| tidy(sink, from, row));
 	let over = over.map(|row| tidy(sink, from, row));
 	let (base, under, over) = if open.is_none() { join(sink, base, under, over, span) } else { (base, under, over) };
+	if open.is_none() {
+		// What is over and under may all have gone into a base that has
+		// them.
+		let (main, inner, rows) = match (&base.kind, &under, &over) {
+			(NodeKind::Modified { base: inner, under: u, over: o, open: None }, None, None) => {
+				(base.id, inner.as_ref(), [u.as_deref(), o.as_deref()])
+			}
+			_ => (id, &base, [under.as_ref(), over.as_ref()]),
+		};
+		if let Some(sign) = compose(inner, rows[0], rows[1]) {
+			// One sign, which keeps the node of what was its base: what was
+			// written for the rest is written for it too.
+			let mut parts = vec![id, main];
+			for row in rows.into_iter().flatten() {
+				parts.push(row.id);
+				parts.extend(row.row_items().unwrap_or_default().iter().map(|item| item.id));
+			}
+			let core = inner.id;
+			sink.fold(from, &parts, core);
+			return sink.node_with(core, NodeKind::Operator(sign.to_string()), span);
+		}
+	}
 	if under.is_none() && over.is_none() {
 		// All of it went into `base`.
 		sink.reassign(from, id, base.id);

@@ -903,7 +903,8 @@ impl Parser<'_> {
 		} else if sign.print == sym::THEREFORE {
 			self.needs_grade1(grade1, self.sink.span(node.id), "a therefore sign", "Child");
 		}
-		let spaced_after = self.pos >= self.cells.len() || self.at(self.pos, Cell::BLANK);
+		// A sign with something under or over it is not a bracket.
+		let spaced_after = self.pos >= self.cells.len() || self.at(self.pos, Cell::BLANK) || self.modifies_at(self.pos);
 		if sign.print == sym::LESS && starts && !spaced_after {
 			// GTM 5: the angle brackets are the same cells, and unspaced from
 			// what they enclose.
