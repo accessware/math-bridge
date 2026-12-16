@@ -41,13 +41,13 @@ use math_bridge::{
 const QUOTATION_MARKS: &[(&str, &str)] = &[("8-16, the mathematics", "8>_0")];
 
 /// Shapes this crate does not read: with a plural ending, with a change to
-/// their structure, or with something inside them. Each must be kept whole.
+/// their structure, or with something inside them other than a letter, a
+/// numeral, or a sign of operation. Each must be kept whole.
 const OTHER_SHAPES: &[(&str, &str, &str)] = &[
 	("8-41", "$[s #1", "$[s"),
 	("8-42", "$ts ,a,b,c", "$ts"),
 	("17-15", "$t.i]", "$t.i]"),
 	("17-16", "$[.j]", "$[.j]"),
-	("17-17", "$c_$,a]", "$c_$,a]"),
 	("17-40", "$ts ,u,v,w", "$ts"),
 	("17-41", "$[.r] ,a", "$[.r]"),
 ];

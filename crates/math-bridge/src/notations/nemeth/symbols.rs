@@ -130,6 +130,7 @@ pub(crate) static PREFIX_SIGNS: &[Sign] = &[
 	// "Quantifiers" (Rule 23 list, 23.17; Examples 23-44, 23-46).
 	sign(sym::FOR_ALL, "@&", "universal quantifier"),
 	sign(sym::EXISTS, "@=", "existential quantifier"),
+	sign(sym::NOT_EXISTS, "/@=", "negated existential quantifier"),
 	// "Tilde: Simple" (Rule 20 list), which means "not" (20.9; Example
 	// 20-50). The same cells, spaced, are a sign of comparison.
 	sign(sym::TILDE, "@:", "tilde meaning \"not\""),
@@ -246,6 +247,30 @@ pub(crate) static COMPARISON_SIGNS: &[Sign] = &[
 		"$33@o$,[33",
 		"right-pointing arrow with an upper barb over a left-pointing one with a lower barb",
 	),
+	// Put together from the components of the Rule 22 list in the order of
+	// 22.3: arrowheads with one barb (22.7.2; Examples 22-40 to 22-43), and
+	// one arrow over another, from the top down (21.9).
+	sign(sym::RIGHT_HARPOON_UP, "$33@o", "right-pointing arrow with an upper barb"),
+	sign(sym::RIGHT_HARPOON_DOWN, "$33,o", "right-pointing arrow with a lower barb"),
+	sign(sym::LEFT_HARPOON_UP, "$@[33", "left-pointing arrow with an upper barb"),
+	sign(sym::LEFT_HARPOON_DOWN, "$,[33", "left-pointing arrow with a lower barb"),
+	sign(
+		sym::HARPOONS_LEFT_OVER_RIGHT,
+		"$@[33$33,o",
+		"left-pointing arrow with an upper barb over a right-pointing one with a lower barb",
+	),
+	sign(sym::LEFT_OVER_RIGHT_ARROW, "$[33$33o", "left-pointing arrow over a right-pointing one"),
+	sign(sym::RIGHT_PAIRED_ARROWS, "$33o$33o", "right-pointing arrow over another"),
+	sign(sym::LEFT_PAIRED_ARROWS, "$[33$[33", "left-pointing arrow over another"),
+	// A barbed left arrowhead and a "straight right full" one.
+	sign(sym::MAPS_FROM, "$[33\\", "left-pointing arrow with a bar at its right end"),
+	// Negated arrows and quantifier (21.1).
+	sign(sym::NOT_RIGHT_ARROW, "/$o", "negated right-pointing arrow"),
+	sign(sym::NOT_LEFT_ARROW, "/$[33", "negated left-pointing arrow"),
+	sign(sym::NOT_TWO_WAY_ARROW, "/$[33o", "negated two-way arrow"),
+	sign(sym::NOT_RIGHT_DOUBLE_ARROW, "/$77o", "negated right-pointing double arrow"),
+	sign(sym::NOT_LEFT_DOUBLE_ARROW, "/$[77", "negated left-pointing double arrow"),
+	sign(sym::NOT_TWO_WAY_DOUBLE_ARROW, "/$[77o", "negated two-way double arrow"),
 ];
 
 /// Marks of punctuation (Rule 8 list). Each is also a digit, which is why
@@ -286,6 +311,9 @@ pub(crate) static OMISSION: Sign = sign(sym::QUESTION, "=", "general omission sy
 /// the arrow is modified or part of something larger (Rule 22.1; Example
 /// 22-5).
 pub(crate) static UNCONTRACTED_RIGHT_ARROW: Sign = sign(sym::RIGHT_ARROW, "$33o", "right-pointing arrow");
+/// The same, negated. Written with the contracted arrow, and read either way.
+pub(crate) static UNCONTRACTED_NOT_RIGHT_ARROW: Sign =
+	sign(sym::NOT_RIGHT_ARROW, "/$33o", "negated right-pointing arrow");
 
 /// The bar in the symbol for "there exists uniquely", whether print has a
 /// bar there or an exclamation point (Rule 23.17, Examples 23-45 and
@@ -344,6 +372,16 @@ pub(crate) static CURRENCY: [Sign; 7] = [
 
 /// Shapes (Rule 17 lists; Examples 17-1 to 17-5). Filled ones have the
 /// indicator of Rule 17.3 after the shape indicator.
+/// A circle with a letter or a numeral inside it (Rule 17.6.1; Example
+/// 17-17): the circle, the interior shape-modification indicator, the
+/// letter or the numeral with its numeric indicator, and the termination
+/// indicator.
+macro_rules! circled {
+	($print:literal, $inside:literal) => {
+		sign($print, concat!("$c_$", $inside, "]"), "circle with a letter or a numeral inside it")
+	};
+}
+
 pub(crate) static SHAPES: &[Sign] = &[
 	sign(sym::ANGLE, "$[", "angle"),
 	sign(sym::TRIANGLE, "$t", "triangle"),
@@ -358,6 +396,79 @@ pub(crate) static SHAPES: &[Sign] = &[
 	sign(sym::SOLID_TRIANGLE, "$_t", "filled triangle"),
 	sign(sym::SOLID_SQUARE, "$_4", "filled square"),
 	sign(sym::SOLID_CIRCLE, "$_c", "filled circle"),
+	circled!("\u{24B6}", ",a"),
+	circled!("\u{24B7}", ",b"),
+	circled!("\u{24B8}", ",c"),
+	circled!("\u{24B9}", ",d"),
+	circled!("\u{24BA}", ",e"),
+	circled!("\u{24BB}", ",f"),
+	circled!("\u{24BC}", ",g"),
+	circled!("\u{24BD}", ",h"),
+	circled!("\u{24BE}", ",i"),
+	circled!("\u{24BF}", ",j"),
+	circled!("\u{24C0}", ",k"),
+	circled!("\u{24C1}", ",l"),
+	circled!("\u{24C2}", ",m"),
+	circled!("\u{24C3}", ",n"),
+	circled!("\u{24C4}", ",o"),
+	circled!("\u{24C5}", ",p"),
+	circled!("\u{24C6}", ",q"),
+	circled!("\u{24C7}", ",r"),
+	circled!("\u{24C8}", ",s"),
+	circled!("\u{24C9}", ",t"),
+	circled!("\u{24CA}", ",u"),
+	circled!("\u{24CB}", ",v"),
+	circled!("\u{24CC}", ",w"),
+	circled!("\u{24CD}", ",x"),
+	circled!("\u{24CE}", ",y"),
+	circled!("\u{24CF}", ",z"),
+	circled!("\u{24D0}", "a"),
+	circled!("\u{24D1}", "b"),
+	circled!("\u{24D2}", "c"),
+	circled!("\u{24D3}", "d"),
+	circled!("\u{24D4}", "e"),
+	circled!("\u{24D5}", "f"),
+	circled!("\u{24D6}", "g"),
+	circled!("\u{24D7}", "h"),
+	circled!("\u{24D8}", "i"),
+	circled!("\u{24D9}", "j"),
+	circled!("\u{24DA}", "k"),
+	circled!("\u{24DB}", "l"),
+	circled!("\u{24DC}", "m"),
+	circled!("\u{24DD}", "n"),
+	circled!("\u{24DE}", "o"),
+	circled!("\u{24DF}", "p"),
+	circled!("\u{24E0}", "q"),
+	circled!("\u{24E1}", "r"),
+	circled!("\u{24E2}", "s"),
+	circled!("\u{24E3}", "t"),
+	circled!("\u{24E4}", "u"),
+	circled!("\u{24E5}", "v"),
+	circled!("\u{24E6}", "w"),
+	circled!("\u{24E7}", "x"),
+	circled!("\u{24E8}", "y"),
+	circled!("\u{24E9}", "z"),
+	circled!("\u{2473}", "#20"),
+	circled!("\u{2472}", "#19"),
+	circled!("\u{2471}", "#18"),
+	circled!("\u{2470}", "#17"),
+	circled!("\u{246F}", "#16"),
+	circled!("\u{246E}", "#15"),
+	circled!("\u{246D}", "#14"),
+	circled!("\u{246C}", "#13"),
+	circled!("\u{246B}", "#12"),
+	circled!("\u{246A}", "#11"),
+	circled!("\u{2469}", "#10"),
+	circled!("\u{2468}", "#9"),
+	circled!("\u{2467}", "#8"),
+	circled!("\u{2466}", "#7"),
+	circled!("\u{2465}", "#6"),
+	circled!("\u{2464}", "#5"),
+	circled!("\u{2463}", "#4"),
+	circled!("\u{2462}", "#3"),
+	circled!("\u{2461}", "#2"),
+	circled!("\u{2460}", "#1"),
+	circled!("\u{24EA}", "#0"),
 ];
 
 /// The integral signs (Rule 23 list, 23.12; Examples 23-16, 23-21, and

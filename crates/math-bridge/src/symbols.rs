@@ -103,6 +103,8 @@ pub const FOR_ALL: &str = "\u{2200}";
 /// `∃` THERE EXISTS, U+2203. Followed by `!` ([`FACTORIAL`]) it is "there
 /// exists exactly one"; the tree keeps the two signs, as print does.
 pub const EXISTS: &str = "\u{2203}";
+/// `∄` THERE DOES NOT EXIST, U+2204.
+pub const NOT_EXISTS: &str = "\u{2204}";
 /// `¬` NOT SIGN, U+00AC. The Nemeth Code has no symbol for it.
 pub const NOT: &str = "\u{00AC}";
 /// `∼` TILDE OPERATOR, U+223C. After an operand it is a sign of comparison,
@@ -221,6 +223,36 @@ pub const RIGHT_OVER_LEFT_ARROW: &str = "\u{21C4}";
 /// `⇌` RIGHTWARDS HARPOON OVER LEFTWARDS HARPOON, U+21CC: a reaction that
 /// goes both ways.
 pub const HARPOONS: &str = "\u{21CC}";
+/// `⇋` LEFTWARDS HARPOON OVER RIGHTWARDS HARPOON, U+21CB.
+pub const HARPOONS_LEFT_OVER_RIGHT: &str = "\u{21CB}";
+/// `⇀` RIGHTWARDS HARPOON WITH BARB UPWARDS, U+21C0.
+pub const RIGHT_HARPOON_UP: &str = "\u{21C0}";
+/// `⇁` RIGHTWARDS HARPOON WITH BARB DOWNWARDS, U+21C1.
+pub const RIGHT_HARPOON_DOWN: &str = "\u{21C1}";
+/// `↼` LEFTWARDS HARPOON WITH BARB UPWARDS, U+21BC.
+pub const LEFT_HARPOON_UP: &str = "\u{21BC}";
+/// `↽` LEFTWARDS HARPOON WITH BARB DOWNWARDS, U+21BD.
+pub const LEFT_HARPOON_DOWN: &str = "\u{21BD}";
+/// `⇆` LEFTWARDS ARROW OVER RIGHTWARDS ARROW, U+21C6.
+pub const LEFT_OVER_RIGHT_ARROW: &str = "\u{21C6}";
+/// `⇉` RIGHTWARDS PAIRED ARROWS, U+21C9: one over the other.
+pub const RIGHT_PAIRED_ARROWS: &str = "\u{21C9}";
+/// `⇇` LEFTWARDS PAIRED ARROWS, U+21C7.
+pub const LEFT_PAIRED_ARROWS: &str = "\u{21C7}";
+/// `↤` LEFTWARDS ARROW FROM BAR, U+21A4.
+pub const MAPS_FROM: &str = "\u{21A4}";
+/// `↛` RIGHTWARDS ARROW WITH STROKE, U+219B.
+pub const NOT_RIGHT_ARROW: &str = "\u{219B}";
+/// `↚` LEFTWARDS ARROW WITH STROKE, U+219A.
+pub const NOT_LEFT_ARROW: &str = "\u{219A}";
+/// `↮` LEFT RIGHT ARROW WITH STROKE, U+21AE.
+pub const NOT_TWO_WAY_ARROW: &str = "\u{21AE}";
+/// `⇏` RIGHTWARDS DOUBLE ARROW WITH STROKE, U+21CF.
+pub const NOT_RIGHT_DOUBLE_ARROW: &str = "\u{21CF}";
+/// `⇍` LEFTWARDS DOUBLE ARROW WITH STROKE, U+21CD.
+pub const NOT_LEFT_DOUBLE_ARROW: &str = "\u{21CD}";
+/// `⇎` LEFT RIGHT DOUBLE ARROW WITH STROKE, U+21CE.
+pub const NOT_TWO_WAY_DOUBLE_ARROW: &str = "\u{21CE}";
 /// `_` LOW LINE: a blank to be filled in, however long print draws it. A run
 /// of them is normalised to one.
 pub const BLANK: &str = "_";
@@ -480,7 +512,7 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		TIMES | DOT | DIVIDE | SLASH | UNION | INTERSECTION | SET_MINUS | BAR | DOUBLE_BAR => OperatorClass::Operation,
 		AND | OR | ASTERISK => OperatorClass::Operation,
 		CIRCLED_PLUS | CIRCLED_MINUS | CIRCLED_TIMES | CIRCLED_DOT => OperatorClass::Operation,
-		FOR_ALL | EXISTS | NOT => OperatorClass::Prefix,
+		FOR_ALL | EXISTS | NOT_EXISTS | NOT => OperatorClass::Prefix,
 		_ if is_large_operator(op) => OperatorClass::Prefix,
 		TILDE => OperatorClass::Comparison,
 		EQUALS | LESS | GREATER | LESS_EQUAL | GREATER_EQUAL | NOT_EQUAL | SUCH_THAT => OperatorClass::Comparison,
@@ -515,24 +547,31 @@ pub(crate) fn is_punctuation(op: &str) -> bool {
 	matches!(op, COLON | SEMICOLON | PERIOD | QUESTION) || is_dash(op) || is_quote(op)
 }
 
-/// True for `∠` and the shapes.
+/// True for a letter, or a numeral up to twenty, in a circle: `Ⓐ`, `ⓐ`,
+/// `①`.
+pub fn is_circled(text: &str) -> bool {
+	single_char(text).is_some_and(|c| matches!(c, '\u{24B6}'..='\u{24E9}' | '\u{2460}'..='\u{2473}' | '\u{24EA}'))
+}
+
+/// True for `∠`, the shapes, and what is in a circle.
 pub fn is_shape(text: &str) -> bool {
-	matches!(
-		text,
-		ANGLE
-			| TRIANGLE
-			| SQUARE
-			| CIRCLE
-			| PENTAGON
-			| HEXAGON
-			| RECTANGLE
-			| PARALLELOGRAM
-			| DIAMOND
-			| STAR
-			| SOLID_TRIANGLE
-			| SOLID_SQUARE
-			| SOLID_CIRCLE
-	)
+	is_circled(text)
+		|| matches!(
+			text,
+			ANGLE
+				| TRIANGLE
+				| SQUARE
+				| CIRCLE
+				| PENTAGON
+				| HEXAGON
+				| RECTANGLE
+				| PARALLELOGRAM
+				| DIAMOND
+				| STAR
+				| SOLID_TRIANGLE
+				| SOLID_SQUARE
+				| SOLID_CIRCLE
+		)
 }
 
 /// True if `node` is a shape other than an angle sign, or one with scripts:
@@ -540,7 +579,7 @@ pub fn is_shape(text: &str) -> bool {
 /// after it.
 pub(crate) fn may_be_omission(node: &crate::Node) -> bool {
 	match &node.kind {
-		crate::NodeKind::Identifier(text) => is_shape(text) && text != ANGLE,
+		crate::NodeKind::Identifier(text) => is_shape(text) && text != ANGLE && !is_circled(text),
 		crate::NodeKind::Scripts { base, .. } => may_be_omission(base),
 		_ => false,
 	}
@@ -582,6 +621,7 @@ const LONG_ARROWS: &[(&str, &str)] = &[
 	("\u{27F8}", LEFT_DOUBLE_ARROW),
 	("\u{27FA}", TWO_WAY_DOUBLE_ARROW),
 	("\u{27FC}", MAPS_TO),
+	("\u{27FB}", MAPS_FROM),
 ];
 
 /// True if `op` is an arrow this crate knows.
@@ -606,6 +646,21 @@ pub fn is_arrow(op: &str) -> bool {
 		SOUTH_WEST_ARROW,
 		RIGHT_OVER_LEFT_ARROW,
 		HARPOONS,
+		HARPOONS_LEFT_OVER_RIGHT,
+		RIGHT_HARPOON_UP,
+		RIGHT_HARPOON_DOWN,
+		LEFT_HARPOON_UP,
+		LEFT_HARPOON_DOWN,
+		LEFT_OVER_RIGHT_ARROW,
+		RIGHT_PAIRED_ARROWS,
+		LEFT_PAIRED_ARROWS,
+		MAPS_FROM,
+		NOT_RIGHT_ARROW,
+		NOT_LEFT_ARROW,
+		NOT_TWO_WAY_ARROW,
+		NOT_RIGHT_DOUBLE_ARROW,
+		NOT_LEFT_DOUBLE_ARROW,
+		NOT_TWO_WAY_DOUBLE_ARROW,
 	];
 	ordinary.contains(&ordinary_length(op))
 }
@@ -663,6 +718,13 @@ pub(crate) fn is_blank_line(text: &str) -> bool {
 /// Signs, and the same signs with a stroke through them.
 const NEGATIONS: &[(&str, &str)] = &[
 	(EQUALS, NOT_EQUAL),
+	(EXISTS, NOT_EXISTS),
+	(RIGHT_ARROW, NOT_RIGHT_ARROW),
+	(LEFT_ARROW, NOT_LEFT_ARROW),
+	(TWO_WAY_ARROW, NOT_TWO_WAY_ARROW),
+	(RIGHT_DOUBLE_ARROW, NOT_RIGHT_DOUBLE_ARROW),
+	(LEFT_DOUBLE_ARROW, NOT_LEFT_DOUBLE_ARROW),
+	(TWO_WAY_DOUBLE_ARROW, NOT_TWO_WAY_DOUBLE_ARROW),
 	(ELEMENT, NOT_ELEMENT),
 	(CONTAINS, NOT_CONTAINS),
 	(SUBSET, NOT_SUBSET),
@@ -842,8 +904,10 @@ mod tests {
 		assert_eq!(canonical_operator("∈\u{338}"), "∉");
 		assert_eq!(canonical_operator("+\u{338}"), "+\u{338}");
 		for (plain, negated) in NEGATIONS {
-			assert_eq!(operator_class(plain), OperatorClass::Comparison);
-			assert_eq!(operator_class(negated), OperatorClass::Comparison);
+			// All are signs of comparison but `∃` and `∄`.
+			let class = if *plain == EXISTS { OperatorClass::Prefix } else { OperatorClass::Comparison };
+			assert_eq!(operator_class(plain), class);
+			assert_eq!(operator_class(negated), class);
 		}
 	}
 

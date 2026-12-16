@@ -379,6 +379,10 @@ mod tests {
 			 writes a comma after each, as it does for a list of subscripts.",
 		),
 		("14-107", PHRASE),
+		(
+			"17-17",
+			"A capital letter in a circle. MathCAT writes the double capital indicator, `$c_$,,a]`; the book has one.",
+		),
 		("8-23", FULL_STOP),
 		("8-59", "A percent sign after a long dash. MathCAT, given <mtext>___</mtext>, leaves out the dash."),
 		("23-45", EXACTLY_ONE),
@@ -843,9 +847,9 @@ mod tests {
 			&[r"\varlimsup_{n\to\infty} f_n(x)", r"\varliminf_{n\to\infty} f_n(x)"],
 		),
 		(
-			"Characters that MathCAT 0.7.8 has no braille for: three dots, a large union sign, and the double and the \
-			 triple integral sign. It writes their code points.",
-			&[r"\dddot{x}", r"\bigcup_{A\subset F}A", r"\iint\limits_Rf(x,y)dA", r"\iiint\limits_Rf(x,y,z)dV"],
+			"Characters that MathCAT 0.7.8 has no braille for: three dots, a large union sign, the double and the \
+			 triple integral sign, and a letter in a circle. It writes their code points.",
+			&[r"\dddot{x}", r"\bigcup_{A\subset F}A", r"\iint\limits_Rf(x,y)dA", r"\iiint\limits_Rf(x,y,z)dV", "Ⓐ"],
 		),
 		(
 			"Quantities with units. math-bridge spaces the signs of operation between them, as both examples in GTM 3.1.5 \

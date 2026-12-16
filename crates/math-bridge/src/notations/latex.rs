@@ -83,6 +83,10 @@ pub(crate) enum CommandKind {
 	/// `\mathbf` and its like, which put the letters of their one argument
 	/// in a typeface.
 	Face(Face),
+	/// `\mathrm`: upright letters, which are a word or a unit if there are
+	/// several and nothing else, as in `\mathrm{cm}`, and plain letters
+	/// otherwise, as in `\mathrm{d}x` and `\mathrm{H_2O}`.
+	Upright,
 }
 
 /// The commands this crate knows, by name without the backslash. Where
@@ -178,6 +182,7 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("colon", CommandKind::Operator(":")),
 	("forall", CommandKind::Operator("\u{2200}")),
 	("exists", CommandKind::Operator("\u{2203}")),
+	("nexists", CommandKind::Operator("\u{2204}")),
 	("neg", CommandKind::Operator("\u{00AC}")),
 	("lnot", CommandKind::Operator("\u{00AC}")),
 	("land", CommandKind::Operator("\u{2227}")),
@@ -248,6 +253,22 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("swarrow", CommandKind::Operator("\u{2199}")),
 	("rightleftarrows", CommandKind::Operator("\u{21C4}")),
 	("rightleftharpoons", CommandKind::Operator("\u{21CC}")),
+	("leftrightharpoons", CommandKind::Operator("\u{21CB}")),
+	("leftrightarrows", CommandKind::Operator("\u{21C6}")),
+	("rightrightarrows", CommandKind::Operator("\u{21C9}")),
+	("leftleftarrows", CommandKind::Operator("\u{21C7}")),
+	("rightharpoonup", CommandKind::Operator("\u{21C0}")),
+	("rightharpoondown", CommandKind::Operator("\u{21C1}")),
+	("leftharpoonup", CommandKind::Operator("\u{21BC}")),
+	("leftharpoondown", CommandKind::Operator("\u{21BD}")),
+	("mapsfrom", CommandKind::Operator("\u{21A4}")),
+	("longmapsfrom", CommandKind::Operator("\u{27FB}")),
+	("nrightarrow", CommandKind::Operator("\u{219B}")),
+	("nleftarrow", CommandKind::Operator("\u{219A}")),
+	("nleftrightarrow", CommandKind::Operator("\u{21AE}")),
+	("nRightarrow", CommandKind::Operator("\u{21CF}")),
+	("nLeftarrow", CommandKind::Operator("\u{21CD}")),
+	("nLeftrightarrow", CommandKind::Operator("\u{21CE}")),
 	("not", CommandKind::Not),
 	("sum", CommandKind::Operator("\u{2211}")),
 	("prod", CommandKind::Operator("\u{220F}")),
@@ -355,6 +376,8 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("mathscr", CommandKind::Face(Face::Script)),
 	("mathfrak", CommandKind::Face(Face::Fraktur)),
 	("mathsf", CommandKind::Face(Face::SansSerif)),
+	("mathrm", CommandKind::Upright),
+	("mathup", CommandKind::Upright),
 	("frac", CommandKind::Fraction),
 	("dfrac", CommandKind::Fraction),
 	("tfrac", CommandKind::Fraction),

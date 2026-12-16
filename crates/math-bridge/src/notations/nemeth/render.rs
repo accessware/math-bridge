@@ -1415,6 +1415,9 @@ fn shape_spacing(tokens: &[Token], i: usize) -> Option<ShapeSpacing> {
 	let shape = tokens[..i].iter().rev().find(|t| t.node == tokens[i].node)?;
 	let Kind::Shape { after_operand } = shape.kind else { return None };
 	let is = |print: &str| sign_for(nem::SHAPES, print).is_some_and(|sign| shape.cells == cells(sign.braille));
+	// A letter or a numeral in a circle stands for nothing left out.
+	let circled = nem::SHAPES.iter().any(|sign| sym::is_circled(sign.print) && shape.cells == cells(sign.braille));
+	let after_operand = after_operand && !circled;
 	let mut after = tokens[i + 1..].iter();
 	let unspaced = Some(ShapeSpacing::Unspaced { after_operand: after_operand && !is(sym::ANGLE) });
 	let next = after.find(|t| {

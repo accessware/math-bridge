@@ -32,8 +32,9 @@ Not supported in any notation:
   stops, hyphens, and apostrophes, in braille: `\text{1st}` is reported and left
   out. So are possessives of letters (`x's`) and a degree sign in words. One in
   mathematics is read.
-- Upright letters as units, as in `\mathrm{cm}`. Only `\text`, `\textrm`, `\mbox`,
-  and `<mtext>` are read as words.
+- Words with a slash in them, as in `\text{ m/s}`. Braille writes no slash
+  inside a word, so the text is reported and left out. `\mathrm{m}/\mathrm{s}`
+  is a unit over a unit, and is written.
 - Function names other than the twenty-three in `docs/coverage.md`, with
   `\limsup` and `\liminf` among them. In
   braille, a name that is not listed is read as letters, so `arcsec` is
@@ -43,11 +44,11 @@ Not supported in any notation:
 - The signs `$`, `‰`, `∡`, and `▽`. An inverted triangle is the same braille as del in Nemeth
   (Example 17-54), and the library does not read one print sign as the other.
 - Shapes other than those in `docs/coverage.md`: polygons of seven sides or more, shaded ones,
-  ones with something inside them other than the signs of operation in a circle, such as `Ⓐ`, and right, acute, and isosceles ones (Rules 17.3
+  ones with something inside them other than a sign of operation, a letter, or a numeral in a circle, and right, acute, and isosceles ones (Rules 17.3
   to 17.6). Nor the plural of a shape (Rule 17.9).
-- Every negated quantifier or arrow (`∄`, `↛`, `⇏`), and arrows other than those
-  in `docs/coverage.md`: curved and bold ones, slanting ones that point both ways,
-  and ones with other heads.
+- Arrows other than those in `docs/coverage.md`: curved, bold, and circular
+  ones, slanting ones that point both ways, and ones with two heads, a hook,
+  or a tail (`↠`, `↪`, `↣`), which the Nemeth Code has no components for.
 - `¬` in Nemeth. The Nemeth Code has no symbol for it, so it is left out and
   reported. The sign the code gives for "not" is the tilde (Rule 20.9). The
   library does not put one sign in place of the other.
@@ -363,6 +364,13 @@ spell out. Each could turn out to be wrong.
   `ambiguous`. `1{,}000` is one numeral.
 - **Braille that breaks the rules.** What the reader does with malformed
   braille (see `docs/coverage.md`) is the library's own choice throughout.
+- **A negated right-pointing arrow** is `/$o`, with the contracted arrow:
+  Rule 22.1 writes the arrow uncontracted when it is modified, and the
+  negation sign is written before it, not on it. `/$33o` is read as well.
+  MathCAT writes the arrows of `↛` and `⇏` as superposed signs.
+- **`⇋`** is an arrow with its upper barb over one with its lower barb,
+  `$@[33$33,o`, as the GTM's example of it is in UEB and as the code has `⇌`.
+  MathCAT gives the lower arrow its upper barb.
 - **Signs compounded vertically.** The Rule 21 list has `≤`, `≥`, the
   inclusion signs with a bar or an equals sign under them, and a few more.
   `≲` and `≳`, a tilde under a less-than or greater-than sign, are put
@@ -549,8 +557,12 @@ spell out. Each could turn out to be wrong.
   make it something other than a fraction with a horizontal line, and
   `mathvariant` on a letter. A `mathvariant` this library does not keep is reported;
   the rest are not.
-- **The argument of an unsupported LaTeX command.** `\mathrm{cm}` reports
-  `\mathrm` and then reads `cm` as two letters.
+- **The argument of an unsupported LaTeX command** is reported with the
+  command, and then read as it is.
+- **`\mathrm`.** Around a word of two letters or more, it is the word, as
+  `\text` has it, which is how units are typed (`5\,\mathrm{kg}`). Around
+  anything else its letters are the plain ones, so `\mathrm{d}x` is `dx` and
+  `\mathrm{H_2O}` is `H_2O`. A word comes back as `\text`.
 - **A command or mathematics inside `\text`** keeps the whole of it as unknown
   input, and reports it.
 

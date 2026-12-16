@@ -2111,3 +2111,48 @@ fn signs_compounded_from_comparison_signs() {
 	let t = translate(r"x\overline{=}y", Latex, Latex, &ascii());
 	assert_eq!(t.text(), r"x\overline{=}y");
 }
+
+/// Arrows put together from the components of Nemeth Rule 22 and GTM 13,
+/// negated arrows and `∄` (Nemeth Rule 21.1; GTM 3), and circles with a
+/// letter or a numeral in them (Nemeth Rule 17.6.1; GTM 14.3.1). Each is
+/// written as given and read back as the same sign.
+#[test]
+fn arrows_negations_and_circled_letters() {
+	let signs = [
+		(r"x\rightharpoonup y", "x $33@o y", ";;;x \\@ro y;'"),
+		(r"x\rightharpoondown y", "x $33,o y", ";;;x \\,ro y;'"),
+		(r"x\leftharpoonup y", "x $@[33 y", ";;;x \\@r[ y;'"),
+		(r"x\leftharpoondown y", "x $,[33 y", ";;;x \\,r[ y;'"),
+		(r"x\leftrightharpoons y", "x $@[33$33,o y", ";;;x \\@r[]\\,ro y;'"),
+		(r"x\leftrightarrows y", "x $[33$33o y", ";;;x \\[]\\o y;'"),
+		(r"x\rightrightarrows y", "x $33o$33o y", ";;;x \\o]\\o y;'"),
+		(r"x\leftleftarrows y", "x $[33$[33 y", ";;;x \\[]\\[ y;'"),
+		(r"x\mapsfrom y", "x $[33\\ y", ";;;x \\\\r[ y;'"),
+		(r"x\nrightarrow y", "x /$o y", ";;;x \\o@: y;'"),
+		(r"x\nleftarrow y", "x /$[33 y", ";;;x \\[@: y;'"),
+		(r"x\nleftrightarrow y", "x /$[33o y", ";;;x \\wro@: y;'"),
+		(r"x\nRightarrow y", "x /$77o y", ";;;x \\77o@: y;'"),
+		(r"x\nLeftarrow y", "x /$[77 y", ";;;x \\77[@: y;'"),
+		(r"x\nLeftrightarrow y", "x /$[77o y", ";;;x \\w77ro@: y;'"),
+		(r"\nexists x", "/@=x", "^5@:x"),
+		("Ⓐ+Ⓑ=Ⓒ", "$c_$,a]+$c_$,b] .k $c_$,c]", ";;$=[,a:\"6$=[,b \"7 ;$=[,c"),
+		("ⓐ", "$c_$a]", ";$=[a"),
+		("①+⑩", "$c_$#1]+$c_$#10]", ";;$=[#a:\"6$=[#aj"),
+	];
+	for (latex, nemeth, ueb) in signs {
+		let print = translate(latex, Latex, Latex, &ascii());
+		for (notation, braille) in [(Nemeth, nemeth), (Ueb, ueb)] {
+			let t = translate(latex, Latex, notation, &ascii());
+			assert_eq!(t.text(), canonical(braille), "{latex} in {notation:?}");
+			assert!(t.rendered.diagnostics.is_empty(), "{latex}: {:?}", t.rendered.diagnostics);
+			let back = translate(t.text(), notation, Latex, &ascii());
+			assert!(back.parsed.tree.same_structure(&print.parsed.tree), "{}: {}", t.text(), back.parsed.tree);
+			assert!(back.parsed.diagnostics.is_empty(), "{}: {:?}", t.text(), back.parsed.diagnostics);
+		}
+	}
+	// `\not` before an arrow or `∃` makes the negated sign, and Nemeth
+	// reads the negated arrow with its uncontracted form too.
+	assert_eq!(translate(r"x\not\to y", Latex, Latex, &ascii()).text(), r"x\nrightarrow y");
+	assert_eq!(translate(r"\not\exists x", Latex, Latex, &ascii()).text(), r"\nexists x");
+	assert_eq!(translate("x /$33o y", Nemeth, Latex, &ascii()).text(), r"x\nrightarrow y");
+}

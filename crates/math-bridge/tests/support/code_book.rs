@@ -326,6 +326,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("17-3", r"\square", "$4"),
 	("17-4", "⬡", "$6"),
 	("17-5", r"\angle", "$["),
+	("17-17", "Ⓐ", "$c_$,a]"),
 	("17-7", r"x^\square", "x^$4"),
 	("17-8", r"\angle ABC\cong\angle DEF", "$[ ,a,b,c `:.k $[ ,d,e,f"),
 	("17-36", r"\angle 1", "$[ #1"),

@@ -159,6 +159,7 @@ pub(crate) static SIGNS: &[Sign] = &[
 	// GTM 11, symbol list.
 	sign(sym::SET_MINUS, "_*", "backslash"),
 	sign(sym::FOR_ALL, "^a", "universal quantifier"),
+	sign(sym::NOT_EXISTS, "^5@:", "negated existential quantifier"),
 	sign(sym::EXISTS, "^5", "existential quantifier"),
 	// GTM 10, symbol list.
 	sign(sym::OR, "@6", "logical or sign"),
@@ -172,6 +173,27 @@ pub(crate) static SIGNS: &[Sign] = &[
 	// GTM 13.1, symbol list.
 	// GTM 13.3, example: one arrow over another.
 	sign(sym::RIGHT_OVER_LEFT_ARROW, "\\o]\\[", "right-pointing arrow over a left-pointing one"),
+	sign(
+		sym::HARPOONS_LEFT_OVER_RIGHT,
+		"\\@r[]\\,ro",
+		"left-pointing arrow with an upper barb over a right-pointing one with a lower barb",
+	),
+	// Put together in the same way.
+	sign(sym::LEFT_OVER_RIGHT_ARROW, "\\[]\\o", "left-pointing arrow over a right-pointing one"),
+	sign(sym::RIGHT_PAIRED_ARROWS, "\\o]\\o", "right-pointing arrow over another"),
+	sign(sym::LEFT_PAIRED_ARROWS, "\\[]\\[", "left-pointing arrow over another"),
+	// GTM 13.3: half barbs, at the head.
+	sign(sym::RIGHT_HARPOON_UP, "\\@ro", "right-pointing arrow with an upper barb"),
+	sign(sym::RIGHT_HARPOON_DOWN, "\\,ro", "right-pointing arrow with a lower barb"),
+	sign(sym::LEFT_HARPOON_UP, "\\@r[", "left-pointing arrow with an upper barb"),
+	sign(sym::LEFT_HARPOON_DOWN, "\\,r[", "left-pointing arrow with a lower barb"),
+	// Negated as the signs of GTM 3 are.
+	sign(sym::NOT_RIGHT_ARROW, "\\o@:", "negated right-pointing arrow"),
+	sign(sym::NOT_LEFT_ARROW, "\\[@:", "negated left-pointing arrow"),
+	sign(sym::NOT_TWO_WAY_ARROW, "\\wro@:", "negated two-way arrow"),
+	sign(sym::NOT_RIGHT_DOUBLE_ARROW, "\\77o@:", "negated right-pointing double arrow"),
+	sign(sym::NOT_LEFT_DOUBLE_ARROW, "\\77[@:", "negated left-pointing double arrow"),
+	sign(sym::NOT_TWO_WAY_DOUBLE_ARROW, "\\w77ro@:", "negated two-way double arrow"),
 	sign(sym::RIGHT_ARROW, "\\o", "right-pointing arrow"),
 	sign(sym::LEFT_ARROW, "\\[", "left-pointing arrow"),
 	sign(sym::UP_ARROW, "\\+", "up-pointing arrow"),
@@ -181,6 +203,8 @@ pub(crate) static SIGNS: &[Sign] = &[
 	sign(sym::TWO_WAY_ARROW, "\\wro", "two-way arrow"),
 	sign(sym::VERTICAL_ARROW, "\\wr+", "two-way vertical arrow"),
 	sign(sym::MAPS_TO, "\\\\ro", "right-pointing arrow with a bar at its left end"),
+	// The straight tip at the tail, at the right.
+	sign(sym::MAPS_FROM, "\\\\r[", "left-pointing arrow with a bar at its right end"),
 	// GTM 13.2, example: a double shaft of medium length. The other two are
 	// put together by the rules of 13.3, from the tail to the head.
 	sign(sym::RIGHT_DOUBLE_ARROW, "\\77o", "right-pointing double arrow"),
@@ -273,7 +297,89 @@ pub(crate) static ANGLE: Sign = sign(sym::ANGLE, "_[", "angle sign");
 
 /// Shapes: GTM 14, the list at its head. What fills a shape changes the shape
 /// indicator and nothing else.
+/// A circle enclosing a letter or a numeral, put together as GTM 14.3.1
+/// puts together `⊕`. Each comes before the circle alone, and the numerals
+/// of two digits before those of one, since the first that matches is read.
+macro_rules! circled {
+	($print:literal, $inside:literal) => {
+		sign($print, concat!("$=[", $inside), "circle with a letter or a numeral in it")
+	};
+}
+
 pub(crate) static SHAPES: &[Sign] = &[
+	circled!("\u{24B6}", ",a"),
+	circled!("\u{24B7}", ",b"),
+	circled!("\u{24B8}", ",c"),
+	circled!("\u{24B9}", ",d"),
+	circled!("\u{24BA}", ",e"),
+	circled!("\u{24BB}", ",f"),
+	circled!("\u{24BC}", ",g"),
+	circled!("\u{24BD}", ",h"),
+	circled!("\u{24BE}", ",i"),
+	circled!("\u{24BF}", ",j"),
+	circled!("\u{24C0}", ",k"),
+	circled!("\u{24C1}", ",l"),
+	circled!("\u{24C2}", ",m"),
+	circled!("\u{24C3}", ",n"),
+	circled!("\u{24C4}", ",o"),
+	circled!("\u{24C5}", ",p"),
+	circled!("\u{24C6}", ",q"),
+	circled!("\u{24C7}", ",r"),
+	circled!("\u{24C8}", ",s"),
+	circled!("\u{24C9}", ",t"),
+	circled!("\u{24CA}", ",u"),
+	circled!("\u{24CB}", ",v"),
+	circled!("\u{24CC}", ",w"),
+	circled!("\u{24CD}", ",x"),
+	circled!("\u{24CE}", ",y"),
+	circled!("\u{24CF}", ",z"),
+	circled!("\u{24D0}", "a"),
+	circled!("\u{24D1}", "b"),
+	circled!("\u{24D2}", "c"),
+	circled!("\u{24D3}", "d"),
+	circled!("\u{24D4}", "e"),
+	circled!("\u{24D5}", "f"),
+	circled!("\u{24D6}", "g"),
+	circled!("\u{24D7}", "h"),
+	circled!("\u{24D8}", "i"),
+	circled!("\u{24D9}", "j"),
+	circled!("\u{24DA}", "k"),
+	circled!("\u{24DB}", "l"),
+	circled!("\u{24DC}", "m"),
+	circled!("\u{24DD}", "n"),
+	circled!("\u{24DE}", "o"),
+	circled!("\u{24DF}", "p"),
+	circled!("\u{24E0}", "q"),
+	circled!("\u{24E1}", "r"),
+	circled!("\u{24E2}", "s"),
+	circled!("\u{24E3}", "t"),
+	circled!("\u{24E4}", "u"),
+	circled!("\u{24E5}", "v"),
+	circled!("\u{24E6}", "w"),
+	circled!("\u{24E7}", "x"),
+	circled!("\u{24E8}", "y"),
+	circled!("\u{24E9}", "z"),
+	circled!("\u{2473}", "#bj"),
+	circled!("\u{2472}", "#ai"),
+	circled!("\u{2471}", "#ah"),
+	circled!("\u{2470}", "#ag"),
+	circled!("\u{246F}", "#af"),
+	circled!("\u{246E}", "#ae"),
+	circled!("\u{246D}", "#ad"),
+	circled!("\u{246C}", "#ac"),
+	circled!("\u{246B}", "#ab"),
+	circled!("\u{246A}", "#aa"),
+	circled!("\u{2469}", "#aj"),
+	circled!("\u{2468}", "#i"),
+	circled!("\u{2467}", "#h"),
+	circled!("\u{2466}", "#g"),
+	circled!("\u{2465}", "#f"),
+	circled!("\u{2464}", "#e"),
+	circled!("\u{2463}", "#d"),
+	circled!("\u{2462}", "#c"),
+	circled!("\u{2461}", "#b"),
+	circled!("\u{2460}", "#a"),
+	circled!("\u{24EA}", "#j"),
 	sign(sym::TRIANGLE, "$#c", "triangle"),
 	sign(sym::SQUARE, "$#d", "square"),
 	sign(sym::PENTAGON, "$#e", "pentagon"),

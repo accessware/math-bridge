@@ -86,8 +86,10 @@ pub(crate) fn check(root: &Node, spans: &[Span], out: &mut Vec<Diagnostic>) {
 			}
 			for (script, slot) in [(sub, Slot::Subscript), (sup, Slot::Superscript)] {
 				let Some(s) = script else { continue };
-				if carried && *open != Some(slot) && only_sign(s).is_some() {
-					// The minus sign of Example 14-24 of the Nemeth Code.
+				if *open != Some(slot) && only_sign(s).is_some() {
+					// A sign on its own in a finished script stands for
+					// itself: the minus sign of Example 14-24 of the Nemeth
+					// Code, and the `+` of a limit from the right, `0^+`.
 					marks.insert(s.id);
 				}
 				if s.is_empty_row() {

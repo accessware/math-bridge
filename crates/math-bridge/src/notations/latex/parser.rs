@@ -756,7 +756,12 @@ impl<'a> Parser<'a> {
 							self.sized = Some((self.pos, side));
 						}
 					}
-					Some(CommandKind::Face(face)) => return self.face(span, face, owner, stop, depth),
+					Some(CommandKind::Face(face)) => return self.face(span, Some(face), owner, stop, depth),
+					Some(CommandKind::Upright) if self.upright_word(span) => match self.text_command(span, owner) {
+						Some(node) => return Piece::One(node),
+						None => continue,
+					},
+					Some(CommandKind::Upright) => return self.face(span, None, owner, stop, depth),
 					Some(CommandKind::Spacing) => {
 						self.sink.seg(span, owner, Part::Extra, "spacing command");
 						self.pos = end;
@@ -1273,7 +1278,18 @@ impl<'a> Parser<'a> {
 	/// `\mathbf` and its like: the letters of the one argument, in the face.
 	/// The command and the braces are the letter's if there is one letter,
 	/// and otherwise the row's.
-	fn face(&mut self, command: Span, face: Face, owner: NodeId, stop: Stop, depth: usize) -> Piece {
+	/// True if the command at `command` has a word in braces after it: two
+	/// letters or more, and nothing else.
+	fn upright_word(&self, command: Span) -> bool {
+		let rest = self.text[command.end..].trim_start();
+		let Some(inside) = rest.strip_prefix('{') else { return false };
+		let word = inside.split('}').next().unwrap_or_default();
+		inside.len() > word.len() && word.len() >= 2 && word.bytes().all(|b| b.is_ascii_alphabetic())
+	}
+
+	/// `\mathbf` and its like, or with no face, `\mathrm` around something
+	/// other than a word.
+	fn face(&mut self, command: Span, face: Option<Face>, owner: NodeId, stop: Stop, depth: usize) -> Piece {
 		if depth >= self.sink.max_depth() {
 			let message = "this is nested too deeply to be read".to_string();
 			return Piece::One(self.unknown(command, DiagnosticCode::NestingTooDeep, message));
@@ -1293,6 +1309,17 @@ impl<'a> Parser<'a> {
 		};
 		let NodeKind::Row(mut items) = row.kind else { unreachable!("an argument is a row") };
 		let mut others = false;
+		// Upright letters are the plain ones.
+		let Some(face) = face else {
+			let span = Span::new(command.start, self.pos);
+			if !closed {
+				self.sink.diag(DiagnosticCode::UnclosedDelimiter, span, "this left brace is not closed");
+			}
+			if let [letter] = items.as_slice() {
+				self.sink.give(from..self.sink.mark(), letter.id, false);
+			}
+			return Piece::Many(items, span);
+		};
 		for item in &mut items {
 			let styled = match &item.kind {
 				NodeKind::Identifier(text) => sym::single_char(text)

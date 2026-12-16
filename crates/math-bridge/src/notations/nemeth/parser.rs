@@ -504,8 +504,10 @@ impl<'a> Parser<'a> {
 	/// it stands could make them something else.
 	fn comparison_sign(&self, i: usize) -> Option<&'static Sign> {
 		let uncontracted = &nem::UNCONTRACTED_RIGHT_ARROW;
+		let negated = &nem::UNCONTRACTED_NOT_RIGHT_ARROW;
 		let sign = match self.sign_at(i, COMPARISON_SIGNS) {
 			None if self.at(i, uncontracted.braille) => uncontracted,
+			None if self.at(i, negated.braille) => negated,
 			sign => sign?,
 		};
 		let end = i + sign.braille.len();
@@ -1572,10 +1574,14 @@ impl<'a> Parser<'a> {
 			};
 		}
 		let unfinished = j >= self.cells.len()
-			&& COMPARISON_SIGNS.iter().chain(nem::SHAPES).chain([&nem::UNCONTRACTED_RIGHT_ARROW]).any(|sign| {
-				sign.braille.len() > j - i
-					&& sign.braille.chars().zip(i..j).all(|(c, k)| self.cell(k) == Cell::from_ascii(c))
-			});
+			&& COMPARISON_SIGNS
+				.iter()
+				.chain(nem::SHAPES)
+				.chain([&nem::UNCONTRACTED_RIGHT_ARROW, &nem::UNCONTRACTED_NOT_RIGHT_ARROW])
+				.any(|sign| {
+					sign.braille.len() > j - i
+						&& sign.braille.chars().zip(i..j).all(|(c, k)| self.cell(k) == Cell::from_ascii(c))
+				});
 		if unfinished {
 			let message = "the beginning of an arrow or a shape".to_string();
 			self.unknown(i, j, DiagnosticCode::PartialToken, message)
@@ -1854,7 +1860,7 @@ impl<'a> Parser<'a> {
 					]),
 				);
 			}
-			if sym::is_shape(owed.name) && owed.name != sym::ANGLE && self.unit_at(j) {
+			if sym::is_shape(owed.name) && owed.name != sym::ANGLE && !sym::is_circled(owed.name) && self.unit_at(j) {
 				self.gap = Some((j, false));
 			}
 			self.context = Context::FunctionSpace;
@@ -1891,7 +1897,7 @@ impl<'a> Parser<'a> {
 		self.gap = Some((j, after_word));
 		// Rule 17.10.2: a shape that stands for a sign of comparison or a word
 		// is spaced as that would be.
-		let omission = self.shape_at(j).is_some_and(|sign| sign.print != sym::ANGLE);
+		let omission = self.shape_at(j).is_some_and(|sign| sign.print != sym::ANGLE && !sym::is_circled(sign.print));
 		if !after_word && !omission && !self.quotation_or_dash_at(j) && self.word_at(j).is_none() {
 			self.sink.diag(
 				DiagnosticCode::SignificantSpace,

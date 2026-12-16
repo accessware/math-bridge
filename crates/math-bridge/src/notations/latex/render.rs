@@ -587,7 +587,8 @@ impl Renderer {
 			self.put(if op == sym::PROPORTION { "::" } else { ":" }, node.id, Part::Atom, "operator");
 			self.after_mark = Some(':');
 		} else if let Some(name) = without_negation(op)
-			.filter(|_| op != sym::NOT_EQUAL && op != sym::NOT_ELEMENT)
+			// Negated arrows and `∄` have commands of their own.
+			.filter(|_| op != sym::NOT_EQUAL && op != sym::NOT_ELEMENT && op != sym::NOT_EXISTS && !sym::is_arrow(op))
 			.and_then(command_for_operator)
 		{
 			let plain = matches!(op, sym::NOT_LESS | sym::NOT_GREATER).then(|| without_negation(op)).flatten();

@@ -32,6 +32,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 		w: Writer::new(),
 		reach: false,
 		after_function: false,
+		after_script: false,
 		text_spaces: (false, false),
 		close_unclosed: options.unicodemath.unclosed == Unclosed::Close,
 		owed: Vec::new(),
@@ -50,6 +51,9 @@ struct Renderer {
 	reach: bool,
 	/// What was written last is a function name, with any scripts it has.
 	after_function: bool,
+	/// A script was the last thing written: what follows it is not the
+	/// argument of a function name it is on, and needs a space.
+	after_script: bool,
 	/// Whether the item written next is text that needs a space inside its
 	/// quotation marks, before it and after it.
 	text_spaces: (bool, bool),
@@ -308,7 +312,8 @@ impl Renderer {
 		self.settle();
 		let Some(first) = text.chars().next() else { return };
 		if let Some(last) = self.last_char() {
-			let joins = self.reach && begins_factor(first) && !(self.after_function && first == '(');
+			let joins =
+				self.reach && begins_factor(first) && !(self.after_function && !self.after_script && first == '(');
 			// `/` before a sign puts a stroke through it.
 			let negates = last == '/' && sym::negated(sym::canonical_operator(&first.to_string())).is_some();
 			// And a bracket after `□` or `■` would make a box or a matrix.
@@ -322,6 +327,7 @@ impl Renderer {
 		self.w.push(text, node, part, label);
 		self.reach = false;
 		self.after_function = false;
+		self.after_script = false;
 	}
 
 	/// Writes a sign, escaped if it would make a shorthand with the one
@@ -634,6 +640,7 @@ impl Renderer {
 		let row = Node { id, kind: NodeKind::Row(items.to_vec()) };
 		self.part(&row, Place::Script, closed, id, [Part::Extra, Part::After(slot)], height);
 		self.reach = true;
+		self.after_script = true;
 	}
 
 	fn modified(
