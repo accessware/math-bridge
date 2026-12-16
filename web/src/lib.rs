@@ -1,7 +1,7 @@
 //! What the web page needs of `math-bridge`, in terms that JavaScript has.
 //!
 //! The page has two texts of one expression: the braille, in Nemeth or UEB, and
-//! the print, in LaTeX, AsciiMath, or MathML. Positions in them are counted as
+//! the print, in LaTeX, AsciiMath, UnicodeMath, or MathML. Positions in them are counted as
 //! JavaScript counts them, in UTF-16 units.
 
 use math_bridge::{
@@ -43,11 +43,12 @@ fn code_notation(code: &str) -> Notation {
 	if code == "ueb" { Notation::Ueb } else { Notation::Nemeth }
 }
 
-/// The print notations the page offers, by name: `latex`, `asciimath`, or
-/// `mathml`. Anything else is LaTeX.
+/// The print notations the page offers, by name: `latex`, `asciimath`,
+/// `unicodemath`, or `mathml`. Anything else is LaTeX.
 fn print_notation(print: &str) -> Notation {
 	match print {
 		"asciimath" => Notation::AsciiMath,
+		"unicodemath" => Notation::UnicodeMath,
 		"mathml" => Notation::MathMl,
 		_ => Notation::Latex,
 	}
@@ -69,7 +70,7 @@ fn name(change: Change) -> String {
 #[wasm_bindgen]
 impl Editor {
 	/// Two empty texts. `code` is `nemeth` or `ueb`, and `print` is `latex`,
-	/// `asciimath`, or `mathml`.
+	/// `asciimath`, `unicodemath`, or `mathml`.
 	#[wasm_bindgen(constructor)]
 	pub fn new(code: &str, print: &str) -> Editor {
 		Editor { linked: linked(code, print), past: Vec::new(), future: Vec::new() }
@@ -88,7 +89,7 @@ impl Editor {
 		self.linked.parsed(Side::First).notation.name().to_string()
 	}
 
-	/// The print notation, `latex`, `asciimath`, or `mathml`.
+	/// The print notation, `latex`, `asciimath`, `unicodemath`, or `mathml`.
 	pub fn print(&self) -> String {
 		self.linked.parsed(Side::Second).notation.name().to_string()
 	}
@@ -287,6 +288,13 @@ mod tests {
 		assert_eq!(editor.text(false), "sqrt(x)");
 		// The space typed at the end of the braille is its own, and stays.
 		assert_eq!(editor.text(true), "⠜⠭⠻⠀");
+		// And the linear format of Word.
+		editor.set_print("unicodemath");
+		assert_eq!(editor.print(), "unicodemath");
+		assert_eq!(editor.text(false), "√x");
+		editor.set_text(false, "(a+b)/2");
+		// The brackets around a numerator are not printed.
+		assert_eq!(editor.text(true), "⠹⠁⠬⠃⠌⠆⠼⠀");
 		// A link puts back both.
 		editor.restore("ueb", "mathml", "⠭", "<math> <mi>x</mi> </math>");
 		assert_eq!((editor.code().as_str(), editor.print().as_str()), ("ueb", "mathml"));
