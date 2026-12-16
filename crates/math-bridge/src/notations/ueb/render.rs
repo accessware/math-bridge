@@ -19,7 +19,7 @@ mod modifiers;
 mod words;
 
 use super::{
-	contractions,
+	contractions::{self, Place},
 	symbols::{self as ueb, BRACKETS, Misreading, PUNCTUATION, SIGNS, Sign, cells, misreading, sign_for},
 };
 use crate::{
@@ -913,7 +913,9 @@ fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writer: &mut Wr
 
 /// Spells out the contracted words that may not be contracted where they
 /// are: all of them in grade 1 mode, and elsewhere those whose contraction is
-/// used only where the word stands alone (RUEB 2.6), where it does not.
+/// used only where the word stands alone (RUEB 2.6) or a space comes after
+/// it, where that is not so. Those that have another form for there are
+/// written in it instead.
 fn spell_out(tokens: &mut Vec<Token>, grade1: bool) {
 	let contracted = |t: &Token| matches!(t.kind, Kind::Contracted(_));
 	let mut i = 0;
@@ -929,10 +931,39 @@ fn spell_out(tokens: &mut Vec<Token>, grade1: bool) {
 			.collect();
 		let before = tokens[..i].iter().rev().map(|t| t.kind).find(|&k| k != Kind::ItemEnd);
 		let after = tokens[end..].iter().map(|t| t.kind).take_while(|&k| k != Kind::Space);
-		let alone = before.is_none_or(|k| matches!(k, Kind::Space | Kind::OpenBracket | Kind::OpenQuote))
-			&& after.clone().all(may_follow_alone);
-		if !grade1 && (alone || !contractions::ALONE.contains(&word.as_str())) {
+		let alone_after = after.clone().all(may_follow_alone);
+		let alone_before = before.is_none_or(|k| matches!(k, Kind::Space | Kind::OpenBracket | Kind::OpenQuote));
+		let fits = match contractions::place(&word) {
+			Place::Anywhere => true,
+			Place::Alone => alone_before && alone_after,
+			Place::BeforeSpace => alone_after,
+		};
+		if !grade1 && fits {
 			i = end;
+			continue;
+		}
+		let (node, label, Part::Char(start)) = (tokens[i].node, tokens[i].label, tokens[i].part) else {
+			unreachable!()
+		};
+		if !grade1 && let Some(form) = contractions::inside(&word) {
+			let mut at = start;
+			let pieces: Vec<Token> = contractions::pieces(form)
+				.map(|piece| {
+					let token = Token {
+						kind: Kind::Contracted(piece.letters),
+						cells: cells(piece.braille),
+						node,
+						part: Part::Char(at),
+						label,
+						face: None,
+					};
+					at += piece.letters.len() as u32;
+					token
+				})
+				.collect();
+			let count = pieces.len();
+			tokens.splice(i..end, pieces);
+			i += count;
 			continue;
 		}
 		let letters: Vec<Token> = tokens[i..end]

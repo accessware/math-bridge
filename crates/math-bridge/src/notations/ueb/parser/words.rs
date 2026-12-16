@@ -18,7 +18,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	letters::cell_letter,
 	map::Part,
-	notations::ueb::contractions,
+	notations::ueb::contractions::{self, Place},
 	symbols::{self as sym, FUNCTION_NAMES},
 	text::Span,
 	tree::{Node, NodeKind},
@@ -152,7 +152,11 @@ impl Parser<'_> {
 			at(self.pos, &reading.cells)
 				&& self.cell(end).and_then(cell_letter).is_none()
 				&& self.word_ends(end)
-				&& (!reading.alone || (self.only_brackets && self.alone_after(end)))
+				&& match reading.place {
+					Place::Anywhere => true,
+					Place::Alone => self.only_brackets && self.alone_after(end),
+					Place::BeforeSpace => self.alone_after(end),
+				}
 		})?;
 		let mut word = Word {
 			text: reading.word.to_string(),

@@ -413,22 +413,33 @@ spell out. Each could turn out to be wrong.
   same either way. The library looks for letters that some rule contracts, and does
   not ask whether the rule applies, so it sometimes writes an indicator that is not
   needed, which is correct (RUEB 5.10).
-- **Which words are left spelled out.** Words whose contraction is a letter, as `x`
-  is for `it`, or letters, as `ab` is for `about`, since in mathematics those are
-  taken for letters that stand for quantities. Words in a script, as GTM 1.7.9 has
-  `cone` in `V_cone`. Words with a capital, an apostrophe, or a hyphen. Shortforms
-  and strong wordsigns, such as `2c` for `because` and `(` for `of`, where they do
-  not stand alone (RUEB 2.6). And every word in a symbols-sequence or a passage that
-  is in grade 1 mode.
+- **Which words are left spelled out.** These are the library's choices, not rules
+  of UEB, which would contract them, and the list should not be taken for a reference
+  of what UEB contracts. Words whose contraction is a letter, as `x` is for `it`, or
+  letters, as `ab` is for `about`, since the reader would take those for letters that
+  stand for quantities. Words in a script, though GTM 1.7.9 does write `cone` in
+  `V_cone` in full. Words with a capital, an apostrophe, or a hyphen. And every word
+  in a symbols-sequence or a passage that is in grade 1 mode, which is a rule.
+- **Where a contraction stands alone.** The shortforms, such as `2c` for `because`,
+  and the strong wordsign `:` for `which` are used only where the word stands alone
+  (RUEB 2.6, 10.9.1), and spelled out elsewhere. So is the shortform inside a
+  longer word (RUEB 10.9.2): `greater` is `grt]` on its own and `gr1t]` after a
+  fraction indicator. The strong contractions for `and`, `for`, `of`, `the`, and
+  `with` may be used anywhere (RUEB 10.3.1). The library uses those for `and`, `for`,
+  and `the` wherever a space, a mark of punctuation, or the end comes after them,
+  as in `;(! sum./n;)`, and those for `of` and `with` only where the word stands
+  alone, since `(` and `)` are also the fraction indicators, which the reader finds
+  without their grade 1 indicators. Elsewhere the word is spelled out.
 - **Symbol indicators rather than a word indicator.** Where a symbols-sequence has
   contracted words in it and only signs that take a symbol indicator each, those
   indicators are written and the words kept contracted, as GTM 1.7.5 (a) has
   `spe$ "7 ;(di/.e./"t;)`. With any more, the sequence takes a word indicator
   and its words are spelled out.
-- **`con` and `dis` after an indicator.** RUEB 10.10.4 uses the lower groupsigns where
-  the letters begin a word, as in `4t.e` for `distance`. GTM 1.7.5 (a) does not after
-  an opening fraction indicator (`;(di/.e`), so the library uses them only after a
-  space or an opening bracket or quotation mark.
+- **`con` and `dis` at the beginning of a word.** RUEB 10.6.2 uses the lower groupsigns
+  only at the beginning of a word: after a space, a hyphen, or a dash, with perhaps
+  the punctuation and indicators of RUEB 2.6.2 between. An opening fraction indicator
+  is not one of those, and GTM 1.7.5 (a) writes `;(di/.e` for `distance`. The library
+  uses them after a space or an opening bracket or quotation mark, as in `4t.e`.
 - **Words or letters side by side, in UEB.** As in Nemeth, the cells are the same. A
   space that nothing else accounts for shows a word. Without one, the reader goes by
   the spelling, and reports a word of fewer than five letters, unless another word

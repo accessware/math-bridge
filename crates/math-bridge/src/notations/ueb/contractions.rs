@@ -11,13 +11,16 @@
 //! letters written as they are, or letters, a bar, and the ASCII braille of
 //! the contraction for them.
 //!
-//! Some words are left out, though they have a contraction:
+//! The list is not every word that UEB contracts, and should not be taken
+//! for a reference. These are left out by this crate's choice, not by any
+//! rule of UEB, which would contract them:
 //!
-//! * Those whose contraction is a letter on its own, as `x` is for `it`
-//!   (RUEB 10.1), or letters, as `ab` is for `about` (RUEB 10.9). In
-//!   mathematics those are taken for letters that stand for quantities.
-//! * Words in a script or an index. GTM 1.7.9 writes the `cone` of
+//! * Words whose contraction is a letter on its own, as `x` is for `it`
+//!   (RUEB 10.1), or letters, as `ab` is for `about` (RUEB 10.9). The reader
+//!   would take those for letters that stand for quantities.
+//! * Words in a script or an index, though GTM 1.7.9 does write the `cone` of
 //!   `V_cone` in full.
+//! * Words with a capital, an apostrophe, or a hyphen.
 
 use std::sync::OnceLock;
 
@@ -190,17 +193,54 @@ pub(crate) static WORDS: &[(&str, &str)] = &[
 	("zero", "z er|] o"),
 ];
 
-/// The forms of the words in [`WORDS`] that begin with the lower groupsign
-/// for `con` or `dis`, for where they do not begin a symbols-sequence. GTM
-/// 1.7.5 (a) writes `distance` so after the opening fraction indicator.
-pub(crate) static INSIDE: &[(&str, &str)] = &[("constant", "con st|/ ant"), ("distance", "di st|/ ance|.e")];
+/// Other forms of words in [`WORDS`], for where theirs may not be used. The
+/// lower groupsigns for `con` and `dis` are used only at the beginning of a
+/// word (RUEB 10.6.2), which an opening fraction indicator is not: GTM 1.7.5
+/// (a) writes `distance` as `di/.e` after one. And the shortform for `great`
+/// in a longer word is used only where that word stands alone (RUEB 10.9.2).
+pub(crate) static INSIDE: &[(&str, &str)] =
+	&[("constant", "con st|/ ant"), ("distance", "di st|/ ance|.e"), ("greater", "gr ea|1 t er|]")];
 
-/// The words whose contraction is used only where the word stands alone
-/// (RUEB 2.6): the shortforms (RUEB 10.9.2) and the strong wordsigns. A
-/// contraction of one cell for a whole word, as `(` is for `of`, is taken for
-/// a sign anywhere else.
+/// The words whose contraction is used only where the word stands alone (RUEB
+/// 2.6): the shortforms (RUEB 10.9.1 and 10.9.2) and the strong wordsign for
+/// `which` (RUEB 10.2). This crate adds `of` and `with`, strong contractions
+/// that RUEB 10.3.1 uses anywhere, since `(` and `)` are also the fraction
+/// indicators, which the reader finds without their grade 1 indicators.
 pub(crate) static ALONE: &[&str] =
-	&["and", "because", "before", "below", "between", "first", "for", "of", "such", "the", "which", "with"];
+	&["because", "before", "below", "between", "first", "greater", "of", "such", "which", "with"];
+
+/// The words whose contraction this crate uses only where a space, a mark of
+/// punctuation, or the end comes after them: the strong contractions for
+/// `and`, `for`, and `the`, which RUEB 10.3.1 uses anywhere. A cell on its
+/// own that is followed by more would be taken for a sign, as `!` is the
+/// integral sign.
+pub(crate) static BEFORE_SPACE: &[&str] = &["and", "for", "the"];
+
+/// Where the contraction of a word may be used.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Place {
+	Anywhere,
+	/// Where the word stands alone.
+	Alone,
+	/// Where a space, a mark of punctuation, or the end comes after it.
+	BeforeSpace,
+}
+
+/// Where the form of `word` in [`WORDS`] may be used.
+pub(crate) fn place(word: &str) -> Place {
+	if ALONE.contains(&word) {
+		Place::Alone
+	} else if BEFORE_SPACE.contains(&word) {
+		Place::BeforeSpace
+	} else {
+		Place::Anywhere
+	}
+}
+
+/// The form of `word` for where its usual one may not be used.
+pub(crate) fn inside(word: &str) -> Option<&'static str> {
+	INSIDE.iter().find(|&&(w, _)| w == word).map(|&(_, form)| form)
+}
 
 /// A piece of a contracted word.
 #[derive(Clone, Copy, Debug)]
@@ -222,11 +262,10 @@ pub(crate) fn pieces(form: &'static str) -> impl Iterator<Item = Piece> {
 	})
 }
 
-/// How `word` is contracted, where it begins a symbols-sequence or where it
-/// does not.
+/// How `word` is contracted, where it begins a word (RUEB 10.6.2) or where
+/// it does not.
 pub(crate) fn form(word: &str, begins: bool) -> Option<&'static str> {
-	let find = |table: &'static [(&str, &str)]| table.iter().find(|&&(w, _)| w == word).map(|&(_, form)| form);
-	if begins { None } else { find(INSIDE) }.or_else(|| find(WORDS))
+	if begins { None } else { inside(word) }.or_else(|| WORDS.iter().find(|&&(w, _)| w == word).map(|&(_, form)| form))
 }
 
 /// A form of a contracted word, as it is read.
@@ -235,24 +274,25 @@ pub(crate) struct Reading {
 	pub cells: Vec<Cell>,
 	/// For each piece, how many letters and how many cells it has.
 	pub pieces: Vec<(usize, usize)>,
-	/// The form is used only where the word stands alone.
-	pub alone: bool,
+	/// Where the form is used.
+	pub place: Place,
 }
 
 /// Every form of every word, the longest first.
 pub(crate) fn readings() -> &'static [Reading] {
 	static READINGS: OnceLock<Vec<Reading>> = OnceLock::new();
 	READINGS.get_or_init(|| {
-		let mut readings: Vec<Reading> = WORDS
-			.iter()
-			.chain(INSIDE)
-			.map(|&(word, form)| {
+		let usual = WORDS.iter().map(|&(word, form)| (word, form, place(word)));
+		let inside = INSIDE.iter().map(|&(word, form)| (word, form, Place::Anywhere));
+		let mut readings: Vec<Reading> = usual
+			.chain(inside)
+			.map(|(word, form, place)| {
 				let pieces: Vec<Piece> = pieces(form).collect();
 				Reading {
 					word,
 					cells: pieces.iter().flat_map(|p| p.braille.chars().filter_map(Cell::from_ascii)).collect(),
 					pieces: pieces.iter().map(|p| (p.letters.len(), p.braille.len())).collect(),
-					alone: ALONE.contains(&word),
+					place,
 				}
 			})
 			.collect();
@@ -278,7 +318,7 @@ mod tests {
 		for &(word, _) in INSIDE {
 			assert!(form(word, true).is_some(), "{word}");
 		}
-		for word in ALONE {
+		for word in ALONE.iter().chain(BEFORE_SPACE) {
 			assert!(form(word, true).is_some(), "{word}");
 		}
 	}

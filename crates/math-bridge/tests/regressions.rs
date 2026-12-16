@@ -1584,7 +1584,9 @@ fn words_in_ueb() {
 
 /// Words are contracted where the crate has a form for them (GTM 1.7.6), but
 /// not in a grade 1 passage, in a script, beside a hyphen, or where a
-/// shortform or a strong wordsign does not stand alone (RUEB 2.6).
+/// shortform or a strong wordsign does not stand alone (RUEB 2.6). The strong
+/// contractions for `and`, `for`, and `the` need only a space after them, and
+/// `greater` has another form where it does not stand alone (RUEB 10.9.2).
 #[test]
 fn contracted_words_in_ueb() {
 	for (latex, braille) in [
@@ -1592,6 +1594,8 @@ fn contracted_words_in_ueb() {
 		(r"x_a=x_b=x_c\text{ and }y", r#";;;x5a "7 x5b "7 x5c and y;'"#),
 		(r"x_{\text{time}}", ";;x5<time>"),
 		(r"\frac{\text{time}}{2}", r#";("t./#b)"#),
+		(r"\frac{\text{greater}}{2}", ";(gr1t]./#b)"),
+		(r"\frac{\text{the sum}}{n}", ";(! sum./n;)"),
 		(r"(\text{for }x>0)", r#""<= ;x @> #j">"#),
 		(r"5\text{ pounds}", "#e p.ds"),
 		(r"\text{the year}", "! ye>"),
