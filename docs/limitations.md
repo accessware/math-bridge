@@ -30,7 +30,8 @@ Not supported in any notation:
   in the input are reported and kept as unknown braille.
 - Text with anything in it but English letters, spaces, the marks `, ; : ?`, full
   stops, hyphens, and apostrophes, in braille: `\text{1st}` is reported and left
-  out. So are possessives of letters (`x's`) and the degree sign.
+  out. So are possessives of letters (`x's`) and a degree sign in words. One in
+  mathematics is read.
 - Upright letters as units, as in `\mathrm{cm}`. Only `\text`, `\textrm`, `\mbox`,
   and `<mtext>` are read as words.
 - Function names other than the twenty-three in `docs/coverage.md`, with
@@ -94,6 +95,17 @@ spell out. Each could turn out to be wrong.
   would be, and print does not say what that was. Where an operand is due, the shape is taken
   to stand for one. After an operand it is written without spaces, as a sign of operation, and
   reported as `ambiguous`, except for `∠`, and for `△` before a capital letter.
+- **The euro sign and the membership sign.** Rule 23.13 gives the euro sign the cells
+  of the membership sign, `⠈⠑`. The membership sign relates two things and is spaced,
+  so the library reads those cells as it only where something comes before them and a
+  space or the end comes after. Anywhere else they are the euro sign, which is
+  unspaced from what it applies to. A euro sign written where the membership sign
+  would be read is reported.
+- **A degree is a superscript.** The tree holds a degree as TeX writes it, a ring in
+  a superscript (`90^\circ`), and Rule 23.11 writes it so. Every reader takes `°` as
+  that, on what comes before it, or on nothing after a sign of operation or
+  comparison (`1+°C`), and Rule 10.6 puts the baseline indicator before a letter
+  after it.
 - **`.$` with nothing after it** in Nemeth is read as `∇` and reported as `ambiguous`, since
   Example 17-54 has an inverted triangle there.
 - **The length of a blank.** Both codes write one sign for a blank of any length (Rule 11.1.2,
@@ -354,6 +366,11 @@ spell out. Each could turn out to be wrong.
 
 ## Judgements where the UEB documents do not decide
 
+- **A ring alone in a superscript is the degree sign.** RUEB 3.11 writes `⠘⠚` after
+  what it is on, with no level indicator. The library writes any superscript that is
+  only a ring so, since the tree holds a degree that way, and reads the degree sign
+  back as that superscript. A ring that means something else in a superscript, such
+  as the interior of a set, comes out as a degree.
 - **Typefaces UEB has no indicator for.** RUEB 9.2 has bold and script, and RUEB 9.5.1
   asks for a transcriber-defined typeform for the rest, listed on a special symbols
   page. The library writes double-struck letters with the first (`⠈⠼⠆`) and sans-serif

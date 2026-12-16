@@ -120,6 +120,9 @@ pub(super) fn next(text: &str, pos: usize) -> Token {
 	if c == '′' {
 		return token(Kind::Symbol(Symbol::Prime), slash + c.len_utf8());
 	}
+	if c == '°' {
+		return token(Kind::Symbol(Symbol::Degree), slash + c.len_utf8());
+	}
 	if let Some((symbol, len)) = symbol(rest) {
 		let takes_brackets = matches!(symbol, Symbol::Text | Symbol::WideSpace | Symbol::Unsupported(Takes::Attribute));
 		if takes_brackets && let Some((from, to, closed)) = bracketed(&rest[len..]) {

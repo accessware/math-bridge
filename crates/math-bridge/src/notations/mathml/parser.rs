@@ -29,8 +29,8 @@ use crate::{
 	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{
-		BLANK, DOUBLE_BAR, MACRON, OperatorClass, PARALLEL, PERCENT, QUESTION, canonical_operator, is_function_name,
-		is_sign_identifier, operator_class, single_char,
+		BLANK, DEGREE, DOUBLE_BAR, MACRON, OperatorClass, PARALLEL, PERCENT, QUESTION, RING, bears_degree,
+		canonical_operator, is_function_name, is_sign_identifier, operator_class, single_char,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -132,7 +132,43 @@ impl<'a> Parser<'a> {
 	/// Pairs the delimiters in a row, as [`Delimiters::pair`] does.
 	fn pair(&mut self, mut items: Vec<Node>, depth: usize, in_mrow: bool) -> Vec<Node> {
 		parallels_as_bars(&mut items);
-		self.delimiters.pair(&mut self.sink, items, depth, in_mrow)
+		let items = self.delimiters.pair(&mut self.sink, items, depth, in_mrow);
+		self.degrees(items, depth)
+	}
+
+	/// A degree sign in a row is a ring in a superscript on what comes
+	/// before it, as TeX writes it, or on nothing, as in `°C`. One on its
+	/// own is a ring.
+	fn degrees(&mut self, items: Vec<Node>, depth: usize) -> Vec<Node> {
+		if !items.iter().any(is_degree_sign) {
+			return items;
+		}
+		let alone = items.len() == 1;
+		let mut out: Vec<Node> = Vec::with_capacity(items.len());
+		for item in items {
+			if !is_degree_sign(&item) {
+				out.push(item);
+				continue;
+			}
+			let ring = Node { id: item.id, kind: NodeKind::Operator(RING.to_string()) };
+			if alone {
+				out.push(ring);
+				continue;
+			}
+			let span = self.sink.span(ring.id);
+			let base = match out.pop() {
+				Some(base) if bears_degree(&base) && self.sink.can_wrap(&base, depth) => base,
+				before => {
+					out.extend(before);
+					self.sink.empty_row(span.start)
+				}
+			};
+			let start = self.sink.span(base.id).start.min(span.start);
+			let row = self.sink.node(NodeKind::Row(vec![ring]), span);
+			let kind = NodeKind::Scripts { base: Box::new(base), sub: None, sup: Some(Box::new(row)), open: None };
+			out.push(self.sink.node(kind, Span::new(start, span.end)));
+		}
+		out
 	}
 
 	/// Reads child elements until the end tag of the innermost open element,
@@ -462,7 +498,14 @@ impl<'a> Parser<'a> {
 		let first = arguments.next();
 		let mut rows: Vec<Option<Node>> = Vec::new();
 		for argument in arguments {
-			rows.push(Some(self.sink.node(NodeKind::Row(argument.items), argument.span)));
+			// A degree sign that is a script on its own is the ring.
+			let items = argument.items.into_iter().map(|item| match item {
+				Node { id, kind: NodeKind::Operator(op) } if op == DEGREE => {
+					Node { id, kind: NodeKind::Operator(RING.to_string()) }
+				}
+				item => item,
+			});
+			rows.push(Some(self.sink.node(NodeKind::Row(items.collect()), argument.span)));
 		}
 		rows.resize_with(2, || None);
 		let end = span.end;
@@ -647,6 +690,8 @@ impl<'a> Parser<'a> {
 		}
 		let kind = match local {
 			"mn" => NodeKind::Number(content.to_string()),
+			// It becomes a ring in a superscript: see `Parser::degrees`.
+			"mi" | "mo" if content == DEGREE => NodeKind::Operator(DEGREE.to_string()),
 			"mi" => {
 				// The letter in its face, if it is one letter and the face is one
 				// that braille shows. Italic is not: see `crate::faces`.
@@ -786,4 +831,8 @@ fn line(mut row: Node) -> Node {
 fn is_zero_length(value: &str) -> bool {
 	let number = value.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%');
 	number.parse::<f64>().is_ok_and(|n| n == 0.0)
+}
+
+fn is_degree_sign(node: &Node) -> bool {
+	matches!(&node.kind, NodeKind::Operator(op) if op == DEGREE)
 }

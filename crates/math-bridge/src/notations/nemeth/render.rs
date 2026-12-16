@@ -651,6 +651,9 @@ impl Linearizer {
 			NodeKind::Identifier(text) if text == sym::INFINITY => {
 				self.sign(Kind::Symbol, &nem::INFINITY, level, node.id, Part::Atom);
 			}
+			NodeKind::Identifier(text) if let Some(sign) = nem::CURRENCY.iter().find(|sign| sign.print == text) => {
+				self.sign(Kind::Symbol, sign, level, node.id, Part::Atom);
+			}
 			NodeKind::Identifier(text) if text == sym::PARTIAL => {
 				self.sign(Kind::Symbol, &nem::PARTIAL, level, node.id, Part::Atom);
 			}

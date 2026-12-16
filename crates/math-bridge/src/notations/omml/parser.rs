@@ -32,8 +32,9 @@ use crate::{
 	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{
-		BAR, BRACE_UNDER, DOUBLE_BAR, INTEGRAL, MACRON, MINUS, OperatorClass, PARALLEL, SLASH, canonical_operator,
-		is_dash, is_function_name, is_integral, is_sign_identifier, operator_class, prime_count,
+		BAR, BRACE_UNDER, DEGREE, DOUBLE_BAR, INTEGRAL, MACRON, MINUS, OperatorClass, PARALLEL, RING, SLASH,
+		bears_degree, canonical_operator, is_dash, is_function_name, is_integral, is_sign_identifier, operator_class,
+		prime_count,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -1348,6 +1349,9 @@ impl<'a> Parser<'a> {
 		if prime_count(sign) > 0 {
 			return self.primes(glyphs, items, depth);
 		}
+		if sign == DEGREE {
+			return self.degree(glyphs, items, depth);
+		}
 		let span = cover(&glyphs[..len]);
 		if glyphs[0].style.literal && is_dash(sign) {
 			// It is not an operator, so it is no minus sign.
@@ -1407,6 +1411,32 @@ impl<'a> Parser<'a> {
 			}
 		}
 		len
+	}
+
+	/// A degree sign is a ring in a superscript on what comes before it, as
+	/// TeX writes it, or on nothing, as in `°C`. One with nothing on either
+	/// side, as in a superscript of its own, is the ring.
+	fn degree(&mut self, glyphs: &[Glyph], items: &mut Vec<Node>, depth: usize) -> usize {
+		let span = glyphs[0].span;
+		let ring = self.sink.node(NodeKind::Operator(RING.to_string()), span);
+		self.sink.seg(span, ring.id, Part::Atom, "degree sign");
+		let base = match items.pop() {
+			Some(base) if bears_degree(&base) && self.sink.can_wrap(&base, depth) => Some(base),
+			before => {
+				items.extend(before);
+				None
+			}
+		};
+		if base.is_none() && items.is_empty() && glyphs.len() == 1 {
+			items.push(ring);
+			return 1;
+		}
+		let base = base.unwrap_or_else(|| self.sink.empty_row(span.start));
+		let start = self.sink.span(base.id).start.min(span.start);
+		let row = self.sink.node(NodeKind::Row(vec![ring]), span);
+		let kind = NodeKind::Scripts { base: Box::new(base), sub: None, sup: Some(Box::new(row)), open: None };
+		items.push(self.sink.node(kind, Span::new(start, span.end)));
+		1
 	}
 
 	/// Passes over the element whose start tag is the current token and

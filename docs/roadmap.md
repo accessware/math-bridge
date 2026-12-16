@@ -21,8 +21,8 @@ In rough order of how often the notation occurs:
    by hand. Capitalised words, words with an apostrophe or a hyphen, and the rest of
    English are spelled out.
 2. **More signs**: comparison signs with a bar, an arrow, or a tilde over or
-   under them, the remaining arrows, currency and degree signs, and shapes with
-   something inside them, such as `Ⓐ`.
+   under them, the remaining arrows, and shapes with something inside them, such
+   as `Ⓐ`.
 3. **The rest of the omission signs**: omitted signs and digits.
 4. **The style of a fraction line**: diagonal and bevelled fractions as
    something the tree keeps, not only reads.

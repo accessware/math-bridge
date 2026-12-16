@@ -89,6 +89,15 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 11.5.1", r"\frac{\partial y}{\partial x}", ";;(@dy./@dx)"),
 	("GTM 14.1.2", r"\triangle ABC", ";$#c:,,abc"),
 	("GTM 14.3.1", r"2\oplus 3=3\oplus 2", r#"#b$=["6:#c "7 #c$=["6:#b"#),
+	// RUEB 3.10 and GTM 2.10: currency signs.
+	("GTM 2.10", r"\$0.30", "@s#j4cj"),
+	("GTM 2.10", "30¢", "#cj@c"),
+	("GTM 2.10", r"\pounds 1.75", "@l#a4ge"),
+	// RUEB 3.11, GTM 2.10 and 9.3.1: the degree sign.
+	("GTM 2.10", r"360^\circ", "#cfj^j"),
+	("GTM 2.10", r"0^\circ C", "#j^j,c"),
+	("GTM 2.10", r"32^\circ F", "#cb^j,f"),
+	("GTM 9.3.1", r"3\tan 45^\circ", "#ctan#de^j"),
 	// GTM 5, grouping devices.
 	("GTM 5", r"[2(x+y)]\div 4<10", r#".<#b"<x"6y">.>"/#d @< #aj"#),
 	("GTM 5", "|-6|=|6|=6", r#"_\"-#f_\ "7 _\#f_\ "7 #f"#),
@@ -218,6 +227,7 @@ pub const OTHER_PLACEMENTS: &[(&str, &str, &str)] = &[
 	("GTM 1.7.9, 'rather than'", r"x\sqrt{\sin\theta}", "x;%s9.?;+"),
 	("GTM 1.7.3 (a), 'rather than'", r"\frac{x}{y}", ";(x./y;)"),
 	("GTM 6.4", r"y=\frac{x}{2}", r#";;;y "7 (x./#b);'"#),
+	("GTM 9.4", r"\theta=\sin^{-1}0.5=30^\circ", r#";;;.? "7 sin9<"-#a>#j4e "7 #cj^j;'"#),
 	("GTM 7.3", r"x^{\frac{a}{b}}y=x", r#";;;x9(a./b)y "7 x;'"#),
 	("GTM 7.7", "x_1^2=y_2^3", r#";;;x5#a9#b "7 y5#b9#c;'"#),
 	("GTM 7.7", "{x^2}_k", ";;x9#b5k"),

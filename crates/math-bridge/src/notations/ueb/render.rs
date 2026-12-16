@@ -36,8 +36,8 @@ use crate::{
 	notations::read_back::{Notices, read_back},
 	sink::Writer,
 	symbols::{
-		self as sym, OperatorClass, is_function_name, is_grouped_number, is_numeral_start, is_primes, leading_primes,
-		operator_class, prime_count, single_char,
+		self as sym, OperatorClass, is_degree, is_function_name, is_grouped_number, is_numeral_start, is_primes,
+		leading_primes, operator_class, prime_count, single_char,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
 	words::ends_in_text,
@@ -115,6 +115,8 @@ enum Kind {
 	Shape,
 	Factorial,
 	Percent,
+	/// The degree sign, written after what it is on.
+	Degree,
 	Ellipsis,
 	/// A hyphen in a word.
 	Hyphen,
@@ -259,6 +261,7 @@ impl Linearizer {
 					| Kind::Punctuation
 					| Kind::Factorial
 					| Kind::Percent
+					| Kind::Degree
 					| Kind::Level
 					| Kind::Place
 					| Kind::Mark
@@ -493,6 +496,8 @@ impl Linearizer {
 			self.sign(Kind::Symbol, &ueb::EMPTY_SET, node.id, Part::Atom);
 		} else if text == sym::INFINITY {
 			self.sign(Kind::Symbol, &ueb::INFINITY, node.id, Part::Atom);
+		} else if let Some(sign) = ueb::CURRENCY.iter().find(|sign| sign.print == text) {
+			self.sign(Kind::Symbol, sign, node.id, Part::Atom);
 		} else if let Some(sign) = match text {
 			sym::PARTIAL => Some(&ueb::PARTIAL),
 			sym::NABLA => Some(&ueb::NABLA),
@@ -670,7 +675,7 @@ impl Linearizer {
 		let merges = match &base.kind {
 			NodeKind::Row(items) => !items.is_empty(),
 			NodeKind::Scripts { sup: None, .. } => true,
-			NodeKind::Scripts { sup: Some(sup), .. } => sup.is_empty_row() || is_primes(sup),
+			NodeKind::Scripts { sup: Some(sup), .. } => sup.is_empty_row() || is_primes(sup) || is_degree(sup),
 			// GTM 12.2. A prime is a sign and not an indicator, but after an
 			// indicator and its item it would seem to belong to that.
 			NodeKind::Modified { under, over, .. } => {
@@ -692,9 +697,15 @@ impl Linearizer {
 			self.followed(sup.is_some(), |lin| lin.script(node.id, sub, Slot::Subscript, closed, height));
 		}
 		let Some(sup) = sup else { return };
+		let closed = open != Some(Slot::Superscript);
+		// RUEB 3.11: a degree sign is a sign, and not a superscript.
+		if closed && is_degree(sup) {
+			let ring = sup.row_items().and_then(<[Node]>::first).unwrap_or(sup);
+			self.sign(Kind::Degree, &ueb::DEGREE, ring.id, Part::Atom);
+			return;
+		}
 		// Primes are written straight after what they mark (GTM 11.5.1).
 		let items = sup.row_items().unwrap_or_default();
-		let closed = open != Some(Slot::Superscript);
 		let primes = match leading_primes(items) {
 			all if all == items.len() && !closed => 0,
 			primes => primes,

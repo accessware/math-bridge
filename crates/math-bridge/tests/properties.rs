@@ -138,6 +138,10 @@ const LATEX_PIECES: &[&str] = &[
 	"\\oplus",
 	"\\nolimits",
 	"\\infty",
+	"°",
+	"\\degree",
+	"\\$",
+	"\\pounds",
 	"\\bigcap",
 	"\\Sigma",
 	"“",
@@ -173,10 +177,10 @@ const UEB_PIECES: &[&str] = &[
 	",", ",,", ",,,", ",'", "(", ")", "./", "%", "+", "<", ">", "9", "5", "7", "77", "6", "1", "444", "4", "#", "#a",
 	"#bc", "$#c", "$#d:", ";$=", "_$", "$", ":", "_[", "@d", "^d", ".0", "#a4e", "#c/d", "/", "\"6", "\"-", "\"7",
 	" \"7 ", "\"7@:", "@<", "@>", "_@<", "_/", "\"<", "\">", ".<", ".>", "_<", "_>", "_\\", "_\\", "\"", ".", "_", "@",
-	"^", " ", "x", "y", "a", "b", "ab", "s9", "sin", "log", ">g", ".a", ".d", ".?", ",.s", "-", "!", "é", "=", " _\\ ",
-	" _\\ ", "^e", "^<", "@:", ".6", ".8", "@j", "^a", "^5", "^56", "@?", "@9", " @9 ", "@8", "@6", "\\", "\\o",
-	" ;\\o ", "\\[", "\\77o", "\\w", "r", "2", "3", "33", " 33 ", "8", "0", " 8", "0 ", "^8", "^0", ",8", ",0", "_8",
-	"_0", ",-", "\",-", "8;x0", "8rate0",
+	"^", "^j", " ", "x", "y", "a", "b", "ab", "s9", "sin", "log", ">g", ".a", ".d", ".?", ",.s", "-", "!", "é", "=",
+	" _\\ ", " _\\ ", "^e", "^<", "@:", ".6", ".8", "@j", "^a", "^5", "^56", "@?", "@9", " @9 ", "@8", "@6", "\\",
+	"\\o", " ;\\o ", "\\[", "\\77o", "\\w", "r", "2", "3", "33", " 33 ", "8", "0", " 8", "0 ", "^8", "^0", ",8", ",0",
+	"_8", "_0", ",-", "\",-", "8;x0", "8rate0",
 ];
 
 const ASCIIMATH_PIECES: &[&str] = &[
@@ -387,6 +391,8 @@ const MATHML_PIECES: &[&str] = &[
 	"<mo>∑</mo>",
 	"<mo>∫</mo>",
 	"<mi>∞</mi>",
+	"<mo>€</mo>",
+	"<mo>°</mo>",
 	"<m:mi>",
 	"</m:mi>",
 ];
@@ -400,6 +406,7 @@ const OMML_PIECES: &[&str] = &[
 	"</m:rPr>",
 	"<m:t>",
 	"</m:t>",
+	"°",
 	"<m:f>",
 	"</m:f>",
 	"<m:num>",
@@ -491,6 +498,7 @@ const OMML_PIECES: &[&str] = &[
 	"‖",
 	"'",
 	"′",
+	"°",
 	"_",
 	"___",
 	"“",
@@ -584,6 +592,8 @@ enum Expr {
 	/// A base, a subscript, a superscript, and how many primes begin the
 	/// superscript (with no superscript, the primes are all of it).
 	Scripts(Box<Expr>, Option<Row>, Option<Row>, usize),
+	/// A degree sign on something: a ring in a superscript.
+	Degree(Box<Expr>),
 	/// An ellipsis, standing for terms left out.
 	Ellipsis,
 	Blank,
@@ -626,7 +636,7 @@ type Row = Vec<(Option<&'static str>, Expr)>;
 
 const LETTERS: &[&str] = &[
 	"a", "b", "k", "n", "x", "y", "z", "A", "X", "α", "β", "π", "θ", "κ", "ϵ", "ϕ", "Σ", "Γ", "∅", "∞", "∂", "∇", "∠",
-	"△", "□", "●",
+	"△", "□", "●", "$", "¢", "€", "£",
 ];
 const MARKS: &[&str] = &["^", "ˇ", "∼", "˙", "¨", "⃛", "∘", "⌒", "⌣", "→", "←", "↔"];
 const LIMIT_TAKERS: &[&str] = &["lim", "max", "sup", "∑", "∏", "⋂", "⋁", "∫", "∬"];
@@ -737,6 +747,7 @@ fn expr() -> BoxedStrategy<Expr> {
 			)),
 			(inner.clone(), 1usize..4).prop_map(|(b, primes)| Expr::Scripts(Box::new(b), None, None, primes)),
 			inner.clone().prop_map(|e| Expr::Factorial(Box::new(e))),
+			inner.clone().prop_map(|e| Expr::Degree(Box::new(e))),
 			(option::of(row.clone()), row, inner.clone()).prop_map(|(sub, sup, e)| Expr::Left(sub, sup, Box::new(e))),
 			(select(PREFIXES), inner).prop_map(|(signs, e)| Expr::Prefixed(signs, Box::new(e))),
 		]
@@ -765,7 +776,7 @@ fn bare(mut e: &Expr) -> &Expr {
 fn starts_with_digit(e: &Expr) -> bool {
 	match e {
 		Expr::Number(_) => true,
-		Expr::Scripts(base, ..) | Expr::Factorial(base) => starts_with_digit(bare(base)),
+		Expr::Scripts(base, ..) | Expr::Factorial(base) | Expr::Degree(base) => starts_with_digit(bare(base)),
 		_ => false,
 	}
 }
@@ -909,6 +920,11 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 			}
 			let sup = (!items.is_empty()).then_some(items);
 			b.scripts(base, sub, sup)
+		}
+		Expr::Degree(base) => {
+			let base = into_node(b, base);
+			let ring = b.operator("\u{2218}");
+			b.scripts(base, None, Some(vec![ring]))
 		}
 	}
 }

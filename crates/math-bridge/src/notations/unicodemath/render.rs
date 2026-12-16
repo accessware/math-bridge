@@ -20,8 +20,8 @@ use crate::{
 	modified::{bars, is_accent, only_sign},
 	sink::Writer,
 	symbols::{
-		self as sym, FUNCTION_NAMES, OperatorClass, is_function_name, is_integral, is_large_operator, leading_primes,
-		operator_class, prime_count, single_char, takes_limits,
+		self as sym, FUNCTION_NAMES, OperatorClass, is_degree, is_function_name, is_integral, is_large_operator,
+		leading_primes, operator_class, prime_count, single_char, takes_limits,
 	},
 	tree::{Node, NodeId, NodeKind, Slot},
 	words::printed_spaces,
@@ -573,8 +573,16 @@ impl Renderer {
 			};
 			self.put(&"'".repeat(count), prime.id, Part::Atom, "prime");
 		}
+		// A ring in a superscript is a degree, which UnicodeMath writes as
+		// the sign. Like a prime, it goes before a subscript, which would
+		// take it.
+		let degree = sup.as_deref().filter(|sup| open.is_none() && is_degree(sup));
+		if let Some(sup) = degree {
+			let ring = sup.row_items().and_then(<[Node]>::first).unwrap_or(sup);
+			self.put("\u{B0}", ring.id, Part::Atom, "degree sign");
+		}
 		let sub = sub.as_deref().map(|row| (Slot::Subscript, row.row_items().unwrap_or_default()));
-		let sup = sup.is_some().then_some((Slot::Superscript, &sup_items[primes..]));
+		let sup = (sup.is_some() && degree.is_none()).then_some((Slot::Superscript, &sup_items[primes..]));
 		let sup = sup.filter(|(_, items)| primes == 0 || !items.is_empty());
 		// What follows an open script is part of it, so it goes last.
 		let open = open.filter(|_| !self.close_unclosed);

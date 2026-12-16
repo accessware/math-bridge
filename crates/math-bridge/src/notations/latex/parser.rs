@@ -66,6 +66,11 @@ enum Tok<'a> {
 	Char(char),
 }
 
+/// The degree sign, as a character or as the `gensymb` command.
+fn is_degree(tok: Tok) -> bool {
+	matches!(tok, Tok::Char('\u{B0}') | Tok::Command("degree"))
+}
+
 /// What ends the row being parsed, besides the end of the input.
 #[derive(Clone, Copy)]
 struct Stop {
@@ -300,7 +305,15 @@ impl<'a> Parser<'a> {
 			limits = over_and_under;
 		}
 		let (tok, end) = self.peek();
-		if !matches!(tok, Tok::Char('^' | '_' | '\'' | '\u{2032}')) {
+		// A degree sign after a sign of operation is on nothing: `1+°C`.
+		let piece = match piece {
+			Piece::One(node) if is_degree(tok) && !sym::bears_degree(&node) => {
+				out.push(node);
+				Piece::Nothing
+			}
+			piece => piece,
+		};
+		if !matches!(tok, Tok::Char('^' | '_' | '\'' | '\u{2032}')) && !is_degree(tok) {
 			match piece {
 				Piece::One(node) => out.push(node),
 				Piece::Many(items, _) => out.extend(items),
@@ -344,7 +357,7 @@ impl<'a> Parser<'a> {
 		if limits && matches!(tok, Tok::Char('^' | '_')) {
 			base = self.limits(from, base, stop, depth);
 			let (tok, end) = self.peek();
-			if !matches!(tok, Tok::Char('^' | '_' | '\'' | '\u{2032}')) {
+			if !matches!(tok, Tok::Char('^' | '_' | '\'' | '\u{2032}')) && !is_degree(tok) {
 				out.push(base);
 				return;
 			}
@@ -398,6 +411,27 @@ impl<'a> Parser<'a> {
 					_ => self.sink.node(NodeKind::Row(vec![prime]), mark),
 				});
 				primes_only = true;
+				continue;
+			}
+			if is_degree(tok) {
+				// A superscript ring, as TeX writes a degree.
+				let mark = Span::new(self.pos, end);
+				if sup.is_some() {
+					self.sink.diag(DiagnosticCode::DoubleScript, mark, "the base already has a superscript");
+					let kind = NodeKind::Scripts {
+						base: Box::new(base),
+						sub: sub.take().map(Box::new),
+						sup: sup.take().map(Box::new),
+						open: open.take(),
+					};
+					out.push(self.sink.node_with(id, kind, Span::new(start, self.pos)));
+					base = self.sink.empty_row(self.pos);
+					start = self.pos;
+					id = self.sink.fresh();
+				}
+				let ring = self.leaf(NodeKind::Operator(sym::RING.to_string()), mark, "degree sign");
+				sup = Some(self.sink.node(NodeKind::Row(vec![ring]), mark));
+				primes_only = false;
 				continue;
 			}
 			let slot = match tok {
@@ -574,6 +608,8 @@ impl<'a> Parser<'a> {
 			}
 			match tok {
 				Tok::End => return Piece::Nothing,
+				// What it follows takes it as a superscript, or it has nothing.
+				_ if is_degree(tok) => return Piece::Nothing,
 				Tok::Space => self.skip_space(owner),
 				Tok::Char(c) => match c {
 					'0'..='9' => return Piece::One(self.number(single)),

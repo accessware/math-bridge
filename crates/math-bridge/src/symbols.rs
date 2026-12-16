@@ -277,6 +277,30 @@ pub const PARTIAL: &str = "\u{2202}";
 pub const NABLA: &str = "\u{2207}";
 /// `%` PERCENT SIGN, written after what it applies to.
 pub const PERCENT: &str = "%";
+/// `°` DEGREE SIGN, U+00B0. It is not in the tree: as in TeX, a degree is a
+/// superscript [`RING`], which every reader gives for this sign.
+pub const DEGREE: &str = "\u{B0}";
+/// `$` DOLLAR SIGN. This and the other currency signs are identifiers in the
+/// tree, like [`INFINITY`]: they stand for something, before or after a
+/// numeral, as print has it (RUEB 3.10.1).
+pub const DOLLAR: &str = "$";
+/// `¢` CENT SIGN, U+00A2.
+pub const CENT: &str = "\u{A2}";
+/// `£` POUND SIGN, U+00A3.
+pub const POUND: &str = "\u{A3}";
+/// `¥` YEN SIGN, U+00A5, also for the yuan.
+pub const YEN: &str = "\u{A5}";
+/// `€` EURO SIGN, U+20AC.
+pub const EURO: &str = "\u{20AC}";
+/// `₣` FRENCH FRANC SIGN, U+20A3.
+pub const FRANC: &str = "\u{20A3}";
+/// `₦` NAIRA SIGN, U+20A6.
+pub const NAIRA: &str = "\u{20A6}";
+
+/// True for the currency signs that both braille codes have.
+pub fn is_currency(text: &str) -> bool {
+	matches!(text, DOLLAR | CENT | POUND | YEN | EURO | FRANC | NAIRA)
+}
 /// `∠` ANGLE, U+2220. This and the shapes after it are identifiers in the
 /// tree: each names something (`△ABC`), or stands for something left out
 /// (`2+□=5`).
@@ -498,9 +522,9 @@ pub(crate) fn may_be_omission(node: &crate::Node) -> bool {
 }
 
 /// True for the signs that are identifiers in the tree though they are not
-/// letters: `∅ ∞ ∂ ∇`, and the shapes.
+/// letters: `∅ ∞ ∂ ∇`, the shapes, and the currency signs.
 pub fn is_sign_identifier(text: &str) -> bool {
-	matches!(text, EMPTY_SET | INFINITY | PARTIAL | NABLA) || is_shape(text)
+	matches!(text, EMPTY_SET | INFINITY | PARTIAL | NABLA) || is_shape(text) || is_currency(text)
 }
 
 /// True for `–` and `—`.
@@ -656,6 +680,33 @@ pub fn prime_count(op: &str) -> usize {
 /// The primes a superscript begins with: how many items they take up.
 pub fn leading_primes(script: &[crate::Node]) -> usize {
 	script.iter().take_while(|n| matches!(&n.kind, crate::NodeKind::Operator(op) if prime_count(op) > 0)).count()
+}
+
+/// True if `script` is a ring and nothing else. As a superscript, that is
+/// a degree sign.
+pub(crate) fn is_degree(script: &crate::Node) -> bool {
+	let ring = |node: &crate::Node| matches!(&node.kind, crate::NodeKind::Operator(op) if op == RING);
+	match script.row_items() {
+		Some([only]) => ring(only),
+		Some(_) => false,
+		None => ring(script),
+	}
+}
+
+/// True if a degree sign straight after `node` is on it. After a sign of
+/// operation or comparison, or an opening bracket, it is on nothing: `1+°C`.
+pub(crate) fn bears_degree(node: &crate::Node) -> bool {
+	let crate::NodeKind::Operator(op) = &node.kind else { return true };
+	!matches!(
+		operator_class(op),
+		OperatorClass::Sign
+			| OperatorClass::Operation
+			| OperatorClass::Comparison
+			| OperatorClass::Separator
+			| OperatorClass::Prefix
+			| OperatorClass::Open
+			| OperatorClass::OpenQuote
+	)
 }
 
 /// True if `node` is a row of primes and nothing else.

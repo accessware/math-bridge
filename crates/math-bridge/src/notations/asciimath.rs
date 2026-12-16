@@ -85,6 +85,8 @@ enum Symbol {
 	Sup,
 	/// `'`.
 	Prime,
+	/// `°`, which is a ring in a superscript in the tree.
+	Degree,
 	Sqrt,
 	Root,
 	Frac,

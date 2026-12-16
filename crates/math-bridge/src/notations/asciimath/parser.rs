@@ -417,11 +417,16 @@ impl<'a> Parser<'a> {
 			let simple = self.simple(owner, stop, depth, after_infix);
 			after_infix = false;
 			let next = self.peek();
-			let scripted = matches!(next.kind, Kind::Symbol(Symbol::Sub | Symbol::Sup | Symbol::Prime));
+			let scripted =
+				matches!(next.kind, Kind::Symbol(Symbol::Sub | Symbol::Sup | Symbol::Prime | Symbol::Degree));
 			let Some(Simple { before, last, function, limits }) = simple else {
 				if scripted && depth >= self.sink.max_depth() {
 					self.skip_space(owner);
 					out.push(self.unknown(next.span, DiagnosticCode::NestingTooDeep, TOO_DEEP));
+				} else if next.kind == Kind::Symbol(Symbol::Degree) {
+					// A degree sign on nothing, as in `°C`.
+					let base = self.sink.empty_row(self.pos);
+					self.scripts(owner, from, base, false, stop, depth, out);
 				} else if scripted {
 					self.sink.diag_full(
 						Diagnostic::new(
@@ -472,6 +477,20 @@ impl<'a> Parser<'a> {
 				out.push(self.unknown(next.span, DiagnosticCode::NestingTooDeep, TOO_DEEP));
 				break;
 			}
+			// A degree sign after a sign of operation or comparison is on
+			// nothing: `1+°C`.
+			if next.kind == Kind::Symbol(Symbol::Degree)
+				&& let Last::One(node) = &last
+				&& !sym::bears_degree(node)
+			{
+				out.extend(match last {
+					Last::One(node) => vec![node],
+					Last::Many(items, _) => items,
+				});
+				let base = self.sink.empty_row(self.pos);
+				self.scripts(owner, from, base, false, stop, depth, out);
+				break;
+			}
 			let base = match last {
 				Last::One(node) => node,
 				Last::Many(mut items, span) => match items.len() {
@@ -515,7 +534,7 @@ impl<'a> Parser<'a> {
 			let found = move |last: Last, before: Vec<Node>| Some(Simple { before, last, function, limits: false });
 			let nothing = kind == Kind::End
 				|| is_infix(kind)
-				|| (kind == Kind::Symbol(Symbol::Prime) && !first)
+				|| (matches!(kind, Kind::Symbol(Symbol::Prime | Symbol::Degree)) && !first)
 				|| is_right_bracket(kind);
 			if nothing {
 				let last = Last::One(before.pop()?);
@@ -630,7 +649,7 @@ impl<'a> Parser<'a> {
 					Symbol::Close(_) | Symbol::CloseInvisible | Symbol::CloseUnsupported | Symbol::RightBar => {
 						return None;
 					}
-					Symbol::Over | Symbol::Sub | Symbol::Sup => return None,
+					Symbol::Over | Symbol::Sub | Symbol::Sup | Symbol::Degree => return None,
 					Symbol::Prime => self.operator(sym::PRIME, span, "prime"),
 				},
 				Kind::Number => self.number(span),
@@ -710,6 +729,7 @@ impl<'a> Parser<'a> {
 				}
 				node
 			}
+			'$' => self.leaf(NodeKind::Identifier(sym::DOLLAR.to_string()), span, "dollar sign"),
 			'`' if self.is_outer_delimiter(span) => return None,
 			c if !c.is_ascii() => {
 				let written = c.to_string();
@@ -1098,11 +1118,11 @@ impl<'a> Parser<'a> {
 			infix = true;
 			base = self.limits(from, base, stop, depth);
 			let next = self.peek();
-			if !matches!(next.kind, Kind::Symbol(Symbol::Sub | Symbol::Sup | Symbol::Prime)) {
+			if !matches!(next.kind, Kind::Symbol(Symbol::Sub | Symbol::Sup | Symbol::Prime | Symbol::Degree)) {
 				out.push(base);
 				return (primed, infix);
 			}
-			if next.kind != Kind::Symbol(Symbol::Prime) {
+			if !matches!(next.kind, Kind::Symbol(Symbol::Prime | Symbol::Degree)) {
 				let which = if next.kind == Kind::Symbol(Symbol::Sup) { "over" } else { "under" };
 				let message = format!("the base already has something {which} it");
 				self.sink.diag(DiagnosticCode::DoubleScript, next.span, message);
@@ -1132,6 +1152,13 @@ impl<'a> Parser<'a> {
 					}
 					sup = Some(self.join(sup.take(), primes, span.start));
 					after_prime = true;
+					continue;
+				}
+				Kind::Symbol(Symbol::Degree) if sup.is_none() => {
+					// A ring in a superscript, as TeX writes a degree.
+					let ring = self.operator(sym::RING, span, "degree sign");
+					sup = Some(self.sink.node(NodeKind::Row(vec![ring]), span));
+					after_prime = false;
 					continue;
 				}
 				Kind::Symbol(Symbol::Sup) => Slot::Superscript,

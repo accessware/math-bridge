@@ -150,6 +150,9 @@ fn group_close(sign: &str) -> bool {
 	matches!(sign, ")" | "]" | "}")
 }
 
+/// The degree sign, which is a ring in a superscript in the tree.
+const DEGREE: char = '\u{B0}';
+
 /// True for primes, written `'` or as the characters.
 fn prime_count(c: char) -> usize {
 	match c {
@@ -604,6 +607,7 @@ impl<'a> Parser<'a> {
 				_ => return last,
 			};
 			let scripted = prime_count(c) > 0
+				|| c == DEGREE
 				|| script_char(c).is_some()
 				|| (scripts && matches!(c, '_' | '^' | '\u{252C}' | '\u{2534}'));
 			if !is_combining(c) && !scripted {
@@ -720,6 +724,16 @@ impl<'a> Parser<'a> {
 				}
 				sup = Some(self.join(sup.take(), primes, span.start));
 				after_prime = true;
+				continue;
+			}
+			if c == DEGREE {
+				if sup.is_some() {
+					break;
+				}
+				// A ring in a superscript, as TeX writes a degree.
+				let ring = self.operator(sym::RING, span, "degree sign");
+				sup = Some(self.sink.node(NodeKind::Row(vec![ring]), span));
+				after_prime = false;
 				continue;
 			}
 			if let Some((_, superscript)) = script_char(c) {
@@ -1256,6 +1270,14 @@ impl<'a> Parser<'a> {
 				self.unknown(span, DiagnosticCode::UnsupportedConstruct, message)
 			}
 			Kind::Char(c) if prime_count(c) > 0 => self.operator(sym::PRIME, span, "prime"),
+			Kind::Char(DEGREE) => {
+				// A degree sign on nothing, as in `°C`.
+				let ring = self.operator(sym::RING, span, "degree sign");
+				let row = self.sink.node(NodeKind::Row(vec![ring]), span);
+				let base = self.sink.empty_row(span.start);
+				let kind = NodeKind::Scripts { base: Box::new(base), sub: None, sup: Some(Box::new(row)), open: None };
+				self.sink.node(kind, span)
+			}
 			Kind::Char('|') => self.operator(sym::BAR, span, "vertical bar"),
 			Kind::Char('\u{2016}') => self.operator(sym::DOUBLE_BAR, span, "double vertical bar"),
 			Kind::Char('\u{2502}' | '\u{2223}') => self.operator(sym::SUCH_THAT, span, "vertical bar"),

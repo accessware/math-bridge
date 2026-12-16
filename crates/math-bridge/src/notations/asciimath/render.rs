@@ -459,7 +459,9 @@ impl Renderer {
 				Some(c) => match name_for_identifier(text) {
 					Some(name) => self.put(name, node.id, Part::Atom, "letter name"),
 					// AsciiMath prints any character it has no name for.
-					None if c.is_alphabetic() || sym::is_shape(text) => self.put(text, node.id, Part::Atom, "letter"),
+					None if c.is_alphabetic() || sym::is_shape(text) || sym::is_currency(text) => {
+						self.put(text, node.id, Part::Atom, "letter");
+					}
 					None => self.problem(node, format!("{text:?} is not a letter and was left out")),
 				},
 				None => self.problem(node, format!("the multi-letter name {text:?} is not supported and was left out")),

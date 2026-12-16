@@ -521,6 +521,13 @@ impl<'a> Parser<'a> {
 			sym::CONGRUENT => self.sign_ends_at(end),
 			// These are also an indicator and a digit.
 			sym::RATIO | sym::PROPORTION => self.sign_ends_at(end),
+			// This is also the euro sign (Rule 23.13), which is unspaced
+			// from what it applies to. The membership sign relates
+			// something to what comes after a space.
+			sym::ELEMENT => {
+				(end >= self.cells.len() || self.is_blank(end))
+					&& self.stack.last().is_some_and(|top| ends_operand(&top.items))
+			}
 			_ => true,
 		};
 		is_one.then_some(sign)
@@ -851,6 +858,7 @@ impl<'a> Parser<'a> {
 				_ => self.prefix_cell(i, "dots 4-5-6"),
 			},
 			'@' if self.at(i, nem::PARTIAL.braille) => self.sign_identifier(i, &nem::PARTIAL),
+			'@' if let Some(sign) = self.sign_at(i, &nem::CURRENCY) => self.sign_identifier(i, sign),
 			'@' if self.at(i, nem::PERCENT.braille) => self.operation(i, &nem::PERCENT),
 			'@' => self.prefix_cell(i, "dot 4"),
 			'$' => match self.shape_at(i) {

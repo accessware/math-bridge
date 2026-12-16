@@ -588,6 +588,11 @@ mod tests {
 	/// `docs/limitations.md` explains.
 	const UEB_DIFFERENCES: &[(&str, &[&str])] = &[
 		(
+			"A degree sign with nothing before it. math-bridge writes the degree sign, as RUEB 3.11.1 does for \
+			 `°C`. The MathML has it as a script before the letter, and MathCAT writes a superscript ring.",
+			&[r"{}^\circ C", r"{}^\circ F"],
+		),
+		(
 			"Letters in a typeface. math-bridge writes a typeform symbol indicator before each letter; MathCAT \
 			 writes one word indicator before both bold Greek letters (`^1.a.b`), which RUEB 9.3 allows too. \
 			 For a script letter MathCAT writes `@22`, a cell more than the symbol indicator of RUEB 9.2. UEB \

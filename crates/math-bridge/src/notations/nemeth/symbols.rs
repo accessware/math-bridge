@@ -316,6 +316,19 @@ pub(crate) static NABLA: Sign = sign(sym::NABLA, ".$", "del");
 /// The percent sign (Rule 23.15; Examples 23-31 and 23-32).
 pub(crate) static PERCENT: Sign = sign(sym::PERCENT, "@0", "percent sign");
 
+/// Monetary units (Rule 23 list, 23.13; Examples 23-23 to 23-29), which
+/// are UEB's signs. The euro sign is the same cells as the membership sign,
+/// which is spaced (Rule 22.1).
+pub(crate) static CURRENCY: [Sign; 7] = [
+	sign(sym::CENT, "@c", "cent sign"),
+	sign(sym::EURO, "@e", "euro sign"),
+	sign(sym::FRANC, "@f", "franc sign"),
+	sign(sym::POUND, "@l", "pound sign"),
+	sign(sym::NAIRA, "@n", "naira sign"),
+	sign(sym::DOLLAR, "@s", "dollar sign"),
+	sign(sym::YEN, "@y", "yen sign"),
+];
+
 /// Shapes (Rule 17 lists; Examples 17-1 to 17-5). Filled ones have the
 /// indicator of Rule 17.3 after the shape indicator.
 pub(crate) static SHAPES: &[Sign] = &[

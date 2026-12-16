@@ -251,6 +251,21 @@ pub(crate) static NABLA: Sign = sign(sym::NABLA, "^d", "del");
 /// The percent sign: GTM 2, symbol list.
 pub(crate) static PERCENT: Sign = sign(sym::PERCENT, ".0", "percent sign");
 
+/// The degree sign (RUEB 3.11; GTM 2, symbol list). In the tree it is a
+/// ring in a superscript, as TeX writes it.
+pub(crate) static DEGREE: Sign = sign(sym::RING, "^j", "degree sign");
+
+/// The currency signs (RUEB 3.10; GTM 2, symbol list).
+pub(crate) static CURRENCY: [Sign; 7] = [
+	sign(sym::CENT, "@c", "cent sign"),
+	sign(sym::EURO, "@e", "euro sign"),
+	sign(sym::FRANC, "@f", "franc sign"),
+	sign(sym::POUND, "@l", "pound sign"),
+	sign(sym::NAIRA, "@n", "naira sign"),
+	sign(sym::DOLLAR, "@s", "dollar sign"),
+	sign(sym::YEN, "@y", "yen sign"),
+];
+
 /// The angle sign: GTM 11, symbol list.
 pub(crate) static ANGLE: Sign = sign(sym::ANGLE, "_[", "angle sign");
 

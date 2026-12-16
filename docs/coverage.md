@@ -15,7 +15,7 @@ own, and `docs/roadmap.md` for what might come next.
 | Construct | Notes |
 |---|---|
 | Numbers | ASCII digits with at most one decimal point, which may come first (`.5`) or last (`3.`), and with commas grouping the digits before the point (`1,000`). |
-| Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; `∞`, `∂`, and `∇`; and the function names `arccos arcsin arctan arg cos cosh cot coth csc det exp inf lim ln log max min sec sin sinh sup tan tanh`. |
+| Identifiers | English letters, lower case and capital, and Greek letters, lower case and capital, one letter each; `∞`, `∂`, and `∇`; the currency signs `$`, `¢`, `£`, `¥`, `€`, `₣`, and `₦`; and the function names `arccos arcsin arctan arg cos cosh cot coth csc det exp inf lim ln log max min sec sin sinh sup tan tanh`. |
 | Letters in a typeface | English letters in bold, double-struck, script, Fraktur, and sans-serif type, and Greek letters in bold, held as Unicode's mathematical letters (`𝐯`, `ℝ`, `ℒ`, `𝔤`, `𝗁`, `𝛂`). A letter in italic is the plain letter, and one in bold italic the bold one, since letters in mathematics are italic anyway. Not bold script or Fraktur, monospace, or digits in a typeface. |
 | Shapes | `∠`, `△`, `□`, `○`, `⬠`, `⬡`, `▭`, `▱`, `◊`, `☆`, and the filled `▲`, `■`, and `●`. They are identifiers in the tree, whether they name something (`△ABC`) or stand for something left out (`2+□=5`). UEB has no sign for `▭`, `◊`, or `☆`. |
 | Signs of operation | `+`, `−`, `±`, `∓`, `×`, `⋅`, `÷`, `/`, `∪`, `∩`, `∖`, `∧`, `∨`, `∗`, the signs in a circle `⊕ ⊖ ⊗ ⊙`, and the single vertical bar `\|` that means "divides" or "given". |
@@ -83,6 +83,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `\frac{}{}`, `\dfrac`, `\tfrac` | A fraction. The size variants are read as `\frac`. |
 | `\sqrt{}`, `\sqrt[]{}` | A radical. |
 | `^`, `_` | Scripts. With nothing before them, as in `{}^{14}C`, they are left scripts of what comes next. |
+| `°`, `\degree` | A degree: `^\circ`, as it is written in TeX. After a sign of operation or comparison, as in `1+°C`, it is on nothing. |
 | `\bar \overline \underline`, `\hat \widehat`, `\check`, `\tilde \widetilde`, `\dot \ddot \dddot`, `\mathring`, `\vec \overrightarrow \overleftarrow \overleftrightarrow`, and the same with `under`, `\overbrace \underbrace \overbracket \underbracket` | A mark over or under the argument. `\bar` and `\overline` are the same. A `^` after `\overbrace`, or a `_` after `\underbrace`, puts a label beyond it. |
 | `\overset{}{}`, `\stackrel{}{}`, `\underset{}{}` | The first argument over or under the second. |
 | `\underaccent{\hat}{}`, and with any other accent | The accent under the second argument. |
@@ -90,6 +91,7 @@ own, and `docs/roadmap.md` for what might come next.
 | `\int \iint \iiint \oint` | Integral signs, the last with a circle over it. `^` and `_` after these are scripts, unless `\limits` comes between. |
 | `\infty`, `\circ`, `\frown`, `\smile` | `∞`, `∘`, and the arcs `⌢` and `⌣`. |
 | `\partial`, `\nabla`, `\%` | `∂`, `∇`, and `%`. A `%` with no backslash begins a comment in TeX, and is reported. |
+| `\$`, `\pounds`, `\yen` | `$`, `£`, and `¥`. The other currency signs have no command for mathematics, and are read and written as characters, which is reported when they are written. |
 | `\angle`, `\triangle`, `\square \Box`, `\bigcirc`, `\lozenge \Diamond`, `\blacktriangle`, `\blacksquare` | Shapes. The others have no command, and are read and written as characters, which is reported when they are written. |
 | `\text{}`, `\textrm{}`, `\mbox{}` | Words. Spaces at either end are passed over. With a command or mathematics inside, the whole is `unsupported`. Quotation marks and dashes inside, with the ligatures ``` `` '' ` ' -- --- ```, are operators as they are outside, and an apostrophe in a word is part of it. |
 | Spaces, `\,` `\:` `\;` `\!` `\ ` `\quad` `\qquad` | Passed over. |
@@ -157,6 +159,8 @@ the two agree.
 | `a/b`, `frac(a)(b)` | A fraction. |
 | `sqrt x`, `root(3)(x)` | Radicals. |
 | `^`, `_`, `'` | Scripts and primes. A minus sign straight after `^`, `_`, or `/` goes with what follows it (`x^-1`). |
+| `°` | A degree: a ring in a superscript, which is written `^@`. After a sign of operation or comparison it is on nothing. |
+| `$` and the other currency signs | Identifiers, which are written as the characters. |
 | `del`, `grad`, `/_`, `/_\`, `square`, `%` | `∂`, `∇`, `∠`, `△`, `□`, and the percent sign. The other shapes have no name, and are read and written as characters. |
 | `sum prod nnn uuu ^^^ vvv lim min max` | `_` and `^` after these are limits under and over them. |
 | `int`, `oint` | `_` and `^` after them are scripts. |
@@ -209,6 +213,7 @@ does.
 | `_2^4 He`, `(_2^4)He` | Scripts on the left. |
 | `²`, `₁` and the other script characters | Scripts. |
 | `'`, `″`, `‴` | Primes. |
+| `°` | A degree: a ring in a superscript, on what is before or on nothing. It is written so, before any subscript, as a prime is. |
 | `┬`, `┴` | Something under or over what is before. |
 | `√x`, `√(x+1)`, `∛x`, `∜x`, `√(n&x)`, `\root n\of x` | Radicals. |
 | `∑ ∏ ⋃` and the other large operators, `lim`, `max`, `min` | Their `_` and `^` are under and over them. What they apply to follows `▒` or a space. |
@@ -251,7 +256,7 @@ ECMA-376 Part 1 (ISO/IEC 29500-1). One `<m:oMath>` is read and written. Files ar
 | Element | Read as |
 |---|---|
 | `<m:oMath>`, `<m:oMathPara>` | The formula. A second one is kept and reported. |
-| `<m:r>`, `<m:t>` | Text, divided into numerals, letters, and signs. Runs that follow one another are one text. Delimiters, bars, and primes in it are read as in LaTeX. |
+| `<m:r>`, `<m:t>` | Text, divided into numerals, letters, and signs. Runs that follow one another are one text. Delimiters, bars, primes, and the degree sign in it are read as in LaTeX. |
 | `<m:sty m:val="p"/>` | Upright. A function name is one identifier, and other letters side by side are words if they can be. |
 | `<m:sty m:val="b"/>`, `<m:sty m:val="bi"/>` | Letters in bold. |
 | `<m:scr>` | Letters in double-struck, script, Fraktur, or sans-serif type. With bold as well, the bold is left out and reported; `monospace` is reported, and the letters read as plain. |
@@ -293,6 +298,7 @@ function goes is decided by the rule in `docs/architecture.md`.
 | `<mi>` | An identifier. A function name such as `<mi>sin</mi>` is one identifier; other names of more than one letter are kept and reported by the renderers. `mathvariant` puts one letter in bold, double-struck, script, Fraktur, or sans-serif type; `bold-italic` is bold, and `sans-serif-italic` sans serif. Any other variant is reported. |
 | `<mo>` | An operator or a delimiter. Delimiters are paired into groups within a row. Vertical bars are paired as in LaTeX, except that one at the end of a row closes the pair that is open. `∥` on both sides of something is read as double vertical bars, which MathJax writes that way. |
 | `<mtext>` | Words. Quotation marks and dashes in it are operators, as they are in `<mo>`. Low lines are a blank to be filled in, also in `<mo>` and `<mi>`. |
+| `°`, in `<mo>` or `<mi>` | A degree: a ring in a superscript on what is before it, as `<msup>` with `∘` is, or on nothing. On its own, as a script, it is the ring. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
@@ -421,6 +427,8 @@ wrong, the script is wrong; the example number is the reference.
 | 21, 22 | Arrows, as signs of comparison: `→` in its contracted form, `← ↔ ↑ ↓ ↕ ⇒ ⇐ ⇔`, and `↦`, which the book has no example of. Also `⇑ ⇓ ⇕ ↗ ↘ ↖ ↙ ⇄ ⇌`, which are tested in `tests/regressions.rs`; of these the book shows 21-22, 22-11, and 22-14 on their own. The uncontracted `→` is read too. | 21-7, 21-8, 21-9, and on their own (tested separately) 22-4, 22-6 to 22-10, 22-19, 22-20, 22-21 |
 | 23.7 | The empty set. | 23-8 |
 | 23.11 | Infinity, unspaced. | 8-9, 17-56, 19-12, 23-14, 23-15 |
+| 23.11, 10.6 | The hollow dot that means degrees, as a superscript, and the baseline indicator before a letter after it. | 4-9, 10-58 (three of its five), 23-13 |
+| 23.13 | Monetary units, unspaced, with no numeric indicator after one. The euro sign is the cells of the membership sign, which is spaced; see `docs/limitations.md`. | 23-23 to 23-29 |
 | 23.12 | One, two, and three integral signs, with scripts, with limits over and under them, and with a bar. | 14-57, 19-40, 21-41, 23-15 to 23-22 |
 | 23 list | The integral sign with a superposed circle, `∮`, written as the list has it. | None in the book; a test of its own |
 | 17.5, 20 list | Signs in a circle: the circle, the sign inside it, and the termination indicator, unspaced as signs of operation. The circled plus, minus, and dot are in the Rule 20 list, and the circled cross in the Rule 17 list. | 17-18, 17-59 |
@@ -539,6 +547,8 @@ exactly, unless the table says otherwise.
 | GTM 3.6, RUEB 7.2.3, 7.5.2 to 7.5.4 | Something left out: one low line for a blank of any length, and a question mark, with a grade 1 indicator where it stands alone or after a space or an opening bracket. | 2 |
 | GTM 14, 3.6, RUEB 11.7 | Shapes, with a terminator if anything but a space follows, and a grade 1 indicator unless the shape is a filled one. They are written unspaced from what follows. | 3, and 1 read only |
 | GTM 11, 11.5.1, RUEB 3.21 | `∂`, `∇`, `∠`, and the percent sign, unspaced. | 4. None for `∇` and `∠` |
+| RUEB 3.10, GTM 2.10 | Currency signs, before or after a numeral, as print has them. | 15 |
+| RUEB 3.11, GTM 2.10, 9.3.1 | The degree sign, after what it is on and with no level indicator; on nothing, as in `°C`. | 9, and 1 in GTM 9.4 read only |
 | RUEB 15.1 | Double vertical bars, each of two vertical lines. | None |
 | GTM 5 | Round, square, and curly brackets, and vertical bars as an absolute value. | 2, and in others |
 | GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
@@ -644,8 +654,8 @@ differences listed here are those of the release.
 
 ### Nemeth
 
-Over the 560 code-book examples and 85 further expressions, the
-two programs write the same braille for 517 of 645. Nineteen of the
+Over the 572 code-book examples and 85 further expressions, the
+two programs write the same braille for 529 of 657. Nineteen of the
 further expressions are the comma and function-name cases where the code
 book leaves the spacing or an indicator to judgement (see
 `docs/limitations.md`); MathCAT writes all of them the same way.
@@ -731,11 +741,14 @@ writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 169 examples from the UEB documents that are written exactly, and 547
+Over the 193 examples from the UEB documents that are written exactly, and 557
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 549 of 716, and for 154 of the 169 published examples.
-The 167 differences are these:
+the same braille for 581 of 750, and for 177 of the 193 published examples.
+The 169 differences are these:
 
+- **A degree sign with nothing before it** (2), as in `°C`. This library writes the
+  degree sign, as RUEB 3.11.1 does. The MathML has it as a script before the
+  letter, and MathCAT writes a superscript ring.
 - **Quotation marks** (17). This library writes marks of one cell, as RUEB 7.6.1 and the
   published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them.
   MathCAT writes two. Some of these expressions have an ellipsis or a full stop too.

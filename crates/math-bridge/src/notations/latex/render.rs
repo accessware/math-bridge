@@ -270,10 +270,10 @@ impl Renderer {
 				}
 				Some(c) => match command_for_identifier(text) {
 					Some(name) => self.put(&format!("\\{name}"), node.id, Part::Atom, "letter command"),
-					None if c.is_alphabetic() || sym::is_shape(text) => {
+					None if c.is_alphabetic() || sym::is_shape(text) || sym::is_currency(text) => {
 						// Capital Greek letters that look like Latin ones,
-						// letters of other alphabets, and some shapes have no
-						// command.
+						// letters of other alphabets, some shapes, and the
+						// euro and cent signs have no command for mathematics.
 						self.put(text, node.id, Part::Atom, "letter");
 						self.problem(
 							node,

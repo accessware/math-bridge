@@ -345,6 +345,22 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("23-30", r"\frac{\partial}{\partial x}f(x, y)", "?@d/@dx#f(x, y)"),
 	("23-31", r"7\%", "#7@0"),
 	("23-32", r"x\%", "x@0"),
+	// Rule 23.11 and Examples 4-9 and 10-58: the hollow dot that means
+	// degrees, a superscript.
+	("23-13", r"90^\circ+90^\circ=180^\circ", r#"#90~.*"+90~.* .k #180~.*"#),
+	("10-58", r"20^\circ C", r#"#20~.*",c"#),
+	("10-58", r"{}^\circ C", r#"~.*",c"#),
+	("10-58", r"20^\circ C, 30^\circ C", r#"#20~.*",c, #30~.*",c"#),
+	("4-9", r"{}^\circ F", r#"~.*",f"#),
+	// Rule 23.13: monetary units, unspaced, with no numeric indicator after
+	// one.
+	("23-23", "10¢", "#10`c"),
+	("23-24", "x¢", "x`c"),
+	("23-25", r"\$2.98", "`s2.98"),
+	("23-26", r"\$x", "`sx"),
+	("23-27", r"\pounds 5", "`l5"),
+	("23-28", r"\pounds x", "`lx"),
+	("23-29", "€3", "`e3"),
 	// Rule 23.17: quantifiers.
 	("23-44", r"\exists x, x<\frac{1}{n}", r#"`=x, x "k ?1/n#"#),
 	("23-45", r"\exists!_x\mid x=-x", r"`=\;x \ x .k -x"),

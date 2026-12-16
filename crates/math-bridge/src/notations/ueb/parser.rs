@@ -420,6 +420,8 @@ impl Parser<'_> {
 				self.script(&mut items, after_space, depth);
 			} else if self.at(self.pos, ueb::PRIME) {
 				self.prime(&mut items, after_space, depth);
+			} else if self.matches(self.pos, ueb::DEGREE.braille) {
+				self.degree(&mut items, after_space, depth);
 			} else if self.modifies_at(self.pos) {
 				self.modifier(&mut items, after_space, depth);
 			} else if self.at(self.pos, ueb::GROUPING_OPEN) {
@@ -554,6 +556,7 @@ impl Parser<'_> {
 			self.letters(items, one);
 		} else if let Some(sign) = [&INFINITY, &EMPTY_SET, &ueb::PARTIAL, &ueb::NABLA, &ueb::ANGLE]
 			.into_iter()
+			.chain(&ueb::CURRENCY)
 			.find(|sign| self.matches(self.pos, sign.braille))
 		{
 			self.begin_symbol();
@@ -1397,7 +1400,9 @@ impl Parser<'_> {
 		let span = Span::new(start, self.here());
 		self.indicators(owner);
 		let modifies = self.modifies_at(self.pos);
-		let applies = modifies || [ueb::SUBSCRIPT, ueb::SUPERSCRIPT, ueb::PRIME].iter().any(|&c| self.at(self.pos, c));
+		let degree = self.matches(self.pos, ueb::DEGREE.braille);
+		let applies =
+			modifies || degree || [ueb::SUBSCRIPT, ueb::SUPERSCRIPT, ueb::PRIME].iter().any(|&c| self.at(self.pos, c));
 		if applies && inside.len() != 1 {
 			let row = self.sink.node(NodeKind::Row(inside), span);
 			self.sealed = Some(row.id);
@@ -1408,6 +1413,8 @@ impl Parser<'_> {
 				self.modifier(items, false, depth);
 			} else if self.at(self.pos, ueb::PRIME) {
 				self.prime(items, false, depth);
+			} else if degree {
+				self.degree(items, false, depth);
 			} else {
 				self.script(items, false, depth);
 			}
@@ -1699,6 +1706,45 @@ impl Parser<'_> {
 			}
 		}
 		self.sealed = None;
+	}
+}
+
+impl Parser<'_> {
+	/// Reads a degree sign (RUEB 3.11). In the tree it is a ring in a
+	/// superscript on what comes before it, or on nothing, as in `°C`.
+	fn degree(&mut self, items: &mut Vec<Node>, after_space: bool, depth: usize) {
+		let start = self.here();
+		let base = self.base(items, after_space);
+		let sealed = base.as_ref().is_some_and(|b| self.sealed == Some(b.id));
+		self.sealed = None;
+		self.begin_symbol();
+		self.letter_end = None;
+		let sign = &ueb::DEGREE;
+		let ring = self.operator(sign.braille.len(), sign.print, sign.name);
+		let span = self.sink.span(ring.id);
+		let row = self.sink.node(NodeKind::Row(vec![ring]), span);
+		let base = match base {
+			Some(Node { id, kind: NodeKind::Scripts { base, sub, sup: None, open: None } }) if !sealed => {
+				let whole = self.sink.span(id);
+				let kind = NodeKind::Scripts { base, sub, sup: Some(Box::new(row)), open: None };
+				items.push(self.sink.node_with(id, kind, Span::new(whole.start, self.here())));
+				return;
+			}
+			Some(base) if depth >= self.sink.max_depth() || !self.sink.can_wrap(&base, depth) => {
+				let message = "this is nested too deeply for the degree sign to be attached to it";
+				self.sink.diag(DiagnosticCode::NestingTooDeep, span, message);
+				match base.kind {
+					NodeKind::Row(inner) => items.extend(inner),
+					_ => items.push(base),
+				}
+				self.sink.empty_row(start)
+			}
+			Some(base) => base,
+			None => self.sink.empty_row(start),
+		};
+		let begin = self.sink.span(base.id).start.min(start);
+		let kind = NodeKind::Scripts { base: Box::new(base), sub: None, sup: Some(Box::new(row)), open: None };
+		items.push(self.sink.node(kind, Span::new(begin, self.here())));
 	}
 }
 
