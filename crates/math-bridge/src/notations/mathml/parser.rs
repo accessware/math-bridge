@@ -29,8 +29,9 @@ use crate::{
 	quotes::settle_quotes,
 	sink::Sink,
 	symbols::{
-		BLANK, DEGREE, DOUBLE_BAR, MACRON, OperatorClass, PARALLEL, PERCENT, QUESTION, RING, bears_degree,
-		canonical_operator, is_function_name, is_sign_identifier, operator_class, single_char,
+		BLANK, DEGREE, DOUBLE_BAR, ELLIPSIS, INFINITY, MACRON, MINUS, OperatorClass, PARALLEL, PERCENT, PRIME,
+		QUESTION, RING, bears_degree, canonical_operator, is_function_name, is_primes, is_sign_identifier,
+		operator_class, single_char,
 	},
 	text::Span,
 	tree::{Node, NodeId, NodeKind},
@@ -48,6 +49,8 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		sink,
 		open: Vec::new(),
 		delimiters: Delimiters::default(),
+		variants: Vec::new(),
+		name_texts: HashSet::new(),
 	};
 	let (arguments, _) = parser.children(root_id, 0);
 	let items = arguments.into_iter().flat_map(|a| a.items).collect();
@@ -84,15 +87,11 @@ enum End {
 
 /// MathML elements this crate recognises but does not handle.
 const UNSUPPORTED: &[&str] = &[
-	"mspace",
 	"ms",
 	"mglyph",
 	"mfenced",
 	"menclose",
-	"mstyle",
 	"merror",
-	"mpadded",
-	"mphantom",
 	"mprescripts",
 	"none",
 	"mtable",
@@ -100,10 +99,17 @@ const UNSUPPORTED: &[&str] = &[
 	"mlabeledtr",
 	"mtd",
 	"maction",
-	"semantics",
 	"annotation",
 	"annotation-xml",
 ];
+
+/// Elements that only say how what is in them looks, or where it goes,
+/// which is not notation: what is in them is read as if they were not there.
+const LAYOUT: &[&str] = &["mstyle", "mpadded", "semantics"];
+
+/// Elements that print nothing: space, and what is laid out but not shown.
+/// They are passed over.
+const NOTHING: &[&str] = &["mspace", "mphantom"];
 
 struct Parser<'a> {
 	text: &'a str,
@@ -113,6 +119,12 @@ struct Parser<'a> {
 	/// The names of the elements that are open, outermost first.
 	open: Vec<&'a str>,
 	delimiters: Delimiters,
+	/// The `mathvariant` of each `<mstyle>` that is open and has one,
+	/// outermost first: the letters in it are in that face.
+	variants: Vec<&'a str>,
+	/// `<mtext>` elements that hold only a function name and no
+	/// `mathvariant`: see [`Parser::names_in_text`].
+	name_texts: HashSet<NodeId>,
 }
 
 impl<'a> Parser<'a> {
@@ -136,10 +148,108 @@ impl<'a> Parser<'a> {
 		self.degrees(items, depth)
 	}
 
+	/// [`Parser::degrees_here`] for `items` and for what is in the groups
+	/// among them, which pairing the delimiters made after their content was
+	/// read.
+	fn degrees(&mut self, items: Vec<Node>, depth: usize) -> Vec<Node> {
+		let items = items
+			.into_iter()
+			.map(|mut item| {
+				if let NodeKind::Group { body, .. } = &mut item.kind
+					&& let NodeKind::Row(inner) = &mut body.kind
+				{
+					let inner_items = std::mem::take(inner);
+					*inner = self.degrees(inner_items, depth + 1);
+				}
+				item
+			})
+			.collect();
+		let items = self.names_in_text(items);
+		let items = self.degrees_here(items, depth);
+		self.primes_here(items)
+	}
+
+	/// A function name in `<mtext>`, as in `<mtext>sin</mtext><mi>x</mi>`,
+	/// is one, as converters write it, except `min` and `sec` after a number
+	/// with nothing after them to apply to: `5 min` is minutes, and
+	/// `2 sec x` is a secant. With a `mathvariant`, it is words.
+	fn names_in_text(&mut self, mut items: Vec<Node>) -> Vec<Node> {
+		if self.name_texts.is_empty() {
+			return items;
+		}
+		for i in 0..items.len() {
+			let after_number = i > 0 && matches!(items[i - 1].kind, NodeKind::Number(_));
+			let operand_after =
+				items.get(i + 1).is_some_and(|next| !matches!(next.kind, NodeKind::Operator(_) | NodeKind::Text(_)));
+			// The name, or the base of the scripts on it.
+			let text: &mut Node = if matches!(items[i].kind, NodeKind::Scripts { .. }) {
+				match &mut items[i].kind {
+					NodeKind::Scripts { base, .. } => base,
+					_ => continue,
+				}
+			} else {
+				&mut items[i]
+			};
+			if let NodeKind::Text(name) = &mut text.kind
+				&& self.name_texts.contains(&text.id)
+				&& !(after_number && matches!(name.as_str(), "min" | "sec") && !operand_after)
+			{
+				let name = std::mem::take(name);
+				text.kind = NodeKind::Identifier(name);
+			}
+		}
+		items
+	}
+
+	/// A prime in a row is a superscript on what comes before it, as it is
+	/// in UnicodeMath and in print: `<mi>y</mi><mo>′</mo>` is `y′`.
+	fn primes_here(&mut self, items: Vec<Node>) -> Vec<Node> {
+		if !items.iter().any(|item| prime_count(item) > 0) {
+			return items;
+		}
+		let mut out: Vec<Node> = Vec::with_capacity(items.len());
+		for item in items {
+			let count = prime_count(&item);
+			let bears = out.last().is_some_and(|base| !matches!(base.kind, NodeKind::Operator(_) | NodeKind::Text(_)));
+			if count == 0 || !bears {
+				out.push(item);
+				continue;
+			}
+			let span = self.sink.span(item.id);
+			let mut primes = vec![Node { id: item.id, kind: NodeKind::Operator(PRIME.to_string()) }];
+			for _ in 1..count {
+				primes.push(self.sink.node(NodeKind::Operator(PRIME.to_string()), Span::empty(span.end)));
+			}
+			let Some(mut base) = out.pop() else { continue };
+			let start = self.sink.span(base.id).start;
+			match &mut base.kind {
+				// More primes on a base with primes already, or a first
+				// superscript on one with a subscript.
+				NodeKind::Scripts { sup: Some(sup), .. } if is_primes(sup) => {
+					if let NodeKind::Row(row) = &mut sup.kind {
+						row.extend(primes);
+					}
+					out.push(base);
+				}
+				NodeKind::Scripts { sup: sup @ None, .. } => {
+					*sup = Some(Box::new(self.sink.node(NodeKind::Row(primes), span)));
+					out.push(base);
+				}
+				_ => {
+					let row = self.sink.node(NodeKind::Row(primes), span);
+					let kind =
+						NodeKind::Scripts { base: Box::new(base), sub: None, sup: Some(Box::new(row)), open: None };
+					out.push(self.sink.node(kind, Span::new(start, span.end)));
+				}
+			}
+		}
+		out
+	}
+
 	/// A degree sign in a row is a ring in a superscript on what comes
 	/// before it, as TeX writes it, or on nothing, as in `°C`. One on its
 	/// own is a ring.
-	fn degrees(&mut self, items: Vec<Node>, depth: usize) -> Vec<Node> {
+	fn degrees_here(&mut self, items: Vec<Node>, depth: usize) -> Vec<Node> {
 		if !items.iter().any(is_degree_sign) {
 			return items;
 		}
@@ -272,7 +382,20 @@ impl<'a> Parser<'a> {
 		};
 		let local = xml::local_name(name);
 		match local {
-			"math" | "mrow" => {
+			_ if NOTHING.contains(&local) => {
+				let span = self.skip_span();
+				self.sink.seg(span, owner, Part::Extra, "markup that prints nothing");
+				Argument { items: Vec::new(), span, divides: false }
+			}
+			// What `<semantics>` says of the expression in other forms.
+			"annotation" | "annotation-xml"
+				if self.open.last().is_some_and(|open| xml::local_name(open) == "semantics") =>
+			{
+				let span = self.skip_span();
+				self.sink.seg(span, owner, Part::Extra, "annotation");
+				Argument { items: Vec::new(), span, divides: false }
+			}
+			_ if local == "math" || local == "mrow" || LAYOUT.contains(&local) => {
 				if depth >= self.sink.max_depth() {
 					return self.skip_element(
 						DiagnosticCode::NestingTooDeep,
@@ -284,7 +407,12 @@ impl<'a> Parser<'a> {
 				let (open, close) =
 					if local == "math" { (Part::Open, Part::Close) } else { (Part::Extra, Part::Extra) };
 				self.sink.seg(start, owner, open, "start tag");
+				let variant = if local == "mstyle" { xml::attribute(attributes, "mathvariant") } else { None };
+				self.variants.extend(variant);
 				let (arguments, end) = self.children_of(name, self_closing, start, owner, depth);
+				if variant.is_some() {
+					self.variants.pop();
+				}
 				self.end(end, owner, close, start, name, true);
 				let items = arguments.into_iter().flat_map(|a| a.items).collect();
 				let items = self.pair(items, depth, local == "mrow");
@@ -651,9 +779,41 @@ impl<'a> Parser<'a> {
 				format!("the character reference {reference} is not known and was kept as written"),
 			);
 		}
-		let content = decoded.trim();
-
+		// A zero-width space is white space too, as converters use it.
+		let content = decoded.trim_matches(|c: char| c.is_whitespace() || c == '\u{200B}');
+		// Converters put signs and punctuation in tokens: a minus sign in a
+		// number, as in `<mn>−2</mn>`, and the comma or the full stop of a
+		// sentence after it, as in `<mn>2, </mn>` and `<mi>P.</mi>`. They are
+		// read as signs of their own, as they would be in `<mo>`.
 		let simple = texts.len() == 1 && !raw.contains('&');
+		// The characters of the content, each with the text it comes from.
+		let units = match texts.as_slice() {
+			[span] => self.units(*span).filter(|units| units.iter().map(|u| u.1).eq(content.chars())),
+			_ => None,
+		};
+		// What the content is decides how it is read, whatever element it is
+		// in: converters put signs in `<mn>` and numbers in `<mo>`.
+		let element = element_for(local, content);
+		// The face of the letter, its own or that of the `<mstyle>` it is in.
+		let own_variant = xml::attribute(attributes, "mathvariant").is_some();
+		let variant =
+			xml::attribute(attributes, "mathvariant").or_else(|| self.variants.last().copied()).map(str::trim);
+		// One letter in `<mtext>` in a face is a letter in that face, as in
+		// `<mstyle mathvariant="bold"><mtext>v</mtext></mstyle>` for a vector.
+		let element = if element == "mtext"
+			&& variant.is_some_and(|v| v != "normal")
+			&& single_char(content).is_some_and(|c| c.is_ascii_alphabetic())
+		{
+			"mi"
+		} else {
+			element
+		};
+		let (before, body, trail) =
+			if units.is_some() { split_token(element, content, self.at_end()) } else { (None, content, Vec::new()) };
+		let minus = before.map(|_| self.sink.fresh());
+		let stops: Vec<NodeId> = trail.iter().map(|_| self.sink.fresh()).collect();
+		let content = body;
+
 		let mut text_segment = None;
 		for (k, span) in texts.iter().enumerate() {
 			let text = &self.text[span.start..span.end];
@@ -662,14 +822,27 @@ impl<'a> Parser<'a> {
 			self.sink.seg(Span::new(span.start, core.start), id, Part::Extra, "white space");
 			if k > 0 || core.is_empty() {
 				self.sink.seg(core, id, Part::Extra, "text");
-			} else if local == "mn" && simple {
-				for (i, (offset, c)) in self.text[core.start..core.end].char_indices().enumerate() {
-					let at = core.start + offset;
-					self.sink.seg(Span::new(at, at + c.len_utf8()), id, Part::Char(i as u32), "digit");
+			} else if let (Some(units), true) = (&units, minus.is_some() || !stops.is_empty()) {
+				let first = usize::from(minus.is_some());
+				let middle = &units[first..units.len() - stops.len()];
+				if let Some(minus) = minus {
+					self.sink.seg(units[0].0, minus, Part::Atom, "sign");
 				}
-			} else if local == "mtext" && simple {
+				if element == "mn" {
+					for (i, unit) in middle.iter().enumerate() {
+						self.sink.seg(unit.0, id, Part::Char(i as u32), "digit");
+					}
+				} else if let (Some(a), Some(b)) = (middle.first(), middle.last()) {
+					self.sink.seg(Span::new(a.0.start, b.0.end), id, Part::Atom, "text");
+				}
+				for (&stop, unit) in stops.iter().zip(&units[units.len() - stops.len()..]) {
+					self.sink.seg(unit.0, stop, Part::Atom, "sign");
+				}
+			} else if element == "mn" && simple {
+				self.digit_segs(core, id);
+			} else if element == "mtext" && simple {
 				self.sink.text_segs(core, id, 0, "text");
-			} else if local == "mn" || local == "mtext" {
+			} else if element == "mn" || element == "mtext" {
 				self.sink.seg(core, id, Part::Char(0), "digits");
 			} else {
 				text_segment = Some(self.sink.mark());
@@ -685,17 +858,18 @@ impl<'a> Parser<'a> {
 			self.sink.give(all, owner, true);
 			return Argument { items: Vec::new(), span: whole, divides: false };
 		}
-		if let ("mo", Some(text)) = (local, text_segment) {
+		if let ("mo", Some(text)) = (element, text_segment) {
 			self.delimiters.add(id, all, text);
 		}
-		let kind = match local {
+		let kind = match element {
+			// An ellipsis is one, whatever element it is in.
+			"mn" if matches!(content, "..." | "\u{2026}") => NodeKind::Operator(ELLIPSIS.to_string()),
 			"mn" => NodeKind::Number(content.to_string()),
 			// It becomes a ring in a superscript: see `Parser::degrees`.
 			"mi" | "mo" if content == DEGREE => NodeKind::Operator(DEGREE.to_string()),
 			"mi" => {
 				// The letter in its face, if it is one letter and the face is one
 				// that braille shows. Italic is not: see `crate::faces`.
-				let variant = xml::attribute(attributes, "mathvariant").map(str::trim);
 				let face = match variant {
 					None | Some("italic" | "normal") => None,
 					Some("bold" | "bold-italic") => Some(Face::Bold),
@@ -703,6 +877,8 @@ impl<'a> Parser<'a> {
 					Some("script") => Some(Face::Script),
 					Some("fraktur") => Some(Face::Fraktur),
 					Some("sans-serif" | "sans-serif-italic") => Some(Face::SansSerif),
+					// One that an `<mstyle>` gives says nothing of this letter.
+					Some(_) if !own_variant => None,
 					Some(_) => {
 						let message = format!(
 							"the mathvariant {:?} is not supported; the letter was read as plain",
@@ -716,7 +892,7 @@ impl<'a> Parser<'a> {
 					let c = single_char(content).filter(|&c| letters::letter_spelling(c).is_some())?;
 					faces::styled(face, c)
 				});
-				if face.is_some() && styled.is_none() {
+				if face.is_some() && styled.is_none() && own_variant {
 					let message = "mathvariant is supported only on one letter; this was read as plain";
 					self.sink.diag(DiagnosticCode::UnsupportedConstruct, start, message);
 				}
@@ -725,7 +901,12 @@ impl<'a> Parser<'a> {
 				// MathJax writes `∀`, `∃`, and `¬` as identifiers.
 				let sign = canonical_operator(content);
 				let left_out = sign == BLANK || sign == QUESTION;
-				if operator_class(sign) == OperatorClass::Prefix || left_out || sign == PERCENT {
+				let class = operator_class(sign);
+				let operation = matches!(
+					class,
+					OperatorClass::Prefix | OperatorClass::Sign | OperatorClass::Operation | OperatorClass::Comparison
+				);
+				if operation || left_out || sign == PERCENT {
 					NodeKind::Operator(sign.to_string())
 				} else if is_sign_identifier(sign) {
 					NodeKind::Identifier(sign.to_string())
@@ -742,8 +923,82 @@ impl<'a> Parser<'a> {
 			}
 			_ => NodeKind::Operator(canonical_operator(content).to_string()),
 		};
+		if element == "mtext" && !own_variant && is_function_name(content) {
+			self.name_texts.insert(id);
+		}
 		let node = self.sink.node_with(id, kind, whole);
-		Argument { items: vec![node], span: whole, divides: false }
+		let mut items = Vec::new();
+		// A double prime and a triple prime are two primes and three, as
+		// they are when typed as apostrophes.
+		let primes = prime_count(&node);
+		if primes >= 2 {
+			items.push(Node { id: node.id, kind: NodeKind::Operator(PRIME.to_string()) });
+			for _ in 1..primes {
+				items.push(self.sink.node(NodeKind::Operator(PRIME.to_string()), Span::empty(whole.end)));
+			}
+			return Argument { items, span: whole, divides: false };
+		}
+		if let (Some(minus), Some(sign)) = (minus, before) {
+			// A hyphen or an en dash before the digits of a number is a minus sign.
+			let kind =
+				if matches!(sign, "-" | "\u{2013}") { NodeKind::Operator(MINUS.to_string()) } else { sign_kind(sign) };
+			items.push(self.sink.node_with(minus, kind, whole));
+		}
+		items.push(node);
+		for (&stop, mark) in stops.iter().zip(&trail) {
+			items.push(self.sink.node_with(stop, sign_kind(mark), whole));
+			if element == "mn" && *mark == "." {
+				let diagnostic = Diagnostic::new(
+					DiagnosticCode::AmbiguousSymbol,
+					start,
+					"the point at the end of the number was read as a full stop",
+				)
+				.with_alternatives(&["a decimal point"])
+				.with_node(stop);
+				self.sink.diag_full(diagnostic);
+			}
+		}
+		Argument { items, span: whole, divides: false }
+	}
+
+	/// Segments for the digits of a number, one a character.
+	fn digit_segs(&mut self, span: Span, id: NodeId) {
+		for (i, (offset, c)) in self.text[span.start..span.end].char_indices().enumerate() {
+			let at = span.start + offset;
+			self.sink.seg(Span::new(at, at + c.len_utf8()), id, Part::Char(i as u32), "digit");
+		}
+	}
+
+	/// The characters of the text at `span`, without the white space around
+	/// it, each with the text it comes from: itself, or a character reference.
+	/// `None` if a reference is not one character.
+	fn units(&self, span: Span) -> Option<Vec<(Span, char)>> {
+		let text = &self.text[span.start..span.end];
+		let start = span.start + (text.len() - text.trim_start().len());
+		let end = span.start + text.trim_end().len();
+		let mut units = Vec::new();
+		let mut at = start;
+		while at < end {
+			let rest = &self.text[at..end];
+			let len = if rest.starts_with('&') { rest.find(';')? + 1 } else { rest.chars().next()?.len_utf8() };
+			let (decoded, unknown) = xml::decode(&rest[..len], super::ENTITIES);
+			let mut chars = decoded.chars();
+			match (chars.next(), chars.next()) {
+				(Some(c), None) if unknown.is_empty() => units.push((Span::new(at, at + len), c)),
+				_ => return None,
+			}
+			at += len;
+		}
+		Some(units)
+	}
+
+	/// Whether nothing but end tags, white space, and comments is left.
+	fn at_end(&self) -> bool {
+		self.tokens[self.pos..].iter().all(|&(token, span)| match token {
+			Token::End { .. } | Token::Ignorable => true,
+			Token::Text(_) => self.text[span.start..span.end].trim().is_empty(),
+			_ => false,
+		})
 	}
 
 	/// Passes over the element whose start tag is the current token and
@@ -771,6 +1026,111 @@ impl<'a> Parser<'a> {
 		let span = self.skip_span();
 		self.unknown(span, code, message)
 	}
+}
+
+/// A token's content as a sign before it, what is left, and the signs and
+/// marks of punctuation after it, for the converters that put those in the
+/// token, as in `<mn>−2</mn>`, `<mn>2,</mn>`, `<mn>45°</mn>`, and
+/// `<mi>P.</mi>`. A full stop after a number is split off only at the end,
+/// `at_end`, for elsewhere it may be a decimal point. Nothing is split unless
+/// what is left is a numeral, in `<mn>`, or letters, in `<mi>`.
+fn split_token<'a>(local: &str, content: &'a str, at_end: bool) -> (Option<&'a str>, &'a str, Vec<&'a str>) {
+	const BEFORE: &[char] = SIGNS_BEFORE;
+	const AFTER: &[char] = PUNCTUATION;
+	let numeral = |s: &str| {
+		s.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+			&& s.chars().any(|c| c.is_ascii_digit())
+			&& s.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',')
+	};
+	let nothing = (None, content, Vec::new());
+	let mut end = content.len();
+	while let Some(c) = content[..end].chars().next_back().filter(|c| AFTER.contains(c)) {
+		end -= c.len_utf8();
+	}
+	if local == "mn" && content[end..].starts_with('.') && !at_end {
+		end += 1;
+	}
+	let (lead, body) = match local {
+		"mn" => match content[..end].chars().next().filter(|c| BEFORE.contains(c)) {
+			Some(c) if numeral(&content[c.len_utf8()..end]) => {
+				(Some(&content[..c.len_utf8()]), &content[c.len_utf8()..end])
+			}
+			_ if numeral(&content[..end]) => (None, &content[..end]),
+			_ => return nothing,
+		},
+		"mi" => {
+			let name = |s: &str| !s.is_empty() && (s.chars().all(char::is_alphabetic) || s == INFINITY);
+			match content[..end].chars().next().filter(|&c| c != '$' && BEFORE.contains(&c)) {
+				Some(c) if name(&content[c.len_utf8()..end]) => {
+					(Some(&content[..c.len_utf8()]), &content[c.len_utf8()..end])
+				}
+				_ if name(&content[..end]) => (None, &content[..end]),
+				_ => return nothing,
+			}
+		}
+		_ => return nothing,
+	};
+	let trail = content[end..].char_indices().map(|(i, c)| &content[end + i..end + i + c.len_utf8()]).collect();
+	(lead, body, trail)
+}
+
+/// The element a token is read as: its own, unless its content says
+/// otherwise. A numeral, perhaps with a sign before it and punctuation after
+/// it, is read as `<mn>`; a `<mn>` with no digits in it, as `<mi>` if it is
+/// a letter and as `<mo>` if not; and one character in `<mtext>` that is
+/// not an ASCII letter, as `<mi>` if it is a letter and `<mo>` if not.
+fn element_for<'a>(local: &'a str, content: &str) -> &'a str {
+	let bare = content.trim_end_matches(PUNCTUATION).trim_start_matches(SIGNS_BEFORE);
+	let numeral = bare.starts_with(|c: char| c.is_ascii_digit())
+		&& bare.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',');
+	// The spacing marks, U+02B0 to U+02FF, such as `ˇ`, are letters to
+	// Unicode but accents here.
+	let letter = |c: char| c.is_alphabetic() && !('\u{02B0}'..='\u{02FF}').contains(&c);
+	let name = |c: char| letter(c) || c == '\u{221E}';
+	let mut chars = content.chars();
+	let one = match (chars.next(), chars.next()) {
+		(Some(c), None) => Some(c),
+		_ => None,
+	};
+	match local {
+		"mi" | "mo" | "mtext" if numeral => "mn",
+		// A letter is one, as in `<mo>ℝ</mo>` and `<mo>λ</mo>`.
+		"mo" if one.is_some_and(letter) => "mi",
+		"mn" if matches!(content, "..." | "\u{2026}") => "mn",
+		"mn" if !content.contains(|c: char| c.is_ascii_digit()) => {
+			if one.is_some_and(name) {
+				"mi"
+			} else {
+				"mo"
+			}
+		}
+		"mtext" => match one {
+			Some(c) if c.is_ascii_alphabetic() => "mtext",
+			Some(c) if name(c) => "mi",
+			// Dashes and quotation marks in words are read as they are already.
+			Some(c)
+				if !c.is_alphanumeric()
+					&& !c.is_whitespace()
+					&& !"\u{2013}\u{2014}\u{201C}\u{201D}\u{2018}\u{2019}\u{00AB}\u{00BB}\"'".contains(c) =>
+			{
+				"mo"
+			}
+			_ => "mtext",
+		},
+		_ => local,
+	}
+}
+
+/// The signs that converters put before a number.
+const SIGNS_BEFORE: &[char] = &['\u{2212}', '-', '\u{2013}', '+', '\u{00B1}', '\u{2213}', '$'];
+
+/// The signs and marks of punctuation that converters put after a number.
+const PUNCTUATION: &[char] = &[',', '.', ':', ';', '?', '!', '%', '\u{00B0}'];
+
+/// What a sign split off a token is, as it would be in `<mo>`.
+fn sign_kind(sign: &str) -> NodeKind {
+	let sign = canonical_operator(sign);
+	if is_sign_identifier(sign) { NodeKind::Identifier(sign.to_string()) } else { NodeKind::Operator(sign.to_string()) }
 }
 
 /// Makes double bars of the parallel signs that [`parallels_around`] finds in
@@ -831,6 +1191,19 @@ fn line(mut row: Node) -> Node {
 fn is_zero_length(value: &str) -> bool {
 	let number = value.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == '%');
 	number.parse::<f64>().is_ok_and(|n| n == 0.0)
+}
+
+/// How many primes `node` is, if it is a sign of one, two, or three.
+fn prime_count(node: &Node) -> usize {
+	match &node.kind {
+		NodeKind::Operator(op) => match op.as_str() {
+			PRIME => 1,
+			"\u{2033}" => 2,
+			"\u{2034}" => 3,
+			_ => 0,
+		},
+		_ => 0,
+	}
 }
 
 fn is_degree_sign(node: &Node) -> bool {

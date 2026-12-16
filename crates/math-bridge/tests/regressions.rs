@@ -2156,3 +2156,93 @@ fn arrows_negations_and_circled_letters() {
 	assert_eq!(translate(r"\not\exists x", Latex, Latex, &ascii()).text(), r"\nexists x");
 	assert_eq!(translate("x /$33o y", Nemeth, Latex, &ascii()).text(), r"x\nrightarrow y");
 }
+
+/// What converters such as the one that made the OpenStax books' MathML put
+/// in their tokens is read for what it is: signs and punctuation in numbers
+/// and names, numbers and signs in the wrong element, and elements that only
+/// lay out or space what is in them.
+#[test]
+fn mathml_as_converters_write_it() {
+	let cases = [
+		("<mn>−2</mn>", "-2"),
+		("<mn>&#8722;15</mn>", "-15"),
+		("<mn>–2</mn>", "-2"),
+		("<mn>±1</mn>", r"\pm1"),
+		("<mn>$</mn><mn>1,947</mn>", r"\$1{,}947"),
+		("<mi>x</mi><mo>,</mo><mn>2,</mn>", "x,2,"),
+		("<mi>P.</mi>", "P."),
+		("<mn>4:</mn>", "4:"),
+		("<mn>1.15%</mn>", r"1.15\%"),
+		("<mn>45°</mn>", r"45^\circ"),
+		("<mi>cos</mi><mo>(</mo><mn>90°</mn><mo>)</mo>", r"\cos(90^\circ)"),
+		("<mi>cos</mi><mo>(</mo><mn>90</mn><mo>°</mo><mo>)</mo>", r"\cos(90^\circ)"),
+		("<mn>3.</mn><mo>+</mo><mn>4</mn>", "3.+4"),
+		("<mn>π</mn>", r"\pi"),
+		("<mo>0</mo><mo>,</mo><mi>b</mi>", "0,b"),
+		("<mtext>2</mtext>", "2"),
+		("<mtext>Δ</mtext><mi>x</mi>", r"\Delta x"),
+		("<mi>y</mi><mi>−</mi><mn>1</mn>", "y-1"),
+		("<mi>−∞</mi>", r"-\infty"),
+		("<mn>.</mn>", "."),
+		("<mi>x</mi><mspace width=\"0.5em\"/><mi>y</mi>", "xy"),
+		("<mstyle displaystyle=\"true\"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle>", r"\frac12"),
+		("<mpadded width=\"1em\"><mi>x</mi></mpadded>", "x"),
+		("<mi>x</mi><mphantom><mn>0</mn></mphantom>", "x"),
+		("<semantics><mi>x</mi><annotation encoding=\"application/x-tex\">x</annotation></semantics>", "x"),
+		("<mi>y</mi><mo>′</mo><mo>=</mo><mi>y</mi>", "y'=y"),
+		("<msup><mi>f</mi><mo>″</mo></msup><mo>(</mo><mi>x</mi><mo>)</mo>", "f''(x)"),
+		("<mi>f</mi><mo>″</mo><mo>(</mo><mi>x</mi><mo>)</mo>", "f''(x)"),
+		("<msub><mi>y</mi><mi>p</mi></msub><mo>′</mo>", "y_p'"),
+		("<mtext>sin</mtext><mi>x</mi>", r"\sin x"),
+		("<mtext> ln </mtext><mi>x</mi>", r"\ln x"),
+		("<msup><mtext>ln</mtext><mn>2</mn></msup><mi>x</mi>", r"\ln^2x"),
+		("<mn>5</mn><mtext>min</mtext>", r"5\text{min}"),
+		("<mn>2</mn><mtext>sec</mtext><mi>x</mi>", r"2\sec x"),
+		("<mn>2</mn><msup><mtext>sin</mtext><mn>2</mn></msup><mi>x</mi>", r"2\sin^2x"),
+		("<mtext mathvariant=\"normal\">sec</mtext>", r"\text{sec}"),
+		(
+			"<mstyle mathvariant=\"bold\"><mtext>F</mtext></mstyle><mo>=</mo><mn>2</mn><mstyle mathvariant=\"bold\"><mtext>i</mtext></mstyle>",
+			r"\mathbf{F}=2\mathbf{i}",
+		),
+		("<mstyle mathvariant=\"bold\"><mi>sin</mi><mn>2</mn></mstyle>", r"\sin2"),
+		("<mi>x</mi><mo>∈</mo><mo>ℝ</mo>", r"x\in\mathbb{R}"),
+		("<mi>x</mi><mo>\u{200B}</mo><mo>+</mo><mi>y</mi>", "x+y"),
+	];
+	for (mathml, latex) in cases {
+		let mathml = format!("<math>{mathml}</math>");
+		check_everything(&mathml, MathMl, &Options::default());
+		let read = math_bridge::parse(&mathml, MathMl, &Options::default());
+		let expected = math_bridge::parse(latex, Latex, &Options::default());
+		assert!(read.tree.same_structure(&expected.tree), "{mathml}: {} against {}", read.tree, expected.tree);
+		let notes: Vec<_> = read.diagnostics.iter().map(|d| d.code).collect();
+		let expected_notes: Vec<_> = expected.diagnostics.iter().map(|d| d.code).collect();
+		assert_eq!(notes, expected_notes, "{mathml}: {:?}", read.diagnostics);
+	}
+
+	// A point at the end of a number that ends the expression is the full
+	// stop of a sentence, as it is in UEB and UnicodeMath, and says so.
+	let read = math_bridge::parse("<math><mi>x</mi><mo>=</mo><mn>3.</mn></math>", MathMl, &Options::default());
+	let expected = math_bridge::parse("x=3{.}", Latex, &Options::default());
+	assert!(read.tree.same_structure(&expected.tree), "{}", read.tree);
+	assert_eq!(codes_of(&read.diagnostics), [DiagnosticCode::AmbiguousSymbol]);
+	assert!(read.diagnostics[0].alternatives.iter().any(|a| a.contains("decimal point")));
+}
+
+/// UnicodeMath reads a comma or a full stop after a script, with a letter
+/// or a digit after it, as part of the script (`a_i,j`), so one that is not
+/// is written with a space before it.
+#[test]
+fn a_comma_after_a_script_in_unicodemath() {
+	for latex in ["I_x,I_y", r"y=\sin x^2,x=0", r"a_1,a_2,\ldots,a_n", "x^2.y"] {
+		let print = translate(latex, Latex, Latex, &Options::default());
+		let t = translate(latex, Latex, Notation::UnicodeMath, &Options::default());
+		assert!(t.rendered.diagnostics.is_empty(), "{latex}: {:?}", t.rendered.diagnostics);
+		let back = math_bridge::parse(t.text(), Notation::UnicodeMath, &Options::default());
+		assert!(back.tree.same_structure(&print.parsed.tree), "{latex} as {}: {}", t.text(), back.tree);
+	}
+	assert_eq!(translate("I_x,I_y", Latex, Notation::UnicodeMath, &Options::default()).text(), "I_x ,I_y");
+}
+
+fn codes_of(diagnostics: &[math_bridge::Diagnostic]) -> Vec<DiagnosticCode> {
+	diagnostics.iter().map(|d| d.code).collect()
+}

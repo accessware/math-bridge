@@ -17,7 +17,7 @@ use crate::{
 	map::Part,
 	modified::bars,
 	sink::Writer,
-	symbols::{BAR, BLANK, RATIO, SUCH_THAT, is_dash},
+	symbols::{BAR, BLANK, RATIO, SUCH_THAT, is_dash, is_function_name},
 	tree::{Node, NodeId, NodeKind},
 	words::printed_spaces,
 	xml::{self, escape},
@@ -155,7 +155,10 @@ impl Renderer {
 				// White space at either end of the element is ignored, and a
 				// no-break space is not white space to MathML (MathML 3,
 				// section 2.1.7).
-				self.tag("<mtext>", node.id);
+				// A function name in `<mtext>` is read as one unless it says
+				// it is upright words.
+				let tag = if is_function_name(text) { "<mtext mathvariant=\"normal\">" } else { "<mtext>" };
+				self.tag(tag, node.id);
 				if text_spaces.0 {
 					self.w.push("\u{00A0}", node.id, Part::Extra, "space");
 				}

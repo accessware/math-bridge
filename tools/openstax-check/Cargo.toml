@@ -1,0 +1,14 @@
+[package]
+name = "openstax-check"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Reads the MathML of an OpenStax book with math-bridge and reports what goes wrong. A development tool, not part of the library."
+
+# Its own workspace, like `tools/mathcat-diff`, so that it is never built
+# with the library.
+[workspace]
+
+[dependencies]
+math-bridge = { path = "../../crates/math-bridge" }

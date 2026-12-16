@@ -4,8 +4,9 @@ members = ["crates/math-bridge", "crates/math-bridge-cli"]
 # `tools/mathcat-diff` is its own workspace: it pulls in MathCAT and its
 # dependency tree, which the library itself must never need. `fuzz` is one
 # too, since it is built by `cargo fuzz` with nightly Rust, and so are `web`,
-# which needs wasm-bindgen, and `bindings`, which needs pyo3.
-exclude = ["tools/mathcat-diff", "fuzz", "web", "bindings"]
+# which needs wasm-bindgen, and `bindings`, which needs pyo3. `tools/openstax-check`
+# is one so that it is only ever built by hand.
+exclude = ["tools/mathcat-diff", "tools/openstax-check", "fuzz", "web", "bindings"]
 
 [workspace.package]
 version = "0.0.0"

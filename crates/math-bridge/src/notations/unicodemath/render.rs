@@ -369,6 +369,15 @@ impl Renderer {
 			{
 				self.space(item.id);
 			}
+			// A comma or a full stop after a script, with something after it,
+			// would be part of the script: `a_i,j`.
+			if matches!(&item.kind, NodeKind::Operator(op) if op == "," || op == ".")
+				&& i > 0
+				&& i + 1 < items.len()
+				&& matches!(items[i - 1].kind, NodeKind::Scripts { .. })
+			{
+				self.space(item.id);
+			}
 			// A comma between digits would join two numbers into one.
 			let joins = |n: &str| n.bytes().take_while(u8::is_ascii_digit).count() == 3;
 			if matches!(&item.kind, NodeKind::Number(n) if joins(n)) && self.w.text.ends_with(',') {

@@ -298,11 +298,15 @@ function goes is decided by the rule in `docs/architecture.md`.
 | Element | Read as |
 |---|---|
 | `<math>`, `<mrow>` | A row. `<mrow>` has no printed form and its children join the row around it. |
+| `<mstyle>`, `<mpadded>`, `<semantics>` | What is in them, as if they were not there. A `mathvariant` on `<mstyle>` is the face of the letters in it. The `<annotation>` and `<annotation-xml>` of `<semantics>` are passed over. |
+| `<mspace>`, `<mphantom>` | Nothing: they print nothing. |
 | `<mn>` | A number. Commas inside it are kept. |
 | `<mi>` | An identifier. A function name such as `<mi>sin</mi>` is one identifier; other names of more than one letter are kept and reported by the renderers. `mathvariant` puts one letter in bold, double-struck, script, Fraktur, or sans-serif type; `bold-italic` is bold, and `sans-serif-italic` sans serif. Any other variant is reported. |
 | `<mo>` | An operator or a delimiter. Delimiters are paired into groups within a row. Vertical bars are paired as in LaTeX, except that one at the end of a row closes the pair that is open. `∥` on both sides of something is read as double vertical bars, which MathJax writes that way. |
 | `<mtext>` | Words. Quotation marks and dashes in it are operators, as they are in `<mo>`. Low lines are a blank to be filled in, also in `<mo>` and `<mi>`. |
-| `°`, in `<mo>` or `<mi>` | A degree: a ring in a superscript on what is before it, as `<msup>` with `∘` is, or on nothing. On its own, as a script, it is the ring. |
+| What converters put in tokens | What the content is decides how a token is read, whatever its element: a numeral in `<mo>`, `<mi>`, or `<mtext>` is a number; a `<mn>` with no digits is a letter or a sign; a letter in `<mo>` is a letter; a function name in `<mtext>` is one, unless it has a `mathvariant` or is `min` or `sec` after a number with nothing after it to apply to (`5 min`); and one letter in `<mtext>` in a typeface, as in `<mstyle mathvariant="bold"><mtext>v</mtext></mstyle>`, is a letter in it. A sign before a number (`<mn>−2</mn>`, also with a hyphen or an en dash, `±`, or `$`) is a sign of its own, and so are punctuation, `%`, and `°` after a number or a name (`<mn>2,</mn>`, `<mi>P.</mi>`, `<mn>45°</mn>`). A point after a number is split off only at the end of the expression, where it is read as a full stop and reported as perhaps a decimal point. A zero-width space is white space. |
+| `′`, `″`, `‴`, in `<mo>` | Primes: one, two, or three. After something, they are a superscript on it, as `<msup>` would make them. |
+| `°`, in `<mo>` or `<mi>` | A degree: a ring in a superscript on what is before it, as `<msup>` with `∘` is, or on nothing, also inside brackets. On its own, as a script, it is the ring. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
 | `<msub>`, `<msup>`, `<msubsup>` | Scripts. |
@@ -313,12 +317,11 @@ Namespace prefixes are ignored. Character references (`&#x3B1;`,
 `&#945;`) and the entity names in the table in `mathml.rs` (the
 predefined XML entities and the names for the characters in this subset)
 are decoded. All attributes other than the two on `<mfrac>` above are
-ignored.
+ignored, except `mathvariant` on `<mstyle>`.
 
-Reported as unsupported: `<mspace>`, `<ms>`, `<mglyph>`,
-`<mfenced>`, `<menclose>`, `<mstyle>`, `<merror>`, `<mpadded>`,
-`<mphantom>`, `<mtable>`, `<mtr>`, `<mlabeledtr>`, `<mtd>`,
-`<maction>`, `<semantics>`, `<annotation>`, and `<annotation-xml>`. Any
+Reported as unsupported: `<ms>`, `<mglyph>`,
+`<mfenced>`, `<menclose>`, `<merror>`, `<mtable>`, `<mtr>`, `<mlabeledtr>`, `<mtd>`,
+`<maction>`, and `<annotation>` and `<annotation-xml>` outside `<semantics>`. Any
 other element name is reported as unknown. Content MathML is not read.
 
 The reader is tolerant: input may stop anywhere, including inside a tag.
@@ -328,7 +331,7 @@ It is not a conforming XML parser (see `docs/limitations.md`).
 
 Always well formed. The root is `<math>` with the MathML namespace (an
 option turns the attribute off). A group is `<mrow><mo>(</mo>...<mo>)</mo></mrow>`.
-A part that is missing is written as an empty `<mrow>`.
+A part that is missing is written as an empty `<mrow>`. Words that are a function name, such as `sec` for seconds, are written `<mtext mathvariant="normal">`, so that they are not read as the name.
 
 ## Nemeth
 
@@ -610,6 +613,7 @@ the first, as in `x9y:`, and as `malformed` if not.
 | `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX, UEB, and AsciiMath stay unfinished. The checks that writers make of their own output find nothing in ordinary expressions in print, and little in Nemeth. |
 | `fuzz/` | The same invariants and round trips, for text that `cargo fuzz` varies by what code it reaches. It is run by hand; continuous integration checks only the inputs that it starts from. |
 | `tests/homework.rs` with `tests/support/homework.rs` | 160 expressions of the kind homework has, from arithmetic to calculus, statistics, and science, typed as people type them in LaTeX, are read without a problem, written in every notation without a problem, and read back from each as the same tree. A few that do not are listed with why, and the test checks that they still do not. The braille is not checked against anything. |
+| `tools/openstax-check` | Every formula of an OpenStax book, which you fetch (see the tool), is read from its MathML, written in every notation, and read back, and what goes wrong is grouped. Of the 22,226 different formulas in the College Algebra, Algebra and Trigonometry, and Precalculus books, 14,544 go through every notation and back without a diagnostic; of the 29,017 in the three Calculus volumes, 18,217. Most of the rest are tables (`<mtable>`), angle brackets, words in text, and notes of ambiguity that the braille codes have. It is run by hand; the books are not in this repository. |
 | `tests/regressions.rs` | Each fault those tests found, as a fixed case. |
 | Unit tests in `src/` | The pieces: offsets, the tree, the source map, the XML tokenizer, and each parser and renderer. |
 | `tools/omml-check` | The validator of Microsoft's Open XML SDK accepts the Office Math written for 36 sample formulas and 4,000 generated ones. It checks the structure against the schema, not what Word shows. |

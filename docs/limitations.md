@@ -623,6 +623,14 @@ spell out. Each could turn out to be wrong.
 - Delimiters are recognised by their characters, not by the operator
   dictionary's `fence` property or by `form` attributes.
 - `<mfenced>` is not read.
+- A token with more than one sign in it, as in `<mo>).</mo>` or
+  `<mo>= −</mo>`, is read as one unknown sign. Signs and punctuation are
+  split off a number or a name, not off each other.
+- One ASCII letter in `<mtext>` with no typeface is kept as words, as in
+  `<mtext>F</mtext>` after a degree sign. The braille codes write it as a
+  letter, so it is read back as one.
+- `cis`, as in `r cis θ`, is not a function name here: GTM 9.8 lists it,
+  but the Nemeth Code does not, and LaTeX has no command for it.
 
 ## LaTeX
 
