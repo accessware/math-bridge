@@ -247,9 +247,9 @@ cargo test
   what kind of equivalence it checks.
 - **Against MathCAT.** `tools/mathcat-diff` compares this library's
   braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same
-  expressions. In Nemeth they agree on 504 of 630. Of the 126
-  differences, 121 are the book's own examples, and there the book agrees with this
-  library. In UEB they agree on 552 of 706, and on 153 of the 168 published
+  expressions. In Nemeth they agree on 517 of 645. Of the 128
+  differences, 123 are the book's own examples, and there the book agrees with this
+  library. In UEB they agree on 549 of 716, and on 154 of the 169 published
   examples compared; most of the differences are places where the rules leave a
   choice. `docs/coverage.md` describes them all. The tool is a separate
   workspace so that MathCAT is never a dependency of the library.

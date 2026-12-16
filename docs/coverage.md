@@ -731,10 +731,10 @@ writes as an arrow of ordinary length and MathCAT with a long shaft.
 
 ### UEB
 
-Over the 168 examples from the UEB documents that are written exactly, and 549
+Over the 169 examples from the UEB documents that are written exactly, and 547
 further expressions (those of the Nemeth comparison), the two programs write
-the same braille for 537 of 717, and for 153 of the 168 published examples.
-The 180 differences are these:
+the same braille for 549 of 716, and for 154 of the 169 published examples.
+The 167 differences are these:
 
 - **Quotation marks** (17). This library writes marks of one cell, as RUEB 7.6.1 and the
   published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them.
@@ -792,9 +792,9 @@ The 180 differences are these:
   around `lim` for the bar over it, or under it. MathCAT does not.
 - **Three dots, `⋃`, `∬`, and `∭`** (4). MathCAT 0.7.8 has no braille for these
   characters, and writes their code points.
-- **Words** (25). MathCAT contracts them, as GTM 1.7.6 prefers. This library spells
-  them out, with grade 1 indicators. That includes `1 in.`, which RUEB 10.12.2 spells
-  out, as this library does.
+- **Words** (12). MathCAT contracts them, as GTM 1.7.6 prefers. This library contracts
+  only the 160 words it has a form for, and spells these out, with grade 1 indicators.
+  That includes `1 in.`, which RUEB 10.12.2 spells out, as this library does.
 - **`yrs`** (1). This library writes a grade 1 indicator before it, as RUEB 10.12.2 does,
   since it would be read as a shortform. MathCAT does not.
 - **An exponent on a unit** (9), as in `6 m²`. This library writes it straight after the
