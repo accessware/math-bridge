@@ -684,12 +684,19 @@ impl Renderer {
 				Marked::Limits => {}
 			}
 		}
+		// The reader gives a mark, and the brackets after a prefix, to the
+		// sign in the row over or under, so the two pair up.
+		let sign = |row: &Node| row.row_items().and_then(<[Node]>::first).map_or(row.id, |sign| sign.id);
 		if !prefixes.is_empty() {
 			for (c, count, row) in &prefixes {
-				for _ in 0..*count {
-					self.put(&c.to_string(), row.id, Part::Atom, "mark");
+				// The reader puts the innermost of several marks first.
+				let signs = row.row_items().unwrap_or_default();
+				for k in (0..*count).rev() {
+					let id = signs.get(k).map_or(row.id, |sign| sign.id);
+					self.put(&c.to_string(), id, Part::Atom, "mark");
 				}
 			}
+			let owner = sign(prefixes[0].2);
 			let closed = open != Some(Slot::Base);
 			// The combining marks go inside, on the base.
 			let inner = if combining.is_empty() {
@@ -707,7 +714,7 @@ impl Renderer {
 				Node { id: base.id, kind }
 			};
 			let row = Node { id: base.id, kind: NodeKind::Row(vec![inner]) };
-			self.part(&row, Place::Prefixed, closed, node.id, [Part::Extra, Part::Extra], height);
+			self.part(&row, Place::Prefixed, closed, owner, [Part::Extra, Part::Extra], height);
 			self.reach = true;
 			return;
 		}
@@ -727,7 +734,7 @@ impl Renderer {
 			}
 		}
 		for (c, row) in combining {
-			self.put(&c.to_string(), row.id, Part::Atom, "accent");
+			self.put(&c.to_string(), sign(row), Part::Atom, "accent");
 		}
 	}
 
