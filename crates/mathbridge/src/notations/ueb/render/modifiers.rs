@@ -1,6 +1,6 @@
 //! What is printed directly over and under an item: GTM 7.9 and 12.
 
-use super::{Kind, Linearizer};
+use super::{Kind, Linearizer, linearize::level};
 use crate::{
 	Unclosed,
 	map::Part,
@@ -137,7 +137,7 @@ impl Linearizer {
 
 	/// GTM 12.1: two dots are in grouping indicators, after the indicator.
 	fn dots(&mut self, node: &Node, slot: Slot, sign: &'static Sign, dots: NodeId) {
-		let (indicator, label) = super::level(slot);
+		let (indicator, label) = level(slot);
 		self.push(Kind::Place, indicator, node.id, Part::Before(slot), label);
 		let label = "opening braille grouping indicator";
 		self.push(Kind::Open, vec![ueb::GROUPING_OPEN], node.id, Part::Extra, label);
