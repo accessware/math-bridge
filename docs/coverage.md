@@ -91,7 +91,7 @@ The subset is small on purpose. See `docs/limitations.md` for what is missing an
 | `\$`, `\pounds`, `\yen` | `$`, `£`, and `¥`. The other currency signs have no command for mathematics, and are read and written as characters, which is reported when they are written. |
 | `\angle`, `\triangle`, `\square \Box`, `\bigcirc`, `\lozenge \Diamond`, `\blacktriangle`, `\blacksquare` | Shapes. The others have no command, and are read and written as characters, which is reported when they are written. |
 | `\mathrm{}`, `\mathup{}` | Around two letters or more and nothing else, a word, as `\text` has it (`\mathrm{cm}`). Around anything else, what is in it, with its letters plain (`\mathrm{d}x`, `\mathrm{H_2O}`). |
-| `\text{}`, `\textrm{}`, `\mbox{}` | Words. Spaces at either end are passed over. With a command or mathematics inside, the whole is `unsupported`. Quotation marks and dashes inside, with the ligatures ``` `` '' ` ' -- --- ```, are operators as they are outside, and an apostrophe in a word is part of it. |
+| `\text{}`, `\textrm{}`, `\mbox{}` | Words. Spaces at either end are passed over. With a command or mathematics inside, the whole is `unsupported`. Quotation marks and dashes inside, with the ligatures ``` `` '' ` ' -- --- ```, are operators as they are outside, and an apostrophe in a word is part of it. A slash with a letter on each side is a sign between two words, so `\text{ m/s}` is `\text{ m}/\text{s}`, and a script after the text is on the last of them. This is so in every notation with text, since braille writes no slash inside a word (GTM 2.10; Nemeth Examples 4-15, 20-46, and 20-48). |
 | Spaces, `\,` `\:` `\;` `\!` `\ ` `\quad` `\qquad` | Passed over. |
 | `$ ... $`, `$$ ... $$` around the whole input | Passed over. |
 

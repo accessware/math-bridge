@@ -6,7 +6,7 @@ mod checks;
 use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml, Ueb};
 use checks::check_everything;
 use mathbridge::{
-	Affinity, DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, Unclosed, render, translate,
+	Affinity, DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, Unclosed, parse, render, translate,
 	tree::TreeBuilder,
 };
 
@@ -2206,6 +2206,38 @@ fn what_will_be_read_otherwise_is_named() {
 			"{latex}: {:?}",
 			t.rendered.diagnostics
 		);
+	}
+}
+
+/// A slash between letters in a text is a unit over a unit, as `\text{ mi}/\text{h}` is (Nemeth Examples 4-15 and 20-48, GTM 2.10), whichever notation the text is in. Braille writes no slash inside a word, so the text was left out.
+#[test]
+fn a_slash_in_a_text_is_a_unit_over_a_unit() {
+	let options = ascii();
+	for (latex, split, nemeth, ueb) in [
+		(r"15\text{ mi/h}", r"15\text{ mi}/\text{h}", "#15 mi_/;h", "#ae mi_/h"),
+		(r"60\text{ mi/hr}", r"60\text{ mi}/\text{hr}", "#60 mi_/hr", "#fj mi_/hr"),
+		(r"50\text{ km/h}", r"50\text{ km}/\text{h}", "#50 km_/;h", "#ej km_/h"),
+		// The square is on the seconds.
+		(r"9.8\text{ m/s}^2", r"9.8\text{ m}/\text{s}^2", "#9.8 ;m_/;s^2", "#i4h m_/s;9#b"),
+	] {
+		check_everything(latex, Latex, &options);
+		let parsed = parse(latex, Latex, &options);
+		assert!(parsed.tree.same_structure(&parse(split, Latex, &options).tree), "{latex}: {}", parsed.tree);
+		assert_eq!(translate(latex, Latex, Nemeth, &options).text(), nemeth, "{latex}");
+		assert_eq!(translate(latex, Latex, Ueb, &options).text(), ueb, "{latex}");
+		assert!(translate(latex, Latex, Ueb, &options).is_clean(), "{latex}");
+	}
+	// The same text in the other notations reads the same.
+	let split = parse(r"\text{km}/\text{h}", Latex, &options).tree;
+	for (text, notation) in [
+		("<math><mtext>km/h</mtext></math>", MathMl),
+		("\"km/h\"", AsciiMath),
+		("\"km/h\"", Notation::UnicodeMath),
+		("<m:oMath><m:r><m:rPr><m:nor/></m:rPr><m:t>km/h</m:t></m:r></m:oMath>", Omml),
+	] {
+		check_everything(text, notation, &options);
+		let read = parse(text, notation, &options);
+		assert!(read.tree.same_structure(&split), "{notation}: {text} gave {}", read.tree);
 	}
 }
 

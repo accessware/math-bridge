@@ -185,5 +185,4 @@ pub const KNOWN: &[(&str, &str)] = &[
 	(r"\neg(p\wedge q)", "the Nemeth Code has no sign for ¬"),
 	(r"\Delta T=25^\circ\text{C}", "in UEB, a word of one letter is the braille of that letter"),
 	(r"\text{H}_2\text{O}", "a word of one letter with a subscript is read back as something else"),
-	(r"9.8\text{ m/s}^2", "braille does not write a slash inside a word"),
 ];
