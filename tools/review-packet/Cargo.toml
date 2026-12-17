@@ -1,0 +1,13 @@
+[package]
+name = "review-packet"
+description = "Writes the braille review packet, a set of HTML pages that ask transcribers to check mathbridge's braille. A development tool, not part of the library."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mathbridge = { path = "../../crates/mathbridge" }
+
+[lints]
+workspace = true

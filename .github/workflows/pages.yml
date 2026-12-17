@@ -1,10 +1,10 @@
-# Publishes the web page in web/ with GitHub Pages. In the settings of the repository, the source of Pages has to be "GitHub Actions".
+# Publishes the web page in web/, and the review packet in review/ under it, with GitHub Pages. In the settings of the repository, the source of Pages has to be "GitHub Actions".
 name: Web page
 
 on:
   push:
     branches: [main]
-    paths: [web/**, crates/mathbridge/**, .github/workflows/pages.yml]
+    paths: [web/**, crates/mathbridge/**, tools/review-packet/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +35,10 @@ jobs:
           cargo install wasm-bindgen-cli --locked --version "$version"
       - name: Build
         run: sh build.sh
+      # The braille review packet, made by the library at this commit. See tools/review-packet.
+      - name: Build the review packet
+        working-directory: .
+        run: cargo run --release --locked -p review-packet -- web/site/review "${GITHUB_SHA::7}"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/site

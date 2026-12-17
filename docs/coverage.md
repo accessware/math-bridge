@@ -482,6 +482,7 @@ Braille that lacks a grade 1 indicator it needs is read as mathematics, and repo
 | Unit tests in `src/` | The pieces: offsets, the tree, the source map, the XML tokenizer, and each parser and renderer. |
 | `tools/omml-check` | The validator of Microsoft's Open XML SDK accepts the Office Math written for 36 sample formulas and 4,000 generated ones. It checks the structure against the schema, not what Word shows. |
 | `tools/mathcat-diff` | Agreement with MathCAT; see below. |
+| `tools/review-packet` | Not a test: it writes the braille review packet, a set of pages at [accessware.org/mathbridge/review](https://accessware.org/mathbridge/review/) that ask transcribers to check 174 expressions in Nemeth and UEB. The braille is written by the library each time the pages are published, and an item whose braille does not read back as its print, with nothing reported, is left out and listed. |
 | `examples/corpus.rs` | Writes the published examples in the tables above as one JSON file (`cargo run -p mathbridge --example corpus`), with their sources, so that other translators can be tested against the same examples. The braille is the publishers'; see the file's own notes. |
 
 Round-trip tests state which equivalence they check; the levels are defined in `docs/architecture.md`. In short: the code-book and golden tests check exact text; the property tests check that the tree is the same after writing and reading, for trees the target notation can write without any diagnostic.
