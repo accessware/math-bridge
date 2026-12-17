@@ -195,7 +195,7 @@ Every rule in both files cites its number in the code book, and `docs/coverage.m
 
 ### UEB
 
-UEB encloses things. A fraction has an opening and a closing indicator, and a level indicator applies to the next item, which is one symbol unless something encloses more. So `ueb/parser.rs` is recursive descent, and looks more like the LaTeX parser than the Nemeth one.
+UEB encloses things. A fraction has an opening and a closing indicator, and a level indicator applies to the next item, which is one symbol unless something encloses more. So `ueb/parser.rs` is recursive descent, and looks more like the LaTeX parser than the Nemeth one. `ueb/parser.rs` holds the reading of a row and what decides each symbol; the files in `ueb/parser/` read one kind of construct each: numerals, fractions and radicals, scripts, grouping, letters and function names, signs, things over and under, and words.
 
 What is hard is grade 1 mode. Most of the indicators are contractions too (the superscript indicator is `in`), and an indicator has to say where the mathematical meaning is in force. The number and kind of those indicators depend on everything between two spaces, and then on how many such stretches need one. `ueb/render.rs` therefore works in two steps, as the Nemeth renderer does: the tree is flattened into signs, and then the needs are counted and the indicators placed.
 
