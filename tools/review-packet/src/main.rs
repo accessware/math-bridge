@@ -294,11 +294,13 @@ fn braille_lines(p: &mut String, code: &str, b: &Braille) {
 	}
 }
 
-/// A diagnostic in words, without the byte offsets that its `Display` gives.
+/// A diagnostic in words, as sentences, without the byte offsets that its `Display` gives.
 fn report(d: &Diagnostic) -> String {
-	let mut text = format!("{}: {}", d.class().name(), d.message);
-	if !d.alternatives.is_empty() {
-		let _ = write!(text, " Other readings: {}.", d.alternatives.join("; "));
+	let mut text = format!("{}: {}.", d.class().name(), d.message);
+	// Some messages name the other reading already.
+	let others: Vec<&str> = d.alternatives.iter().map(String::as_str).filter(|a| !d.message.contains(a)).collect();
+	if !others.is_empty() {
+		let _ = write!(text, " Other readings: {}.", others.join("; "));
 	}
 	text
 }
