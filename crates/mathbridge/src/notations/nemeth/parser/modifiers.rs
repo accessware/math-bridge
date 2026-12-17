@@ -468,10 +468,11 @@ impl Parser<'_> {
 		let mut base = self.top().items.pop()?;
 		let mut from = self.sink.mark().saturating_sub(1);
 		if let Node { id, kind: NodeKind::Number(text) } = &base
-			&& text.len() > 1
+			&& text.chars().count() > 1
 		{
-			// The bar is over the last digit only (Example 15-18).
-			let (rest, digit) = text.split_at(text.len() - 1);
+			// The bar is over the last digit only (Example 15-18). A digit in a typeface is more than one byte.
+			let at = text.char_indices().last().map_or(0, |(at, _)| at);
+			let (rest, digit) = text.split_at(at);
 			let (rest, digit) = (NodeKind::Number(rest.to_string()), NodeKind::Number(digit.to_string()));
 			let span = self.sink.span(*id);
 			let last = self.span(i - 1, i);

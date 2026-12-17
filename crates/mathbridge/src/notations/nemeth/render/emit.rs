@@ -524,7 +524,17 @@ pub(super) fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding,
 				} else {
 					e.guard_point(t.node);
 				}
-				if matches!(e.last, Last::Start | Last::Space | Last::LeadingMinus | Last::Punctuation) {
+				// Rule 7.2: a numeral in regular type after one in a typeface has the numeric indicator before it, which ends the typeform (Example 7-12).
+				let after_typeform = e.adjacent == Some(Kind::Number)
+					&& tokens[..i]
+						.iter()
+						.rev()
+						.filter(|n| !n.kind.is_place())
+						.nth(1)
+						.is_some_and(|n| n.kind == Kind::Typeform);
+				if after_typeform {
+					e.write(&[nem::NUMERIC], t.node, Part::Extra, "numeric indicator");
+				} else if matches!(e.last, Last::Start | Last::Space | Last::LeadingMinus | Last::Punctuation) {
 					// Rule 3.3.1: at the start, after a space, and after a minus sign that is itself at the start or after a space. Rule 3.3.2: after a mark of punctuation, and a minus sign after one. Rule 3.4.1: nowhere else. Rule 3.5.2: and not at the beginning of an item in an enclosed list.
 					e.write(&[nem::NUMERIC], t.node, Part::Extra, "numeric indicator");
 				} else if e.level == BASELINE
@@ -553,6 +563,7 @@ pub(super) fn emit(tokens: &[Token], levels: &Levels, encoding: BrailleEncoding,
 					e.separate(t.node, "a tilde directly after another");
 				}
 			}
+			Kind::Typeform => e.guard_point(t.node),
 			// Rule 24.1.g: the contracted comma is a comma.
 			Kind::Comma { .. } => e.after_point = false,
 			Kind::Letter { .. } => {

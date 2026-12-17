@@ -760,6 +760,9 @@ impl<'a> Parser<'a> {
 			[span] => self.units(*span).filter(|units| units.iter().map(|u| u.1).eq(content.chars())),
 			_ => None,
 		};
+		// Digits in a face are read as plain ones, and the face is put back on the numeral.
+		let numeral_face = faces::split_number(content);
+		let content = numeral_face.as_ref().map_or(content, |(_, plain)| plain.as_str());
 		// What the content is decides how it is read, whatever element it is in: converters put signs in `<mn>` and numbers in `<mo>`.
 		let element = element_for(local, content);
 		// The face of the letter, its own or that of the `<mstyle>` it is in.
@@ -830,7 +833,30 @@ impl<'a> Parser<'a> {
 		let kind = match element {
 			// An ellipsis is one, whatever element it is in.
 			"mn" if matches!(content, "..." | "\u{2026}") => NodeKind::Operator(ELLIPSIS.to_string()),
-			"mn" => NodeKind::Number(content.to_string()),
+			"mn" => {
+				// Only a numeral's own mathvariant: converters put a whole formula in a bold `<mstyle>` for a bold heading, and that says nothing of its numerals.
+				let own = xml::attribute(attributes, "mathvariant").map(str::trim);
+				let face = numeral_face.as_ref().map(|&(face, _)| face).or(match own {
+					Some("bold" | "bold-italic") => Some(Face::Bold),
+					Some("double-struck") => Some(Face::DoubleStruck),
+					Some("sans-serif" | "sans-serif-italic") => Some(Face::SansSerif),
+					Some("script") => Some(Face::Script),
+					Some("fraktur") => Some(Face::Fraktur),
+					_ => None,
+				});
+				match face.map(|face| (face, faces::styled_number(face, content))) {
+					Some((_, Some(styled))) => NodeKind::Number(styled),
+					Some((face, None)) => {
+						if own_variant {
+							let message =
+								format!("Unicode has no {} digits; the numeral was read as plain", face.name());
+							self.sink.diag(DiagnosticCode::UnsupportedConstruct, start, message);
+						}
+						NodeKind::Number(content.to_string())
+					}
+					None => NodeKind::Number(content.to_string()),
+				}
+			}
 			// It becomes a ring in a superscript: see `Parser::degrees`.
 			"mi" | "mo" if content == DEGREE => NodeKind::Operator(DEGREE.to_string()),
 			"mi" => {

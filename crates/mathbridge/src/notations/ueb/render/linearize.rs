@@ -183,6 +183,9 @@ impl Linearizer {
 		}
 		match &node.kind {
 			NodeKind::Row(items) => self.items(items, height + 1),
+			NodeKind::Number(text) if let Some((face, plain)) = faces::split_number(text) => {
+				self.styled_number(node, face, &plain);
+			}
 			NodeKind::Number(text) if digits_follow && is_numeral_start(text) => self.digits(node, text, true),
 			NodeKind::Number(text) => self.number(node, text, true),
 			NodeKind::Identifier(text) => self.identifier(node, text),
@@ -263,6 +266,27 @@ impl Linearizer {
 			return;
 		}
 		self.digits(node, text, indicator);
+	}
+
+	/// A numeral in a typeface, whose indicator goes before the numeric indicator (GTM 2.7). A symbol indicator covers one digit (RUEB 9.2.1); for more, the word indicator covers the rest of the symbols-sequence, and the terminator ends it if something else follows.
+	fn styled_number(&mut self, node: &Node, face: Face, plain: &str) {
+		if !is_grouped_number(plain) {
+			self.unsupported(node, format!("the numeral {plain:?} cannot be written in UEB by this crate"));
+			return;
+		}
+		if plain.chars().count() == 1 {
+			let at = self.tokens.len();
+			self.digits(node, plain, true);
+			if let Some(indicator) = self.tokens[at..].iter_mut().find(|t| t.kind == Kind::NumericIndicator) {
+				indicator.face = Some(face);
+			}
+			return;
+		}
+		let (word, terminator) = ueb::typeform_word(face);
+		self.push(Kind::TypeformWord, word, node.id, Part::Extra, "typeform word indicator");
+		self.digits(node, plain, true);
+		let (kind, label) = (Kind::TypeformEnd, "typeform terminator");
+		self.tokens.push(Token { kind, cells: terminator, node: node.id, part: Part::Extra, label, face: None });
 	}
 
 	/// Writes a numeral, or the beginning of one.
@@ -610,7 +634,10 @@ fn numeral(row: &Node) -> Option<(&Node, &str)> {
 /// True if `node` is one item by the definition in GTM 7.1, so that a level indicator applies to all of it without grouping indicators.
 fn is_item(node: &Node) -> bool {
 	match &node.kind {
-		NodeKind::Number(text) => is_grouped_number(text),
+		// One in a typeface too, with its indicator before it.
+		NodeKind::Number(text) => {
+			is_grouped_number(text) || faces::split_number(text).is_some_and(|(_, plain)| is_grouped_number(&plain))
+		}
 		// Several letters are several symbols.
 		NodeKind::Identifier(text) => !is_function_name(text),
 		NodeKind::Text(text) => words::is_one_letter(text),

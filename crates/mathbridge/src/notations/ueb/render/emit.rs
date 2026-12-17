@@ -204,7 +204,7 @@ fn tidy(tokens: &mut Vec<Token>) {
 	*tokens = kept;
 }
 
-/// Ends each shape that has something other than a space after it (GTM 14.1.2).
+/// Ends each shape that has something other than a space after it (GTM 14.1.2), and each numeral in a typeface that has a word indicator (GTM 2.7).
 fn terminate_shapes(tokens: &mut [Token]) {
 	let mut followed = false;
 	let mut last = true;
@@ -217,6 +217,7 @@ fn terminate_shapes(tokens: &mut [Token]) {
 				continue;
 			}
 			Kind::Shape if followed => token.cells.push(ueb::SHAPE_TERMINATOR),
+			Kind::TypeformEnd if !followed => token.cells.clear(),
 			_ => {}
 		}
 		followed = token.kind != Kind::Space;
@@ -455,7 +456,8 @@ fn needs(tokens: &[Token]) -> Vec<Need> {
 			_ => {}
 		}
 		only_brackets &= matches!(token.kind, Kind::OpenBracket | Kind::OpenQuote);
-		if !token.cells.is_empty() {
+		// The typeform terminator leaves numeric mode in effect, so a letter after it needs what it would after the digits.
+		if !token.cells.is_empty() && token.kind != Kind::TypeformEnd {
 			previous = Some(i);
 		}
 	}

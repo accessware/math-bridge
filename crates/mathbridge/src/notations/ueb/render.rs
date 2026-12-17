@@ -93,6 +93,10 @@ enum Kind {
 	/// A sign that stands for a thing, as the empty set does, or one that comes before what it applies to, as a quantifier does.
 	Symbol,
 	NumericIndicator,
+	/// The typeform word indicator before a numeral of more than one symbol in a typeface (GTM 2.7).
+	TypeformWord,
+	/// The typeform terminator after such a numeral, which is written only if something follows it in its symbols-sequence.
+	TypeformEnd,
 	/// A digit, or a point, comma, or fraction line in a numeral.
 	Digit,
 	/// A sign of operation.

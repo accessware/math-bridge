@@ -97,6 +97,8 @@ impl Levels {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
 	Number,
+	/// The typeform indicator and the numeric indicator before a numeral in a typeface (Rule 7.2). The numeral is the next token.
+	Typeform,
 	/// A numeric subscript written without the subscript indicator (Rule 14.6). It does not change the level in effect.
 	NumericSubscript,
 	Letter {

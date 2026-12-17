@@ -1287,7 +1287,7 @@ impl<'a> Parser<'a> {
 		self.sink.item(node, depth)
 	}
 
-	/// `bb` and its like: the letters of the one argument, in the face. The symbol and the brackets are the letter's if there is one letter, and otherwise the row's.
+	/// `bb` and its like: the letters and numerals of the one argument, in the face. The symbol and the brackets are the letter's or the numeral's if there is one, and otherwise the row's.
 	fn face(&mut self, owner: NodeId, name: Span, face: Face, stop: Stop, depth: usize) -> Last {
 		let from = self.sink.mark();
 		self.take(name, owner, Part::Extra, "typeface symbol");
@@ -1306,11 +1306,13 @@ impl<'a> Parser<'a> {
 			let styled = match &item.kind {
 				NodeKind::Identifier(text) => sym::single_char(text)
 					.filter(|&c| letters::letter_spelling(c).is_some())
-					.and_then(|c| faces::styled(face, c)),
+					.and_then(|c| faces::styled(face, c))
+					.map(|c| NodeKind::Identifier(c.to_string())),
+				NodeKind::Number(text) => faces::styled_number(face, text).map(NodeKind::Number),
 				_ => None,
 			};
 			match styled {
-				Some(c) => item.kind = NodeKind::Identifier(c.to_string()),
+				Some(kind) => item.kind = kind,
 				None => others = true,
 			}
 		}
@@ -1319,10 +1321,10 @@ impl<'a> Parser<'a> {
 			self.sink.diag(DiagnosticCode::UnclosedDelimiter, span, "this bracket is not closed");
 		}
 		if others {
-			let message = "this is supported only around letters; what else is in it was read as it is";
+			let message = "this is supported only around letters and numerals; what else is in it was read as it is";
 			self.sink.diag(DiagnosticCode::UnsupportedConstruct, name, message);
-		} else if let [letter] = items.as_slice() {
-			self.sink.give(from..self.sink.mark(), letter.id, false);
+		} else if let [one] = items.as_slice() {
+			self.sink.give(from..self.sink.mark(), one.id, false);
 		}
 		match <[Node; 1]>::try_from(items) {
 			Ok([one]) => Last::One(one),

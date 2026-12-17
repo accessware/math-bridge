@@ -166,8 +166,15 @@ fn typefaces() {
 		assert!(read.has(DiagnosticClass::Incomplete), "{braille:?}: {:?}", read.diagnostics);
 		assert!(!read.has(DiagnosticClass::Malformed), "{braille:?}: {:?}", read.diagnostics);
 	}
-	// Before anything but a letter it is passed over, and that is reported.
+	// Before a digit it goes before the numeric indicator (GTM 2.7).
 	let read = parse("^2#a", Notation::Ueb, &options);
+	assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
+	assert_eq!(read.tree.to_string(), r#"(row (num "𝟏"))"#);
+	// It sets only the first digit of a longer numeral, which the tree has no form for, and that is reported.
+	let read = parse("^2#ab", Notation::Ueb, &options);
+	assert!(read.has(DiagnosticClass::Unsupported));
+	// Before anything else it is passed over, and that is reported.
+	let read = parse("^2\"6", Notation::Ueb, &options);
 	assert!(read.has(DiagnosticClass::Unsupported));
 }
 

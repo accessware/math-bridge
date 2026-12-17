@@ -99,6 +99,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		ends,
 		announced: Vec::new(),
 		before_marker: Context::Start,
+		typeform_end: None,
 	};
 	let mut i = 0;
 	while i < parser.cells.len() {
@@ -349,6 +350,8 @@ struct Parser<'a> {
 	announced: Vec<Span>,
 	/// What came before the last dot 5.
 	before_marker: Context,
+	/// Where the last numeral in a typeface ended. A numeric indicator there begins a numeral in regular type (Rule 7.2).
+	typeform_end: Option<usize>,
 }
 
 impl<'a> Parser<'a> {
@@ -588,6 +591,11 @@ impl<'a> Parser<'a> {
 				continue;
 			}
 			let mut j = i + typeform.len();
+			let numeral_follows =
+				self.is_digit(j + 1) || (self.cell(j + 1) == Some(nem::DOTS46) && self.digits_at(j + 2));
+			if self.cell(j) == Some(nem::NUMERIC) && numeral_follows && faces::styled_digit(face, '0').is_some() {
+				return Some(self.styled_numeral(i, j, face));
+			}
 			let greek = match face {
 				Face::Fraktur => false,
 				_ if self.cell(j) == Some(nem::SUBSCRIPT) => false,
@@ -623,6 +631,28 @@ impl<'a> Parser<'a> {
 			return Some(self.letter(i, j + 1, styled, label));
 		}
 		None
+	}
+
+	/// Rule 7.2: a numeral in a typeface is its typeform indicator, which begins at `i`, the numeric indicator at `j`, and the numeral.
+	fn styled_numeral(&mut self, i: usize, j: usize, face: Face) -> usize {
+		// Rule 3.5.3: in an enclosed list it needs the numeric indicator, which another numeral there would not have.
+		self.context = Context::Numeric;
+		// The indicators are recorded first, so that the last digit is still the last segment, as a bar over it expects.
+		let owner = self.top().id;
+		let from = self.sink.mark();
+		self.sink.seg(self.span(i, j), owner, Part::Extra, "typeform indicator");
+		self.sink.seg(self.span(j, j + 1), owner, Part::Extra, "numeric indicator");
+		let end = self.number(j + 1, false);
+		if let Some(number) = self.top().items.last_mut()
+			&& let NodeKind::Number(text) = &mut number.kind
+			&& let Some(styled) = faces::styled_number(face, text)
+		{
+			*text = styled;
+			let id = number.id;
+			self.sink.give(from..from + 2, id, false);
+			self.typeform_end = Some(end);
+		}
+		end
 	}
 
 	/// Rule 23.7. The same cells are the punctuation indicator and a closing quotation mark (Rule 8 list), which comes after something. They are read as that if an opening one came before: see [`Parser::closing_quote_at`].

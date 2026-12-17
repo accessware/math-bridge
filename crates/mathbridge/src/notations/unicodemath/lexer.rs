@@ -3,7 +3,11 @@
 //! Most of UnicodeMath is single characters, and the parser looks at them one at a time. What this does first is what Word does as it is typed: `\alpha` becomes `α`, `<=` becomes `≤`, and `/` before a sign puts a stroke through it. A space is a token, since it ends an operand.
 
 use super::{DIFFERENTIALS, keyword, script_char};
-use crate::{symbols as sym, text::Span};
+use crate::{
+	faces::{self, Face},
+	symbols as sym,
+	text::Span,
+};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Kind {
@@ -78,6 +82,9 @@ pub(super) fn next(text: &str, pos: usize) -> Token {
 	if c.is_ascii_digit() || (c == '.' && rest[1..].starts_with(|c: char| c.is_ascii_digit())) {
 		return Token { kind: Kind::Number, span: span(numeral(rest)) };
 	}
+	if let Some((face, _)) = faces::split_digit(c) {
+		return Token { kind: Kind::Number, span: span(styled_numeral(rest, face)) };
+	}
 	if c == '\\' {
 		return backslash(rest, pos);
 	}
@@ -118,6 +125,22 @@ fn classify(c: char) -> Kind {
 	} else {
 		Kind::Char(c)
 	}
+}
+
+/// How long the numeral in `face` is that `text` begins with: its digits, with a decimal point only between two of them.
+fn styled_numeral(text: &str, face: Face) -> usize {
+	let digit = |c: Option<char>| c.and_then(faces::split_digit).is_some_and(|(f, _)| f == face);
+	let mut chars = text.char_indices().peekable();
+	let mut end = 0;
+	while let Some((i, c)) = chars.next() {
+		let next = chars.peek().map(|&(_, c)| c);
+		if digit(Some(c)) || (c == '.' && end > 0 && digit(next)) {
+			end = i + c.len_utf8();
+		} else {
+			break;
+		}
+	}
+	end
 }
 
 /// How long the numeral is that `text` begins with: digits, with a decimal point only between digits or before them, or before an overbar, as in `0.¯3`, where the digits after it repeat. A comma before three digits is part of it too, as in `1,000`; in `[0,1]` it is not.

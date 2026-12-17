@@ -1232,7 +1232,7 @@ impl<'a> Parser<'a> {
 		}
 	}
 
-	/// `\mathbf` and its like: the letters of the one argument, in the face. The command and the braces are the letter's if there is one letter, and otherwise the row's. True if the command at `command` has a word in braces after it: two letters or more, and nothing else.
+	/// `\mathbf` and its like: the letters and numerals of the one argument, in the face. The command and the braces are the letter's if there is one letter, and otherwise the row's. True if the command at `command` has a word in braces after it: two letters or more, and nothing else.
 	fn upright_word(&self, command: Span) -> bool {
 		let rest = self.text[command.end..].trim_start();
 		let Some(inside) = rest.strip_prefix('{') else { return false };
@@ -1276,11 +1276,13 @@ impl<'a> Parser<'a> {
 			let styled = match &item.kind {
 				NodeKind::Identifier(text) => sym::single_char(text)
 					.filter(|&c| letters::letter_spelling(c).is_some())
-					.and_then(|c| faces::styled(face, c)),
+					.and_then(|c| faces::styled(face, c))
+					.map(|c| NodeKind::Identifier(c.to_string())),
+				NodeKind::Number(text) => faces::styled_number(face, text).map(NodeKind::Number),
 				_ => None,
 			};
 			match styled {
-				Some(c) => item.kind = NodeKind::Identifier(c.to_string()),
+				Some(kind) => item.kind = kind,
 				None => others = true,
 			}
 		}
@@ -1290,10 +1292,11 @@ impl<'a> Parser<'a> {
 		}
 		if others {
 			let name = &self.text[command.start..command.end];
-			let message = format!("{name} is supported only around letters; what else is in it was read as it is");
+			let message =
+				format!("{name} is supported only around letters and numerals; what else is in it was read as it is");
 			self.sink.diag(DiagnosticCode::UnsupportedConstruct, command, message);
-		} else if let [letter] = items.as_slice() {
-			self.sink.give(from..self.sink.mark(), letter.id, false);
+		} else if let [one] = items.as_slice() {
+			self.sink.give(from..self.sink.mark(), one.id, false);
 		}
 		Piece::Many(items, span)
 	}

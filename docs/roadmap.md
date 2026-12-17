@@ -13,7 +13,7 @@ In rough order of how often the notation occurs:
 1. More contracted words in UEB. 160 are written and read, from a list worked out by hand. Capitalised words, words with an apostrophe or a hyphen, and the rest of English are spelled out.
 2. The rest of the omission signs: omitted signs and digits.
 3. The style of a fraction line: diagonal and bevelled fractions as something the tree keeps, not only reads.
-4. Numerals and words in a typeface, such as a bold zero vector. Letters are done.
+4. Words and expressions in a typeface. Letters and numerals are done.
 5. Spatial arrangements: matrices, piecewise functions, systems of equations, aligned work. These need a two-dimensional braille layout and are a large step; they are most of what the OpenStax books have that is not read (`<mtable>`, in about 4,400 formulas).
 
 Each addition should come with its code-book examples in the tests before it is called supported.

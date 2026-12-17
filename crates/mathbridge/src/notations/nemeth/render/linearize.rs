@@ -372,6 +372,25 @@ impl Linearizer {
 				self.place = place;
 				self.row(items, level, radicals, height + 1);
 			}
+			NodeKind::Number(text) if let Some((face, plain)) = faces::split_number(text) => {
+				if is_grouped_number(&plain) {
+					// Rule 7.2: the typeform indicator, and always the numeric indicator after it.
+					let typeform = nem::TYPEFORMS.iter().find(|(f, _)| *f == face).map_or("", |(_, braille)| braille);
+					let mut indicators = cells(typeform);
+					indicators.push(nem::NUMERIC);
+					let label = match face {
+						Face::Bold => "boldface indicator",
+						Face::DoubleStruck => "barred indicator",
+						Face::SansSerif => "sans-serif indicator",
+						Face::Script => "script indicator",
+						Face::Fraktur => "German indicator",
+					};
+					self.push(Kind::Typeform, indicators, level, node.id, Part::Extra, label);
+					self.push(Kind::Number, numeral_cells(&plain), level, node.id, Part::Char(0), "digit");
+				} else {
+					self.unsupported(node, format!("the numeral {text:?} is not plain digits and was left out"));
+				}
+			}
 			NodeKind::Number(text) => {
 				if is_grouped_number(text) || (digits_follow && sym::is_numeral_start(text)) {
 					self.push(Kind::Number, numeral_cells(text), level, node.id, Part::Char(0), "digit");

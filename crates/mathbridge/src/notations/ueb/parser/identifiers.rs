@@ -36,12 +36,19 @@ impl Parser<'_> {
 			_ => None,
 		};
 		let styled = letter.and_then(|letter| {
-			let c = single_char(match &letter.kind {
-				NodeKind::Identifier(text) => text,
+			let kind = match &letter.kind {
+				// A digit: the indicator comes before the numeric indicator (GTM 2.7).
+				NodeKind::Number(text) if text.chars().count() == 1 => {
+					NodeKind::Number(faces::styled_number(face, text)?)
+				}
+				NodeKind::Identifier(text) => {
+					let c = single_char(text)?;
+					letters::letter_spelling(c)?;
+					NodeKind::Identifier(faces::styled(face, c)?.to_string())
+				}
 				_ => return None,
-			})?;
-			letters::letter_spelling(c)?;
-			letter.kind = NodeKind::Identifier(faces::styled(face, c)?.to_string());
+			};
+			letter.kind = kind;
 			Some(letter.id)
 		});
 		// What was not read has been reported already.
@@ -50,9 +57,49 @@ impl Parser<'_> {
 			Some(id) => self.sink.give(from..from + 1, id, false),
 			None if unread => {}
 			None => {
-				let message = format!("a {label} is read only before a letter; here it was passed over");
+				let message =
+					format!("a {label} is read only before a letter or a single digit; here it was passed over");
 				self.sink.diag(DiagnosticCode::UnsupportedConstruct, span, message);
 			}
+		}
+	}
+
+	/// A typeform word indicator in `count` cells before a numeral, which it sets in `face`, and the terminator after it if there is one (GTM 2.7, RUEB 9.3).
+	pub(super) fn styled_numeral(
+		&mut self,
+		items: &mut Vec<Node>,
+		owner: NodeId,
+		depth: usize,
+		face: Face,
+		count: usize,
+	) {
+		if depth >= self.sink.max_depth() {
+			items.push(self.too_deep(count));
+			return;
+		}
+		let from = self.sink.mark();
+		let span = self.take(count, owner, Part::Extra, "typeform word indicator");
+		let before = items.len();
+		self.symbols(items, owner, depth + 1, true);
+		let styled = match items.get_mut(before..) {
+			Some([number @ Node { kind: NodeKind::Number(_), .. }]) => {
+				let NodeKind::Number(text) = &number.kind else { unreachable!() };
+				faces::styled_number(face, text).map(|styled| {
+					number.kind = NodeKind::Number(styled);
+					number.id
+				})
+			}
+			_ => None,
+		};
+		let Some(id) = styled else {
+			let message = format!("Unicode has no {} digits; the numeral was read as plain", face.name());
+			self.sink.diag(DiagnosticCode::UnsupportedConstruct, span, message);
+			return;
+		};
+		self.sink.give(from..from + 1, id, false);
+		let (_, terminator) = ueb::typeform_word_braille(face);
+		if self.matches(self.pos, &terminator) {
+			self.take(terminator.len(), id, Part::Extra, "typeform terminator");
 		}
 	}
 

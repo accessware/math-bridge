@@ -146,6 +146,60 @@ pub(crate) fn styled(face: Face, c: char) -> Option<char> {
 	char::from_u32(LATIN + 52 * style + index)
 }
 
+/// Where the digits in a face begin, ten code points each: bold, double-struck, sans-serif, sans-serif bold, and monospace. There are no script or Fraktur digits.
+const DIGITS: u32 = 0x1D7CE;
+
+/// The faces of the digits, in Unicode's order. Sans-serif bold and monospace are not written.
+const DIGIT_STYLES: [Style; 5] = [
+	Style::Face(Face::Bold),
+	Style::Face(Face::DoubleStruck),
+	Style::Face(Face::SansSerif),
+	Style::Other,
+	Style::Other,
+];
+
+/// The face and the plain digit of a digit in one of the faces, if it is one.
+pub(crate) fn split_digit(c: char) -> Option<(Face, char)> {
+	let code = c as u32;
+	if !(DIGITS..DIGITS + 50).contains(&code) {
+		return None;
+	}
+	let Style::Face(face) = DIGIT_STYLES[((code - DIGITS) / 10) as usize] else { return None };
+	Some((face, char::from_digit((code - DIGITS) % 10, 10)?))
+}
+
+/// The digit `c` in `face`, if Unicode has it.
+pub(crate) fn styled_digit(face: Face, c: char) -> Option<char> {
+	let digit = c.to_digit(10)?;
+	let style = DIGIT_STYLES.iter().position(|&s| s == Style::Face(face))? as u32;
+	char::from_u32(DIGITS + 10 * style + digit)
+}
+
+/// The face of a numeral whose digits are all in one, and the numeral in plain digits. Its other characters, such as a decimal point, have no face. None for a numeral with no digit in a face, or digits in more than one face or none.
+pub(crate) fn split_number(text: &str) -> Option<(Face, String)> {
+	let mut face = None;
+	let mut plain = String::with_capacity(text.len());
+	for c in text.chars() {
+		if let Some((f, digit)) = split_digit(c) {
+			if face.is_some_and(|other| other != f) {
+				return None;
+			}
+			face = Some(f);
+			plain.push(digit);
+		} else if c.is_ascii_digit() {
+			return None;
+		} else {
+			plain.push(c);
+		}
+	}
+	Some((face?, plain))
+}
+
+/// `text` with its digits in `face`, if Unicode has them in it.
+pub(crate) fn styled_number(face: Face, text: &str) -> Option<String> {
+	text.chars().map(|c| if c.is_ascii_digit() { styled_digit(face, c) } else { Some(c) }).collect()
+}
+
 /// The letter that `c` is read as, if not itself: an italic letter is the plain one, and a letter in italic and a face is the letter in the face.
 pub(crate) fn normalize(c: char) -> Option<char> {
 	match decompose(c)? {
@@ -194,6 +248,27 @@ mod tests {
 		assert_eq!(split('𝛆'), Some((Face::Bold, 'ε')));
 		assert_eq!(styled(Face::Script, 'α'), None);
 		assert_eq!(styled(Face::Bold, 'é'), None);
+	}
+
+	#[test]
+	fn digits() {
+		assert_eq!(styled_digit(Face::Bold, '0'), Some('𝟎'));
+		assert_eq!(styled_digit(Face::DoubleStruck, '1'), Some('𝟙'));
+		assert_eq!(styled_digit(Face::SansSerif, '9'), Some('𝟫'));
+		assert_eq!(styled_digit(Face::Script, '2'), None);
+		assert_eq!(styled_digit(Face::Bold, 'x'), None);
+		for face in [Face::Bold, Face::DoubleStruck, Face::SansSerif] {
+			for digit in '0'..='9' {
+				assert_eq!(split_digit(styled_digit(face, digit).unwrap()), Some((face, digit)));
+			}
+		}
+		assert_eq!(split_digit('𝟬'), None, "sans-serif bold is not written");
+		assert_eq!(split_digit('0'), None);
+		assert_eq!(styled_number(Face::Bold, "3.5"), Some("𝟑.𝟓".to_string()));
+		assert_eq!(split_number("𝟑.𝟓"), Some((Face::Bold, "3.5".to_string())));
+		assert_eq!(split_number("𝟑5"), None, "one digit is plain");
+		assert_eq!(split_number("𝟑𝟛"), None, "two faces");
+		assert_eq!(split_number("35"), None);
 	}
 
 	#[test]

@@ -417,6 +417,12 @@ impl Renderer {
 				(self.place, self.lone_bar) = (place, lone_bar);
 				self.items(node, height);
 			}
+			NodeKind::Number(text) if let Some((face, plain)) = faces::split_number(text) => {
+				self.put(name_for_face(face), node.id, Part::Extra, "typeface symbol");
+				self.open("(", node.id, Part::Extra, "left bracket");
+				self.number(node, &plain, false);
+				self.close(")", node.id, Part::Extra, "right bracket");
+			}
 			NodeKind::Number(text) => self.number(node, text, digits_follow),
 			NodeKind::Identifier(text) if is_function_name(text) => match name_for_function(text) {
 				Some(name) => self.put(name, node.id, Part::Atom, "function name"),

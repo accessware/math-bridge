@@ -223,10 +223,13 @@ fn typefaces() {
 		assert_eq!(found, letters, "{input:?} is {}", parsed.tree);
 		assert_eq!(parsed.diagnostics.len(), 0, "{input:?}");
 	}
-	// Anything but letters is read as it is, and that is reported.
+	// Numerals are in the face too.
 	let parsed = parse("bb(0)", AsciiMath, &options);
+	assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
+	assert!(matches!(parsed.tree.row_items(), Some([n]) if matches!(&n.kind, NodeKind::Number(t) if t == "𝟎")));
+	// Anything but letters and numerals is read as it is, and that is reported.
+	let parsed = parse("bb(+)", AsciiMath, &options);
 	assert!(parsed.has(DiagnosticClass::Unsupported));
-	assert!(matches!(parsed.tree.row_items(), Some([n]) if matches!(&n.kind, NodeKind::Number(t) if t == "0")));
 }
 
 #[test]

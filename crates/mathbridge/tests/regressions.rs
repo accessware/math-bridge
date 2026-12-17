@@ -2241,6 +2241,51 @@ fn a_slash_in_a_text_is_a_unit_over_a_unit() {
 	}
 }
 
+/// Numerals in a typeface, such as a bold zero vector. Nemeth Rule 7.2 puts the typeform indicator and the numeric indicator before one (Examples 7-7, 7-9, and 7-12), and Rule 3.5.3 keeps them in an enclosed list (Example 3-71). In UEB a symbol indicator covers one digit (RUEB 9.2.1), and a word indicator more, with a terminator if something follows (GTM 2.7). Each comes back the same from every notation.
+#[test]
+fn numerals_in_a_typeface() {
+	let options = ascii();
+	for (latex, nemeth, ueb) in [
+		(r"\mathbf{0}", "_#0", "^2#j"),
+		(r"\mathbf{345}", "_#345", "^1#cde"),
+		(r"\mathbf{4}35", "_#4#35", "^2#d#ce"),
+		(r"(x,7,\mathbf{8},y)", "(x, 7, _#8, y)", "\"<;x1 #g1 ^2#h1 ;y\">"),
+		(r"\mathbf{12}+x", "_#12+x", "^1#ab^'\"6x"),
+		(r"\mathbf{3.5}", "_#3.5", "^1#c4e"),
+		(r"\mathbb{1}", ",_#1", "@#2#a"),
+		(r"x^{\mathbf{2}}", "x^_#2", "x;9^2#b"),
+	] {
+		check_everything(latex, Latex, &options);
+		let print = parse(latex, Latex, &options);
+		assert!(print.diagnostics.is_empty(), "{latex}: {:?}", print.diagnostics);
+		assert_eq!(translate(latex, Latex, Nemeth, &options).text(), nemeth, "{latex}");
+		assert_eq!(translate(latex, Latex, Ueb, &options).text(), ueb, "{latex}");
+		for notation in [Nemeth, Ueb, MathMl, AsciiMath, Omml, Notation::UnicodeMath] {
+			let t = translate(latex, Latex, notation, &options);
+			assert!(t.is_clean(), "{latex} in {notation}: {:?}", t.rendered.diagnostics);
+			let back = parse(t.text(), notation, &options);
+			assert!(
+				back.tree.same_structure(&print.tree),
+				"{latex} in {notation} is {} and came back as {}",
+				t.text(),
+				back.tree
+			);
+		}
+	}
+	// A bar over the last digit of a numeral in a typeface splits it at a character, which is four bytes, and keeps the last digit's segment (found by the property tests).
+	for braille in ["_#8%:", "_#18%:", ">%%<33o @: _#8%:"] {
+		check_everything(braille, Nemeth, &options);
+	}
+	assert_eq!(translate("_#18%:", Nemeth, Latex, &options).text(), r"\mathbf{1}\underline{\mathbf{8}}");
+	// A bold `<mstyle>` around a whole formula, as converters write one for a bold heading, leaves its numerals alone.
+	let read = parse(
+		r#"<math><mn mathvariant="bold">2</mn><mstyle mathvariant="bold"><mn>3</mn></mstyle></math>"#,
+		MathMl,
+		&options,
+	);
+	assert_eq!(read.tree.to_string(), r#"(row (num "𝟐") (num "3"))"#);
+}
+
 fn codes_of(diagnostics: &[mathbridge::Diagnostic]) -> Vec<DiagnosticCode> {
 	diagnostics.iter().map(|d| d.code).collect()
 }

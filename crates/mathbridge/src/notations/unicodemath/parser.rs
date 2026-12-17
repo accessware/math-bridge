@@ -1263,9 +1263,11 @@ impl<'a> Parser<'a> {
 	fn number(&mut self, span: Span) -> Node {
 		let written = &self.text[span.start..span.end];
 		let node = self.sink.node(NodeKind::Number(written.to_string()), span);
-		for (i, c) in written.char_indices() {
+		// The digits in a face, as in `𝟎`, take four bytes each.
+		for (k, (i, c)) in written.char_indices().enumerate() {
 			let label = if c == '.' { "decimal point" } else { "digit" };
-			self.sink.seg(Span::new(span.start + i, span.start + i + 1), node.id, Part::Char(i as u32), label);
+			let at = span.start + i;
+			self.sink.seg(Span::new(at, at + c.len_utf8()), node.id, Part::Char(k as u32), label);
 		}
 		self.pos = span.end;
 		node

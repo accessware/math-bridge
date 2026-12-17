@@ -1173,6 +1173,21 @@ impl<'a> Parser<'a> {
 					}
 				}
 			}
+			// A digit in a face is the plain digit in a run in that face, as Word writes a bold one.
+			let (meant, style) = match faces::split_digit(meant) {
+				Some((face, digit)) => (digit, Style { face: Some(face), ..style }),
+				None => (meant, style),
+			};
+			// So is a decimal point between two such digits.
+			if let [.., digit, point] = glyphs.as_mut_slice()
+				&& point.c == '.'
+				&& digit.c.is_ascii_digit()
+				&& digit.style.face.is_some()
+				&& digit.style == style
+				&& meant.is_ascii_digit()
+			{
+				point.style = style;
+			}
 			glyphs.push(Glyph { c: meant, span: Span::new(span.start + at, span.start + at + len), style });
 			at += len;
 		}
@@ -1204,7 +1219,12 @@ impl<'a> Parser<'a> {
 				1
 			} else if let Some(len) = numeral(&rest[..alike]).filter(|_| !style.literal) {
 				let text: String = rest[..len].iter().map(|glyph| glyph.c).collect();
-				let node = self.sink.node(NodeKind::Number(text), cover(&rest[..len]));
+				let styled = style.face.and_then(|face| faces::styled_number(face, &text));
+				if let (Some(face), None) = (style.face, &styled) {
+					let message = format!("Unicode has no {} digits; the numeral was read as plain", face.name());
+					self.sink.diag(DiagnosticCode::UnsupportedConstruct, cover(&rest[..len]), message);
+				}
+				let node = self.sink.node(NodeKind::Number(styled.unwrap_or(text)), cover(&rest[..len]));
 				for (k, glyph) in rest[..len].iter().enumerate() {
 					self.sink.seg(glyph.span, node.id, Part::Char(k as u32), "digit");
 				}

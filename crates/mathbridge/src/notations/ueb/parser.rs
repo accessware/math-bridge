@@ -489,6 +489,14 @@ impl Parser<'_> {
 			items.push(self.unknown(count, DiagnosticCode::InvalidCharacter, message));
 			return;
 		};
+		// A typeform word indicator is read before a numeral only.
+		if let Some((face, count)) = ueb::TYPEFORMS.iter().find_map(|&(face, _, _)| {
+			let (word, _) = ueb::typeform_word_braille(face);
+			(self.matches(self.pos, &word) && self.cell(self.pos + word.len()) == Some(ueb::NUMERIC))
+				.then_some((face, word.len()))
+		}) {
+			return self.styled_numeral(items, owner, depth, face, count);
+		}
 		if let Some(&(face, braille, label)) =
 			ueb::TYPEFORMS.iter().find(|(_, braille, _)| self.matches(self.pos, braille))
 		{

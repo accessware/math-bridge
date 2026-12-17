@@ -206,6 +206,24 @@ impl Renderer {
 				self.place = place;
 				self.items(node, height);
 			}
+			NodeKind::Number(text) if let Some((face, plain)) = faces::split_number(text) => {
+				self.settle();
+				self.after_mark = None;
+				let command = format!("\\{}{{", command_for_face(face, false));
+				self.w.push(&command, node.id, Part::Extra, "typeface command");
+				for (i, c) in plain.chars().enumerate() {
+					let (written, label) = match c {
+						',' => ("{,}".to_string(), "comma"),
+						'.' => (".".to_string(), "decimal point"),
+						c => (c.to_string(), "digit"),
+					};
+					self.w.push(&written, node.id, Part::Char(i as u32), label);
+				}
+				self.w.push("}", node.id, Part::Extra, "right brace");
+				self.after_word = false;
+				self.after_digit = false;
+				self.after_function = false;
+			}
 			NodeKind::Number(text) => {
 				self.settle();
 				let digits_and_points = !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit() || b == b'.');
