@@ -1,7 +1,7 @@
 //! Writes the inputs that fuzzing starts from to the directories named: a few expressions in every notation.
 //!
 //! ```text
-//! cargo run --example seeds corpus/text corpus/round_trip
+//! cargo run --example seeds corpus/text corpus/round_trip corpus/editing
 //! ```
 
 use std::{fs, path::Path};
@@ -44,6 +44,11 @@ fn main() -> std::io::Result<()> {
 				let text = translate(latex, Notation::Latex, to, &options).rendered.text;
 				// `@` is for the default options.
 				fs::write(directory.join(format!("seed-{to}-{i:02}")), format!("{}@{text}", letter(to)))?;
+			}
+			// For the editing target: the braille typed into at its end and in the middle, and the print at its start.
+			for code in ["n", "u"] {
+				let edits = "\nb\u{ff}0+y\nb\u{80}1(\np\u{0}0-";
+				fs::write(directory.join(format!("edit-{code}-{i:02}")), format!("{code}l{latex}{edits}"))?;
 			}
 		}
 	}

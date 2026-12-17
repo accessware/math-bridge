@@ -6,14 +6,17 @@
 
 #[path = "support/checks.rs"]
 mod checks;
+#[path = "support/editing.rs"]
+mod editing;
 #[path = "support/equivalence.rs"]
 mod equivalence;
 
 use checks::check_everything;
+use editing::{TypedEdit, check_edits};
 use equivalence::{check_read_back, check_through_others, read_otherwise, same_but_for_dashes};
 use mathbridge::{
 	Affinity, Diagnostic, DiagnosticClass, DiagnosticCode, Node, NodeId, NodeKind, Notation, Options, Part, Span,
-	Unclosed, parse, render, translate, tree::TreeBuilder,
+	Unclosed, braille::ascii_to_unicode, parse, render, translate, tree::TreeBuilder,
 };
 use proptest::{collection::vec, option, prelude::*, sample::select, test_runner::Config};
 
@@ -1194,4 +1197,48 @@ fn formulas_for_the_office_math_checker() {
 		}
 	}
 	std::fs::write(path, lines).expect("the file can be written");
+}
+
+// ----- editing -----
+
+fn random_edits() -> impl Strategy<Value = Vec<(bool, f64, usize, usize)>> {
+	vec((any::<bool>(), 0.0..=1.0f64, 0usize..4, any::<usize>()), 1..12)
+}
+
+/// The pieces that are typed into a text, as it has them.
+fn typed_pieces(notation: Notation) -> Vec<String> {
+	let pieces: &[&str] = match notation {
+		Notation::Nemeth => NEMETH_PIECES,
+		Notation::Ueb => UEB_PIECES,
+		Notation::AsciiMath => ASCIIMATH_PIECES,
+		_ => LATEX_PIECES,
+	};
+	match notation {
+		Notation::Nemeth | Notation::Ueb => pieces.iter().map(|p| ascii_to_unicode(p)).collect(),
+		_ => pieces.iter().map(|p| p.to_string()).collect(),
+	}
+}
+
+proptest! {
+	#![proptest_config(config(60))]
+
+	/// Edits to either text of a [`mathbridge::Linked`], typed anywhere, pass [`check_edits`].
+	#[test]
+	fn linked_texts_stay_linked_through_any_edits(
+		tree in tree(),
+		edits in random_edits(),
+		braille in select(&[Notation::Nemeth, Notation::Ueb][..]),
+		print in select(&[Notation::Latex, Notation::AsciiMath, Notation::UnicodeMath, Notation::MathMl][..]),
+	) {
+		let options = Options::default();
+		let (braille_pieces, print_pieces) = (typed_pieces(braille), typed_pieces(print));
+		let edits: Vec<TypedEdit> = edits
+			.into_iter()
+			.map(|(on_braille, at, delete, piece)| {
+				let pieces = if on_braille { &braille_pieces } else { &print_pieces };
+				TypedEdit { braille: on_braille, at, delete, insert: pieces[piece % pieces.len()].clone() }
+			})
+			.collect();
+		check_edits(braille, print, &render(&tree, print, &options).text, &edits, &options);
+	}
 }
