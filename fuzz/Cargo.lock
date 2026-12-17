@@ -70,15 +70,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "math-bridge"
+name = "mathbridge"
 version = "0.0.0"
 
 [[package]]
-name = "math-bridge-fuzz"
+name = "mathbridge-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
- "math-bridge",
+ "mathbridge",
 ]
 
 [[package]]

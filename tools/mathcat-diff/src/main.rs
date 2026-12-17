@@ -1,6 +1,6 @@
-//! Compares the braille written by math-bridge with the braille written by MathCAT for the same expression, in Nemeth and in UEB.
+//! Compares the braille written by mathbridge with the braille written by MathCAT for the same expression, in Nemeth and in UEB.
 //!
-//! Each expression starts as LaTeX. math-bridge reads it and writes it twice: as braille, and as Presentation MathML. MathCAT is given that MathML and asked for the same braille code. The two brailles are then compared, cell for cell, as ASCII braille.
+//! Each expression starts as LaTeX. mathbridge reads it and writes it twice: as braille, and as Presentation MathML. MathCAT is given that MathML and asked for the same braille code. The two brailles are then compared, cell for cell, as ASCII braille.
 //!
 //! For the examples taken from the code books there is a third braille to compare with: the book's own. Where the two programs differ, the book decides which is right; this tool only reports.
 //!
@@ -10,14 +10,14 @@
 //! cargo test           fails if the differences are not the recorded ones
 //! ```
 
-#[path = "../../../crates/math-bridge/tests/support/code_book.rs"]
+#[path = "../../../crates/mathbridge/tests/support/code_book.rs"]
 #[allow(dead_code)]
 mod code_book;
-#[path = "../../../crates/math-bridge/tests/support/ueb_book.rs"]
+#[path = "../../../crates/mathbridge/tests/support/ueb_book.rs"]
 #[allow(dead_code)]
 mod ueb_book;
 
-use math_bridge::{
+use mathbridge::{
 	DiagnosticClass, Notation, Options, Translation,
 	braille::{BrailleEncoding, ascii_to_unicode, unicode_to_ascii},
 	translate,
@@ -134,7 +134,7 @@ pub struct Row {
 	pub latex: &'static str,
 	/// The MathML given to MathCAT.
 	pub mathml: String,
-	/// The book's braille, if this is a code-book example. ASCII braille has two characters for some cells (`^` and `~` are both dots 4-5); this is respelled the way math-bridge spells it.
+	/// The book's braille, if this is a code-book example. ASCII braille has two characters for some cells (`^` and `~` are both dots 4-5); this is respelled the way mathbridge spells it.
 	pub book: Option<String>,
 	pub ours: String,
 	/// MathCAT's braille, or its error message.
@@ -261,7 +261,7 @@ fn report(code: Notation, rows: &[Row], brief: bool) {
 		if let Some(book) = &row.book {
 			println!("  published:   {book}");
 		}
-		println!("  math-bridge: {}", row.ours);
+		println!("  mathbridge: {}", row.ours);
 		match &row.mathcat {
 			Ok(braille) if row.agree() => println!("  MathCAT:     {braille}  (the same)"),
 			Ok(braille) => {
@@ -279,55 +279,55 @@ mod tests {
 
 	/// The expressions for which the two programs are known to differ, each with the reason. A change to this list, in either direction, is something to look into and then record here.
 	const OMITTED_SIGN: &str = "A square that stands for a sign of operation that was left out. The book writes it without \
-	                            spaces (Rule 17.10.2), and so does math-bridge, which reports that print does not show \
+	                            spaces (Rule 17.10.2), and so does mathbridge, which reports that print does not show \
 	                            what it stands for. MathCAT writes a space after it.";
 	const PHRASE: &str = "A phrase in a subscript. The book states the level again before each part of it (Rule 14.8.3), \
-	                      and so does math-bridge. MathCAT does not.";
+	                      and so does mathbridge. MathCAT does not.";
 
 	const NEMETH_DIFFERENCES: &[(&str, &str)] = &[
 		(
 			"7-3, fourth",
 			"A Greek letter in boldface type. The book writes the boldface indicator, the Greek letter \
-			 indicator, and the letter (`_.a`), and so does math-bridge. MathCAT writes dots 4-6 twice (`_..a`).",
+			 indicator, and the letter (`_.a`), and so does mathbridge. MathCAT writes dots 4-6 twice (`_..a`).",
 		),
 		("7-3, fifth", "The same, for two letters."),
 		(
 			"8-66",
 			"An ellipsis at the end of a radicand. The book leaves no space between the ellipsis and the \
-			 termination indicator (Rule 8.8.2), and neither does math-bridge. MathCAT leaves one.",
+			 termination indicator (Rule 8.8.2), and neither does mathbridge. MathCAT leaves one.",
 		),
 		(
 			"13-25",
 			"A fraction whose numerator and denominator are themselves written with a slash. The book writes it \
-			 with complex-fraction indicators (Rule 13.3), and so does math-bridge. MathCAT, given the slashes as \
-			 <mo>/</mo> in an <mrow>, which is how math-bridge writes them, uses simple-fraction indicators.",
+			 with complex-fraction indicators (Rule 13.3), and so does mathbridge. MathCAT, given the slashes as \
+			 <mo>/</mo> in an <mrow>, which is how mathbridge writes them, uses simple-fraction indicators.",
 		),
 		(
 			"14-114",
 			"An ellipsis in a first-order subscript after a second-order one. The book restates the subscript \
-			 level after the space before the ellipsis, and so does math-bridge. MathCAT does not.",
+			 level after the space before the ellipsis, and so does mathbridge. MathCAT does not.",
 		),
 		(
 			"14-115",
 			"An ellipsis on the baseline after a second-order subscript. The book puts a space and then the \
-			 baseline indicator before the ellipsis (Rule 14.8.6), and so does math-bridge. MathCAT writes the \
+			 baseline indicator before the ellipsis (Rule 14.8.6), and so does mathbridge. MathCAT writes the \
 			 baseline indicator with no space.",
 		),
 		(
 			"23-36",
-			"A triple prime. The book writes three dot 3s (Rule 23.16), and so does math-bridge. MathCAT, given \
-			 three <mo>′</mo> in the superscript, which is how math-bridge writes them, writes two dot 3s and a \
+			"A triple prime. The book writes three dot 3s (Rule 23.16), and so does mathbridge. MathCAT, given \
+			 three <mo>′</mo> in the superscript, which is how mathbridge writes them, writes two dot 3s and a \
 			 dot 4-6.",
 		),
 		(
 			"24-22",
 			"An absolute value and then the bar that means \"evaluated at\". The book puts a dot 5 between the two \
-			 bars (Rule 24.1.i), and so does math-bridge. MathCAT does not.",
+			 bars (Rule 24.1.i), and so does mathbridge. MathCAT does not.",
 		),
 		(
 			"17-58",
 			"A negated parallel sign. The book has a space on each side of it (Rule 21.13), and so does \
-			 math-bridge. MathCAT has none.",
+			 mathbridge. MathCAT has none.",
 		),
 		("21-19", SUCH_THAT),
 		("21-20", EXACTLY_ONE),
@@ -338,7 +338,7 @@ mod tests {
 		(
 			"11-8",
 			"A question mark after an equals sign. The book writes the general omission symbol (Rule 11.1.1), and so \
-			 does math-bridge. MathCAT does where something comes after the question mark, and here writes the mark \
+			 does mathbridge. MathCAT does where something comes after the question mark, and here writes the mark \
 			 of punctuation.",
 		),
 		("14-89", BLANK),
@@ -350,7 +350,7 @@ mod tests {
 		("8-31", PHRASE),
 		(
 			"10-20",
-			"A letter that is a unit, after a square. The book and math-bridge write the English-letter indicator (Rule \
+			"A letter that is a unit, after a square. The book and mathbridge write the English-letter indicator (Rule \
 			 10.3). MathCAT writes none.",
 		),
 		("10-22", "The same, with an exponent on the unit."),
@@ -359,7 +359,7 @@ mod tests {
 		("14-76", PHRASE),
 		(
 			"14-77",
-			"The letters after a triangle in a subscript. The book and math-bridge write them side by side. MathCAT \
+			"The letters after a triangle in a subscript. The book and mathbridge write them side by side. MathCAT \
 			 writes a comma after each, as it does for a list of subscripts.",
 		),
 		("14-107", PHRASE),
@@ -380,7 +380,7 @@ mod tests {
 		(
 			"8-37",
 			"A dash between numerals. The book writes a numeric indicator after it (Rule 3.3.2), and so does \
-			 math-bridge. MathCAT, given <mtext>–</mtext>, does not.",
+			 mathbridge. MathCAT, given <mtext>–</mtext>, does not.",
 		),
 		("8-11", FULL_STOP),
 		("8-12", FULL_STOP),
@@ -432,91 +432,91 @@ mod tests {
 		("21-37", SUCH_THAT),
 		(
 			"8-3",
-			"A full stop after a modified expression. The book writes the punctuation indicator and dots 2-5-6, and so does math-bridge. MathCAT writes a decimal point.",
+			"A full stop after a modified expression. The book writes the punctuation indicator and dots 2-5-6, and so does mathbridge. MathCAT writes a decimal point.",
 		),
 		(
 			"8-15",
-			"A full stop after a modified expression. The book writes the punctuation indicator and dots 2-5-6, and so does math-bridge. MathCAT writes a decimal point.",
+			"A full stop after a modified expression. The book writes the punctuation indicator and dots 2-5-6, and so does mathbridge. MathCAT writes a decimal point.",
 		),
 		(
 			"15-15",
-			"A numeral as the subscript of a letter with a bar. The book writes the subscript indicator, and so does math-bridge. MathCAT leaves it out, as it would be without the bar.",
+			"A numeral as the subscript of a letter with a bar. The book writes the subscript indicator, and so does mathbridge. MathCAT leaves it out, as it would be without the bar.",
 		),
 		(
 			"15-30",
-			"A numeral as the subscript of a letter with a bar. The book writes the subscript indicator, and so does math-bridge. MathCAT leaves it out, as it would be without the bar.",
+			"A numeral as the subscript of a letter with a bar. The book writes the subscript indicator, and so does mathbridge. MathCAT leaves it out, as it would be without the bar.",
 		),
 		(
 			"15-34",
-			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does math-bridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
+			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does mathbridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
 		),
 		(
 			"15-35",
-			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does math-bridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
+			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does mathbridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
 		),
 		(
 			"15-38",
-			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does math-bridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
+			"Modifiers of a higher order. The book writes a directly-over or directly-under indicator more for each one farther out (Rule 15.3), and so does mathbridge. MathCAT writes the MathML as it is nested, as a modified expression in a modified expression.",
 		),
 		(
 			"15-39",
-			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does math-bridge. MathCAT writes each as the MathML nests them.",
+			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does mathbridge. MathCAT writes each as the MathML nests them.",
 		),
 		(
 			"15-40",
-			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does math-bridge. MathCAT writes each as the MathML nests them.",
+			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does mathbridge. MathCAT writes each as the MathML nests them.",
 		),
 		(
 			"15-41",
-			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does math-bridge. MathCAT writes each as the MathML nests them.",
+			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does mathbridge. MathCAT writes each as the MathML nests them.",
 		),
 		(
 			"15-42",
-			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does math-bridge. MathCAT writes each as the MathML nests them.",
+			"More than one bar. The book writes them as one modifier (Rule 15.5), and so does mathbridge. MathCAT writes each as the MathML nests them.",
 		),
 		(
 			"15-53",
-			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. mathbridge writes the sign the book has.",
 		),
 		(
 			"15-54",
-			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. mathbridge writes the sign the book has.",
 		),
 		(
 			"15-67",
-			"A decimal whose first digit has a bar. The book writes the numeric indicator, and so does math-bridge. MathCAT, given the decimal point as an <mn> of its own, writes none.",
+			"A decimal whose first digit has a bar. The book writes the numeric indicator, and so does mathbridge. MathCAT, given the decimal point as an <mn> of its own, writes none.",
 		),
 		(
 			"15-72",
-			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. mathbridge writes the sign the book has.",
 		),
 		(
 			"15-80",
-			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. mathbridge writes the sign the book has.",
 		),
 		(
 			"15-81",
-			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. math-bridge writes the sign the book has.",
+			"A character that MathCAT has no braille for, at least in this version, and spells out by its code. mathbridge writes the sign the book has.",
 		),
 		(
 			"18-4",
-			"The upper and the lower limit. The book writes the bar before `lim` as part of the name (Rule 18.3), and so does math-bridge. MathCAT writes it as a modifier.",
+			"The upper and the lower limit. The book writes the bar before `lim` as part of the name (Rule 18.3), and so does mathbridge. MathCAT writes it as a modifier.",
 		),
 		(
 			"18-5",
-			"The upper and the lower limit. The book writes the bar before `lim` as part of the name (Rule 18.3), and so does math-bridge. MathCAT writes it as a modifier.",
+			"The upper and the lower limit. The book writes the bar before `lim` as part of the name (Rule 18.3), and so does mathbridge. MathCAT writes it as a modifier.",
 		),
 		(
 			"23-18",
-			"A bar over or under an integral sign. The book writes it before the sign, with no multipurpose indicator, and so does math-bridge. MathCAT writes an ordinary modifier.",
+			"A bar over or under an integral sign. The book writes it before the sign, with no multipurpose indicator, and so does mathbridge. MathCAT writes an ordinary modifier.",
 		),
 		(
 			"23-19",
-			"A bar over or under an integral sign. The book writes it before the sign, with no multipurpose indicator, and so does math-bridge. MathCAT writes an ordinary modifier.",
+			"A bar over or under an integral sign. The book writes it before the sign, with no multipurpose indicator, and so does mathbridge. MathCAT writes an ordinary modifier.",
 		),
 		(
 			"14-27",
-			"A left superscript that begins a superscript. The book states its level once, and so does math-bridge. \
+			"A left superscript that begins a superscript. The book states its level once, and so does mathbridge. \
 			 MathCAT states the level of the superscript it is in first.",
 		),
 		("8-21", FULL_STOP),
@@ -537,52 +537,52 @@ mod tests {
 		(r"\exists!x", EXACTLY_ONE),
 		(
 			r"p\Longrightarrow q",
-			"A long arrow. math-bridge writes the arrow of ordinary length: Rule 22.5.3 shows the length only \
+			"A long arrow. mathbridge writes the arrow of ordinary length: Rule 22.5.3 shows the length only \
 			 where it means something. MathCAT writes a long shaft.",
 		),
 	];
 
 	const WORD_COMMA: &str = "A comma after a word or an abbreviation. The book writes the literary comma (Rule 8.3.2), \
-		 and so does math-bridge. MathCAT writes the comma of the Nemeth Code.";
+		 and so does mathbridge. MathCAT writes the comma of the Nemeth Code.";
 	const ONE_LETTER: &str = "An abbreviation of one letter, or a letter after an abbreviation. The book writes the \
-		 English-letter indicator (Rule 10.3), and so does math-bridge. MathCAT, given <mtext>, does not always.";
+		 English-letter indicator (Rule 10.3), and so does mathbridge. MathCAT, given <mtext>, does not always.";
 	const ABBREVIATION_PERIOD: &str = "The period of an abbreviation of one letter or of several with periods. The \
-		 book has no punctuation indicator before it, and neither does math-bridge. MathCAT writes one.";
+		 book has no punctuation indicator before it, and neither does mathbridge. MathCAT writes one.";
 	const AFTER_ABBREVIATION: &str = "A numeral in the superscript of an abbreviation with a period, or at the start \
-		 of a denominator. The book has no numeric indicator, and neither does math-bridge. MathCAT writes one.";
+		 of a denominator. The book has no numeric indicator, and neither does mathbridge. MathCAT writes one.";
 	const UNIT_SPACE: &str = "The space after an abbreviation and before a sign. The book has it (Rule 10.6.1), and no \
-		 baseline indicator where there are scripts, and so does math-bridge. MathCAT leaves it out in some places.";
+		 baseline indicator where there are scripts, and so does mathbridge. MathCAT leaves it out in some places.";
 	const EXACTLY_ONE: &str = "\"There exists uniquely\". The book writes the exclamation point as a vertical bar \
-	                           (Rule 23.17), and so does math-bridge. MathCAT writes a factorial sign.";
+	                           (Rule 23.17), and so does mathbridge. MathCAT writes a factorial sign.";
 
-	const QUOTATION: &str = "Quotation marks, as <mo>“</mo> and <mo>”</mo>. math-bridge writes what the book does. \
+	const QUOTATION: &str = "Quotation marks, as <mo>“</mo> and <mo>”</mo>. mathbridge writes what the book does. \
 	                        MathCAT differs in the indicators or the spaces beside them.";
 
-	const FULL_STOP: &str = "A full stop, as <mo>.</mo>. math-bridge writes the punctuation indicator and the period, \
+	const FULL_STOP: &str = "A full stop, as <mo>.</mo>. mathbridge writes the punctuation indicator and the period, \
 	                        as the book does. MathCAT writes a decimal point.";
 
 	const BLANK: &str = "A blank to be filled in. The book writes the long dash for it (Rule 11.1.2), and so does \
-	                     math-bridge. MathCAT, given <mtext>___</mtext>, which is how math-bridge writes it, leaves it \
+	                     mathbridge. MathCAT, given <mtext>___</mtext>, which is how mathbridge writes it, leaves it \
 	                     out.";
 
 	const THEREFORE: &str = "A sign for \"since\" or \"therefore\". The book has a space after it (Rule 23.18), and so \
-	                         does math-bridge. MathCAT has none.";
+	                         does mathbridge. MathCAT has none.";
 
 	const SUCH_THAT: &str = "A vertical bar that means \"such that\". The book puts a space on each side of it (Rules \
-		 21.7 and 21.13), and so does math-bridge. MathCAT, given <mo>∣</mo>, writes none.";
+		 21.7 and 21.13), and so does mathbridge. MathCAT, given <mo>∣</mo>, writes none.";
 
 	/// The same for UEB, with one reason for each group of expressions. One is a published example, the chemical equation. Most are judgements, which `docs/limitations.md` explains.
 	const UEB_DIFFERENCES: &[(&str, &[&str])] = &[
 		(
-			"A degree sign with nothing before it. math-bridge writes the degree sign, as RUEB 3.11.1 does for \
+			"A degree sign with nothing before it. mathbridge writes the degree sign, as RUEB 3.11.1 does for \
 			 `°C`. The MathML has it as a script before the letter, and MathCAT writes a superscript ring.",
 			&[r"{}^\circ C", r"{}^\circ F"],
 		),
 		(
-			"Letters in a typeface. math-bridge writes a typeform symbol indicator before each letter; MathCAT \
+			"Letters in a typeface. mathbridge writes a typeform symbol indicator before each letter; MathCAT \
 			 writes one word indicator before both bold Greek letters (`^1.a.b`), which RUEB 9.3 allows too. \
 			 For a script letter MathCAT writes `@22`, a cell more than the symbol indicator of RUEB 9.2. UEB \
-			 has no indicator for double-struck or sans-serif letters: math-bridge writes the transcriber-defined \
+			 has no indicator for double-struck or sans-serif letters: mathbridge writes the transcriber-defined \
 			 ones of RUEB 9.5.1, and MathCAT writes the script indicator for the first and nothing for the second.",
 			&[
 				r"\boldsymbol{\alpha}\boldsymbol{\beta}",
@@ -594,7 +594,7 @@ mod tests {
 			],
 		),
 		(
-			"Quotation marks. math-bridge writes one cell, as RUEB 7.6.1 and the four published examples here do, \
+			"Quotation marks. mathbridge writes one cell, as RUEB 7.6.1 and the four published examples here do, \
 			 and two only where RUEB 7.6.7 and 7.6.8 ask for them. MathCAT writes two. Some of these have an \
 			 ellipsis or a full stop too.",
 			&[
@@ -618,7 +618,7 @@ mod tests {
 			],
 		),
 		(
-			"An ellipsis. math-bridge spaces it, as RUEB 7.3.1 does where the spacing in print is unclear. MathCAT \
+			"An ellipsis. mathbridge spaces it, as RUEB 7.3.1 does where the spacing in print is unclear. MathCAT \
 			 does not.",
 			&[
 				r"0.333\ldots 3\ldots",
@@ -629,32 +629,32 @@ mod tests {
 			],
 		),
 		(
-			"A comma in a script. math-bridge leaves out the space after it, as GTM 3.1.3 does with the spaces \
+			"A comma in a script. mathbridge leaves out the space after it, as GTM 3.1.3 does with the spaces \
 			 around signs of comparison there. MathCAT has the space.",
 			&["x_{i,j,k}", "x_{(a,b)}", "x_{1,2}", "P_{n_{x,y}}", "x_{n-1,n-1}, x_{n-1,n}, x_{n,n-1}", "e^{x, y}, z"],
 		),
 		(
-			"Primes with a script. math-bridge writes the prime straight after what it marks, as in GTM 11.5.1. \
+			"Primes with a script. mathbridge writes the prime straight after what it marks, as in GTM 11.5.1. \
 			 MathCAT, given the prime in the superscript of the MathML, writes a superscript indicator before it.",
 			&["x'_1", "{x'_a}^b", "x'_a", "x'^2", "x'_a^b", "x''_1^3", "x'_i"],
 		),
 		(
-			"A triple prime. math-bridge counts two symbols that need grade 1 mode, a double prime and a prime. \
+			"A triple prime. mathbridge counts two symbols that need grade 1 mode, a double prime and a prime. \
 			 MathCAT counts one.",
 			&["x'''"],
 		),
 		(
-			"Scripts that are not simultaneous. math-bridge keeps the base together with grouping indicators. \
+			"Scripts that are not simultaneous. mathbridge keeps the base together with grouping indicators. \
 			 MathCAT writes them as if simultaneous.",
 			&["{a_m}^n", "{x_1}^2"],
 		),
 		(
-			"A left subscript that has a script of its own. math-bridge puts grouping indicators around it, as around \
+			"A left subscript that has a script of its own. mathbridge puts grouping indicators around it, as around \
 			 one on the right. MathCAT puts none.",
 			&["{}_{n^a}x", "{}_{x_y}n"],
 		),
 		(
-			"An absolute value with a superscript. MathCAT puts grouping indicators around the base. math-bridge \
+			"An absolute value with a superscript. MathCAT puts grouping indicators around the base. mathbridge \
 			 does not, since its two bars already enclose it.",
 			&["|x|^2"],
 		),
@@ -664,14 +664,14 @@ mod tests {
 			&[r"a, ar, ar^2, \ldots"],
 		),
 		(
-			"Capital letters side by side with a script on the last. math-bridge gives each its own capitals \
+			"Capital letters side by side with a script on the last. mathbridge gives each its own capitals \
 			 indicator, as in GTM 16.2. MathCAT writes a capitalised word indicator, and a \
-			 passage indicator in the second of these, which GTM 1.7.9 prints the way math-bridge writes it.",
+			 passage indicator in the second of these, which GTM 1.7.9 prints the way mathbridge writes it.",
 			&["Na_2CO_3", r"CH_4+4Cl_2\to CCl_4+4HCl"],
 		),
 		(
 			"Function names in full. The 2025 revision of GTM 1.7 says that function names are not words, and \
-			 math-bridge writes them without contractions: `sin`, `sinh`, `arctan`. MathCAT writes the \
+			 mathbridge writes them without contractions: `sin`, `sinh`, `arctan`. MathCAT writes the \
 			 contractions of GTM 9 (2014): `s9`, `s9h`, `>ctan`.",
 			&[
 				r"(\sin x, \cos x)",
@@ -697,12 +697,12 @@ mod tests {
 			],
 		),
 		(
-			"A function name as a superscript. math-bridge writes it as several letters in grouping indicators. \
+			"A function name as a superscript. mathbridge writes it as several letters in grouping indicators. \
 			 MathCAT writes the contraction for `sin` with none.",
 			&[r"x^{\sin}y"],
 		),
 		(
-			"A blank to be filled in. math-bridge writes one low line, whatever its length in print (RUEB 7.2.3). MathCAT, \
+			"A blank to be filled in. mathbridge writes one low line, whatever its length in print (RUEB 7.2.3). MathCAT, \
 			 given <mtext>___</mtext>, writes three.",
 			&[
 				r"2\%+3\%=\_\_\_\%",
@@ -715,31 +715,31 @@ mod tests {
 			],
 		),
 		(
-			"A question mark for something left out, at the beginning. math-bridge writes one grade 1 indicator, as RUEB \
+			"A question mark for something left out, at the beginning. mathbridge writes one grade 1 indicator, as RUEB \
 			 7.5.3 does, and MathCAT two.",
 			&["?+?=10"],
 		),
 		(
-			"A negated parallel sign. math-bridge puts a space on each side of it, as of every sign of comparison (GTM \
+			"A negated parallel sign. mathbridge puts a space on each side of it, as of every sign of comparison (GTM \
 			 3.1.3). MathCAT writes none.",
 			&[r"AB\not\parallel CD"],
 		),
 		(
-			"Double vertical bars. math-bridge writes both lines, as RUEB 15.1 does. MathCAT writes one.",
+			"Double vertical bars. mathbridge writes both lines, as RUEB 15.1 does. MathCAT writes one.",
 			&[r"\|x\|\|y\|"],
 		),
 		(
-			"A shape at the end. math-bridge writes no terminator there, as before a space (GTM 14.1.1). MathCAT \
+			"A shape at the end. mathbridge writes no terminator there, as before a space (GTM 14.1.1). MathCAT \
 			 writes it. And MathCAT 0.7.8 has no braille for the filled circle.",
 			&[r"\bigcirc", r"\square", "⬡", r"x^\square", r"\square+\triangle", "▲+■+●", "⬠+▱"],
 		),
 		(
-			"A shape between two letters. math-bridge writes it unspaced, with its terminator, as GTM 3.6 does between \
+			"A shape between two letters. mathbridge writes it unspaced, with its terminator, as GTM 3.6 does between \
 			 two numerals. MathCAT writes a space after it.",
 			&[r"x\square y", r"x\square y=y\square x", r"x\blacksquare y"],
 		),
 		(
-			"A vertical bar that means \"such that\". math-bridge puts a space on each side of it, as GTM 11.5.6 does. \
+			"A vertical bar that means \"such that\". mathbridge puts a space on each side of it, as GTM 11.5.6 does. \
 			 MathCAT writes none.",
 			&[
 				r"\exists!_x\mid x=-x",
@@ -750,28 +750,28 @@ mod tests {
 			],
 		),
 		(
-			"The negations of the subset signs. math-bridge writes the sign and then the indicator for a line through \
+			"The negations of the subset signs. mathbridge writes the sign and then the indicator for a line through \
 			 the item before it (GTM 12). MathCAT 0.7.8 has no braille for these characters, and writes their code \
 			 points.",
 			&[r"A\not\subset B", r"A\not\subseteq B"],
 		),
 		(
-			"Capital letters in three sequences or more. MathCAT writes a capitals passage. math-bridge gives each \
+			"Capital letters in three sequences or more. MathCAT writes a capitals passage. mathbridge gives each \
 			 letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.",
 			&[r"A\cup(B\cap C)=(A\cup B)\cap(A\cup C)"],
 		),
 		(
-			"Double arrows. math-bridge writes the double shaft with two cells, as the example in GTM 13.2 does. \
+			"Double arrows. mathbridge writes the double shaft with two cells, as the example in GTM 13.2 does. \
 			 MathCAT writes one cell.",
 			&[r"p\Rightarrow q", r"p\Leftarrow q", r"p\Leftrightarrow q"],
 		),
 		(
-			"A long arrow. math-bridge writes the arrow of ordinary length. MathCAT 0.7.8 has no braille for this \
+			"A long arrow. mathbridge writes the arrow of ordinary length. MathCAT 0.7.8 has no braille for this \
 			 character, and writes its code point.",
 			&[r"p\Longrightarrow q"],
 		),
 		(
-			"A full stop. math-bridge leaves a space after it, as RUEB 7 does. MathCAT writes none.",
+			"A full stop. mathbridge leaves a space after it, as RUEB 7 does. MathCAT writes none.",
 			&[
 				r"\triangle ABC.\ldots",
 				r"100\%.\ldots",
@@ -789,17 +789,17 @@ mod tests {
 			],
 		),
 		(
-			"A colon. math-bridge leaves a space after it, as GTM 11.5.5 does, and takes a letter before it to be \
+			"A colon. mathbridge leaves a space after it, as GTM 11.5.5 does, and takes a letter before it to be \
 			 standing alone (RUEB 2.6.3). MathCAT does neither.",
 			&[r"\{x: x>0\}", r"f\colon(x, y)"],
 		),
 		(
-			"A ratio sign between letters. math-bridge writes a grade 1 indicator before it, as RUEB 2.6.3 does in \
+			"A ratio sign between letters. mathbridge writes a grade 1 indicator before it, as RUEB 2.6.3 does in \
 			 `a:b :: x:y`. MathCAT writes none.",
 			&["a:b::x:y", "a+b:b::c+d:d"],
 		),
 		(
-			"A bar under a letter. math-bridge writes no grade 1 indicator before it, as in GTM 15.6. MathCAT does.",
+			"A bar under a letter. mathbridge writes no grade 1 indicator before it, as in GTM 15.6. MathCAT does.",
 			&[
 				r"\underline{p}",
 				r"\underline{x}",
@@ -809,12 +809,12 @@ mod tests {
 			],
 		),
 		(
-			"A prime after a bar. math-bridge takes the prime for a sign, which needs no grouping indicators before \
+			"A prime after a bar. mathbridge takes the prime for a sign, which needs no grouping indicators before \
 			 it. MathCAT, given it as a superscript, writes them.",
 			&[r"\bar{x}'", r"\underline{x}'"],
 		),
 		(
-			"Bars under and over one item. math-bridge puts grouping indicators around the item and the first (GTM \
+			"Bars under and over one item. mathbridge puts grouping indicators around the item and the first (GTM \
 			 12.2). MathCAT writes the indicators for directly below and directly above, each with a bar after it.",
 			&[
 				r"\overline{\underline{x+y}}",
@@ -824,7 +824,7 @@ mod tests {
 			],
 		),
 		(
-			"The upper and the lower limit. math-bridge puts grouping indicators around the name for its bar, since a \
+			"The upper and the lower limit. mathbridge puts grouping indicators around the name for its bar, since a \
 			 bar is over one symbol (GTM 12.1). MathCAT does not.",
 			&[r"\varlimsup_{n\to\infty} f_n(x)", r"\varliminf_{n\to\infty} f_n(x)"],
 		),
@@ -834,7 +834,7 @@ mod tests {
 			&[r"\dddot{x}", r"\bigcup_{A\subset F}A", r"\iint\limits_Rf(x,y)dA", r"\iiint\limits_Rf(x,y,z)dV", "Ⓐ"],
 		),
 		(
-			"Quantities with units. math-bridge spaces the signs of operation between them, as both examples in GTM 3.1.5 \
+			"Quantities with units. mathbridge spaces the signs of operation between them, as both examples in GTM 3.1.5 \
 			 (2018) do. MathCAT does so with its UseSpacesAroundAllOperators option, which this comparison leaves off.",
 			&[
 				r"2\text{ ft}+4\text{ ft}=6\text{ ft}",
@@ -846,7 +846,7 @@ mod tests {
 			],
 		),
 		(
-			"An exponent on a unit. GTM 1.7.9 and 7.2 write it straight after the unit, and so does math-bridge. MathCAT \
+			"An exponent on a unit. GTM 1.7.9 and 7.2 write it straight after the unit, and so does mathbridge. MathCAT \
 			 puts grouping indicators around the unit, and the space inside them.",
 			&[
 				r"g=9.81\text{ ms}^{-2}",
@@ -861,7 +861,7 @@ mod tests {
 			],
 		),
 		(
-			"Grade 1 indicators. math-bridge spells a word out, and writes them where it could have been contracted, and \
+			"Grade 1 indicators. mathbridge spells a word out, and writes them where it could have been contracted, and \
 			 before a ratio or a shortform. MathCAT does not.",
 			&[r"3\text{ yrs}"],
 		),
@@ -870,7 +870,7 @@ mod tests {
 			&[r"13_{\text{seven}}.\ldots", r"\overline{\text{velocity}}.\ldots"],
 		),
 		(
-			"A word. math-bridge contracts only the words it has a form for, and spells the others out, with grade 1 \
+			"A word. mathbridge contracts only the words it has a form for, and spells the others out, with grade 1 \
 			 indicators. MathCAT contracts more of them, as GTM 1.7.6 prefers.",
 			&[
 				r"1\text{ in.}",
@@ -910,7 +910,7 @@ mod tests {
 		found.sort_unstable();
 		assert_eq!(found, known);
 
-		// The books outrank both programs. math-bridge's own tests hold it to them; this confirms the rows here are those same rows.
+		// The books outrank both programs. mathbridge's own tests hold it to them; this confirms the rows here are those same rows.
 		for row in nemeth.iter().chain(&ueb) {
 			if let Some(book) = &row.book {
 				assert_eq!(&row.ours, book, "{} example {}", row.code, row.id);

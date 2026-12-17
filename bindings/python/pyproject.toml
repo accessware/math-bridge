@@ -18,7 +18,7 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Source = "https://github.com/accessware/math-bridge"
+Source = "https://github.com/accessware/mathbridge"
 
 [tool.maturin]
 features = ["extension-module"]

@@ -4,7 +4,7 @@ name: Web page
 on:
   push:
     branches: [main]
-    paths: [web/**, crates/math-bridge/**, .github/workflows/pages.yml]
+    paths: [web/**, crates/mathbridge/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:

@@ -1,6 +1,6 @@
 [package]
 name = "uniffi-bindgen"
-description = "Writes the Swift and Kotlin of math-bridge-uniffi: cargo run -p uniffi-bindgen -- generate --library <the built library> --language swift --out-dir <dir>."
+description = "Writes the Swift and Kotlin of mathbridge-uniffi: cargo run -p uniffi-bindgen -- generate --library <the built library> --language swift --out-dir <dir>."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

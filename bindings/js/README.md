@@ -1,9 +1,9 @@
-# math-bridge for JavaScript
+# mathbridge for JavaScript
 
 Translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math, that keeps working on unfinished input. It is the Rust library compiled to WebAssembly, in one ES module: there is no second file to serve, no bundler setting, and nothing to start before it is used.
 
 ```js
-import { translate, Editor } from "math-bridge";
+import { translate, Editor } from "mathbridge";
 
 const t = translate("\\frac{1}{2}", "latex", "nemeth");
 t.text;      // "⠹⠂⠌⠆⠼"
@@ -21,7 +21,7 @@ The module is about 270 KB with gzip, more than a page may want to download befo
 
 ```js
 button.addEventListener("click", async () => {
-	const { translate } = await import("math-bridge");
+	const { translate } = await import("mathbridge");
 	output.value = translate(input.value, "latex", "nemeth").text;
 });
 ```
@@ -35,7 +35,7 @@ button.addEventListener("click", async () => {
 - `isClean`: true if nothing was found.
 - `toTarget(offset, after?)` and `toSource(offset, after?)`: where a position in one text is in the other.
 
-`new Editor(first, second, settings?)` keeps two texts of one expression in step, as on [the web page](https://accessware.org/math-bridge/): an edit to either is carried to the other, which keeps its own spelling where it can. A side is named `"first"`, `"second"`, or by its notation.
+`new Editor(first, second, settings?)` keeps two texts of one expression in step, as on [the web page](https://accessware.org/mathbridge/): an edit to either is carried to the other, which keeps its own spelling where it can. A side is named `"first"`, `"second"`, or by its notation.
 
 - `text(side)`, `notation(side)`
 - `setText(side, text)` and `replace(side, start, end, text)`, which say what happened to the other text: `"none"`, `"merged"`, or `"rewritten"`.
@@ -65,7 +65,7 @@ node build.mjs
 npm test
 ```
 
-`dist/math-bridge.js` is the package. Leaving notations out makes it smaller:
+`dist/mathbridge.js` is the package. Leaving notations out makes it smaller:
 
 ```text
 node build.mjs --features latex,nemeth

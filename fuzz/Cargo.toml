@@ -1,10 +1,10 @@
 [package]
-name = "math-bridge-fuzz"
+name = "mathbridge-fuzz"
 version = "0.0.0"
 edition = "2024"
 license = "MIT"
 publish = false
-description = "Fuzz targets for math-bridge. Development only."
+description = "Fuzz targets for mathbridge. Development only."
 
 # Its own workspace: it needs nightly Rust and libFuzzer, and the library must need neither.
 [workspace]
@@ -14,7 +14,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-math-bridge = { path = "../crates/math-bridge" }
+mathbridge = { path = "../crates/mathbridge" }
 
 [profile.release]
 debug = 1

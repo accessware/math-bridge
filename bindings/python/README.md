@@ -1,6 +1,6 @@
 # mathbridge
 
-Python bindings of [math-bridge](https://github.com/accessware/math-bridge): translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math, that keeps working on unfinished input.
+Python bindings of [mathbridge](https://github.com/accessware/mathbridge): translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math, that keeps working on unfinished input.
 
 ```python
 import mathbridge

@@ -1,7 +1,7 @@
 // The page. The two texts and everything about them are kept by `Editor`, which is the library in WebAssembly; this connects it to the boxes.
 
 import { SixKeys, endOfChange, toUnicode } from "./input.js";
-import init, { Editor } from "./pkg/math_bridge_web.js";
+import init, { Editor } from "./pkg/mathbridge_web.js";
 
 const $ = (id) => document.getElementById(id);
 const boxes = { braille: $("braille"), print: $("print") };
@@ -97,7 +97,7 @@ function showReport() {
 		`${PRINT_NAMES[editor.print()]}: \`${boxes.print.value}\``,
 		`Link: ${link()}`,
 	];
-	$("report").href = `https://github.com/accessware/math-bridge/issues/new?${new URLSearchParams({ body: body.join("\n") })}`;
+	$("report").href = `https://github.com/accessware/mathbridge/issues/new?${new URLSearchParams({ body: body.join("\n") })}`;
 }
 
 /** Brings the page in line with the editor. `change` is what became of the other box. */

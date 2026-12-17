@@ -1,8 +1,8 @@
-//! What the web page needs of `math-bridge`, in terms that JavaScript has.
+//! What the web page needs of `mathbridge`, in terms that JavaScript has.
 //!
 //! The page has two texts of one expression: the braille, in Nemeth or UEB, and the print, in LaTeX, AsciiMath, UnicodeMath, MathML, or Office Math. Positions in them are counted as JavaScript counts them, in UTF-16 units.
 
-use math_bridge::{
+use mathbridge::{
 	Change, DiagnosticClass, Linked, Notation, OffsetUnit, Options, Side, parse,
 	text::{convert_offset, floor_char_boundary},
 };

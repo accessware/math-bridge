@@ -1,6 +1,6 @@
 [package]
-name = "math-bridge-js"
-description = "math-bridge for JavaScript, as WebAssembly. build.mjs makes the npm package of it."
+name = "mathbridge-js"
+description = "mathbridge for JavaScript, as WebAssembly. build.mjs makes the npm package of it."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,20 +10,20 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-math-bridge-api = { path = "../api", default-features = false }
+mathbridge-api = { path = "../api", default-features = false }
 # The wasm-bindgen program that is run on the result has to be the same version.
 wasm-bindgen = "=0.2.130"
 js-sys = "0.3"
 
 [features]
 default = ["latex", "mathml", "nemeth", "ueb", "asciimath", "omml", "unicodemath"]
-latex = ["math-bridge-api/latex"]
-mathml = ["math-bridge-api/mathml"]
-nemeth = ["math-bridge-api/nemeth"]
-ueb = ["math-bridge-api/ueb"]
-asciimath = ["math-bridge-api/asciimath"]
-omml = ["math-bridge-api/omml"]
-unicodemath = ["math-bridge-api/unicodemath"]
+latex = ["mathbridge-api/latex"]
+mathml = ["mathbridge-api/mathml"]
+nemeth = ["mathbridge-api/nemeth"]
+ueb = ["mathbridge-api/ueb"]
+asciimath = ["mathbridge-api/asciimath"]
+omml = ["mathbridge-api/omml"]
+unicodemath = ["mathbridge-api/unicodemath"]
 
 [lints]
 workspace = true

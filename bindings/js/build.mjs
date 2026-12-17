@@ -38,7 +38,7 @@ run("wasm-bindgen", [
 	"--remove-name-section",
 	"--remove-producers-section",
 	"--out-dir", work,
-	join(here, "..", "target", "wasm32-unknown-unknown", "wasm", "math_bridge_js.wasm"),
+	join(here, "..", "target", "wasm32-unknown-unknown", "wasm", "mathbridge_js.wasm"),
 ]);
 
 // Takes `old` out of `text`, which has to hold it once.
@@ -51,12 +51,12 @@ function cut(text, old, replacement, file) {
 }
 
 // What wasm-bindgen wrote loads the WebAssembly from a file next to it. That is replaced by the WebAssembly itself, and starting it when imported. It is compressed, as base64 would otherwise make the download a third larger, even with the server's own compression: compressed bytes in base64 are only about as large as the compressed WebAssembly.
-let js = readFileSync(join(work, "math_bridge_js.js"), "utf8");
+let js = readFileSync(join(work, "mathbridge_js.js"), "utf8");
 const loader = js.indexOf("async function __wbg_load(");
 if (loader < 0 || !js.endsWith("export { initSync, __wbg_init as default };\n")) {
-	throw new Error("math_bridge_js.js has changed: its loader is not where it was");
+	throw new Error("mathbridge_js.js has changed: its loader is not where it was");
 }
-const wasm = deflateRawSync(readFileSync(join(work, "math_bridge_js_bg.wasm")), {
+const wasm = deflateRawSync(readFileSync(join(work, "mathbridge_js_bg.wasm")), {
 	level: 9,
 	memLevel: 9,
 	strategy: constants.Z_DEFAULT_STRATEGY,
@@ -69,16 +69,16 @@ const bytes = await new Response(unpacked).arrayBuffer();
 const { instance, module } = await WebAssembly.instantiate(bytes, __wbg_get_imports());
 __wbg_finalize_init(instance, module);
 `;
-js = `// math-bridge ${JSON.parse(readFileSync(join(here, "package.json"), "utf8")).version}. Made by build.mjs; do not edit.\nconst WASM = "${wasm}";\n${js}`;
+js = `// mathbridge ${JSON.parse(readFileSync(join(here, "package.json"), "utf8")).version}. Made by build.mjs; do not edit.\nconst WASM = "${wasm}";\n${js}`;
 
-let types = readFileSync(join(work, "math_bridge_js.d.ts"), "utf8");
+let types = readFileSync(join(work, "mathbridge_js.d.ts"), "utf8");
 types = types.slice(0, types.indexOf("export type InitInput ="));
 types = types.replaceAll(/\(([^)]*)settings: Settings\)/g, "($1settings?: Settings)");
-if (!types.includes("settings?: Settings")) throw new Error("math_bridge_js.d.ts has changed: there are no settings");
+if (!types.includes("settings?: Settings")) throw new Error("mathbridge_js.d.ts has changed: there are no settings");
 
 const dist = join(here, "dist");
 mkdirSync(dist, { recursive: true });
-writeFileSync(join(dist, "math-bridge.js"), js);
-writeFileSync(join(dist, "math-bridge.d.ts"), types.trimEnd() + "\n");
+writeFileSync(join(dist, "mathbridge.js"), js);
+writeFileSync(join(dist, "mathbridge.d.ts"), types.trimEnd() + "\n");
 rmSync(work, { recursive: true, force: true });
-console.log(`dist/math-bridge.js: ${(js.length / 1024).toFixed(0)} KB`);
+console.log(`dist/mathbridge.js: ${(js.length / 1024).toFixed(0)} KB`);

@@ -52,8 +52,8 @@ jobs:
         run: |
           for features in latex mathml nemeth ueb asciimath omml unicodemath "" latex,nemeth,ueb latex,mathml,nemeth,ueb; do
             echo "::group::features: [$features]"
-            cargo clippy -p math-bridge --lib --tests --no-default-features --features "$features" --locked -- -D warnings
-            cargo test -p math-bridge --lib --no-default-features --features "$features" --locked
+            cargo clippy -p mathbridge --lib --tests --no-default-features --features "$features" --locked -- -D warnings
+            cargo test -p mathbridge --lib --no-default-features --features "$features" --locked
             echo "::endgroup::"
           done
 
@@ -86,7 +86,7 @@ jobs:
       - name: Test and check the shared layer and the module's Rust
         shell: bash
         run: |
-          cargo test -p math-bridge-api --locked
+          cargo test -p mathbridge-api --locked
           cargo clippy --workspace --all-targets --locked -- -D warnings
         if: matrix.arch == 'x64'
       - name: Build the wheel
@@ -168,10 +168,10 @@ jobs:
           npm test
       - name: Size
         run: |
-          echo "math-bridge.js: $(wc -c < dist/math-bridge.js) bytes, $(gzip -9 -c dist/math-bridge.js | wc -c) with gzip" >> "$GITHUB_STEP_SUMMARY"
+          echo "mathbridge.js: $(wc -c < dist/mathbridge.js) bytes, $(gzip -9 -c dist/mathbridge.js | wc -c) with gzip" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: math-bridge-js
+          name: mathbridge-js
           path: bindings/js/dist/
 
   format:
@@ -217,7 +217,7 @@ jobs:
           rustup default stable
           rustup target add ${{ matrix.target }}
       - name: Build the library
-        run: cargo build -p math-bridge --lib --locked --target ${{ matrix.target }}
+        run: cargo build -p mathbridge --lib --locked --target ${{ matrix.target }}
 
   # That the fuzz targets build, and that the inputs they start from pass. Fuzzing itself is done by hand: see fuzz/README.md.
   fuzz:
@@ -279,10 +279,10 @@ jobs:
         run: dotnet build tools/omml-check -p:RestoreLockedMode=true
       - name: Sample formulas
         shell: bash
-        run: cargo run --locked -p math-bridge --example word_samples | dotnet run --no-build --project tools/omml-check
+        run: cargo run --locked -p mathbridge --example word_samples | dotnet run --no-build --project tools/omml-check
       - name: Generated formulas
         run: |
-          cargo test --locked -p math-bridge --test properties -- --ignored --exact formulas_for_the_office_math_checker
+          cargo test --locked -p mathbridge --test properties -- --ignored --exact formulas_for_the_office_math_checker
           dotnet run --no-build --project tools/omml-check < "$MATHBRIDGE_OMML_OUT"
         env:
           MATHBRIDGE_OMML_OUT: ${{ runner.temp }}/formulas.txt

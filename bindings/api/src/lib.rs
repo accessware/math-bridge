@@ -1,11 +1,11 @@
-//! What every binding of math-bridge needs, in plain Rust: notations named by strings, the settings as plain fields, and offsets counted in the unit that the host language counts in. Python counts characters, and Swift, Kotlin, and JavaScript count UTF-16 units; the library itself counts UTF-8 bytes.
+//! What every binding of mathbridge needs, in plain Rust: notations named by strings, the settings as plain fields, and offsets counted in the unit that the host language counts in. Python counts characters, and Swift, Kotlin, and JavaScript count UTF-16 units; the library itself counts UTF-8 bytes.
 //!
 //! Each binding wraps this thinly, so that what they offer is the same, and is written once. Nothing here panics on any input.
 
 use std::fmt;
 
-pub use math_bridge::text::OffsetUnit;
-use math_bridge::{
+pub use mathbridge::text::OffsetUnit;
+use mathbridge::{
 	Affinity, Diagnostic, Edit, Linked, Notation, Options, Unclosed, braille::BrailleEncoding, text::convert_offset,
 };
 
@@ -168,7 +168,7 @@ fn problems<'a>(diagnostics: impl Iterator<Item = &'a Diagnostic>, text: &str, u
 /// A translation of one text.
 #[derive(Clone, Debug)]
 pub struct Translation {
-	inner: math_bridge::Translation,
+	inner: mathbridge::Translation,
 	unit: OffsetUnit,
 }
 
@@ -225,7 +225,7 @@ pub fn translate(
 	unit: OffsetUnit,
 ) -> Result<Translation, Error> {
 	let (from, to) = (notation(from)?, notation(to)?);
-	Ok(Translation { inner: math_bridge::translate(text, from, to, &settings.options()), unit })
+	Ok(Translation { inner: mathbridge::translate(text, from, to, &settings.options()), unit })
 }
 
 /// One of the two texts of an [`Editor`].
@@ -237,11 +237,11 @@ pub enum Side {
 	Second,
 }
 
-impl From<Side> for math_bridge::Side {
+impl From<Side> for mathbridge::Side {
 	fn from(side: Side) -> Self {
 		match side {
-			Side::First => math_bridge::Side::First,
-			Side::Second => math_bridge::Side::Second,
+			Side::First => mathbridge::Side::First,
+			Side::Second => mathbridge::Side::Second,
 		}
 	}
 }
@@ -268,12 +268,12 @@ impl Change {
 	}
 }
 
-impl From<math_bridge::Change> for Change {
-	fn from(change: math_bridge::Change) -> Self {
+impl From<mathbridge::Change> for Change {
+	fn from(change: mathbridge::Change) -> Self {
 		match change {
-			math_bridge::Change::None => Change::None,
-			math_bridge::Change::Merged => Change::Merged,
-			math_bridge::Change::Rewritten => Change::Rewritten,
+			mathbridge::Change::None => Change::None,
+			mathbridge::Change::Merged => Change::Merged,
+			mathbridge::Change::Rewritten => Change::Rewritten,
 		}
 	}
 }

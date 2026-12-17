@@ -1,0 +1,2197 @@
+//! Faults found by the property tests and by reading the code book, each kept here as a fixed case.
+
+#[path = "support/checks.rs"]
+mod checks;
+
+use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml, Ueb};
+use checks::check_everything;
+use mathbridge::{
+	Affinity, DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, Unclosed, render, translate,
+	tree::TreeBuilder,
+};
+
+/// ASCII braille as the library writes it.
+fn canonical(braille: &str) -> String {
+	mathbridge::braille::unicode_to_ascii(&mathbridge::braille::ascii_to_unicode(braille))
+}
+
+fn ascii() -> Options {
+	let mut options = Options::default();
+	options.nemeth.output = mathbridge::braille::BrailleEncoding::Ascii;
+	options.ueb.output = mathbridge::braille::BrailleEncoding::Ascii;
+	options.mathml.xmlns = false;
+	options
+}
+
+/// Rule 14.11.2 separates scripts that are not simultaneous with the baseline indicator. It has no form for a base that is itself in a script, and restating that level would be read as a deeper one. The renderer has to say that the distinction was lost.
+#[test]
+fn a_displaced_script_above_the_baseline_is_reported() {
+	let t = translate("0^{{0^0}_0}", Latex, Nemeth, &ascii());
+	assert!(
+		t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::NotRepresentable),
+		"{:?}",
+		t.rendered.diagnostics
+	);
+	// On the baseline the rule applies, and nothing is lost.
+	let t = translate("{a^n}_m", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r#"a^n";m"#);
+	assert!(t.is_clean());
+	let back = translate(t.text(), Nemeth, Latex, &ascii());
+	assert_eq!(back.text(), "{a^n}_m");
+}
+
+/// A numeral after a left grouping sign takes no numeric indicator, so dots 4-6, 2 there is both the numeral `.1` and the sign "greater than".
+#[test]
+fn point_one_after_a_grouping_sign() {
+	let t = translate("(.1)", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), "(.1)");
+	assert!(t.parsed.has(DiagnosticClass::Ambiguous));
+	// Written out and read back, it is the same expression.
+	let there = translate("0^{(.1)}", Latex, Nemeth, &ascii());
+	assert_eq!(translate(there.text(), Nemeth, Latex, &ascii()).text(), "0^{(.1)}");
+
+	// More digits, or the spacing of a comparison sign, settle it.
+	let t = translate("(.15)", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), "(.15)");
+	assert!(t.is_clean());
+	let t = translate("(.1 .k x)", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), "(.1=x)");
+	assert!(!t.parsed.has(DiagnosticClass::Ambiguous));
+	let t = translate("(x .1 #5)", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), "(x>5)");
+	assert!(t.is_clean());
+}
+
+/// A right delimiter with no partner in its own `<mrow>` may find one in the row around it. It must not be reported before that is known.
+#[test]
+fn a_delimiter_paired_across_an_mrow() {
+	let input = "<mrow><mo>(</mo><mrow><mi>x</mi><mo>)</mo></mrow></mrow>";
+	let t = translate(input, MathMl, Latex, &ascii());
+	assert_eq!(t.text(), "(x)");
+	assert!(t.is_clean(), "{:?}", t.diagnostics().collect::<Vec<_>>());
+
+	// With a depth limit too small to pair every delimiter, the ones left over are reported, and they are still there.
+	let mut shallow = ascii();
+	shallow.limits.max_depth = 2;
+	let input = "<mo>(</mo><mo>(</mo><mo>(</mo><mi>x</mi><mo>)</mo><mo>)</mo><mo>)</mo>";
+	check_everything(input, MathMl, &shallow);
+	let t = translate(input, MathMl, Latex, &shallow);
+	assert_eq!(t.text(), "(((x)))");
+	let codes: Vec<DiagnosticCode> = t.parsed.diagnostics.iter().map(|d| d.code).collect();
+	assert_eq!(codes, [DiagnosticCode::NestingTooDeep, DiagnosticCode::UnmatchedClose]);
+	// And what was not paired here would be when it is read again.
+	assert!(t.rendered.diagnostics.iter().all(|d| d.code == DiagnosticCode::AmbiguousSymbol));
+}
+
+/// An empty token element, and a right delimiter taken into a group, leave no segment that names a node missing from the tree.
+#[test]
+fn segments_always_name_nodes_of_the_tree() {
+	for input in [
+		"<mi></mi>",
+		"<mn/>",
+		"<msup><mi></mi><mn>2</mn></msup>",
+		"<mo>(</mo><mi>x</mi><mo>)</mo>",
+		"<mo>(</mo><msup><mo>)</mo><mn>2</mn></msup>",
+	] {
+		check_everything(input, MathMl, &ascii());
+	}
+}
+
+/// The tags around a token have no counterpart, but a cursor in them stays with the token: here, inside the group and not before the script.
+#[test]
+fn a_cursor_in_markup_stays_with_its_node() {
+	let input = "<msup><mn>0</mn><mrow><mo>(</mo><mn>0</mn><mo>)</mo></mrow></msup>";
+	let t = translate(input, MathMl, Latex, &ascii());
+	assert_eq!(t.text(), "0^{(0)}");
+	let group = Span { start: 3, end: 6 };
+	let from = input.find("<mo>(").unwrap();
+	let to = input.find("</mrow>").unwrap();
+	for offset in from + 1..=to {
+		for affinity in [Affinity::Before, Affinity::After] {
+			let mapped = t.to_target(offset, affinity).unwrap().offset;
+			assert!((group.start..=group.end).contains(&mapped), "offset {offset} went to {mapped}");
+		}
+	}
+}
+
+struct Span {
+	start: usize,
+	end: usize,
+}
+
+/// A CDATA section holds character data. It is not read, and it must not be passed over like a comment.
+#[test]
+fn a_cdata_section_is_reported() {
+	for input in ["<mi>x</mi><![CDATA[y]]>", "<mi><![CDATA[y > z]]></mi>"] {
+		check_everything(input, MathMl, &ascii());
+		let t = translate(input, MathMl, Latex, &ascii());
+		assert!(t.parsed.has(DiagnosticClass::Unsupported), "{input}");
+	}
+	// A comment, a processing instruction, and a document type declaration carry no notation and are passed over.
+	let t =
+		translate("<?xml version=\"1.0\"?><!DOCTYPE math><!-- c --><math><mi>x</mi></math>", MathMl, Latex, &ascii());
+	assert_eq!(t.text(), "x");
+	assert!(t.is_clean());
+}
+
+fn codes(t: &mathbridge::Translation) -> Vec<DiagnosticCode> {
+	t.diagnostics().map(|d| d.code).collect()
+}
+
+/// A function name that ends a subscript of another function name gets no space of its own (Rule 18.4.1 puts the space after the script), and the space after that script then reads as the inner name's. Both sides say so. Found by the property tests.
+#[test]
+fn a_function_name_ending_a_script_of_another() {
+	let t = translate(r"0_{\sin_{\sin} 0}", Latex, Nemeth, &ascii());
+	assert!(t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::AmbiguousSymbol));
+	let read = translate(t.text(), Nemeth, Latex, &ascii());
+	assert!(read.parsed.has(DiagnosticClass::Ambiguous));
+
+	// With something after the inner name there is no doubt, and both spaces are read (Example 14-80 has the same shape).
+	let t = translate(r"0_{\sin_{\sin 0} 0}", Latex, Nemeth, &ascii());
+	assert!(t.is_clean());
+	let back = translate(t.text(), Nemeth, Latex, &ascii());
+	assert_eq!(back.text(), r"0_{\sin_{\sin 0} 0}");
+}
+
+/// A numeric subscript of a function name may begin with a decimal point. Found by the property tests.
+#[test]
+fn a_function_name_before_a_decimal_subscript() {
+	let t = translate(r"\sin_{.0}", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "sin.0");
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sin_{.0}");
+}
+
+/// Dot 6 before a fraction line is a complex-fraction line (Rule 13.6), so a comma there cannot be written plainly.
+#[test]
+fn a_comma_before_a_fraction_line_is_reported() {
+	let t = translate(r"\frac{a,}{b}", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "?a,/b#");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	// Before a closing grouping sign or a termination indicator there is no such clash, and no space either.
+	for (latex, braille) in [("(a,)", "(a,)"), (r"\sqrt{a,}", ">a,]")] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex);
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+}
+
+/// Rule 3.5.2 against Rule 3.3.1: whether a numeral that begins an item takes the numeric indicator depends on whether the grouping signs turn out to enclose a list, which is known only when they close.
+#[test]
+fn numeric_indicators_in_lists_are_checked_at_the_closing_sign() {
+	let mistake = |braille: &str| translate(braille, Nemeth, Latex, &ascii());
+	assert_eq!(codes(&mistake("(1, #2)")), [DiagnosticCode::MisplacedIndicator]);
+	assert_eq!(codes(&mistake("(x .k #1, 2)")), [DiagnosticCode::MissingIndicator]);
+	assert!(mistake("(x .k #1, #2)").is_clean());
+	assert!(mistake("(1, 2)").is_clean());
+	// Outside grouping signs there is no list, and Rule 3.3.1 applies.
+	assert_eq!(codes(&mistake("x, 2")), [DiagnosticCode::MissingIndicator]);
+	// While the group is open, nothing is said either way.
+	assert_eq!(codes(&mistake("(1, #2")), [DiagnosticCode::UnclosedGroup]);
+}
+
+/// Commas written wrongly are read as commas and reported.
+#[test]
+fn misplaced_commas_are_reported() {
+	let read = |braille: &str| translate(braille, Nemeth, Latex, &ascii());
+	// Rule 14.7: the contracted comma belongs in scripts.
+	let t = read("x[y");
+	assert_eq!(t.text(), "x,y");
+	assert_eq!(codes(&t), [DiagnosticCode::UnexpectedToken]);
+	// And a comma in a script is the contracted one.
+	let t = read("x^(a, b)");
+	assert_eq!(t.text(), "x^{(a,b)}");
+	assert_eq!(codes(&t), [DiagnosticCode::UnexpectedToken]);
+	// Rule 8.6.2: a space after a comma between items.
+	let t = read("x,(y)");
+	assert_eq!(t.text(), "x,(y)");
+	assert!(codes(&t).contains(&DiagnosticCode::MissingSpace));
+	// Rule 6.4.2: no English-letter indicator after a function name.
+	let t = read("sin ;x");
+	assert_eq!(t.text(), r"\sin x");
+	assert_eq!(codes(&t), [DiagnosticCode::MisplacedIndicator]);
+	// A comma at the very end may be the start of something else.
+	let t = read("x,");
+	assert_eq!(t.text(), "x,");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+}
+
+/// Letters that spell a function name are the same braille as the name.
+#[test]
+fn letters_that_spell_a_function_name() {
+	// The writer says so where they will be taken for the name...
+	let t = translate("x=sin", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "x .k sin");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let t = translate(r"arc\sin x", Latex, Nemeth, &ascii());
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	// ...and not where they cannot be.
+	let t = translate("sinx", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "sinx");
+	assert!(t.is_clean());
+	assert_eq!(translate("sinx", Nemeth, Latex, &ascii()).text(), "sinx");
+}
+
+/// TeX sets `1,000` as two numbers and a comma; `1{,}000` is one numeral.
+#[test]
+fn commas_in_latex_numerals() {
+	let t = translate("1,000", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#1, #000");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let t = translate("1{,}000", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#1,000");
+	assert!(t.is_clean());
+	// Not where the digits could not be grouped.
+	assert!(translate("1,2", Latex, Nemeth, &ascii()).is_clean());
+	assert!(translate("1.5,000", Latex, Nemeth, &ascii()).is_clean());
+}
+
+/// Next to an ellipsis in the scripts of a function name, a space may keep the level (Rule 14.8.6) or end the scripts (Rule 18.4.1). Found by the property tests, in three arrangements.
+#[test]
+fn an_ellipsis_beside_a_function_names_scripts() {
+	for latex in [r"\sin^{\ldots} 0", r"\sin^{\ldots 0}", r"\sin^{0} \ldots"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+		let back = translate(t.text(), Nemeth, Latex, &ascii());
+		assert!(back.parsed.has(DiagnosticClass::Ambiguous), "{latex}");
+	}
+}
+
+/// Rule 8.8: the ellipsis is spaced, and where the script it ends is over, the level indicator follows it directly.
+#[test]
+fn ellipsis_spacing() {
+	let t = translate(r"x^{a+\ldots}+b", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r#"x^a+ '''"+b"#);
+	assert!(t.is_clean());
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"x^{a+\ldots}+b");
+	// The midline ellipsis is written the same way, and read back as the other.
+	let t = translate(r"1+\cdots+n", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#1+ ''' +n");
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"1+\ldots+n");
+	// Unspaced, it is still an ellipsis, and the missing space is reported.
+	let t = translate("#1+'''", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"1+\ldots");
+	assert_eq!(codes(&t), [DiagnosticCode::MissingSpace]);
+	// After a space and a level indicator, dot 3s are an ellipsis, not primes (Example 14-115).
+	let t = translate(r#"x^2 "'''"#, Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"x^2\ldots");
+	assert!(t.is_clean());
+}
+
+/// The factorial sign needs something before it.
+#[test]
+fn factorial() {
+	let t = translate("+!", Latex, Nemeth, &ascii());
+	assert!(t.parsed.has(DiagnosticClass::Incomplete));
+	let t = translate("3!+x!", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#3&+x&");
+	assert!(t.is_clean());
+}
+
+/// When a node would be too tall, the sink keeps its text as unparsed, and the text of the nodes it leaves out has to go with it. Found by the property tests, through the MathML reader pairing `<mo>(</mo>` into a group.
+#[test]
+fn text_left_unparsed_for_depth_keeps_its_segments() {
+	let mut options = Options::default();
+	options.limits.max_depth = 2;
+	let input = "<math><mo>(</mo><mo>(</mo><mfrac><mrow></mrow><mrow></mrow></mfrac></math>";
+	check_everything(input, MathMl, &options);
+}
+
+/// Primes come straight after what they mark, before any subscript, and without the superscript indicator (Rules 14.12.1 and 14.12.2).
+#[test]
+fn primes() {
+	for (latex, braille) in [
+		("x'", "x'"),
+		("x'_a^b", "x';a^b"),
+		("x''_1^3", "x''1^3"),
+		("{x'_a}^b", r#"x';a"^b"#),
+		("x_{2'}", "x;2'"),
+		("{x_a}'", r#"x;a"'"#),
+		("f'(x)", "f'(x)"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+	// A numeral after a primed letter would be its subscript (Example 14-39), so one that is not is put back on the baseline, as after a letter (Rule 24.1.b).
+	let t = translate("x' 2", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r#"x'"2"#);
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), "x'2");
+	// Primes on an ellipsis, or scripts on a base that ends in primes, cannot be told apart in braille.
+	for latex in [r"\ldots'", "{x'}'", "{x'}^2"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	// `\prime` in a superscript is a prime there.
+	assert_eq!(translate(r"x^{\prime}", Latex, Latex, &ascii()).text(), "x'");
+	// MathML's double prime is two primes.
+	let t = translate("<math><msup><mi>f</mi><mo>&Prime;</mo></msup></math>", MathMl, Nemeth, &ascii());
+	assert_eq!(t.text(), "f''");
+}
+
+/// Two ways primes lost what was around them, found by the property tests.
+#[test]
+fn primes_lose_nothing() {
+	// A base too deep to take primes stays in the row.
+	let mut options = Options::default();
+	options.limits.max_depth = 1;
+	check_everything("x0'", Nemeth, &options);
+	// After a second subscript the primes are behind, and a superscript is a new one.
+	check_everything("a'_0_{}^0", Latex, &Options::default());
+	assert_eq!(translate("a'_0_{}^0", Latex, Latex, &ascii()).text(), "a'_0{}_{}^0");
+}
+
+/// A comparison sign in a script has its level restated after the space, so what comes after the space here is not an operand, and dots 4-6, 2 is the numeral `.1`.
+#[test]
+fn point_one_before_a_comparison_in_a_script() {
+	let t = translate("0_{(.1=0)}", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "#0;(.1 ;.k #0)");
+	let back = translate(t.text(), Nemeth, Latex, &ascii());
+	assert_eq!(back.text(), "0_{(.1=0)}");
+	assert!(back.is_clean());
+}
+
+/// Vertical bars that can be read one way only (Rules 19.5.2 and 24.1.i).
+#[test]
+fn absolute_values() {
+	for (latex, braille) in [
+		("|x|", r"\x\"),
+		("|x||y|", r#"\x\"\y\"#),
+		("||x|-|y||", r"\\x\-\y\\"),
+		("|x^2|", r#"\x^2"\"#),
+		("|x|^2", r"\x\^2"),
+		("2|x|+3|y|", r"#2\x\+3\y\"),
+		("|-3|", r"\-3\"),
+		(r"\sin|x|", r"sin \x\"),
+		("x^{|y|}", r"x^\y\"),
+		("|x^{|y|}|", r#"\x^\y\"\"#),
+		("|a=b|", r"\a .k b\"),
+		(r"\frac{|a|}{b}", r"?\a\/b#"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+		let mathml = translate(latex, Latex, MathMl, &ascii());
+		let back = translate(mathml.text(), MathMl, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{}", mathml.text());
+		assert!(back.is_clean());
+	}
+	for latex in [r"\left|x\right|", r"\lvert x\rvert", r"\vert x\vert"] {
+		assert_eq!(translate(latex, Latex, Nemeth, &ascii()).text(), r"\x\", "{latex}");
+	}
+}
+
+/// Bars that can be paired in two ways are reported, and where the source says which way they face, LaTeX and MathML keep it.
+#[test]
+fn bars_with_two_readings() {
+	let t = translate("|a|b|c|", Latex, Nemeth, &ascii());
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let nested = r"\left|a\left|b\right|c\right|";
+	let t = translate(nested, Latex, Latex, &ascii());
+	assert_eq!(t.text(), r"|a\lvert b\rvert c|");
+	assert!(t.is_clean());
+	let mathml = translate(nested, Latex, MathMl, &ascii());
+	assert_eq!(translate(mathml.text(), MathMl, Latex, &ascii()).text(), r"|a\lvert b\rvert c|");
+	// Braille cannot keep it.
+	let t = translate(nested, Latex, Nemeth, &ascii());
+	assert!(t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::AmbiguousSymbol));
+}
+
+/// Single bars in print: "such that" in braces, where a condition follows, and otherwise the unspaced bar. Where that is a guess it is reported.
+#[test]
+fn single_bars_in_print() {
+	let mathml_bar = |latex: &str| translate(latex, Latex, MathMl, &ascii());
+	for (latex, nemeth, ueb) in [
+		(r"\{x|x<3\}", r#".(x \ x "k #3.)"#, r##"_<;x _\ ;x @< #c_>"##),
+		(r"\{x||x|<3\}", r#".(x \ \x\ "k #3.)"#, r##"_<;x _\ _\x_\ @< #c_>"##),
+		(r"\{n\mid2\mid n\}", r".(n \ #2\n.)", r"_<;n _\ #b_\n_>"),
+		(r"(a|b)", r"(a\b)", r#""<a_\b">"#),
+		(r"\frac{a|b}{c}", r"?a\b/c#", r";;(a_\b./c)"),
+		(r"2\mid|x|", r"#2\\x\", r"#b_\_\x_\"),
+	] {
+		let braille = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(braille.text(), nemeth, "{latex}");
+		assert!(braille.is_clean(), "{latex}: {:?}", codes(&braille));
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), ueb, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		for (text, notation) in [(nemeth, Nemeth), (ueb, Ueb), (mathml_bar(latex).text(), MathMl)] {
+			let back = mathbridge::parse(text, notation, &ascii());
+			assert!(back.tree.same_structure(&braille.parsed.tree), "{latex} in {notation}: {}", back.tree);
+		}
+	}
+	for (latex, read) in
+		[("P(X|Y=1)", r"P(X\mid Y=1)"), (r"\{A|B\}", r"\{A\mid B\}"), (r"\{(a,b)|a|b\}", r"\{(a,b)|a|b\}")]
+	{
+		let t = translate(latex, Latex, Latex, &ascii());
+		assert_eq!(t.text(), read);
+		assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol], "{latex}");
+	}
+}
+
+/// With nothing to show that the partner will not come, a bar may also be the first of a pair.
+#[test]
+fn a_bar_whose_partner_may_come() {
+	for (input, notation) in
+		[("a|b", Latex), (r"a\b", Nemeth), (r"a_\b", Ueb), ("<mi>a</mi><mo>|</mo><mi>b</mi>", MathMl)]
+	{
+		let t = translate(input, notation, Latex, &ascii());
+		assert_eq!(t.text(), r"a\mid b", "{input}");
+		assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol], "{input}");
+	}
+	// Nothing comes before this one, so it can only open.
+	for (input, notation) in [("|b", Latex), (r"\b", Nemeth), (r"_\b", Ueb)] {
+		let t = translate(input, notation, Latex, &ascii());
+		assert_eq!(t.text(), r"\lvert b", "{input}");
+		assert!(t.parsed.has(DiagnosticClass::Incomplete), "{input}");
+	}
+	// With a space before it, it is "such that" already.
+	for (input, notation) in [(r".(x \", Nemeth), (r"_<;x _\", Ueb)] {
+		assert_eq!(translate(input, notation, Latex, &ascii()).text(), r"\{x\mid", "{input}");
+	}
+}
+
+/// Bars that braille would pair are reported.
+#[test]
+fn single_bars_that_braille_would_pair() {
+	for latex in [r"a\mid b\mid c", r"a\mid b|c|", r"|a\mid b|"] {
+		let print = translate(latex, Latex, Latex, &ascii());
+		assert_eq!(print.text(), latex);
+		assert!(print.is_clean(), "{latex}");
+		for to in [Nemeth, Ueb] {
+			let t = translate(latex, Latex, to, &ascii());
+			assert!(
+				t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::AmbiguousSymbol),
+				"{latex} to {to}"
+			);
+		}
+	}
+}
+
+/// The signs of set notation that no published example shows on their own: the negations follow Rule 21.1 of the Nemeth Code and section 12 of the UEB guidelines.
+#[test]
+fn set_signs() {
+	for (latex, nemeth, ueb) in [
+		(r"x\notin A", "x /@e ,a", ";x ^e@: ,a"),
+		(r"A\not\ni x", ",a /@5 x", ",a @^e@: ;x"),
+		(r"A\supset B", ",a _.1 ,b", ",a ^> ;,b"),
+		(r"A\subseteq B", r#",a _"k: ,b"#, ",a _^< ;,b"),
+		(r"A\supseteq B", ",a _.1: ,b", ",a _^> ;,b"),
+		(r"A\not\subset B", r#",a /_"k ,b"#, ",a ^<@: ;,b"),
+		(r"A\not\supset B", ",a /_.1 ,b", ",a ^>@: ;,b"),
+		(r"A\not\subseteq B", r#",a /_"k: ,b"#, ",a _^<@: ;,b"),
+		(r"A\not\supseteq B", ",a /_.1: ,b", ",a _^>@: ;,b"),
+		(r"A\cap\emptyset", ",a.%_0", ",a.8@j"),
+		(r"5\cup3", "#5.+3", "#e.6#c"),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+		}
+	}
+	for (latex, same) in [(r"A\nsubseteq B", r"A\not\subseteq B"), (r"\not=", r"\ne"), (r"\not \in", r"\notin")] {
+		assert_eq!(translate(latex, Latex, Latex, &ascii()).text(), same);
+	}
+	let t = translate(r"x\not", Latex, Latex, &ascii());
+	assert!(t.parsed.diagnostics.iter().any(|d| d.code == DiagnosticCode::PartialToken));
+	assert!(translate(r"\not x", Latex, Latex, &ascii()).parsed.has(DiagnosticClass::Unsupported));
+	for mathml in ["<mi>∅</mi>", "<mo>∅</mo>", "<mi>&#x2205;</mi>"] {
+		assert_eq!(translate(mathml, MathMl, Latex, &ascii()).text(), r"\emptyset");
+	}
+	assert_eq!(translate("<mo>∈&#x338;</mo>", MathMl, Latex, &ascii()).text(), r"\notin");
+}
+
+/// Signs of comparison, negations, and arrows. The Nemeth signs are in the list at the head of Rule 21, or put together as Rules 21 and 22 say, and the UEB ones in sections 3, 11, 13, and 16 of the guidelines.
+#[test]
+fn comparison_signs_and_arrows() {
+	for (latex, nemeth, ueb) in [
+		(r"f(x)\equiv0", r"f(x) _l #0", r#"f"<x"> _= #j"#),
+		(r"x\not\equiv y", r"x /_l y", r";x _=@: ;y"),
+		(r"\pi\approx3.14", r".p @:@: #3.14", r".p ^9 #c4ad"),
+		(r"x\not\approx y", r"x /@:@: y", r";x ^9@: ;y"),
+		(r"AB\cong CD", r",a,b @:.k ,c,d", r#";,,ab "_9 ;,,cd"#),
+		(r"AB\not\cong CD", r",a,b /@:.k ,c,d", r#";,,ab "_9@: ;,,cd"#),
+		(r"f\simeq g", r"f @:: g", r";f _9 ;g"),
+		(r"f\not\simeq g", r"f /@:: g", r";f _9@: ;g"),
+		(r"x\not\sim y", r"x /@: y", r";x @9@: ;y"),
+		(r"x\propto y", r"x _= y", r#";x _"7 ;y"#),
+		(r"l\parallel m", r"l $l m", r";l #l ;m"),
+		(r"l\not\parallel m", r"l /$l m", r";l #l@: ;m"),
+		(r"l\perp m", r"l $p m", r";l #- ;m"),
+		(r"x\not<3", r#"x /"k #3"#, r";x @<@: #c"),
+		(r"x\not>3", r"x /.1 #3", r";x @>@: #c"),
+		(r"x\not\le3", r#"x /"k: #3"#, r";x _@<@: #c"),
+		(r"x\not\ge3", r"x /.1: #3", r";x _@>@: #c"),
+		(r"1\ll5", r#"#1 "k@"k] #5"#, r"#a .@< #e"),
+		(r"5\gg1", r"#5 .1@.1] #1", r"#e .@> #a"),
+		(r"5\ast3", r"#5@#3", r#"#e"9#c"#),
+		(r"A\Uparrow B", r",a $<77o ,b", r",a ;\77+ ;,b"),
+		(r"A\Downarrow B", r",a $%77o ,b", r",a ;\77% ;,b"),
+		(r"A\Updownarrow B", r",a $<[77o ,b", r",a ;\w77r+ ;,b"),
+		(r"A\nearrow B", r",a $^33o ,b", r",a ;\s ;,b"),
+		(r"A\searrow B", r",a $;33o ,b", r",a ;\< ;,b"),
+		(r"A\nwarrow B", r",a $^[33 ,b", r",a ;\: ;,b"),
+		(r"A\swarrow B", r",a $;[33 ,b", r",a ;\> ;,b"),
+		(r"A\rightleftarrows B", r",a $33o$[33 ,b", r",a ;\o]\[ ;,b"),
+		(r"A\rightleftharpoons B", r",a $33@o$,[33 ,b", r",a ^_7 ;,b"),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+			for between in [MathMl, AsciiMath] {
+				let there = translate(text, notation, between, &ascii());
+				let back = translate(there.text(), between, Latex, &ascii());
+				assert_eq!(back.text(), latex, "{text} through {between}");
+				assert!(there.is_clean() && back.is_clean(), "{text} through {between}");
+			}
+		}
+	}
+	// `∴` and `∵` need nothing before them.
+	for latex in [r"\therefore AB=AC", r"\because AB=AC", r"a=b\therefore b=a"] {
+		for to in [Nemeth, Ueb, MathMl, AsciiMath] {
+			let there = translate(latex, Latex, to, &ascii());
+			let back = translate(there.text(), to, Latex, &ascii());
+			assert_eq!(back.text(), latex, "{latex} through {to}");
+			assert!(
+				there.is_clean() && back.is_clean(),
+				"{latex} through {to}: {:?} {:?}",
+				codes(&there),
+				codes(&back)
+			);
+		}
+	}
+	assert!(!translate(r"a\therefore", Latex, Latex, &ascii()).is_clean());
+	for (latex, same) in
+		[(r"a*b", r"a\ast b"), (r"a\bot b", r"a\perp b"), (r"a\nleq b", r"a\not\le b"), (r"a\not< b", r"a\not<b")]
+	{
+		assert_eq!(translate(latex, Latex, Latex, &ascii()).text(), same);
+	}
+}
+
+/// Double vertical bars. Nemeth Example 24-20 has them as two single bars on each side, and section 15.1 of the UEB rules has the sign the same way.
+#[test]
+fn double_bars() {
+	for (latex, nemeth, ueb) in [
+		(r"\|x\|=3", r"\\x\\ .k #3", r#"_\_\x_\_\ "7 #c"#),
+		(r"\|x\|_2", r"\\x\\;2", r"_\_\x_\_\;5#b"),
+		(r"\|x+\|y\|\|", r"\\x+\\y\\\\", r#"_\_\x"6_\_\y_\_\_\_\"#),
+		(r"||x|-|y||", r"\\x\-\y\\", r#"_\_\x_\"-_\y_\_\"#),
+		(r"D(P\|Q)", r",d(,p\\,q)", r#",d"<,p_\_\,q">"#),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+			for between in [MathMl, AsciiMath] {
+				let there = translate(text, notation, between, &ascii());
+				let back = translate(there.text(), between, Latex, &ascii());
+				assert_eq!(back.text(), latex, "{text} through {between}");
+			}
+		}
+	}
+	// The same cells could be a pair of bars in another pair.
+	for latex in ["||x||", r"|\|x\||", r"\||x|\|"] {
+		for to in [Nemeth, Ueb] {
+			let t = translate(latex, Latex, to, &ascii());
+			assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex} to {to}");
+			assert!(translate(latex, Latex, AsciiMath, &ascii()).is_clean());
+		}
+	}
+	for (braille, notation) in [(r"\\x", Nemeth), (r"_\_\x", Ueb)] {
+		let t = translate(braille, notation, Latex, &ascii());
+		assert_eq!(t.text(), r"\lVert x");
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{notation}");
+		assert!(t.parsed.has(DiagnosticClass::Incomplete), "{notation}");
+	}
+	for (text, notation) in [
+		(r"\lVert x\rVert", Latex),
+		(r"\left\Vert x\right\Vert", Latex),
+		("‖x‖", Latex),
+		("<mo>‖</mo><mi>x</mi><mo>‖</mo>", MathMl),
+		// Converters from TeX write the sign for "parallel to".
+		("<mo>∥</mo><mi>x</mi><mo>∥</mo>", MathMl),
+		("norm(x)", AsciiMath),
+	] {
+		let t = translate(text, notation, Latex, &ascii());
+		assert_eq!(t.text(), r"\|x\|", "{text}");
+		assert!(t.is_clean(), "{text}: {:?}", codes(&t));
+	}
+	assert_eq!(translate("<mi>l</mi><mo>∥</mo><mi>m</mi>", MathMl, Latex, &ascii()).text(), r"l\parallel m");
+}
+
+/// A bar after an operand that has scripts is "evaluated at". It keeps them, and nothing about it is unfinished.
+#[test]
+fn evaluated_at() {
+	for (input, notation, latex) in [
+		("f(x)|_a^b", Latex, "f(x)|_a^b"),
+		(r"\left. f\right|_a^b", Latex, "f|_a^b"),
+		(r"f(x)\;b^a", Nemeth, "f(x)|_b^a"),
+		("f(x)|;x ;.k #4", Nemeth, "f(x)|_{x=4}"),
+		(r#";;f"<x">_\5a9b"#, Ueb, "f(x)|_a^b"),
+		("<mi>f</mi><msub><mo>|</mo><mi>a</mi></msub>", MathMl, "f|_a"),
+	] {
+		for to in Notation::ALL {
+			let t = translate(input, notation, to, &ascii());
+			assert!(t.is_clean(), "{input} to {to}: {:?}", codes(&t));
+			assert_eq!(translate(t.text(), to, Latex, &ascii()).text(), latex, "{input} through {to}");
+		}
+	}
+	// Example 24-21: bars of different lengths.
+	let t = translate(r#"\\"\x\"\\"#, Nemeth, Latex, &ascii());
+	assert!(t.parsed.has(DiagnosticClass::Unsupported));
+}
+
+/// MathJax puts each bar that TeX's `|` makes in an `<mrow>` of its own.
+#[test]
+fn mathml_bars_in_their_own_rows() {
+	let bar = "<mrow><mo>|</mo></mrow>";
+	let t = translate(&format!("<math>{bar}<mi>x</mi>{bar}</math>"), MathMl, Nemeth, &ascii());
+	assert_eq!(t.text(), r"\x\");
+	assert!(t.is_clean());
+	let t = translate("<mo>|</mo><mi>x</mi><msup><mo>|</mo><mn>2</mn></msup>", MathMl, Nemeth, &ascii());
+	assert_eq!(t.text(), r"\x\^2");
+	assert!(t.is_clean());
+}
+
+/// The MathML reader pairs delimiters after it has read what is between them, so a group can make a finished subtree too tall, up to the root. Found by the property tests.
+#[test]
+fn mathml_groups_keep_to_the_depth_limit() {
+	for input in [
+		"<math><mrow><mo>|</mo><mo>}</mo><mo>|</mo></mrow><msqrt><mo>|</mo></msqrt><mo>=</mo></math>",
+		"<math><mrow><mo>|</mo><mi>a</mi><mrow><mo>|</mo><merror><mtext>b</mtext></merror></mrow></mrow></math>",
+	] {
+		for depth in 1..5 {
+			let mut options = Options::default();
+			options.limits.max_depth = depth;
+			check_everything(input, MathMl, &options);
+		}
+	}
+	// A group one deep is still read with a limit of one.
+	let mut options = ascii();
+	options.limits.max_depth = 1;
+	let t = translate("<mo>(</mo><mi>x</mi><mo>)</mo>", MathMl, Latex, &options);
+	assert_eq!(t.text(), "(x)");
+	assert!(t.is_clean());
+}
+
+/// What begins an item after a comma is an operand: `.1` and not "greater than", kappa and not an equals sign.
+#[test]
+fn point_one_and_kappa_after_a_comma() {
+	let t = translate("(0, .1)", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), "(0,.1)");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	for latex in [r"(0,\kappa)", r"a,\kappa", r"(\kappa,.1)"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), latex, "{}", t.text());
+	}
+	// Outside a list a numeral has its indicator, and this is a sign.
+	assert_eq!(translate("a, .1", Nemeth, Latex, &ascii()).text(), "a,>");
+}
+
+/// The same after an ellipsis, and where the two meet.
+#[test]
+fn kappa_beside_an_equals_sign() {
+	for latex in [
+		r"(\ldots\kappa)",
+		r"\ldots=\kappa",
+		r"\sin \kappa=x",
+		r"(\sin=\kappa)",
+		r"\ldots=x",
+		r"(\kappa<0)",
+		r"(\kappa\ldots)",
+		r"\sin \kappa<0",
+		r"(0_{\sin \kappa}\kappa)",
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), latex, "{}", t.text());
+	}
+}
+
+/// The space before an ellipsis leaves nothing to tell the two apart.
+#[test]
+fn kappa_before_an_ellipsis() {
+	let t = translate(r"\sin\kappa\ldots", Latex, Nemeth, &ascii());
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let back = translate(t.text(), Nemeth, Latex, &ascii());
+	assert!(back.parsed.has(DiagnosticClass::Ambiguous));
+}
+
+/// After a function name its argument is due, so kappa there is not an equals sign unless an operand follows it.
+#[test]
+fn kappa_after_a_function_name() {
+	let t = translate("sin .k", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"\sin \kappa");
+	assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol]);
+	let t = translate("sin .k x", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"\sin=x");
+	// The one thing in doubt is that `sin` is a name at all.
+	assert!(t.diagnostics().all(|d| d.message.contains("function name")), "{:?}", codes(&t));
+	let t = translate(r"\sin^2 \kappa x", Latex, Nemeth, &ascii());
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sin^2 \kappa x");
+}
+
+/// A script that is still being typed is as open as a fraction or a radical is. The tree had no place for that until UEB, whose scripts have a closing sign that could be wrongly supplied.
+#[test]
+fn an_open_script_stays_open() {
+	let mut options = ascii();
+	options.latex.unclosed = Unclosed::AsTyped;
+	for (from, input, to, expected) in [
+		(Latex, "x^{a+b", Latex, "x^{a+b"),
+		(Latex, "x^{a+b", Ueb, r#";;x9<a"6b"#),
+		(Latex, "x^{a+b", Nemeth, "x^a+b"),
+		(Ueb, r#";;x9<a"6b"#, Latex, "x^{a+b"),
+		(Ueb, r#";;x9<a"6b"#, Ueb, r#";;x9<a"6b"#),
+		// A `}` closes the innermost brace, so the one that would end the numerator is left out with the one that would end the subscript.
+		(Latex, r"\frac{16_{", Latex, r"\frac{16_{"),
+		(Latex, r"\sqrt[(", Latex, r"\sqrt[("),
+		// What is written after an open brace would be inside it. Nemeth can say that a closed fraction holds an open radical.
+		(Nemeth, "?>x/2#", Latex, r"\frac{\sqrt{x}}{2}"),
+	] {
+		let t = translate(input, from, to, &options);
+		assert_eq!(t.text(), expected, "{input} to {to}");
+		assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Incomplete), "{input} to {to}");
+	}
+	let t = translate("x^{a+b", Latex, Latex, &options);
+	assert!(t.diagnostics().any(|d| d.code == DiagnosticCode::UnclosedScript));
+}
+
+/// A brace left out at first is written once something follows it, and a numeral is something too.
+#[test]
+fn an_open_radical_before_a_numeral() {
+	let mut b = TreeBuilder::new();
+	let x = b.identifier("x");
+	let mut root = b.sqrt(vec![x]);
+	if let NodeKind::Radical { closed, .. } = &mut root.kind {
+		*closed = false;
+	}
+	let two = b.number("2");
+	let tree = b.row(vec![root, two]);
+	let mut options = ascii();
+	options.latex.unclosed = Unclosed::AsTyped;
+	assert_eq!(render(&tree, Latex, &options).text, r"\sqrt{x}2");
+}
+
+/// No radical sign is written that was not typed: after a level indicator with nothing after it, it would be read as part of a deeper level.
+#[test]
+fn a_nemeth_index_that_ends_in_a_level_indicator() {
+	assert_eq!(translate("x;<n;^", Nemeth, Nemeth, &ascii()).text(), "x;<n;^");
+}
+
+/// The braille for `x′²` with the prime inside the grouping indicators, as MathCAT writes it.
+#[test]
+fn ueb_primes_that_begin_a_grouped_superscript() {
+	let t = translate(";;x9<7#b>", Ueb, Latex, &ascii());
+	assert_eq!(t.text(), "x'^2");
+	assert!(t.is_clean());
+}
+
+/// What the UEB writer has to do beyond the published examples.
+#[test]
+fn ueb_writing() {
+	for (latex, expected) in [
+		// The groupsign `ar` is the closing grouping indicator too, so `arctan` is spelled out where one is to come.
+		(r"x^{0\arctan}", ";;x9<#j;arctan>"),
+		// A letter from a to j after a digit, with a script's end or a comma between (RUEB 6.5.2).
+		("x^2a", "x;9#b;a"),
+		("x^{0^0,a}", ";;x9<#j9#j1;a>"),
+		// A capitalised word indicator would reach the function name.
+		(r"A\Sigma\sin", ",a,.ssin"),
+		// A letter that stands alone inside a script's brackets.
+		(r"x^{(\sin b)}", r#"x;9"<sin ;b">"#),
+		// One double prime is one symbol, and a triple prime is two.
+		("x''", "x;77"),
+		("x'''", ";;x777"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), expected, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+}
+
+/// What UEB readers would take for something else is reported on both sides.
+#[test]
+fn ueb_reading() {
+	let codes = |braille: &str| {
+		translate(braille, Ueb, Latex, &ascii()).parsed.diagnostics.iter().map(|d| d.code).collect::<Vec<_>>()
+	};
+	// Without grade 1 mode, a fraction is `of` and `with`, and the letter b standing alone is `but`.
+	assert!(codes("(a./b)").contains(&DiagnosticCode::MissingIndicator));
+	assert_eq!(codes("b"), [DiagnosticCode::MissingIndicator]);
+	assert_eq!(codes(";b"), []);
+	// `a`, `i`, and `o` are themselves.
+	assert_eq!(codes("a"), []);
+	// `gg` needs a letter on both sides (RUEB 10.6.5).
+	assert_eq!(codes("x7"), []);
+	assert_eq!(codes("x7b"), [DiagnosticCode::MissingIndicator]);
+	assert!(codes("xy zw").contains(&DiagnosticCode::SignificantSpace));
+	assert_eq!(codes(";;;x9a"), [DiagnosticCode::UnclosedDelimiter]);
+	assert!(codes("#").contains(&DiagnosticCode::PartialToken));
+}
+
+/// A bar that may yet open a pair does not hold in what is around it.
+#[test]
+fn a_single_bar_in_a_script() {
+	for (latex, braille) in [
+		(r"x^{a\mid b}+c", r#"x^a\b"+c"#),
+		(r"x_{a\mid b}^c", r"x;a\b^c"),
+		(r"x^{a\mid b},c", r"x^a\b, ;c"),
+		(r"x^{a\mid b}=c", r"x^a\b .k c"),
+		(r"\sin^{a\mid b} x", r"sin^a\b x"),
+		(r"\frac{x^{a\mid b}}{c}", r#"?x^a\b"/c#"#),
+		(r"a\mid b^2+1", r#"a\b^2"+1"#),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{braille}");
+		let other: Vec<_> = codes(&back).into_iter().filter(|&c| c != DiagnosticCode::AmbiguousSymbol).collect();
+		assert!(other.is_empty(), "{braille}: {other:?}");
+	}
+}
+
+/// An ellipsis has a space on each side (Nemeth Rule 8.8.1), and between two spaces a bar means "such that" (Rule 21.13).
+#[test]
+fn a_single_bar_between_ellipses() {
+	let print = translate(r"(\ldots|\ldots)", Latex, Nemeth, &ascii());
+	assert_eq!(print.text(), r"(''' \ ''')");
+	assert!(print.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous));
+	let print = translate(r"(\ldots|x)", Latex, Nemeth, &ascii());
+	assert_eq!(print.text(), r"(''' \x)");
+	assert!(print.is_clean(), "{:?}", codes(&print));
+}
+
+/// With a space on each side a bar is "such that", even while a bar before it has no partner yet.
+#[test]
+fn such_that_after_a_single_bar() {
+	for (latex, braille) in [
+		(r"\{x^{a\mid b}\mid c=1\}", r".(x^a\b \ c .k #1.)"),
+		(r"\{\sin^{a\mid b} \mid c=1\}", r".(sin^a\b \ c .k #1.)"),
+		(r"\{a^{b_{c\mid d}}\mid e=1\}", r".(a^b^;c\d \ e .k #1.)"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(back.text(), latex, "{braille}");
+		assert!(!back.parsed.has(DiagnosticClass::Unsupported), "{braille}: {:?}", codes(&back));
+	}
+}
+
+#[test]
+fn such_that_after_divides() {
+	let (latex, ueb, nemeth) = (r"\{2\mid n\mid n<10\}", r##"_<#b_\n _\ ;n @< #aj_>"##, r#".(2\n \ n "k #10.)"#);
+	for (text, notation) in [(r"_<#b_\n _\", Ueb), (r".(2\n \", Nemeth)] {
+		assert_eq!(translate(text, notation, Latex, &ascii()).text(), r"\{2\mid n\mid", "{notation}");
+	}
+	// Print takes the first bar in braces for "such that", and it is not.
+	for (text, notation) in [(ueb, Ueb), (nemeth, Nemeth)] {
+		let read = mathbridge::parse(text, notation, &ascii());
+		assert!(read.diagnostics.is_empty(), "{notation}: {:?}", read.diagnostics);
+		assert_eq!(read.render(Ueb, &ascii()).text, ueb, "{notation}");
+		assert_eq!(read.render(Nemeth, &ascii()).text, nemeth, "{notation}");
+		let print = read.render(Latex, &ascii());
+		assert_eq!(print.text, latex);
+		assert!(print.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous));
+	}
+}
+
+/// Dots 4-6, 1-3 after a tilde is an equals sign under it if it ends there, and kappa if it does not.
+#[test]
+fn a_tilde_before_kappa() {
+	for (latex, braille) in [(r"\sim\kappa", "@:.k"), (r"(0\mid\sim\kappa)", r"(0\@:.k)")] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	let t = translate(r"\sim\kappa x", Latex, Nemeth, &ascii());
+	assert!(t.is_clean(), "{:?}", codes(&t));
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sim\kappa x");
+}
+
+/// The space before an ellipsis makes a tilde look like a sign of comparison.
+#[test]
+fn a_tilde_before_an_ellipsis() {
+	let t = translate(r"x=\sim\ldots", Latex, Nemeth, &ascii());
+	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
+}
+
+/// A tilde is spaced after an operand and unspaced anywhere else.
+#[test]
+fn the_two_tildes() {
+	for (latex, nemeth, ueb) in [
+		(r"x\sim y", "x @: y", ";x @9 ;y"),
+		(r"\sim p", "@:p", "@9p"),
+		(r"p\to\sim q", "p $o @:q", r";p ;\o @9q"),
+		(r"p\lor\sim q", "p@+@:q", "p@6@9q"),
+	] {
+		for (notation, braille) in [(Nemeth, nemeth), (Ueb, ueb)] {
+			let t = translate(latex, Latex, notation, &ascii());
+			assert_eq!(t.text(), braille, "{latex}");
+			assert_eq!(translate(braille, notation, Latex, &ascii()).text(), latex, "{braille}");
+		}
+	}
+	let t = translate("p@:q", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"p\sim q");
+	assert!(codes(&t).contains(&DiagnosticCode::MissingSpace), "{:?}", codes(&t));
+}
+
+/// The Nemeth Code has no symbol for this sign. It is reported, and the tilde is not put in its place.
+#[test]
+fn the_not_sign_in_nemeth() {
+	let t = translate(r"\neg p", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), "p");
+	assert!(t.diagnostics().any(|d| d.class() == DiagnosticClass::Unsupported));
+}
+
+/// Straight after `∃`, a bar is an exclamation point in Nemeth.
+#[test]
+fn a_bar_after_exists() {
+	let t = translate(r"\exists|x|", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r"@=\x\");
+	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
+}
+
+/// Long arrows keep their length in print and lose it in braille.
+#[test]
+fn long_arrows() {
+	for (latex, nemeth, ueb, short) in [
+		(r"p\implies q", "p $77o q", r";;;p \77o q;'", r"p\Rightarrow q"),
+		(r"p\iff q", "p $[77o q", r";;;p \w77ro q;'", r"p\Leftrightarrow q"),
+	] {
+		let mathml = translate(latex, Latex, MathMl, &ascii());
+		assert!(mathml.text().contains(['⟹', '⟺']), "{}", mathml.text());
+		for (notation, braille) in [(Nemeth, nemeth), (Ueb, ueb)] {
+			assert_eq!(translate(latex, Latex, notation, &ascii()).text(), braille, "{latex}");
+			assert_eq!(translate(braille, notation, Latex, &ascii()).text(), short, "{braille}");
+		}
+	}
+}
+
+/// `3:15` may be a ratio or a time of day, and print does not say. `\colon` is always a colon.
+#[test]
+fn colons_and_ratio_signs() {
+	for (latex, nemeth, doubtful) in [
+		("3:15", r##"#3 "1 #15"##, true),
+		(r"3\colon 15", "#3_3#15", false),
+		("a:b", ";a_3 ;b", true),
+		("a:b::c:d", r#"a "1 b ;2 c "1 d"#, false),
+		(r"f:X\to Y", ";f_3 ,x $o ,y", false),
+		(r"\{x: x>0\}", ".(;x_3 x .1 #0.)", false),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), nemeth, "{latex}");
+		assert_eq!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), doubtful, "{latex}: {:?}", codes(&t));
+		let back = translate(nemeth, Nemeth, Nemeth, &ascii());
+		assert_eq!(back.text(), nemeth);
+		assert!(back.is_clean(), "{nemeth}: {:?}", codes(&back));
+	}
+}
+
+/// The punctuation indicator returns to the baseline (Nemeth Rule 14.8.2), so a mark inside a script has the level stated before it.
+#[test]
+fn punctuation_and_levels() {
+	for (latex, nemeth) in [("x^2; y", "x^2_2 ;y"), ("x_{a;b}", "x;a;_2b"), ("x_{a_b;c}", "x;a;;b;_2c")] {
+		assert_eq!(translate(latex, Latex, Nemeth, &ascii()).text(), nemeth, "{latex}");
+		let back = translate(nemeth, Nemeth, Nemeth, &ascii());
+		assert_eq!(back.text(), nemeth);
+		assert!(back.is_clean(), "{nemeth}: {:?}", codes(&back));
+	}
+}
+
+/// A colon is the same cell as a ratio sign in UEB. The space after it is what shows which it is.
+#[test]
+fn a_colon_in_ueb() {
+	let spaced = translate(";f3 ;x", Ueb, Latex, &ascii());
+	assert_eq!(spaced.text(), r"f\colon x");
+	assert!(spaced.is_clean(), "{:?}", codes(&spaced));
+	let unspaced = translate("x;3y", Ueb, Latex, &ascii());
+	assert!(codes(&unspaced).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&unspaced));
+}
+
+/// A full stop after a numeral is braille of its own in Nemeth. In UEB it is a decimal point too, and LaTeX input that ends in one may be either.
+#[test]
+fn a_full_stop_after_a_numeral() {
+	assert_eq!(translate("3{.}", Latex, Nemeth, &ascii()).text(), "#3_4");
+	assert_eq!(translate("3.", Latex, Nemeth, &ascii()).text(), "#3.");
+	for t in [translate("3.", Latex, Nemeth, &ascii()), translate("#c4", Ueb, Latex, &ascii())] {
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{}: {:?}", t.text(), codes(&t));
+	}
+}
+
+/// Where an operand would be, a question mark is the general omission symbol in Nemeth (Rule 11.1.1). After an operand it is punctuation, and between two it could be either. The UEB is from section 3.6 of the guidelines.
+#[test]
+fn a_question_mark_for_an_operand() {
+	for (latex, nemeth, ueb) in [
+		("3+7=?", "#3+7 .k =", r#"#c"6#g "7 ;8"#),
+		("7-?=5", "#7-= .k #5", r##"#g"-8 "7 #e"##),
+		("x^{?}=8", "x^= .k #8", r##";;x9<8> "7 #h"##),
+		("?+?=10", "=+= .k #10", r##";8"68 "7 #aj"##),
+		("(5,?)", "(5, =)", r##""<#e1 ;8">"##),
+		("(?,5)", "(=, 5)", r##""<;81 #e">"##),
+		("3+7=10?", "#3+7 .k #10_8", r##"#c"6#g "7 #aj8"##),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+			for between in [MathMl, AsciiMath] {
+				let there = translate(text, notation, between, &ascii());
+				assert_eq!(translate(there.text(), between, Latex, &ascii()).text(), latex, "{text} through {between}");
+			}
+		}
+	}
+	for (text, notation) in [
+		(r"7\times2?14", Latex),
+		("<mn>7</mn><mo>?</mo><mn>14</mn>", MathMl),
+		("7?14", AsciiMath),
+		// Example 11-16, and part of Example 11-25.
+		("#16./4 = #4", Nemeth),
+		("#7+1==", Nemeth),
+	] {
+		let read = mathbridge::parse(text, notation, &ascii());
+		assert!(read.has(DiagnosticClass::Ambiguous) || read.has(DiagnosticClass::Unsupported), "{text}");
+	}
+	assert_eq!(translate("<mn>3</mn><mo>=</mo><mi>?</mi>", MathMl, Nemeth, &ascii()).text(), "#3 .k =");
+}
+
+/// Blanks: the long dash of Nemeth Rule 11.1.2, and the low line of section 3.6 of the UEB guidelines.
+#[test]
+fn blanks() {
+	for (latex, nemeth, ueb) in [
+		(r"3+7=\_\_\_", "#3+7 .k ----", r#"#c"6#g "7 .-"#),
+		(r"3+\_\_\_=7", "#3+ ---- .k #7", r##"#c"6.- "7 #g"##),
+		(r"\_\_\_-5=3", "---- -#5 .k #3", r#".-"-#e "7 #c"#),
+		(r"\frac{\_\_\_}{4}=3", "?----/4# .k #3", r##";(.-./#d) "7 #c"##),
+		(r"10^{3+\_\_\_}=10^5", "#10^3+ ---- .k #10^5", r##"#aj9<#c"6.-> "7 #aj9#e"##),
+	] {
+		for (text, notation) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+			for (wanted, to) in [(latex, Latex), (nemeth, Nemeth), (ueb, Ueb)] {
+				let t = translate(text, notation, to, &ascii());
+				assert_eq!(t.text(), wanted, "{text} to {to}");
+				assert!(t.is_clean(), "{text} to {to}: {:?}", codes(&t));
+			}
+			for between in [MathMl, AsciiMath] {
+				let there = translate(text, notation, between, &ascii());
+				let back = translate(there.text(), between, Latex, &ascii());
+				assert_eq!(back.text(), latex, "{text} through {between}");
+				assert!(there.is_clean() && back.is_clean(), "{text} through {between}");
+			}
+		}
+	}
+	for (text, notation) in [
+		(r"3+\_", Latex),
+		(r"3+\underline{\quad}", Latex),
+		(r"3+\underline{\hspace{1.5cm}}", Latex),
+		(r"3+\underline{~~ \,}", Latex),
+		(r"3+\text{\_\_\_\_}", Latex),
+		("<mn>3</mn><mo>+</mo><mi>_</mi>", MathMl),
+		("<mn>3</mn><mo>+</mo><mo>__</mo>", MathMl),
+		("<mn>3</mn><mo>+</mo><mtext>____</mtext>", MathMl),
+		(r#"3+"__""#, AsciiMath),
+	] {
+		let t = translate(text, notation, Nemeth, &ascii());
+		assert_eq!(t.text(), "#3+ ----", "{text}");
+		assert!(t.is_clean(), "{text}: {:?}", codes(&t));
+	}
+	// Over or under something, a line is not a blank.
+	assert_eq!(translate("<munder><mi>x</mi><mo>_</mo></munder>", MathMl, Latex, &ascii()).text(), r"\underline{x}");
+	for between in [MathMl, AsciiMath, Nemeth, Ueb] {
+		let there = translate(r"\sum_{n=1}^{\_\_\_}n", Latex, between, &ascii());
+		let back = translate(there.text(), between, Latex, &ascii());
+		assert_eq!(back.text(), r"\sum_{n=1}^{\_\_\_}n", "{between}");
+	}
+	// These have something in them.
+	for latex in [r"\underline{x}", r"\underline{\quad x}", r"\underline{}", r"\underline{\quadx}", r"\underline{\quad"]
+	{
+		let tree = mathbridge::parse(latex, Latex, &ascii()).tree.to_string();
+		assert!(!tree.contains(r#"(op "_")"#), "{latex} is {tree}");
+	}
+	assert_eq!(translate(r"\text{a\_b}", Latex, Latex, &ascii()).text(), r"\text{a\_b}");
+	// Without its space.
+	let t = translate("#7+----", Nemeth, Latex, &ascii());
+	assert_eq!(t.text(), r"7+\_\_\_");
+	assert!(codes(&t).contains(&DiagnosticCode::MissingSpace));
+}
+
+/// Text in the three notations that have it. What Nemeth needs around it, the writer supplies, and print spacing around it is not kept.
+#[test]
+fn words_in_print_and_braille() {
+	let options = ascii();
+	for (latex, braille, back) in [
+		(r"x=2\text{ or }3", "x .k #2 or #3", r"x=2\text{ or }3"),
+		(r"20\mbox{ft}", "#20 ft", r"20\text{ ft}"),
+		(r"a\text{ is prime}", ";a is prime", r"a\text{ is prime}"),
+		(r"x\text{, where }y=2", ";x, where y .k #2", r"x,\text{where }y=2"),
+	] {
+		let t = translate(latex, Notation::Latex, Notation::Nemeth, &options);
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		let read = translate(braille, Notation::Nemeth, Notation::Latex, &options);
+		assert_eq!(read.text(), back, "{braille}");
+	}
+	let t =
+		translate("<math><mn>3</mn><mtext>&#xA0;sq.  ft.</mtext></math>", Notation::MathMl, Notation::Latex, &options);
+	assert!(t.is_clean());
+	assert_eq!(t.text(), r"3\text{ sq. ft.}");
+}
+
+/// What cannot be written is reported, and never left out in silence.
+#[test]
+fn words_that_cannot_be_written() {
+	let options = ascii();
+	for (latex, to) in [(r"\text{1st}", Notation::Nemeth), (r"\text{1st}", Notation::Ueb)] {
+		let t = translate(latex, Notation::Latex, to, &options);
+		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Unsupported), "{latex}");
+	}
+	let parsed = mathbridge::parse(r"\text{if $x$}", Notation::Latex, &options);
+	assert!(parsed.has(DiagnosticClass::Unsupported));
+}
+
+/// Letters that spell a word may still be a product.
+#[test]
+fn a_word_or_a_product() {
+	let options = ascii();
+	let read = mathbridge::parse("rate", Notation::Nemeth, &options);
+	assert!(read.has(DiagnosticClass::Ambiguous));
+	for product in ["abcde", "xy", "ma", "a4b4c4"] {
+		let read = mathbridge::parse(product, Notation::Nemeth, &options);
+		assert!(read.diagnostics.is_empty(), "{product}: {:?}", read.diagnostics);
+		read.tree.walk(&mut |node| assert!(!matches!(node.kind, mathbridge::NodeKind::Text(_)), "{product}"));
+	}
+}
+
+/// Each kind of mistake and gap in an expression with something over or under it: the LaTeX for what is there, and what must be said of it.
+#[test]
+fn mistakes_in_modified_expressions() {
+	use DiagnosticClass::{Incomplete, Malformed};
+	let options = ascii();
+	for (braille, latex, class) in [
+		// Typed from left to right.
+		(r#"""#, "", Incomplete),
+		(r#""x+y"#, "x+y", Incomplete),
+		(r#""x+y<"#, r"\overset{}{x+y}", Incomplete),
+		(r#""x+y<:"#, r"\overline{x+y}", Incomplete),
+		(r#""lim%x $o #0"#, r"\lim_{x\to0}", Incomplete),
+		// Rule 15.2.1: the multipurpose indicator is missing, or is only the baseline indicator.
+		("x+y<:]", "x+y", Malformed),
+		(r#"x^2"y+z<:]"#, r"x^2\overline{y+z}", Malformed),
+		// Rules 15.3 and 15.4.
+		(r#""x+y<<:]"#, r"\overline{x+y}", Malformed),
+		(r#""x+y<:%a]"#, r"\overline{\underset{a}{x+y}}", Malformed),
+		// One termination indicator too many.
+		(r#""x+y<:]]"#, r"\overline{x+y}", Malformed),
+	] {
+		let t = translate(braille, Nemeth, Latex, &options);
+		assert_eq!(t.text(), latex, "{braille}");
+		assert!(t.parsed.has(class), "{braille}: {:?}", t.parsed.diagnostics);
+	}
+}
+
+/// The directly-over indicator is the index-of-radical indicator too, and both end with the termination indicator.
+#[test]
+fn over_or_the_index_of_a_radical() {
+	for (braille, latex) in [
+		(r#""x<a>2]]"#, r"\overset{a\sqrt{2}}{x}"),
+		(r#""a<3>x]<:]"#, r"\overline{a\sqrt[3]{x}}"),
+		(r#""<3>x]<:]"#, r"\overline{\sqrt[3]{x}}"),
+		(r#">"x+y<:]]"#, r"\sqrt{\overline{x+y}}"),
+		(r#"<"x+y<:]>z]"#, r"\sqrt[\overline{x+y}]{z}"),
+		(r#"@:"@:<0>0]"#, r"\sim\sim\sqrt[0]{0}"),
+	] {
+		let t = translate(braille, Nemeth, Latex, &ascii());
+		assert_eq!(t.text(), latex, "{braille}");
+		assert!(t.parsed.diagnostics.is_empty(), "{braille}: {:?}", t.parsed.diagnostics);
+		assert_eq!(t.parsed.render(Nemeth, &ascii()).text, canonical(braille));
+	}
+}
+
+/// Braille writes a large operator as the letter or the sign that it looks like. Limits show which it is, and without any the writer has to say that the reader cannot know.
+#[test]
+fn a_sum_or_a_sigma() {
+	let t = translate(r"\sum_nx", Latex, Nemeth, &ascii());
+	assert!(t.is_clean());
+	for latex in [r"\sum x", r"\sum\nolimits_nx", r"\bigcup A"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous), "{latex}");
+	}
+	assert!(translate(r"\Sigma x", Latex, Nemeth, &ascii()).is_clean());
+	assert_eq!(translate(r"\bar{\Sigma}", Latex, Nemeth, &ascii()).text(), ".,s:");
+	assert_eq!(translate(".,s:", Nemeth, Latex, &ascii()).text(), r"\bar{\Sigma}");
+}
+
+/// Rule 21.9: a bar over or under a sign of comparison is a part of the sign, which is not supported.
+#[test]
+fn a_sign_compounded_vertically_is_reported() {
+	for latex in [r"a\overline{=}b", r"a\underset{\sim}{=}b", r"a\overrightarrow{=}b", r"A\underline{\cup}B"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Unsupported), "{latex}");
+	}
+}
+
+/// Examples 20-32 and 20-44, whose capital alpha LaTeX has no command for.
+#[test]
+fn modified_signs_of_operation() {
+	let set = "<mrow><mi>α</mi><mo>∈</mo><mi>Α</mi></mrow>";
+	let x = "<msub><mi>x</mi><mi>α</mi></msub>";
+	for (mathml, braille, incomplete) in [
+		(format!("<math><munder><mo>⋂</mo>{set}</munder>{x}</math>"), r#"".%%.a `e .,a]x;.a"#, false),
+		(format!("<math><munder><mo>×</mo>{set}</munder>{x}</math>"), r#""`*%.a `e .,a]x;.a"#, true),
+	] {
+		let t = translate(&mathml, MathMl, Nemeth, &ascii());
+		assert_eq!(t.text(), canonical(braille));
+		// A cross has an operand before it, other than in an example.
+		assert_eq!(!t.is_clean(), incomplete, "{:?}", t.diagnostics().collect::<Vec<_>>());
+		assert_eq!(translate(braille, Nemeth, MathMl, &ascii()).text(), mathml);
+	}
+}
+
+/// LaTeX has several ways to say what is over or under something.
+#[test]
+fn limits_and_accents_in_latex() {
+	for (latex, same) in [
+		(r"\lim\limits_{x\to0} f", r"\lim_{x\to0} f"),
+		(r"\int\nolimits_0^1x", r"\int_0^1x"),
+		(r"\stackrel{a}{\to}", r"\overset{a}{\to}"),
+		(r"\overline{\underline{x}}", r"\underline{\overline{x}}"),
+		(r"\widehat{x}", r"\hat{x}"),
+		(r"\underset{n}{\overset{m}{\sum}}a", r"\sum_n^ma"),
+		(r"\underbrace{a+b}_2", r"\underset{2}{\underbrace{a+b}}"),
+		(r"\underset{\hat{}}{x}", r"\underset{\hat{}}{x}"),
+	] {
+		let read = |latex| mathbridge::parse(latex, Latex, &ascii()).tree;
+		assert!(read(latex).same_structure(&read(same)), "{latex}: {} and {}", read(latex), read(same));
+	}
+	assert!(!translate(r"\limits x", Latex, Nemeth, &ascii()).is_clean());
+	assert!(!translate(r"\underaccent{x}{y}", Latex, Nemeth, &ascii()).is_clean());
+}
+
+/// A numeral goes on through a digit with a bar (Rule 15.13.1), and a full stop before one is not a decimal point.
+#[test]
+fn barred_digits_in_a_numeral() {
+	let options = ascii();
+	for latex in [r".\bar{3}", r"12{,}\underline{7}52", r".\underset{a}{3}", r"a.\ldots", r".\overline{\overline{3}}"] {
+		let t = translate(latex, Latex, Latex, &options);
+		assert_eq!(t.text(), latex);
+	}
+	let mut b = TreeBuilder::new();
+	let (a, stop, three, bar) = (b.identifier("a"), b.operator("."), b.number("3"), b.operator("¯"));
+	let three = b.modified(three, None, Some(vec![bar]));
+	let tree = b.row(vec![a, stop, three]);
+	let written = render(&tree, Latex, &options);
+	assert!(mathbridge::parse(&written.text, Latex, &options).tree.same_structure(&tree), "{}", written.text);
+}
+
+/// Found by the property tests: a modifier of a high order makes the tree as deep as its order, whatever the limit on nesting is.
+#[test]
+fn modifiers_of_high_order_are_bounded() {
+	let mut options = Options::default();
+	for depth in [1, 2, 3, 64] {
+		options.limits.max_depth = depth;
+		let mut braille = String::from(r#""x"#);
+		for order in 1..100 {
+			braille += &"%".repeat(order);
+			braille += "n";
+		}
+		check_everything(&(braille + "]"), Nemeth, &options);
+		check_everything(&(r"\overset{a}{".repeat(100) + "x"), Latex, &options);
+		check_everything(&(r"\bar".repeat(200) + "x"), Latex, &options);
+		check_everything(&(r#"""#.repeat(200) + "x" + &"<a]".repeat(200)), Nemeth, &options);
+	}
+}
+
+/// Found by the property tests: what is over all of an expression that begins with a barred digit is not over a numeral, so a full stop before it is not a decimal point.
+#[test]
+fn a_full_stop_before_an_expression_that_begins_with_a_barred_digit() {
+	for latex in [r"a.\overline{\bar{0}+z}", r"a.\overline{\bar{0}^2}", r"a.\overline{0{.}0}"] {
+		let t = translate(latex, Latex, Latex, &ascii());
+		assert_eq!(t.text(), latex);
+		assert!(matches!(&t.parsed.tree.row_items().unwrap()[1].kind, NodeKind::Operator(op) if op == "."));
+	}
+}
+
+/// What `<mmultiscripts>` can hold, and what it is in LaTeX and in Nemeth.
+#[test]
+fn scripts_on_both_sides_in_mathml() {
+	for (children, latex, braille) in [
+		("<mi>x</mi><mprescripts/><mi>n</mi><none/>", "{}_nx", r#";n"x"#),
+		("<mi>x</mi><mi>a</mi><mi>b</mi>", "x_a^b", "x;a^b"),
+		("<mi>x</mi><none/><mi>b</mi><mprescripts/><mi>a</mi><none/>", "{}_ax^b", r#";a"x^b"#),
+		("<mi>x</mi><mi>a</mi><none/><none/><mi>b</mi>", "{x_a}^b", r#"x;a"^b"#),
+		("<mi>x</mi><mprescripts/><mi>a</mi><none/><none/><mi>b</mi>", "{}_a{}^bx", r#";a"^b"x"#),
+		// A script that is not there can be an empty row, too.
+		("<mi>x</mi><mprescripts/><mrow></mrow><mi>b</mi>", "{}^bx", r#"^b"x"#),
+	] {
+		let mathml = format!("<math><mmultiscripts>{children}</mmultiscripts></math>");
+		let t = translate(&mathml, MathMl, Latex, &ascii());
+		assert_eq!(t.text(), latex);
+		assert!(t.is_clean(), "{mathml}: {:?}", codes(&t));
+		let t = translate(&mathml, MathMl, Nemeth, &ascii());
+		assert_eq!(t.text(), braille);
+		check_everything(&mathml, MathMl, &ascii());
+	}
+	// Half a pair, and no base. What is there is kept, and it is said.
+	for (children, latex) in [("<mi>x</mi><mi>a</mi>", "x_a"), ("<mprescripts/><mi>a</mi><none/>", "{}_a")] {
+		let mathml = format!("<math><mmultiscripts>{children}</mmultiscripts></math>");
+		let t = translate(&mathml, MathMl, Latex, &ascii());
+		assert_eq!(t.text(), latex);
+		assert!(codes(&t).contains(&DiagnosticCode::WrongArity), "{mathml}: {:?}", codes(&t));
+	}
+}
+
+/// A left script needs something to belong to.
+#[test]
+fn a_left_script_with_nothing_after_it() {
+	for latex in ["{}_a", "x+{}_a", "{}_a+b", "({}_a)"] {
+		let t = translate(latex, Latex, MathMl, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::MissingBase), "{latex}: {:?}", codes(&t));
+	}
+	for latex in ["x+{}_ay", "x={}_ay", "{}_a(b)", "{}_a{}^bx", r"{}_a\sqrt{x}", "{}_a|x|"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), latex);
+	}
+}
+
+/// A left script after an operand has the braille of a right script on it. The writer says so.
+#[test]
+fn a_left_script_after_an_operand_is_reported() {
+	for (latex, notation) in [("2{}^3y", Nemeth), ("2{}^3y", Ueb), ("p_b{}^cx", Ueb), (r"\sqrt{{}^3x}", Ueb)] {
+		let t = translate(latex, Latex, notation, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	// So does what is not finished.
+	let t = translate(";<#j<9", Ueb, Ueb, &ascii());
+	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
+	// The space after a function name keeps the two apart.
+	let t = translate(r"\sin{}^ax", Latex, Nemeth, &ascii());
+	assert_eq!(t.text(), r#"sin ^a"x"#);
+	assert!(t.is_clean());
+	assert_eq!(translate(t.text(), Nemeth, Latex, &ascii()).text(), r"\sin{}^ax");
+}
+
+/// GTM 12.2: two indicators on one item need grouping indicators, but for what is under and over a sum (GTM 7.9).
+#[test]
+fn more_than_one_thing_on_an_item_in_ueb() {
+	for (latex, braille) in [
+		(r"\bar{x}_1", ";;<x:>5#a"),
+		(r"\hat{\overline{x}}", r#";;<x:>":"#),
+		(r"\underline{\overline{x}}", ";;<x,:>:"),
+		(r"\underset{a}{\overset{b}{x}}", "x.5a.9b"),
+		(r"\underset{b}{\underset{a}{x}}", ";;<x.5a>.5b"),
+		(r"\varlimsup_{n} x", ";;<<lim>:>.5nx"),
+		(r"\overline{x_1}", ";;<x5#a>:"),
+		(r"\bar{x}'", ";;x:7"),
+		(r"a\overset{b}{=}c", "a \"7.9b ;c"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Ueb, Ueb, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{braille}: {}", back.parsed.tree);
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+	// Without them, the braille can be read in two ways, or is not correct.
+	for (braille, code) in [
+		(";;x9y:", DiagnosticCode::AmbiguousSymbol),
+		(";;x.9a5b", DiagnosticCode::AmbiguousSymbol),
+		(";;x.5a.5b", DiagnosticCode::AmbiguousSymbol),
+		(";;lim:", DiagnosticCode::AmbiguousSymbol),
+		(";;x:^4", DiagnosticCode::MissingIndicator),
+		(";;x:5#a", DiagnosticCode::MissingIndicator),
+		// And these lack a grade 1 indicator, or an item.
+		("x:", DiagnosticCode::MissingIndicator),
+		("!x", DiagnosticCode::MissingIndicator),
+		(";:", DiagnosticCode::UnexpectedToken),
+		("x.9", DiagnosticCode::MissingModifier),
+		(".9a", DiagnosticCode::MissingBase),
+	] {
+		let t = translate(braille, Ueb, Latex, &ascii());
+		assert!(codes(&t).contains(&code), "{braille}: {:?}", codes(&t));
+		check_everything(braille, Ueb, &ascii());
+	}
+}
+
+/// Signs that UEB has no braille for are left out, and that is reported. What they are over is kept.
+#[test]
+fn marks_that_ueb_does_not_have() {
+	for (latex, braille) in [(r"\check{x}", ";x"), (r"\overbrace{x+y}", r#"x"6y"#), (r"\underset{\smile}{x}", ";x")] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(codes(&t).contains(&DiagnosticCode::NotRepresentable), "{latex}: {:?}", codes(&t));
+	}
+}
+
+/// Digits with a dot or a bar are in grouping indicators when the numeral begins before them (GTM 12.1), and the point before them is a decimal point.
+#[test]
+fn recurring_decimals_in_ueb() {
+	for (latex, braille) in
+		[(r"0.\dot{3}", "#j4<#c>^4"), (r".\bar{3}", "#4<#c>:"), (r"12{,}\underline{7}52", "#ab1<#g>,:#eb")]
+	{
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		let back = translate(braille, Ueb, Latex, &ascii());
+		assert_eq!(back.text(), latex);
+		assert!(t.is_clean() && back.is_clean(), "{latex}: {:?} {:?}", codes(&t), codes(&back));
+	}
+}
+
+/// A sum without limits is the letter sigma in braille, a double integral is two integral signs, and a lone bar in what is not finished may be the first of a pair.
+#[test]
+fn signs_ueb_cannot_tell_apart_are_reported() {
+	for latex in [r"\sum x", r"\int\int x", r"\overset{\ldots}{x}"] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	let t = translate(r#";;x9<<"6_\#j>"#, Ueb, Ueb, &ascii());
+	assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{:?}", codes(&t));
+}
+
+/// Words in UEB are contracted where the crate has a form for them, and otherwise spelled out, with grade 1 indicators where they could have been contracted (GTM 1.7.5). Units are spaced (GTM 3.1.5).
+#[test]
+fn words_in_ueb() {
+	for (latex, braille) in [
+		(r"x=2\text{ or }3", r#";x "7 #b or #c"#),
+		(r"x=2\text{ and }x=3", r#";x "7 #b & ;x "7 #c"#),
+		(r"x\text{ if }x>0", ";x if ;x @> #j"),
+		(r"P(A\text{ or }B)", r#",p"<,a or ;,b">"#),
+		(r"x,\text{where }y=2", r#";x1 ": ;y "7 #b"#),
+		(r"60\text{ mi.}/\text{hr.}", "#fj mi4_/hr4"),
+		(r"10.5\text{ m.p.h.}", "#aj4e m4p4h4"),
+		(r"5\text{ min}", "#e ;;min"),
+		(r"3\text{ ft}-2\text{ in.}+x", r#"#c ft "- #b in4 "6 ;x"#),
+		(r"-3\text{ ft}", r#""-#c ft"#),
+		(r"6.7\times10^8\text{ mph}", r##"#f4g"8#aj9#h mph"##),
+		(r"\frac{1\text{ hr}}{60\text{ s}}", ";(#a hr./#fj s;)"),
+		(r"(3\text{ yd})^2", r#""<#c yd">;9#b"#),
+		(r"xy\text{-plane}", "xy-plane"),
+		(r"v_{\text{initial}}", ";;v5<initial>"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Ueb, Ueb, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{braille}: {}", back.parsed.tree);
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+}
+
+/// Words are contracted where the crate has a form for them (GTM 1.7.6), but not in a grade 1 passage, in a script, beside a hyphen, or where a shortform or a strong wordsign does not stand alone (RUEB 2.6). The strong contractions for `and`, `for`, and `the` need only a space after them, and `greater` has another form where it does not stand alone (RUEB 10.9.2).
+#[test]
+fn contracted_words_in_ueb() {
+	for (latex, braille) in [
+		(r"\text{the sum of }x\text{ and }y", "! sum ( ;x & ;y"),
+		(r"x_a=x_b=x_c\text{ and }y", r#";;;x5a "7 x5b "7 x5c and y;'"#),
+		(r"x_{\text{time}}", ";;x5<time>"),
+		(r"\frac{\text{time}}{2}", r#";("t./#b)"#),
+		(r"\frac{\text{greater}}{2}", ";(gr1t]./#b)"),
+		(r"\frac{\text{the sum}}{n}", ";(! sum./n;)"),
+		(r"(\text{for }x>0)", r#""<= ;x @> #j">"#),
+		(r"5\text{ pounds}", "#e p.ds"),
+		(r"\text{the year}", "! ye>"),
+		(r"\text{The year}", ";;,the ye>"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), braille);
+		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
+		let back = translate(braille, Ueb, Ueb, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{braille}: {}", back.parsed.tree);
+		assert!(back.is_clean(), "{braille}: {:?}", codes(&back));
+	}
+	assert_eq!(translate(r"\text{one-to-one}", Latex, Ueb, &ascii()).text(), ";;one-to-one");
+	let mut options = ascii();
+	options.ueb.grade1 = true;
+	assert_eq!(translate(r"\text{the sum of }x", Latex, Ueb, &options).text(), "the sum of x");
+}
+
+/// What UEB writes the same is reported: a short word or a product, a label or a function name, and initials or points.
+#[test]
+fn words_ueb_cannot_tell_apart_are_reported() {
+	for latex in [r"\text{rate}=5", r"S_{\text{max}}", r"\text{SD}=1.9", r"\text{m}=5"] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert!(codes(&t).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}: {:?}", codes(&t));
+	}
+	// And letters that spell nothing are a product.
+	for braille in ["xyz", "abcd", ",,xy", "mx"] {
+		let read = mathbridge::parse(braille, Ueb, &ascii());
+		assert!(read.diagnostics.is_empty(), "{braille}: {:?}", read.diagnostics);
+		read.tree.walk(&mut |node| assert!(!matches!(node.kind, mathbridge::NodeKind::Text(_)), "{braille}"));
+	}
+	// Contracted words the crate has no form for are not read, and not passed over.
+	for braille in [r#"*air "7 #e"#, "#e h\\rly", r#""k "7 #e"#] {
+		assert!(!codes(&translate(braille, Ueb, Latex, &ascii())).is_empty(), "{braille}");
+	}
+}
+
+/// The space after a function name and its subscript does not make a word of the subscript.
+#[test]
+fn letters_in_the_subscript_of_a_function_name() {
+	for latex in [r"\sin_{aa}!", r"\log_{ab} \frac{1}{2}"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		let back = translate(t.text(), Nemeth, Latex, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{}: {}", t.text(), back.parsed.tree);
+	}
+}
+
+/// What the property tests found in the AsciiMath reader and writer.
+#[test]
+fn asciimath_as_it_was_typed() {
+	let mut options = ascii();
+	options.asciimath.unclosed = Unclosed::AsTyped;
+	for input in [
+		"0/sqrt",
+		"{:0'^(",
+		"{::}_(sqrt(sin{:0/",
+		"sqrt(sin_0{:0/sqrt(0",
+		"root(0/sqrt(0",
+		"0 .bar((0))",
+		"0 .bar(6)",
+		"lim_(N -> oo)sum",
+		"frac(a)",
+		"(a:}+b",
+	] {
+		check_everything(input, AsciiMath, &options);
+		let t = translate(input, AsciiMath, AsciiMath, &options);
+		let back = mathbridge::parse(t.text(), AsciiMath, &options);
+		assert!(back.tree.same_structure(&t.parsed.tree), "{input}: {} is {}", t.text(), back.tree);
+	}
+	// A script with nothing before it, where nothing more can be nested.
+	options.limits.max_depth = 1;
+	check_everything("(0{:':}^2)/()", AsciiMath, &options);
+}
+
+/// The end of a script inside a fraction stays inside the fraction, though its markup has no counterpart.
+#[test]
+fn a_cursor_between_closing_tags() {
+	let input = "<math><mfrac><mi>b</mi><msup><mi>a</mi><mn>2</mn></msup></mfrac><mi>c</mi></math>";
+	let t = translate(input, MathMl, AsciiMath, &ascii());
+	assert_eq!(t.text(), "b/a^2 c");
+	for at in input.find("</mn>").unwrap()..input.find("</mfrac>").unwrap() {
+		assert!(t.to_target(at, Affinity::After).unwrap().offset <= 5, "{at}");
+	}
+}
+
+/// AsciiMath looks for a matrix in invisible brackets as well, so they do not keep one from being seen. An empty pair before the first row does.
+#[test]
+fn a_pair_in_brackets_is_not_written_as_a_matrix() {
+	let t = translate("((a,b))", Latex, AsciiMath, &ascii());
+	assert_eq!(t.text(), "({::}(a,b))");
+	assert!(mathbridge::parse(t.text(), AsciiMath, &ascii()).diagnostics.is_empty());
+	assert!(mathbridge::parse("({:(a,b):})", AsciiMath, &ascii()).has(DiagnosticClass::Unsupported));
+}
+
+/// Whatever ends with something unfinished is unfinished itself, so no closing indicator is written for it.
+#[test]
+fn asciimath_that_ends_in_something_unfinished() {
+	for (input, braille) in [("1/sqrt(2", "?1/>2"), ("sqrt sqrt(2", ">.>2"), ("1/x^(2", "?1/x^2"), ("1/|a", "?1/\\a")] {
+		assert_eq!(translate(input, AsciiMath, Nemeth, &ascii()).text(), canonical(braille), "{input}");
+	}
+}
+
+/// A grade 1 indicator before the sign that closes a fraction is in the fraction, though it belongs to neither the sign nor the letter before it.
+#[test]
+fn a_cursor_before_a_closing_indicator() {
+	let t = translate("⠰⠷⠼⠚⠀⠲⠲⠲⠨⠌⠁⠰⠾⠸⠱", Ueb, AsciiMath, &Options::default());
+	assert_eq!(t.text(), "tilde((0 ...)/a)");
+	assert_eq!(t.to_target(33, Affinity::After).unwrap().offset, 15);
+}
+
+/// Unfinished UEB that would be read as something else when it is written again is reported. What is merely unfinished is not.
+#[test]
+fn unfinished_ueb_that_changes_is_reported() {
+	for braille in ["⠸⠳⠰⠣⠼⠚⠸⠳⠼⠚⠜", "⠰⠰⠩⠣⠔", "⠐⠶⠰⠱⠀⠰⠰⠤⠏⠇⠁⠝⠑⠢"]
+	{
+		assert!(codes(&translate(braille, Ueb, Ueb, &ascii())).contains(&DiagnosticCode::AmbiguousSymbol), "{braille}");
+	}
+	for latex in [r"\frac{1}{", r"\sqrt{x", "x^", "(a+b", r"\overline{x+y"] {
+		assert!(!codes(&translate(latex, Latex, Ueb, &ascii())).contains(&DiagnosticCode::AmbiguousSymbol), "{latex}");
+	}
+}
+
+/// Parentheses that are printed under a bar are no part of a numeral, so a full stop before them is not a decimal point.
+#[test]
+fn a_full_stop_before_a_bar_over_parentheses() {
+	for latex in [r"0{.}\overline{(0)}", r"0{.}\overline{\hat{(0)}}"] {
+		let t = translate(latex, Latex, AsciiMath, &ascii());
+		let back = mathbridge::parse(t.text(), AsciiMath, &ascii());
+		assert!(back.tree.same_structure(&t.parsed.tree), "{}: {}", t.text(), back.tree);
+	}
+}
+
+/// Quotation marks in text are the same as those around it, whatever characters they are typed with, and an apostrophe is not one of them.
+#[test]
+fn quotation_marks_in_print() {
+	for (latex, same) in [
+		("\"x\"", "“x”"),
+		("\\text{``}x\\text{''}", "“x”"),
+		("\\text{the “rate” is}", "\\text{the }“\\text{rate}”\\text{ is}"),
+		("\\text{the \"rate\" is}", "\\text{the }“\\text{rate}”\\text{ is}"),
+		("\\text{the `rate' is}", "\\text{the }‘\\text{rate}’\\text{ is}"),
+		("\\text{now--then}", "\\text{now}\\text{–}\\text{then}"),
+		("\\text{now---then}", "\\text{now}\\text{—}\\text{then}"),
+	] {
+		let read = mathbridge::parse(latex, Latex, &ascii());
+		let other = mathbridge::parse(same, Latex, &ascii());
+		assert!(read.tree.same_structure(&other.tree), "{latex}: {} and {}", read.tree, other.tree);
+		assert!(read.diagnostics.is_empty(), "{latex}: {:?}", read.diagnostics);
+	}
+	let apostrophe = mathbridge::parse("\\text{it's}", Latex, &ascii());
+	assert_eq!(apostrophe.tree.to_string(), "(row (text \"it's\"))");
+	// Two hyphens in mathematics are two minus signs.
+	assert_eq!(translate("a--b", Latex, Nemeth, &ascii()).text(), "a-\"-b");
+}
+
+/// A vertical bar after an opening quotation mark or a dash opens a pair, whether the mark is in text or not.
+#[test]
+fn bars_beside_quotation_marks_in_print() {
+	for (latex, same) in
+		[("|\\text{``}|0|\\text{''}|", "|“|0|”|"), ("|0\\text{--}|1||", "\\lvert 0\\text{--}\\lvert 1\\rvert\\rvert")]
+	{
+		let read = mathbridge::parse(latex, Latex, &ascii());
+		let other = mathbridge::parse(same, Latex, &ascii());
+		assert!(read.tree.same_structure(&other.tree), "{latex}: {} and {}", read.tree, other.tree);
+	}
+}
+
+/// A character that print also uses for something else is reported.
+#[test]
+fn doubtful_marks_in_print() {
+	for latex in ["3–2", "f’", "f\\text{'}"] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert!(t.parsed.has(DiagnosticClass::Ambiguous), "{latex}");
+	}
+	assert!(!mathbridge::parse("‘x’", Latex, &ascii()).has(DiagnosticClass::Ambiguous));
+}
+
+/// What the cells of a quotation mark or a dash are when they are not that.
+#[test]
+fn quotation_marks_and_dashes_in_nemeth() {
+	for (braille, tree) in [
+		("8", "(row (num \"8\"))"),
+		("8.5", "(row (num \"8.5\"))"),
+		("(0, 8, 2)", "(row (group \"(\" (row (num \"0\") (op \",\") (num \"8\") (op \",\") (num \"2\")) \")\"))"),
+		("x_8", "(row (id \"x\") (op \"?\"))"),
+		("x-\"-y", "(row (id \"x\") (op \"−\") (op \"−\") (id \"y\"))"),
+	] {
+		let read = mathbridge::parse(braille, Nemeth, &ascii());
+		assert_eq!(read.tree.to_string(), tree, "{braille}");
+		assert!(!read.has(DiagnosticClass::Unsupported), "{braille}");
+	}
+	// After a quotation as after a letter, the equals sign does not wait for what it is equal to. After a mark of punctuation it is still kappa.
+	for (braille, tree) in [
+		("8;x_0 .k", "(row (op \"“\") (id \"x\") (op \"”\") (op \"=\"))"),
+		("8;x_0 .k ", "(row (op \"“\") (id \"x\") (op \"”\") (op \"=\"))"),
+		("8;x_0.k", "(row (op \"“\") (id \"x\") (op \"”\") (id \"κ\"))"),
+	] {
+		assert_eq!(mathbridge::parse(braille, Nemeth, &ascii()).tree.to_string(), tree, "{braille}");
+	}
+	// A quotation that has only begun is not a mistake.
+	let begun = mathbridge::parse("8", Nemeth, &ascii());
+	assert!(begun.has(DiagnosticClass::Ambiguous) && !begun.has(DiagnosticClass::Malformed));
+	// Nothing closes it, so it may be something else.
+	assert!(mathbridge::parse("8x+3", Nemeth, &ascii()).has(DiagnosticClass::Ambiguous));
+	assert!(mathbridge::parse("#5---#3", Nemeth, &ascii()).has(DiagnosticClass::Ambiguous));
+	// Four cells stand for something left out (Rule 11.1.2), which is not a dash.
+	assert_eq!(translate("x+ ---- .k y", Nemeth, Latex, &ascii()).text(), r"x+\_\_\_=y");
+	assert!(mathbridge::parse("x ----- y", Nemeth, &ascii()).has(DiagnosticClass::Unsupported));
+}
+
+/// Rule 8.3.2: with no punctuation indicator after a word, whatever comes after the quotation mark.
+#[test]
+fn quoted_words_in_nemeth() {
+	for (latex, braille) in [
+		("\\text{the “rate” is}", "the 8rate0 is"),
+		("“\\text{rate}”+a", "8rate0+a"),
+		("“\\text{rate}”/2", "8rate0_/2"),
+		("“\\text{rate},”", "8rate10"),
+		("‘\\text{rate}’", ",8rate,0"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let read = mathbridge::parse(braille, Nemeth, &ascii());
+		assert!(read.tree.same_structure(&t.parsed.tree), "{braille}: {}", read.tree);
+	}
+}
+
+/// RUEB 7.6.7, 7.6.8, and 7.6.10: where one cell would be a question mark or a word, there are two, or a grade 1 indicator. And RUEB 7.2.4.
+#[test]
+fn quotation_marks_and_dashes_in_ueb() {
+	for (latex, braille) in [
+		("1+“x”", "#a\"6^8x^0"),
+		("“\\ldots”", "^8444^0"),
+		("‘\\ldots’", ";,8444,0"),
+		("a\\text{–}b\\text{—}c", ";;a,-b\",-c"),
+		("a\\text{—}b", "a,-;b"),
+		("«x»", "_8;x_0"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+}
+
+/// Whatever character and element print has them in, the shapes and the signs like them are one thing in the tree, and a percent sign follows an operand.
+#[test]
+fn shapes_in_print() {
+	for (mathml, tree) in [
+		("<mi>□</mi>", "(row (id \"□\"))"),
+		("<mo>◻</mo>", "(row (id \"□\"))"),
+		("<mo>◯</mo>", "(row (id \"○\"))"),
+		("<mi>◼</mi>", "(row (id \"■\"))"),
+		("<mo>∠</mo>", "(row (id \"∠\"))"),
+		("<mo>∂</mo>", "(row (id \"∂\"))"),
+		("<mn>5</mn><mi>%</mi>", "(row (num \"5\") (op \"%\"))"),
+	] {
+		let read = mathbridge::parse(mathml, MathMl, &ascii());
+		assert_eq!(read.tree.to_string(), tree, "{mathml}");
+		assert!(read.diagnostics.is_empty(), "{mathml}: {:?}", read.diagnostics);
+	}
+	// An inverted triangle is the same braille as del, and is not taken for it.
+	assert!(mathbridge::parse("▽", Latex, &ascii()).has(DiagnosticClass::Unsupported));
+	assert!(mathbridge::parse("%", Latex, &ascii()).has(DiagnosticClass::Unsupported));
+}
+
+/// Rules 17.10 and 24.1.j, where the book has no example.
+#[test]
+fn shapes_in_nemeth() {
+	// What is left of a shape or names nothing has no space after it.
+	for (latex, braille) in [
+		("(\\square)+1", "($4)+1"),
+		("\\square, \\triangle, \\ldots", "$4, $t, '''"),
+		("\\square\\ldots", "$4 '''"),
+		("\\triangle_1ABC", "$t;1 ,a,b,c"),
+		("x^{\\angle A}+1", "x^$[ ,a\"+1"),
+		("5.\\nabla u", r#"#5.".$u"#),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let read = mathbridge::parse(t.text(), Nemeth, &ascii());
+		assert!(read.tree.same_structure(&t.parsed.tree), "{braille}: {}", read.tree);
+	}
+	// Example 17-54 has an inverted triangle here.
+	assert!(mathbridge::parse("#2+3 .k .$", Nemeth, &ascii()).has(DiagnosticClass::Ambiguous));
+	// No space before the letters that name it.
+	assert!(mathbridge::parse("$t,a,b,c", Nemeth, &ascii()).has(DiagnosticClass::Malformed));
+	// One that has only begun, and one with more sides than this crate knows.
+	assert!(mathbridge::parse("$_", Nemeth, &ascii()).has(DiagnosticClass::Incomplete));
+	assert_eq!(mathbridge::parse("$12", Nemeth, &ascii()).tree.to_string(), "(row (unknown nemeth \"$12\"))");
+}
+
+/// GTM 14. A shape this crate does not know must not come apart into digits and letters.
+#[test]
+fn shapes_in_ueb() {
+	for (latex, braille) in [
+		("\\{\\square,\\blacktriangle,\\blacksquare\\ldots\\}", "_<;$#d:1 _$#c:1 _$#d 444_>"),
+		("x^\\square+1", ";;x9$#d:\"6#a"),
+		("\\angle A", "_[,a"),
+		("\\nabla f", "^df"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+	for (braille, class) in [
+		(";$#ab", DiagnosticClass::Unsupported),
+		(".$#d", DiagnosticClass::Unsupported),
+		(";$#", DiagnosticClass::Incomplete),
+		("_$", DiagnosticClass::Incomplete),
+	] {
+		let read = mathbridge::parse(braille, Ueb, &ascii());
+		assert!(read.has(class), "{braille}: {:?}", read.diagnostics);
+		assert!(!read.tree.to_string().contains("num"), "{braille}: {}", read.tree);
+	}
+	assert!(mathbridge::parse("$#d", Ueb, &ascii()).has(DiagnosticClass::Malformed));
+	// UEB has no diamond.
+	let t = translate("2+\\lozenge", Latex, Ueb, &ascii());
+	assert!(t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Unsupported));
+}
+
+/// What the property tests found in the Office Math reader and writer.
+#[test]
+fn office_math_and_back() {
+	for latex in [
+		// One mark inside another: each is on an element of its own.
+		r"\overline{\overline{x}}",
+		r"\overline{\underline{0}}",
+		// Two blanks side by side are not one long one, and one after words is not among them.
+		r"\_\_\_\,\_\_\_",
+		r"\text{ft }\_\_\_",
+		// Nor is a dash part of the words around it.
+		r"\overline{\text{ft}\text{--}\text{ft}}",
+		// Unicode has the caron among the letters.
+		r"\underaccent{\check}{0}+z",
+	] {
+		let first = translate(latex, Latex, Latex, &ascii());
+		let there = translate(latex, Latex, Omml, &ascii());
+		assert!(there.rendered.diagnostics.is_empty(), "{latex}: {:?}", there.rendered.diagnostics);
+		let back = translate(there.text(), Omml, Latex, &ascii());
+		assert_eq!(back.text(), first.text(), "{latex} through {}", there.text());
+		assert!(back.parsed.tree.same_structure(&first.parsed.tree), "{latex}: {}", back.parsed.tree);
+	}
+	// A double bar that is not one of a pair looks like the first of one.
+	let mut b = TreeBuilder::new();
+	let items = vec![b.operator("∫"), b.operator("‖"), b.number("0")];
+	let tree = b.row(items);
+	let written = render(&tree, Omml, &ascii());
+	assert!(written.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous), "{}", written.text);
+}
+
+/// What fuzzing found: things that were written as something else, with nothing said.
+#[test]
+fn written_as_something_else() {
+	// `<` and the signs that contain it have a dot 5 of their own.
+	for (latex, braille) in [
+		(r"a\hat{<}b", "a \"\"k<_<] b"),
+		(r"a\hat{\le}b", "a \"\"k:<_<] b"),
+		(r"a\overset{n}{\subset}b", "a \"_\"k<n] b"),
+		// An angle before a factorial sign or a closing bar.
+		(r"\angle!", "$[&"),
+		(r"|\angle|", "\\$[\\"),
+		// The end of a theta is no beginning of a fraction.
+		(r"\text{``}\theta\text{''}", "8.?_0"),
+	] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), canonical(braille), "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+		let back = translate(braille, Nemeth, Nemeth, &ascii());
+		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{braille}: {}", back.parsed.tree);
+	}
+	// Where there is no way to write it, that has to be said.
+	for (input, from, to) in [
+		// The script would belong to what follows it.
+		("t-^x y", AsciiMath, Nemeth),
+		// LaTeX makes a dash and a quotation mark of these.
+		("\"--\"", AsciiMath, Latex),
+		("\"a`b\"", AsciiMath, Latex),
+		// A brace that is not one of a pair looks like the first of one.
+		("a+\"{\"b", AsciiMath, Latex),
+	] {
+		let t = translate(input, from, to, &ascii());
+		let reported = t.rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous);
+		assert!(reported, "{input} in {to}: {}", t.text());
+	}
+	// These print the same as what will be read, so there is nothing to say.
+	for (latex, braille) in [("{ab}^2", "ab^2"), ("{x+1}^2", "x+1^2"), ("12{3}", "#123"), ("1{2}^2", "#12^2")] {
+		let t = translate(latex, Latex, Nemeth, &ascii());
+		assert_eq!(t.text(), braille, "{latex}");
+		assert!(t.is_clean(), "{latex}: {:?}", t.diagnostics().collect::<Vec<_>>());
+	}
+	// A quotation mark with a script is still one.
+	let t = translate(r"\text{``}^2", Latex, Latex, &ascii());
+	assert!(t.parsed.tree.to_string().contains("(op \"“\")"), "{}", t.parsed.tree);
+	// Typed or pasted, a prime is a prime.
+	let (typed, pasted) = (translate("A'", AsciiMath, Latex, &ascii()), translate("A′", AsciiMath, Latex, &ascii()));
+	assert!(typed.parsed.tree.same_structure(&pasted.parsed.tree));
+	// Digits that are text in Word are text here.
+	let run = "<m:r><m:rPr><m:nor/></m:rPr><m:t>4.5</m:t></m:r>";
+	assert!(translate(run, Omml, Latex, &ascii()).parsed.tree.to_string().contains("text"));
+}
+
+/// A sign of several characters that Word's runs, or markup that does not belong there, divide.
+#[test]
+fn a_sign_in_several_runs() {
+	for input in [
+		"<m:oMath><m:r><m:t>_</m:t></m:r><m:r><m:t>__</m:t></m:r></m:oMath>",
+		"<m:oMath><m:r><m:t>_</m:num>__</m:t></m:r></m:oMath>",
+		"<m:oMath><m:r><m:t>=</m:t></m:r><m:r><m:t>\u{338}</m:t></m:r></m:oMath>",
+	] {
+		check_everything(input, Omml, &ascii());
+	}
+	let t = translate("<m:r><m:t>_</m:t></m:r><m:r><m:t>__</m:t></m:r>", Omml, Latex, &ascii());
+	assert_eq!(t.text(), r"\_\_\_");
+}
+
+/// `<mprescripts>` is always empty. What is in one that was left open, or that has something in it, is kept, and that is reported.
+#[test]
+fn something_in_mprescripts() {
+	let right = "<math><mmultiscripts><mi>A</mi><mprescripts/><mn>1</mn><mn>2</mn></mmultiscripts></math>";
+	let right = translate(right, MathMl, Latex, &ascii());
+	for inside in [
+		"<mprescripts><mn>1</mn><mn>2</mn>",
+		"<mprescripts/2><mn>1</mn><mn>2</mn>",
+		"<mprescripts><mn>1</mn><mn>2</mn></mprescripts>",
+		"<mprescripts><mn>1</mn></mprescripts><mn>2</mn>",
+	] {
+		let input = format!("<math><mmultiscripts><mi>A</mi>{inside}</mmultiscripts></math>");
+		check_everything(&input, MathMl, &ascii());
+		let t = translate(&input, MathMl, Latex, &ascii());
+		assert!(t.parsed.tree.same_structure(&right.parsed.tree), "{input}: {}", t.parsed.tree);
+		assert!(t.parsed.has(DiagnosticClass::Malformed), "{input}");
+	}
+	let input = "<math><mmultiscripts><mi>A</mi><mprescripts/2><mn>0</mn>\u{2}\0\0<mn>2</mn></mmultiwcripts>\
+		<mmultiscrmpts><mi>C</mi><mprescripts/><none/><mn>56</mn></mmultiscriptsgt/math>";
+	check_everything(input, MathMl, &ascii());
+}
+
+/// A space before a mark of punctuation in a text does not come back from UEB. Everything else does.
+#[test]
+fn a_space_before_a_full_stop_in_text() {
+	let there = translate("p text(if .)", AsciiMath, Ueb, &ascii());
+	let back = translate(there.text(), Ueb, Latex, &ascii());
+	assert!(there.parsed.tree.to_string().contains("(text \"if .\")"), "{}", there.parsed.tree);
+	assert!(back.parsed.tree.to_string().contains("(text \"if.\")"), "{}", back.parsed.tree);
+}
+
+/// A sign of comparison with another sign, a tilde, a dot, or the like directly under or over it is one sign, however print gives it: the character, or the other sign with its marks. Nemeth writes those compounded vertically from the top down (Rule 21.9) and the modified ones as Rule 15 has it (Rule 21.8); UEB has signs for two of them, and writes the others as what they are made of.
+#[test]
+fn signs_compounded_from_comparison_signs() {
+	let signs = [
+		("≦", r"\leqq", r"\underset{=}{<}", r#""k.k"#, r#"@<.5"7"#),
+		("≧", r"\geqq", r"\underset{=}{>}", ".1.k", r#"@>.5"7"#),
+		("≲", r"\lesssim", r"\underset{\sim}{<}", r#""k@:"#, "@<,_:"),
+		("≳", r"\gtrsim", r"\underset{\sim}{>}", ".1@:", "@>,_:"),
+		("⫅", r"\subseteqq", r"\underset{=}{\subset}", r#"_"k.k"#, r#"^<.5"7"#),
+		("⫆", r"\supseteqq", r"\underset{=}{\supset}", "_.1.k", r#"^>.5"7"#),
+		("≐", r"\doteq", r"\dot{=}", r#"".k<*]"#, r#""7^4"#),
+		("≑", r"\doteqdot", r"\underset{.}{\dot{=}}", r#"".k%*<*]"#, r#"."7"#),
+		("≗", r"\circeq", r"\mathring{=}", r#"".k<.*]"#, r#""7.9"0"#),
+		("≜", r"\triangleq", r"\overset{\triangle}{=}", r#"".k<$t]"#, r#""7.9$#c"#),
+		("≟", r"\overset{?}{=}", r"\stackrel{?}{=}", r#"".k<_8]"#, r#""7.9<8>"#),
+		("≅", r"\cong", r"\overset{\sim}{=}", "@:.k", r#""_9"#),
+		("≤", r"\le", r"\underline{<}", r#""k:"#, "_@<"),
+	];
+	for (sign, latex, marked, nemeth, ueb) in signs {
+		let one = translate(&format!("x{sign}y"), Notation::UnicodeMath, Latex, &ascii());
+		assert_eq!(one.text(), format!("x{latex}{}y", if latex.ends_with('}') { "" } else { " " }), "{sign}");
+		for (notation, braille) in [(Nemeth, nemeth), (Ueb, ueb)] {
+			for input in [latex, marked] {
+				let t = translate(&format!("x{input} y"), Latex, notation, &ascii());
+				assert!(t.parsed.tree.same_structure(&one.parsed.tree), "{input}: {}", t.parsed.tree);
+				assert!(t.text().contains(&canonical(braille)), "{input} in {notation:?}: {}", t.text());
+				let back = translate(t.text(), notation, Latex, &ascii());
+				assert!(back.parsed.tree.same_structure(&one.parsed.tree), "{}: {}", t.text(), back.parsed.tree);
+				assert!(back.parsed.diagnostics.is_empty(), "{}: {:?}", t.text(), back.parsed.diagnostics);
+			}
+		}
+		for notation in [MathMl, Omml, AsciiMath, Notation::UnicodeMath] {
+			let there = translate(&format!("x{marked} y"), Latex, notation, &ascii());
+			let back = translate(there.text(), notation, Latex, &ascii());
+			assert!(back.parsed.tree.same_structure(&one.parsed.tree), "{}: {}", there.text(), back.parsed.tree);
+		}
+	}
+	// A marked sign that is no one sign is left as it is.
+	let t = translate(r"x\overline{=}y", Latex, Latex, &ascii());
+	assert_eq!(t.text(), r"x\overline{=}y");
+}
+
+/// Arrows put together from the components of Nemeth Rule 22 and GTM 13, negated arrows and `∄` (Nemeth Rule 21.1; GTM 3), and circles with a letter or a numeral in them (Nemeth Rule 17.6.1; GTM 14.3.1). Each is written as given and read back as the same sign.
+#[test]
+fn arrows_negations_and_circled_letters() {
+	let signs = [
+		(r"x\rightharpoonup y", "x $33@o y", ";;;x \\@ro y;'"),
+		(r"x\rightharpoondown y", "x $33,o y", ";;;x \\,ro y;'"),
+		(r"x\leftharpoonup y", "x $@[33 y", ";;;x \\@r[ y;'"),
+		(r"x\leftharpoondown y", "x $,[33 y", ";;;x \\,r[ y;'"),
+		(r"x\leftrightharpoons y", "x $@[33$33,o y", ";;;x \\@r[]\\,ro y;'"),
+		(r"x\leftrightarrows y", "x $[33$33o y", ";;;x \\[]\\o y;'"),
+		(r"x\rightrightarrows y", "x $33o$33o y", ";;;x \\o]\\o y;'"),
+		(r"x\leftleftarrows y", "x $[33$[33 y", ";;;x \\[]\\[ y;'"),
+		(r"x\mapsfrom y", "x $[33\\ y", ";;;x \\\\r[ y;'"),
+		(r"x\nrightarrow y", "x /$o y", ";;;x \\o@: y;'"),
+		(r"x\nleftarrow y", "x /$[33 y", ";;;x \\[@: y;'"),
+		(r"x\nleftrightarrow y", "x /$[33o y", ";;;x \\wro@: y;'"),
+		(r"x\nRightarrow y", "x /$77o y", ";;;x \\77o@: y;'"),
+		(r"x\nLeftarrow y", "x /$[77 y", ";;;x \\77[@: y;'"),
+		(r"x\nLeftrightarrow y", "x /$[77o y", ";;;x \\w77ro@: y;'"),
+		(r"\nexists x", "/@=x", "^5@:x"),
+		("Ⓐ+Ⓑ=Ⓒ", "$c_$,a]+$c_$,b] .k $c_$,c]", ";;$=[,a:\"6$=[,b \"7 ;$=[,c"),
+		("ⓐ", "$c_$a]", ";$=[a"),
+		("①+⑩", "$c_$#1]+$c_$#10]", ";;$=[#a:\"6$=[#aj"),
+	];
+	for (latex, nemeth, ueb) in signs {
+		let print = translate(latex, Latex, Latex, &ascii());
+		for (notation, braille) in [(Nemeth, nemeth), (Ueb, ueb)] {
+			let t = translate(latex, Latex, notation, &ascii());
+			assert_eq!(t.text(), canonical(braille), "{latex} in {notation:?}");
+			assert!(t.rendered.diagnostics.is_empty(), "{latex}: {:?}", t.rendered.diagnostics);
+			let back = translate(t.text(), notation, Latex, &ascii());
+			assert!(back.parsed.tree.same_structure(&print.parsed.tree), "{}: {}", t.text(), back.parsed.tree);
+			assert!(back.parsed.diagnostics.is_empty(), "{}: {:?}", t.text(), back.parsed.diagnostics);
+		}
+	}
+	// `\not` before an arrow or `∃` makes the negated sign, and Nemeth reads the negated arrow with its uncontracted form too.
+	assert_eq!(translate(r"x\not\to y", Latex, Latex, &ascii()).text(), r"x\nrightarrow y");
+	assert_eq!(translate(r"\not\exists x", Latex, Latex, &ascii()).text(), r"\nexists x");
+	assert_eq!(translate("x /$33o y", Nemeth, Latex, &ascii()).text(), r"x\nrightarrow y");
+}
+
+/// What converters such as the one that made the OpenStax books' MathML put in their tokens is read for what it is: signs and punctuation in numbers and names, numbers and signs in the wrong element, and elements that only lay out or space what is in them.
+#[test]
+fn mathml_as_converters_write_it() {
+	let cases = [
+		("<mn>−2</mn>", "-2"),
+		("<mn>&#8722;15</mn>", "-15"),
+		("<mn>–2</mn>", "-2"),
+		("<mn>±1</mn>", r"\pm1"),
+		("<mn>$</mn><mn>1,947</mn>", r"\$1{,}947"),
+		("<mi>x</mi><mo>,</mo><mn>2,</mn>", "x,2,"),
+		("<mi>P.</mi>", "P."),
+		("<mn>4:</mn>", "4:"),
+		("<mn>1.15%</mn>", r"1.15\%"),
+		("<mn>45°</mn>", r"45^\circ"),
+		("<mn>45</mn><mo>º</mo>", r"45^\circ"),
+		("<mn>45º</mn>", r"45^\circ"),
+		("<mi>cos</mi><mo>(</mo><mn>90°</mn><mo>)</mo>", r"\cos(90^\circ)"),
+		("<mi>cos</mi><mo>(</mo><mn>90</mn><mo>°</mo><mo>)</mo>", r"\cos(90^\circ)"),
+		("<mn>3.</mn><mo>+</mo><mn>4</mn>", "3.+4"),
+		("<mn>π</mn>", r"\pi"),
+		("<mo>0</mo><mo>,</mo><mi>b</mi>", "0,b"),
+		("<mtext>2</mtext>", "2"),
+		("<mtext>Δ</mtext><mi>x</mi>", r"\Delta x"),
+		("<mi>y</mi><mi>−</mi><mn>1</mn>", "y-1"),
+		("<mi>−∞</mi>", r"-\infty"),
+		("<mn>.</mn>", "."),
+		("<mi>x</mi><mspace width=\"0.5em\"/><mi>y</mi>", "xy"),
+		("<mstyle displaystyle=\"true\"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle>", r"\frac12"),
+		("<mpadded width=\"1em\"><mi>x</mi></mpadded>", "x"),
+		("<mi>x</mi><mphantom><mn>0</mn></mphantom>", "x"),
+		("<semantics><mi>x</mi><annotation encoding=\"application/x-tex\">x</annotation></semantics>", "x"),
+		("<mi>y</mi><mo>′</mo><mo>=</mo><mi>y</mi>", "y'=y"),
+		("<msup><mi>f</mi><mo>″</mo></msup><mo>(</mo><mi>x</mi><mo>)</mo>", "f''(x)"),
+		("<mi>f</mi><mo>″</mo><mo>(</mo><mi>x</mi><mo>)</mo>", "f''(x)"),
+		("<msub><mi>y</mi><mi>p</mi></msub><mo>′</mo>", "y_p'"),
+		("<mtext>sin</mtext><mi>x</mi>", r"\sin x"),
+		("<mtext> ln </mtext><mi>x</mi>", r"\ln x"),
+		("<msup><mtext>ln</mtext><mn>2</mn></msup><mi>x</mi>", r"\ln^2x"),
+		("<mn>5</mn><mtext>min</mtext>", r"5\text{min}"),
+		("<mn>2</mn><mtext>sec</mtext><mi>x</mi>", r"2\sec x"),
+		("<mn>2</mn><msup><mtext>sin</mtext><mn>2</mn></msup><mi>x</mi>", r"2\sin^2x"),
+		("<mtext mathvariant=\"normal\">sec</mtext>", r"\text{sec}"),
+		(
+			"<mstyle mathvariant=\"bold\"><mtext>F</mtext></mstyle><mo>=</mo><mn>2</mn><mstyle mathvariant=\"bold\"><mtext>i</mtext></mstyle>",
+			r"\mathbf{F}=2\mathbf{i}",
+		),
+		("<mstyle mathvariant=\"bold\"><mi>sin</mi><mn>2</mn></mstyle>", r"\sin2"),
+		("<mi>x</mi><mo>∈</mo><mo>ℝ</mo>", r"x\in\mathbb{R}"),
+		("<mi>x</mi><mo>\u{200B}</mo><mo>+</mo><mi>y</mi>", "x+y"),
+	];
+	for (mathml, latex) in cases {
+		let mathml = format!("<math>{mathml}</math>");
+		check_everything(&mathml, MathMl, &Options::default());
+		let read = mathbridge::parse(&mathml, MathMl, &Options::default());
+		let expected = mathbridge::parse(latex, Latex, &Options::default());
+		assert!(read.tree.same_structure(&expected.tree), "{mathml}: {} against {}", read.tree, expected.tree);
+		let notes: Vec<_> = read.diagnostics.iter().map(|d| d.code).collect();
+		let expected_notes: Vec<_> = expected.diagnostics.iter().map(|d| d.code).collect();
+		assert_eq!(notes, expected_notes, "{mathml}: {:?}", read.diagnostics);
+	}
+
+	// A point at the end of a number that ends the expression is the full stop of a sentence, as it is in UEB and UnicodeMath, and says so.
+	let read = mathbridge::parse("<math><mi>x</mi><mo>=</mo><mn>3.</mn></math>", MathMl, &Options::default());
+	let expected = mathbridge::parse("x=3{.}", Latex, &Options::default());
+	assert!(read.tree.same_structure(&expected.tree), "{}", read.tree);
+	assert_eq!(codes_of(&read.diagnostics), [DiagnosticCode::AmbiguousSymbol]);
+	assert!(read.diagnostics[0].alternatives.iter().any(|a| a.contains("decimal point")));
+}
+
+/// UnicodeMath reads a comma or a full stop after a script, with a letter or a digit after it, as part of the script (`a_i,j`), so one that is not is written with a space before it.
+#[test]
+fn a_comma_after_a_script_in_unicodemath() {
+	for latex in ["I_x,I_y", r"y=\sin x^2,x=0", r"a_1,a_2,\ldots,a_n", "x^2.y"] {
+		let print = translate(latex, Latex, Latex, &Options::default());
+		let t = translate(latex, Latex, Notation::UnicodeMath, &Options::default());
+		assert!(t.rendered.diagnostics.is_empty(), "{latex}: {:?}", t.rendered.diagnostics);
+		let back = mathbridge::parse(t.text(), Notation::UnicodeMath, &Options::default());
+		assert!(back.tree.same_structure(&print.parsed.tree), "{latex} as {}: {}", t.text(), back.tree);
+	}
+	assert_eq!(translate("I_x,I_y", Latex, Notation::UnicodeMath, &Options::default()).text(), "I_x ,I_y");
+}
+
+/// Angle brackets, as for a vector or an inner product: Nemeth Rule 19 and Example 19-11, and GTM 5, where they are the signs of less-than and greater-than, which spaces tell apart.
+#[test]
+fn angle_brackets() {
+	let latex = r"v=\langle 3,-1,2\rangle";
+	let written = [
+		(Nemeth, canonical("v .k ..(3, -1, 2..)")),
+		(Ueb, canonical(";v \"7 @<#c1 \"-#a1 #b@>")),
+		(Latex, r"v=\langle3,-1,2\rangle".to_string()),
+		(MathMl, "<math><mi>v</mi><mo>=</mo><mrow><mo>⟨</mo><mn>3</mn><mo>,</mo><mo>−</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>⟩</mo></mrow></math>".to_string()),
+		(AsciiMath, "v=(:3,-1,2:)".to_string()),
+		(Notation::UnicodeMath, "v=⟨3,-1,2⟩".to_string()),
+	];
+	let print = translate(latex, Latex, Latex, &ascii());
+	for (notation, text) in written {
+		let t = translate(latex, Latex, notation, &ascii());
+		assert_eq!(t.text(), text, "{notation:?}");
+		assert!(t.rendered.diagnostics.is_empty(), "{notation:?}: {:?}", t.rendered.diagnostics);
+		let back = translate(&text, notation, Latex, &ascii());
+		assert!(back.parsed.tree.same_structure(&print.parsed.tree), "{text}: {}", back.parsed.tree);
+		assert!(back.parsed.diagnostics.is_empty(), "{text}: {:?}", back.parsed.diagnostics);
+	}
+	check_everything(latex, Latex, &Options::default());
+	// The other spellings, and the angle brackets that converters write.
+	for (text, notation) in [
+		(r"\left\langle a,b\right\rangle", Latex),
+		("<<a,b>>", AsciiMath),
+		("langle a,b rangle", AsciiMath),
+		("<math><mo>〈</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>〉</mo></math>", MathMl),
+		("<math><mo>\u{3008}</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>\u{3009}</mo></math>", MathMl),
+	] {
+		assert_eq!(translate(text, notation, Latex, &ascii()).text(), r"\langle a,b\rangle", "{text}");
+	}
+	// RUEB 2.6.2 and 2.6.3 do not list angle brackets, so a letter next to one does not stand alone, and needs no grade 1 indicator.
+	assert_eq!(translate(r"\langle a,b\rangle", Latex, Ueb, &ascii()).text(), canonical("@<a1 b@>"));
+	// In UEB the same signs are less-than and greater-than, which have spaces around them, and inside a script, where they do not, they close no bracket that is not open.
+	for (latex, ueb) in [
+		(r"\langle a,b\rangle<3", "@<a1 b@> @< #c"),
+		("a<b>c", "a @< ;b @> ;c"),
+		(r"x^{a<b},\langle a\rangle", ";;x9<a@<b>1 @<a@>"),
+		(r"\langle\langle u\rangle,v\rangle", "@<@<u@>1 v@>"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), canonical(ueb), "{latex}");
+		let back = translate(t.text(), Ueb, Latex, &ascii());
+		assert!(
+			back.parsed.tree.same_structure(&translate(latex, Latex, Latex, &ascii()).parsed.tree),
+			"{latex}: {}",
+			back.parsed.tree
+		);
+	}
+	// Longer signs that begin with the same cells, and signs with a mark under them, are not brackets: the property tests found these.
+	for latex in [
+		r"x^{a<b\ngtr c}",
+		r"0_{0\nless 0}\gg 0",
+		r"x_{\sqrt{0\leqq 0}>0}",
+		r"x_{a\lesssim b>c}",
+		r"\langle a\ngtr b\rangle",
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert!(t.rendered.diagnostics.is_empty(), "{latex}: {:?}", t.rendered.diagnostics);
+		let back = translate(t.text(), Ueb, Latex, &ascii());
+		let print = translate(latex, Latex, Latex, &ascii());
+		assert!(back.parsed.tree.same_structure(&print.parsed.tree), "{latex}: {}", back.parsed.tree);
+	}
+}
+
+/// A combining mark too deep to put over what is before it, when that is several items, left them in a row of their own that nothing kept. The property tests found it, on macOS, with a depth limit of 2.
+#[test]
+fn a_mark_too_deep_keeps_what_is_before_it() {
+	let mut options = Options::default();
+	options.limits.max_depth = 2;
+	for input in ["α┴(()├| °({)\u{302}┤|", "┴(()├ °(x)\u{302}"] {
+		check_everything(input, Notation::UnicodeMath, &options);
+	}
+}
+
+fn codes_of(diagnostics: &[mathbridge::Diagnostic]) -> Vec<DiagnosticCode> {
+	diagnostics.iter().map(|d| d.code).collect()
+}

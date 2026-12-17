@@ -343,38 +343,38 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
-name = "math-bridge"
+name = "mathbridge"
 version = "0.0.0"
 
 [[package]]
-name = "math-bridge-api"
+name = "mathbridge-api"
 version = "0.0.0"
 dependencies = [
- "math-bridge",
+ "mathbridge",
 ]
 
 [[package]]
-name = "math-bridge-js"
+name = "mathbridge-js"
 version = "0.0.0"
 dependencies = [
  "js-sys",
- "math-bridge-api",
+ "mathbridge-api",
  "wasm-bindgen",
 ]
 
 [[package]]
-name = "math-bridge-python"
+name = "mathbridge-python"
 version = "0.0.0"
 dependencies = [
- "math-bridge-api",
+ "mathbridge-api",
  "pyo3",
 ]
 
 [[package]]
-name = "math-bridge-uniffi"
+name = "mathbridge-uniffi"
 version = "0.0.0"
 dependencies = [
- "math-bridge-api",
+ "mathbridge-api",
  "uniffi",
 ]
 

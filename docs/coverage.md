@@ -267,7 +267,7 @@ Braille may be given as Unicode braille patterns or as ASCII braille, and is wri
 
 ### Rules implemented, and the examples that test them
 
-Each row names a rule, what the library does about it, and the code-book examples in the test suite that exercise it. The examples are the table in `crates/math-bridge/tests/support/code_book.rs`. For every one of them the tests in `tests/nemeth_spec.rs` require that the print is written as exactly the book's braille, that the book's braille is read as exactly that print, and that neither direction gives any diagnostic.
+Each row names a rule, what the library does about it, and the code-book examples in the test suite that exercise it. The examples are the table in `crates/mathbridge/tests/support/code_book.rs`. For every one of them the tests in `tests/nemeth_spec.rs` require that the print is written as exactly the book's braille, that the book's braille is read as exactly that print, and that neither direction gives any diagnostic.
 
 The section given for each example is the section of the book it appears under, found by a script over the book's text. If a section number here is wrong, the script is wrong; the example number is the reference.
 
@@ -482,7 +482,7 @@ Braille that lacks a grade 1 indicator it needs is read as mathematics, and repo
 | Unit tests in `src/` | The pieces: offsets, the tree, the source map, the XML tokenizer, and each parser and renderer. |
 | `tools/omml-check` | The validator of Microsoft's Open XML SDK accepts the Office Math written for 36 sample formulas and 4,000 generated ones. It checks the structure against the schema, not what Word shows. |
 | `tools/mathcat-diff` | Agreement with MathCAT; see below. |
-| `examples/corpus.rs` | Writes the published examples in the tables above as one JSON file (`cargo run -p math-bridge --example corpus`), with their sources, so that other translators can be tested against the same examples. The braille is the publishers'; see the file's own notes. |
+| `examples/corpus.rs` | Writes the published examples in the tables above as one JSON file (`cargo run -p mathbridge --example corpus`), with their sources, so that other translators can be tested against the same examples. The braille is the publishers'; see the file's own notes. |
 
 Round-trip tests state which equivalence they check; the levels are defined in `docs/architecture.md`. In short: the code-book and golden tests check exact text; the property tests check that the tree is the same after writing and reading, for trees the target notation can write without any diagnostic.
 

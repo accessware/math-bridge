@@ -1,0 +1,19 @@
+[package]
+name = "mathbridge-cli"
+description = "Command-line front end for the experimental mathbridge notation translator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mathbridge"
+path = "src/main.rs"
+# The library has the same name, and its documentation is the one wanted.
+doc = false
+
+[dependencies]
+mathbridge = { path = "../mathbridge" }
+
+[lints]
+workspace = true

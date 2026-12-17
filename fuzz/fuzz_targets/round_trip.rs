@@ -3,8 +3,8 @@
 #![no_main]
 
 use libfuzzer_sys::{Corpus, fuzz_target};
-use math_bridge::{Limits, parse};
-use math_bridge_fuzz::{
+use mathbridge::{Limits, parse};
+use mathbridge_fuzz::{
 	decode,
 	equivalence::{check_read_back, check_through_others},
 };

@@ -6,8 +6,8 @@
 
 use std::{fs, path::Path};
 
-use math_bridge::{Notation, Options, translate};
-use math_bridge_fuzz::letter;
+use mathbridge::{Notation, Options, translate};
+use mathbridge_fuzz::letter;
 
 const EXPRESSIONS: &[&str] = &[
 	"1,000-3.5",

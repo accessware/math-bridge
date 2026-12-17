@@ -486,7 +486,7 @@ Reading. Rust links statically by default, and static linking is the only option
 
 Two things that the repository does contain are stated here, so that the list is not read more broadly than it is meant.
 
-- The test suite holds individual examples from the UEB documents, described under [The UEB examples in the tests](#the-ueb-examples-in-the-tests), and from the 2022 Nemeth Code, each cited by its example number, with the print transcribed by hand into LaTeX and the braille written in Braille ASCII (`crates/math-bridge/tests/support/code_book.rs` and `crates/math-bridge/tests/nemeth_spec.rs`). The decision to include them, and its reasons, are under [What the project decided](#what-the-project-decided).
+- The test suite holds individual examples from the UEB documents, described under [The UEB examples in the tests](#the-ueb-examples-in-the-tests), and from the 2022 Nemeth Code, each cited by its example number, with the print transcribed by hand into LaTeX and the braille written in Braille ASCII (`crates/mathbridge/tests/support/code_book.rs` and `crates/mathbridge/tests/nemeth_spec.rs`). The decision to include them, and its reasons, are under [What the project decided](#what-the-project-decided).
 - The comparison tool in `tools/mathcat-diff` is a separate workspace that names the `mathcat` crate as a dependency, and two unit tests compare a few signs and three short expressions with the braille in named MathCAT tests. No MathCAT source, rule, or test file is in the source tree.
 
 ## What the project decided
@@ -519,7 +519,7 @@ This is a judgement, not legal advice, and the project owner can revisit it. If 
 
 ### The UEB examples in the tests
 
-The same need applies to UEB. `crates/math-bridge/tests/support/ueb_book.rs` holds 176 rows: 153 from the *Guidelines for Technical Material* and its revised sections, 11 from *The Rules of Unified English Braille*, and 12 from BANA's guidance. Each has its section or example number, the print transcribed by hand into LaTeX, and the braille exactly as the document gives it. Where an example is a sentence or a chain of several expressions, the row may hold one of them.
+The same need applies to UEB. `crates/mathbridge/tests/support/ueb_book.rs` holds 176 rows: 153 from the *Guidelines for Technical Material* and its revised sections, 11 from *The Rules of Unified English Braille*, and 12 from BANA's guidance. Each has its section or example number, the print transcribed by hand into LaTeX, and the braille exactly as the document gives it. Where an example is a sentence or a chain of several expressions, the row may hold one of them.
 
 The terms are less clear than for the Nemeth Code. The *Guidelines* and BANA's guidance state none. The *Rules* are under a licence that forbids commercial use and derivative works. The project's reading is that single short expressions, quoted unaltered and with their source in order to check software against the rules, are ordinary quotation, and not a copy or a derivative of the documents. They are treated as ICEB's and BANA's material: the file and the README say that they are not covered by the MIT licence, and no rule text is in the repository.
 

@@ -1,4 +1,4 @@
-//! Reads every formula of an OpenStax book with math-bridge, writes it in every notation, reads that back, and groups what goes wrong.
+//! Reads every formula of an OpenStax book with mathbridge, writes it in every notation, reads that back, and groups what goes wrong.
 //!
 //! ```text
 //! git clone --depth 1 --filter=blob:none --sparse https://github.com/openstax/osbooks-college-algebra-bundle
@@ -16,7 +16,7 @@ use std::{
 	path::Path,
 };
 
-use math_bridge::{DiagnosticClass, Notation, Options, parse, translate};
+use mathbridge::{DiagnosticClass, Notation, Options, parse, translate};
 
 /// Collects the `<m:math>` elements of every `.cnxml` file under `dir`, as MathML in no prefix, with the white space between elements taken out.
 fn formulas(dir: &Path, out: &mut Vec<String>) {
@@ -93,7 +93,7 @@ fn main() {
 				continue;
 			}
 			// Notes of ambiguity that the source had too are expected.
-			let expected = |d: &&math_bridge::Diagnostic| {
+			let expected = |d: &&mathbridge::Diagnostic| {
 				d.class() == DiagnosticClass::Ambiguous && print.diagnostics.iter().any(|p| p.code == d.code)
 			};
 			for d in back.diagnostics.iter().filter(|d| !expected(d)) {

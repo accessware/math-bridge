@@ -2,11 +2,11 @@
 //!
 //! An input is one letter for the notation, one for the options, and then the text. Seeds and crashes can therefore be read, and typed by hand.
 
-use math_bridge::{Notation, Options, Unclosed, braille::BrailleEncoding};
+use mathbridge::{Notation, Options, Unclosed, braille::BrailleEncoding};
 
-#[path = "../../crates/math-bridge/tests/support/checks.rs"]
+#[path = "../../crates/mathbridge/tests/support/checks.rs"]
 pub mod checks;
-#[path = "../../crates/math-bridge/tests/support/equivalence.rs"]
+#[path = "../../crates/mathbridge/tests/support/equivalence.rs"]
 pub mod equivalence;
 
 /// The longest text that is tried. Every position in it is mapped to every notation, so long ones are slow, and find nothing that short ones do not.

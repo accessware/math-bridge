@@ -1,4 +1,4 @@
-// The Kotlin of math-bridge, written by UniFFI from the Rust library in ../uniffi, and its tests. `gradle test` builds the library, writes the Kotlin, and runs the tests on the JVM. On Android the same Kotlin goes with the library built for each Android target.
+// The Kotlin of mathbridge, written by UniFFI from the Rust library in ../uniffi, and its tests. `gradle test` builds the library, writes the Kotlin, and runs the tests on the JVM. On Android the same Kotlin goes with the library built for each Android target.
 
 import org.gradle.internal.os.OperatingSystem
 
@@ -27,7 +27,7 @@ val library = when {
 
 val buildLibrary by tasks.registering(Exec::class) {
 	workingDir = bindings
-	commandLine("cargo", "build", "--release", "--locked", "-p", "math-bridge-uniffi")
+	commandLine("cargo", "build", "--release", "--locked", "-p", "mathbridge-uniffi")
 }
 
 val writeKotlin by tasks.registering(Exec::class) {

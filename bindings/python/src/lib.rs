@@ -2,7 +2,7 @@
 //!
 //! Offsets are counted as Python counts the characters of a `str`.
 
-use math_bridge_api::{self as api, OffsetUnit, Settings, Side};
+use mathbridge_api::{self as api, OffsetUnit, Settings, Side};
 use pyo3::{
 	create_exception,
 	exceptions::PyValueError,

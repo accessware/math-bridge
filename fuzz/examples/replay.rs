@@ -6,8 +6,8 @@
 
 use std::{fs, panic, process::ExitCode};
 
-use math_bridge::{Limits, Options, parse};
-use math_bridge_fuzz::{
+use mathbridge::{Limits, Options, parse};
+use mathbridge_fuzz::{
 	checks::check_everything,
 	decode,
 	equivalence::{check_read_back, check_through_others},

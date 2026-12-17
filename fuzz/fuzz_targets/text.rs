@@ -3,7 +3,7 @@
 #![no_main]
 
 use libfuzzer_sys::{Corpus, fuzz_target};
-use math_bridge_fuzz::{checks::check_everything, decode};
+use mathbridge_fuzz::{checks::check_everything, decode};
 
 fuzz_target!(|data: &[u8]| -> Corpus {
 	let Some((notation, options, text)) = decode(data) else { return Corpus::Reject };

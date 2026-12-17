@@ -1,10 +1,10 @@
-//! math-bridge for Swift and Kotlin, through UniFFI.
+//! mathbridge for Swift and Kotlin, through UniFFI.
 //!
 //! Offsets are counted in UTF-16 units, as a Kotlin `String` and an `NSString` count them. Swift's `String.utf16` view counts the same way.
 
 use std::sync::{Arc, Mutex};
 
-use math_bridge_api::{self as api, OffsetUnit};
+use mathbridge_api::{self as api, OffsetUnit};
 
 uniffi::setup_scaffolding!();
 

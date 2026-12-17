@@ -1,6 +1,6 @@
 # MathBridge
 
-MathBridge (`math-bridge`) is a Rust library that translates mathematical notation between Nemeth braille, Unified English Braille (UEB), LaTeX, AsciiMath, Presentation MathML, Office Math (the XML of an equation in Microsoft Word), and UnicodeMath (what is typed into Word's equation editor), in every direction, and keeps translating while an expression is still being typed.
+MathBridge (`mathbridge`) is a Rust library that translates mathematical notation between Nemeth braille, Unified English Braille (UEB), LaTeX, AsciiMath, Presentation MathML, Office Math (the XML of an equation in Microsoft Word), and UnicodeMath (what is typed into Word's equation editor), in every direction, and keeps translating while an expression is still being typed.
 
 > Experimental. This is a proof of concept. It handles a small,
 > documented subset of each notation, its API will change, and its braille
@@ -68,7 +68,7 @@ unsupported at 0..5: "\\oint" was not understood as latex and was left out of th
 ## Using the library
 
 ```rust
-use math_bridge::{translate, Affinity, DiagnosticClass, Notation, Options};
+use mathbridge::{translate, Affinity, DiagnosticClass, Notation, Options};
 
 let options = Options::default();
 
@@ -91,8 +91,8 @@ assert_eq!(cursor.offset, 9);
 There is a stateless interface (`parse`, `render`, and `translate`) and a stateful one (`Session`, which holds a text, applies edits to it, and reparses). Two runnable examples show both:
 
 ```text
-cargo run -p math-bridge --example translate
-cargo run -p math-bridge --example typing
+cargo run -p mathbridge --example translate
+cargo run -p mathbridge --example typing
 ```
 
 The library has no dependencies and forbids unsafe code.
@@ -100,7 +100,7 @@ The library has no dependencies and forbids unsafe code.
 Each notation is a feature, and all seven are on by default. A program that needs only some of them can leave the rest out of its build, which makes it smaller:
 
 ```toml
-math-bridge = { git = "https://github.com/accessware/math-bridge", default-features = false, features = ["latex", "nemeth", "ueb"] }
+mathbridge = { git = "https://github.com/accessware/mathbridge", default-features = false, features = ["latex", "nemeth", "ueb"] }
 ```
 
 A notation that is left out is reported as unsupported. The web page has all seven, and its WebAssembly is 702 KB; with only LaTeX, Nemeth, and UEB it would be 476 KB.
@@ -111,12 +111,12 @@ A notation that is left out is reported as unsupported. The web page has all sev
 
 `bindings/uniffi` offers the same to Swift and Kotlin, through UniFFI, with offsets in UTF-16 units. See [bindings/README.md](bindings/README.md).
 
-`bindings/js` is an npm package, `math-bridge`: one ES module with the WebAssembly inside, so it needs no bundler setting and nothing started before it is used, in browsers, Node, Deno, and Bun. A page can import it only when braille is wanted. See its [README](bindings/js/README.md).
+`bindings/js` is an npm package, `mathbridge`: one ES module with the WebAssembly inside, so it needs no bundler setting and nothing started before it is used, in browsers, Node, Deno, and Bun. A page can import it only when braille is wanted. See its [README](bindings/js/README.md).
 
 ## The command-line tool
 
 ```text
-cargo run -p math-bridge-cli -- help
+cargo run -p mathbridge-cli -- help
 ```
 
 - `mathbridge translate --from latex --to nemeth '\frac{1}{2}'` writes the translation, with diagnostics on standard error.
@@ -165,10 +165,10 @@ Formatting uses nightly rustfmt (`cargo +nightly fmt --all`), and `cargo clippy 
 
 The code and documentation are under the [MIT licence](LICENSE).
 
-Third-party material. The test files `crates/math-bridge/tests/support/code_book.rs` and `crates/math-bridge/tests/nemeth_spec.rs` quote individual examples from *The Nemeth Braille Code for Mathematics and Science Notation 2022*, © 2022 The Braille Authority of North America, each cited by its number. Those examples are BANA's, are quoted to check this software against the code, and are not covered by the MIT licence; BANA's notice on the book is "This material may be duplicated, but not altered or sold." The book itself is available from
+Third-party material. The test files `crates/mathbridge/tests/support/code_book.rs` and `crates/mathbridge/tests/nemeth_spec.rs` quote individual examples from *The Nemeth Braille Code for Mathematics and Science Notation 2022*, © 2022 The Braille Authority of North America, each cited by its number. Those examples are BANA's, are quoted to check this software against the code, and are not covered by the MIT licence; BANA's notice on the book is "This material may be duplicated, but not altered or sold." The book itself is available from
 <https://www.brailleauthority.org/nemeth-code>. See
 [`docs/research.md`](docs/research.md) for the reasoning.
 
-`crates/math-bridge/tests/support/ueb_book.rs` in the same way quotes examples from documents of the International Council on English Braille (the *Guidelines for Technical Material*, and *The Rules of Unified English Braille*, third edition, © 2024, which is licensed under CC BY-NC-ND 2.5 AU) and from BANA's 2026 guidance on UEB mathematics. Those are theirs and are not covered by the MIT licence either.
+`crates/mathbridge/tests/support/ueb_book.rs` in the same way quotes examples from documents of the International Council on English Braille (the *Guidelines for Technical Material*, and *The Rules of Unified English Braille*, third edition, © 2024, which is licensed under CC BY-NC-ND 2.5 AU) and from BANA's 2026 guidance on UEB mathematics. Those are theirs and are not covered by the MIT licence either.
 
 MathBridge is not affiliated with or endorsed by the Braille Authority of North America, the International Council on English Braille, the MathCAT project, Desmos, or Microsoft.

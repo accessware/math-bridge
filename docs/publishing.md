@@ -16,29 +16,29 @@ Nothing is published yet. This is what to check, registry by registry, before th
 - CI passes on the tag, on all three systems, with every job, including Swift and Kotlin.
 - Two-factor authentication on every account below. Publish from GitHub Actions with "trusted publishing" where the registry has it, so that no token sits in the repository's secrets. crates.io, npm, and PyPI have it.
 - Names. Check them shortly before the first release, since anyone can take a free one first:
-  - crates.io: `math-bridge`
-  - npm: `math-bridge`, which was free in December 2026, or a scope such as `@accessware/math-bridge`, which no one else can take
+  - crates.io: `mathbridge`
+  - npm: `mathbridge`, which was free in December 2026, or a scope such as `@accessware/mathbridge`, which no one else can take
   - PyPI: `mathbridge`
   - Maven Central: `org.accessware:mathbridge`
   - Swift Package Manager has no registry and no names to claim
 
 ## crates.io (Rust)
 
-What goes up: the library, `math-bridge`. Perhaps the CLI, `math-bridge-cli`. The binding crates stay unpublished, since they are only the means to the other packages.
+What goes up: the library, `mathbridge`. Perhaps the CLI, `mathbridge-cli`. The binding crates stay unpublished, since they are only the means to the other packages.
 
 1. Set `publish = true` (or remove the field) for the library.
 2. Add `rust-version` to the workspace. Edition 2024 needs Rust 1.85 at least, so the real minimum is whatever CI's oldest build proves.
-3. `cargo package --list -p math-bridge`: check that `README.md` and `LICENSE` are in the list, and that nothing large or private is. The README sits outside the crate's folder, and Cargo copies it in; this checks that it did.
-4. `cargo publish --dry-run -p math-bridge` builds the package exactly as crates.io will. The limit is 10 MB.
+3. `cargo package --list -p mathbridge`: check that `README.md` and `LICENSE` are in the list, and that nothing large or private is. The README sits outside the crate's folder, and Cargo copies it in; this checks that it did.
+4. `cargo publish --dry-run -p mathbridge` builds the package exactly as crates.io will. The limit is 10 MB.
 5. `cargo doc --no-deps` with no warnings: docs.rs builds the same thing, with the default features, which are all seven notations.
 6. Keywords are at most five, and the categories have to be slugs from crates.io's list. Both are fine now.
-7. Publish: `cargo publish -p math-bridge`, or from CI with crates.io's trusted publishing.
+7. Publish: `cargo publish -p mathbridge`, or from CI with crates.io's trusted publishing.
 
 A version can be yanked later, which stops new projects from picking it, but it cannot be deleted.
 
 ## npm (JavaScript)
 
-What goes up: `bindings/js`, built. The package is the one file `dist/math-bridge.js` and its types, `dist/math-bridge.d.ts`.
+What goes up: `bindings/js`, built. The package is the one file `dist/mathbridge.js` and its types, `dist/mathbridge.d.ts`.
 
 1. Build it with all seven notations: `node build.mjs` in `bindings/js`. That needs the wasm-bindgen CLI at the version in `Cargo.toml`.
 2. `npm test` passes.
@@ -46,7 +46,7 @@ What goes up: `bindings/js`, built. The package is the one file `dist/math-bridg
 4. Check `package.json`: `name`, `version`, `license`, `repository`, `exports`, `types`, and `engines` (Node 22 or later, for top-level await and `DecompressionStream`).
 5. Read `bindings/js/README.md` as it will appear on npmjs.com. Links to other files in the repository must be full URLs, since the page is not on GitHub.
 6. Publish from CI with provenance: `npm publish --provenance --access public`. The workflow needs `id-token: write`. Provenance lets anyone see that the package was built from this repository.
-7. Afterwards, import it in a clean folder, `npm install math-bridge`, and run one translation in Node and in a browser.
+7. Afterwards, import it in a clean folder, `npm install mathbridge`, and run one translation in Node and in a browser.
 
 npm allows an unpublish only within 72 hours, and never reuses the version.
 

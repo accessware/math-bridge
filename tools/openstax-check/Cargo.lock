@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "math-bridge"
+name = "mathbridge"
 version = "0.0.0"
 
 [[package]]
 name = "openstax-check"
 version = "0.0.0"
 dependencies = [
- "math-bridge",
+ "mathbridge",
 ]

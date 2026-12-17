@@ -1,6 +1,6 @@
 [package]
-name = "math-bridge-uniffi"
-description = "math-bridge for Swift and Kotlin, through UniFFI."
+name = "mathbridge-uniffi"
+description = "mathbridge for Swift and Kotlin, through UniFFI."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,7 +12,7 @@ name = "mathbridge_uniffi"
 crate-type = ["cdylib", "staticlib", "lib"]
 
 [dependencies]
-math-bridge-api = { path = "../api" }
+mathbridge-api = { path = "../api" }
 uniffi = "0.33"
 
 [lints]

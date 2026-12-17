@@ -1,7 +1,7 @@
-//! math-bridge for JavaScript. Offsets count UTF-16 code units, as the indices of JavaScript strings do. Bad math is never an error: it is reported in the problems. A notation, side, or offset that does not exist throws a RangeError.
+//! mathbridge for JavaScript. Offsets count UTF-16 code units, as the indices of JavaScript strings do. Bad math is never an error: it is reported in the problems. A notation, side, or offset that does not exist throws a RangeError.
 
 use js_sys::{Array, Object, RangeError, Reflect};
-use math_bridge_api::{self as api, OffsetUnit, Side};
+use mathbridge_api::{self as api, OffsetUnit, Side};
 use wasm_bindgen::prelude::*;
 
 const UNIT: OffsetUnit = OffsetUnit::Utf16;
