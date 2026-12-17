@@ -2116,6 +2116,70 @@ fn a_comma_after_a_script_in_unicodemath() {
 	assert_eq!(translate("I_x,I_y", Latex, Notation::UnicodeMath, &Options::default()).text(), "I_x ,I_y");
 }
 
+/// Angle brackets, as for a vector or an inner product: Nemeth Rule 19 and Example 19-11, and GTM 5, where they are the signs of less-than and greater-than, which spaces tell apart.
+#[test]
+fn angle_brackets() {
+	let latex = r"v=\langle 3,-1,2\rangle";
+	let written = [
+		(Nemeth, canonical("v .k ..(3, -1, 2..)")),
+		(Ueb, canonical(";v \"7 @<#c1 \"-#a1 #b@>")),
+		(Latex, r"v=\langle3,-1,2\rangle".to_string()),
+		(MathMl, "<math><mi>v</mi><mo>=</mo><mrow><mo>⟨</mo><mn>3</mn><mo>,</mo><mo>−</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>⟩</mo></mrow></math>".to_string()),
+		(AsciiMath, "v=(:3,-1,2:)".to_string()),
+		(Notation::UnicodeMath, "v=⟨3,-1,2⟩".to_string()),
+	];
+	let print = translate(latex, Latex, Latex, &ascii());
+	for (notation, text) in written {
+		let t = translate(latex, Latex, notation, &ascii());
+		assert_eq!(t.text(), text, "{notation:?}");
+		assert!(t.rendered.diagnostics.is_empty(), "{notation:?}: {:?}", t.rendered.diagnostics);
+		let back = translate(&text, notation, Latex, &ascii());
+		assert!(back.parsed.tree.same_structure(&print.parsed.tree), "{text}: {}", back.parsed.tree);
+		assert!(back.parsed.diagnostics.is_empty(), "{text}: {:?}", back.parsed.diagnostics);
+	}
+	check_everything(latex, Latex, &Options::default());
+	// The other spellings, and the angle brackets that converters write.
+	for (text, notation) in [
+		(r"\left\langle a,b\right\rangle", Latex),
+		("<<a,b>>", AsciiMath),
+		("langle a,b rangle", AsciiMath),
+		("<math><mo>〈</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>〉</mo></math>", MathMl),
+		("<math><mo>\u{3008}</mo><mi>a</mi><mo>,</mo><mi>b</mi><mo>\u{3009}</mo></math>", MathMl),
+	] {
+		assert_eq!(translate(text, notation, Latex, &ascii()).text(), r"\langle a,b\rangle", "{text}");
+	}
+	// In UEB the same signs are less-than and greater-than, which have spaces around them, and inside a script, where they do not, they close no bracket that is not open.
+	for (latex, ueb) in [
+		(r"\langle a,b\rangle<3", "@<a1 ;b@> @< #c"),
+		("a<b>c", "a @< ;b @> ;c"),
+		(r"x^{a<b},\langle a\rangle", ";;x9<a@<b>1 @<a@>"),
+		(r"\langle\langle u\rangle,v\rangle", "@<@<;u@>1 ;v@>"),
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert_eq!(t.text(), canonical(ueb), "{latex}");
+		let back = translate(t.text(), Ueb, Latex, &ascii());
+		assert!(
+			back.parsed.tree.same_structure(&translate(latex, Latex, Latex, &ascii()).parsed.tree),
+			"{latex}: {}",
+			back.parsed.tree
+		);
+	}
+	// Longer signs that begin with the same cells, and signs with a mark under them, are not brackets: the property tests found these.
+	for latex in [
+		r"x^{a<b\ngtr c}",
+		r"0_{0\nless 0}\gg 0",
+		r"x_{\sqrt{0\leqq 0}>0}",
+		r"x_{a\lesssim b>c}",
+		r"\langle a\ngtr b\rangle",
+	] {
+		let t = translate(latex, Latex, Ueb, &ascii());
+		assert!(t.rendered.diagnostics.is_empty(), "{latex}: {:?}", t.rendered.diagnostics);
+		let back = translate(t.text(), Ueb, Latex, &ascii());
+		let print = translate(latex, Latex, Latex, &ascii());
+		assert!(back.parsed.tree.same_structure(&print.parsed.tree), "{latex}: {}", back.parsed.tree);
+	}
+}
+
 fn codes_of(diagnostics: &[math_bridge::Diagnostic]) -> Vec<DiagnosticCode> {
 	diagnostics.iter().map(|d| d.code).collect()
 }

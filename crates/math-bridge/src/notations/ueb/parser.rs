@@ -15,9 +15,11 @@
 mod modifiers;
 mod words;
 
+use std::collections::HashSet;
+
 use super::symbols::{
-	self as ueb, BAR, BRACKETS, DASHES, EMPTY_SET, INFINITY, Misreading, PUNCTUATION, QUOTES, SIGNS, Sign, is_prefix,
-	misreading,
+	self as ueb, BAR, BRACKETS, DASHES, EMPTY_SET, INFINITY, MARKS_OVER, MARKS_UNDER, Misreading, PUNCTUATION, QUOTES,
+	SIGNS, Sign, is_prefix, misreading,
 };
 use crate::{
 	Notation, Options, Parsed,
@@ -69,7 +71,9 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		scripts: 0,
 		alone_until: None,
 		ratios: Vec::new(),
+		angles: HashSet::new(),
 	};
+	parser.angles = parser.pair_angles();
 	let items = parser.row(root, 0);
 	debug_assert!(parser.pos >= parser.cells.len(), "only the end of the input ends the outermost row");
 	if let Some(span) = parser.passage {
@@ -92,6 +96,8 @@ enum Open {
 	/// The grouping indicators around a script.
 	Script,
 	Bracket,
+	/// An angle bracket, whose signs are those of less-than and greater-than (GTM 5).
+	Angle,
 	Bar,
 }
 
@@ -148,6 +154,8 @@ struct Parser<'a> {
 	alone_until: Option<(usize, bool)>,
 	/// What to report about the ratio signs in the rows being read, which may be colons.
 	ratios: Vec<Diagnostic>,
+	/// Where the signs of less-than are that open an angle bracket. See [`Parser::pair_angles`].
+	angles: HashSet<usize>,
 }
 
 impl Parser<'_> {
@@ -315,8 +323,56 @@ impl Parser<'_> {
 		} else if self.matches(i, BAR.braille) {
 			Some((Close::Bar, 2))
 		} else {
-			self.sign_at(i, BRACKETS).filter(|s| sym::is_close_delimiter(s.print)).map(|s| (Close::Bracket(s), 2))
+			let sign = self.sign_at(i, BRACKETS).filter(|s| sym::is_close_delimiter(s.print))?;
+			// The closing angle bracket is the greater-than sign, which closes only an angle bracket, and only with no space before it.
+			if sign.print == sym::CLOSE_ANGLE && !(self.open.contains(&Open::Angle) && self.angle_closes(i)) {
+				return None;
+			}
+			Some((Close::Bracket(sign), 2))
 		}
+	}
+
+	/// True if the sign at `i` is that of a closing angle bracket, and not the start of a longer sign such as `≯` or `≧`, and has no space before it, as a bracket does and the greater-than sign, outside scripts, does not.
+	fn angle_closes(&self, i: usize) -> bool {
+		self.sign_at(i, SIGNS).is_some_and(|sign| sign.print == sym::GREATER)
+			&& !self.marked(i + 2)
+			&& i > 0
+			&& !self.at(i - 1, Cell::BLANK)
+	}
+
+	/// True if what is under or over the sign before it begins at `i`: a mark, as in `≲`, which is less-than with a tilde under it, or the indicator for something directly under or over it, as in `≦`.
+	fn marked(&self, i: usize) -> bool {
+		MARKS_OVER.iter().chain(MARKS_UNDER).any(|mark| self.matches(i, mark.braille))
+			|| self.matches(i, ueb::DIRECTLY_BELOW)
+			|| self.matches(i, ueb::DIRECTLY_ABOVE)
+	}
+
+	/// True if the sign at `i`, which is that of the opening angle bracket and of less-than, opens an angle bracket.
+	fn angle_opens(&self, i: usize) -> bool {
+		self.angles.contains(&i)
+	}
+
+	/// Finds the signs of less-than that open an angle bracket: something follows each with no space between, and a closing one, which has no space before it, pairs with it later as brackets pair. The others are less-than. GTM 5 has the signs; GTM 3.1 spaces signs of comparison, as brackets are not. This is one pass over the input, so that each sign does not look to the end of it.
+	fn pair_angles(&self) -> HashSet<usize> {
+		let (mut open, mut paired) = (Vec::new(), HashSet::new());
+		let mut k = 0;
+		while k < self.cells.len() {
+			// Whole signs, so that the start of `≮` or `≯` is not taken for a bracket.
+			let Some(sign) = self.sign_at(k, SIGNS) else {
+				k += 1;
+				continue;
+			};
+			if sign.print == sym::LESS && !(self.at(k + 2, Cell::BLANK) || self.ends_at(k + 2) || self.marked(k + 2)) {
+				open.push(k);
+			} else if sign.print == sym::GREATER
+				&& self.angle_closes(k)
+				&& let Some(at) = open.pop()
+			{
+				paired.insert(at);
+			}
+			k += sign.braille.len();
+		}
+		paired
 	}
 
 	/// Whether `close` ends the row of `items` being read, because it closes what that row is in or something further out.
@@ -331,7 +387,7 @@ impl Parser<'_> {
 			Close::Fraction => is_open(Open::Numerator) || is_open(Open::Denominator),
 			Close::Radical => is_open(Open::Radical),
 			Close::Grouping => is_open(Open::Grouping) || is_open(Open::Script),
-			Close::Bracket(_) => is_open(Open::Bracket),
+			Close::Bracket(_) => is_open(Open::Bracket) || is_open(Open::Angle),
 			Close::Bar => self.open.last() == Some(&Open::Bar) && ends_operand(items),
 		}
 	}
@@ -556,7 +612,10 @@ impl Parser<'_> {
 			items.push(self.fraction(depth));
 		} else if cell == ueb::RADICAL_OPEN {
 			items.push(self.radical(depth));
-		} else if let Some(sign) = self.sign_at(self.pos, BRACKETS).filter(|s| sym::is_open_delimiter(s.print)) {
+		} else if let Some(sign) = self
+			.sign_at(self.pos, BRACKETS)
+			.filter(|s| sym::is_open_delimiter(s.print) && (s.print != sym::OPEN_ANGLE || self.angle_opens(self.pos)))
+		{
 			items.push(self.bracket(sign, depth));
 		} else if self.matches(self.pos, BAR.braille) {
 			self.bar(items, depth, one);
@@ -1248,11 +1307,13 @@ impl Parser<'_> {
 		let (id, row, start) = (self.sink.fresh(), self.sink.fresh(), self.here());
 		self.take(2, id, Part::Open, sign.name);
 		let content = self.here();
-		self.open.push(Open::Bracket);
+		self.open.push(if sign.print == sym::OPEN_ANGLE { Open::Angle } else { Open::Bracket });
 		let items = self.row(row, depth + 1);
-		self.open.pop();
 		let body = Box::new(self.sink.node_with(row, NodeKind::Row(items), Span::new(content, self.here())));
-		let close = match self.close_at(self.pos) {
+		// What is open is still open here, for the closing angle bracket, which closes only one.
+		let found = self.close_at(self.pos);
+		self.open.pop();
+		let close = match found {
 			Some((Close::Bracket(sign), count)) => {
 				self.begin_symbol();
 				self.take(count, id, Part::Close, sign.name);

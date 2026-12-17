@@ -136,7 +136,7 @@ fn is_infix(kind: Kind) -> bool {
 
 fn is_right_bracket(kind: Kind) -> bool {
 	use Symbol::*;
-	matches!(kind, Kind::Symbol(Close(_) | CloseInvisible | CloseUnsupported | RightBar))
+	matches!(kind, Kind::Symbol(Close(_) | CloseInvisible | RightBar))
 }
 
 impl<'a> Parser<'a> {
@@ -569,10 +569,10 @@ impl<'a> Parser<'a> {
 					}
 					Symbol::Open(open) if !strips => self.group(open, span, depth),
 					Symbol::LeftBar => self.group(sym::BAR, span, depth),
-					Symbol::OpenInvisible | Symbol::OpenUnsupported if depth >= self.sink.max_depth() => {
+					Symbol::OpenInvisible if depth >= self.sink.max_depth() => {
 						self.unknown(span, DiagnosticCode::NestingTooDeep, TOO_DEEP)
 					}
-					Symbol::Open(_) | Symbol::OpenInvisible | Symbol::OpenUnsupported => {
+					Symbol::Open(_) | Symbol::OpenInvisible => {
 						let last = self.enclosed(owner, symbol, span, depth);
 						return found(last, before);
 					}
@@ -620,7 +620,7 @@ impl<'a> Parser<'a> {
 						return found(Last::Many(Vec::new(), span), before);
 					}
 					// These were dealt with above.
-					Symbol::Close(_) | Symbol::CloseInvisible | Symbol::CloseUnsupported | Symbol::RightBar => {
+					Symbol::Close(_) | Symbol::CloseInvisible | Symbol::RightBar => {
 						return None;
 					}
 					Symbol::Over | Symbol::Sub | Symbol::Sup | Symbol::Degree => return None,
@@ -905,12 +905,9 @@ impl<'a> Parser<'a> {
 		let id = self.sink.fresh();
 		self.take(open_span, id, Part::Open, "left bracket");
 		let start = self.pos;
-		let (mut items, is_matrix) = self.inside(id, open_span, depth);
+		let (items, is_matrix) = self.inside(id, open_span, depth);
 		let Token { kind, span } = self.peek();
 		let close = Self::right_bracket(kind).map(str::to_string);
-		if kind == Kind::Symbol(Symbol::CloseUnsupported) {
-			items.push(self.unsupported(span));
-		}
 		let end = self.pos;
 		if close.is_some() {
 			self.take(span, id, Part::Close, "right bracket");
@@ -928,18 +925,13 @@ impl<'a> Parser<'a> {
 	/// Brackets that leave no group in the tree: `{:` and `:}`, those that the tree has nothing for, and those around the argument of a symbol that it has nothing for.
 	fn enclosed(&mut self, owner: NodeId, symbol: Symbol, open: Span, depth: usize) -> Last {
 		let mut all = Vec::new();
-		if symbol == Symbol::OpenUnsupported {
-			all.push(self.unsupported(open));
-		} else {
-			self.take(open, owner, Part::Extra, "left bracket");
-		}
+		self.take(open, owner, Part::Extra, "left bracket");
 		let (items, _) = self.inside(owner, open, depth);
 		self.apart.insert(owner);
 		all.extend(items);
 		let Token { kind, span } = self.peek();
 		match kind {
 			Kind::End => self.sink.diag(DiagnosticCode::UnclosedDelimiter, open, "this bracket is not closed"),
-			Kind::Symbol(Symbol::CloseUnsupported) => all.push(self.unsupported(span)),
 			Kind::Symbol(Symbol::CloseInvisible) => self.take(span, owner, Part::Extra, "right bracket"),
 			Kind::Symbol(Symbol::Close(_)) if matches!(symbol, Symbol::Open(_)) => {
 				self.take(span, owner, Part::Extra, "right bracket");
@@ -1025,15 +1017,11 @@ impl<'a> Parser<'a> {
 		let start = self.pos;
 		let (mut items, _) = self.inside(id, span, depth);
 		let Token { kind, span } = self.peek();
-		match kind {
-			Kind::Symbol(Symbol::CloseUnsupported) => items.push(self.unsupported(span)),
-			Kind::Symbol(Symbol::RightBar) => {
-				let node = self.operator(sym::BAR, span, "right vertical bar");
-				let message = "this bar has no left bracket that is printed";
-				self.sink.diag_full(Diagnostic::new(DiagnosticCode::UnmatchedClose, span, message).with_node(node.id));
-				items.push(node);
-			}
-			_ => {}
+		if kind == Kind::Symbol(Symbol::RightBar) {
+			let node = self.operator(sym::BAR, span, "right vertical bar");
+			let message = "this bar has no left bracket that is printed";
+			self.sink.diag_full(Diagnostic::new(DiagnosticCode::UnmatchedClose, span, message).with_node(node.id));
+			items.push(node);
 		}
 		let row = self.sink.node(NodeKind::Row(items), Span::new(start, self.pos));
 		if matches!(kind, Kind::Symbol(Symbol::Close(_) | Symbol::CloseInvisible)) {
@@ -1369,5 +1357,5 @@ impl<'a> Parser<'a> {
 
 fn is_left_bracket(symbol: Symbol) -> bool {
 	use Symbol::*;
-	matches!(symbol, Open(_) | OpenInvisible | OpenUnsupported | LeftBar)
+	matches!(symbol, Open(_) | OpenInvisible | LeftBar)
 }

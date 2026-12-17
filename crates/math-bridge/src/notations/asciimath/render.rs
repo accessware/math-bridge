@@ -603,7 +603,7 @@ impl Renderer {
 		}
 		match open {
 			sym::BAR => self.open("|:", node.id, Part::Open, "left bracket"),
-			_ if is_bracket(open) => self.open(open, node.id, Part::Open, "left bracket"),
+			_ if is_bracket(open) => self.open(spelling(open), node.id, Part::Open, "left bracket"),
 			_ => self.problem(node, format!("the delimiter {open:?} is not supported and was left out")),
 		}
 		if close.is_some() && open != sym::BAR {
@@ -623,7 +623,7 @@ impl Renderer {
 		self.lone_bar = false;
 		match close {
 			Some(sym::BAR) => self.close(":|", node.id, Part::Close, "right bracket"),
-			Some(close) if is_bracket(close) => self.close(close, node.id, Part::Close, "right bracket"),
+			Some(close) if is_bracket(close) => self.close(spelling(close), node.id, Part::Close, "right bracket"),
 			Some(close) => self.problem(node, format!("the delimiter {close:?} is not supported and was left out")),
 			// With nothing after it, this is all. Otherwise something has to say where it ends, and `:}` prints nothing.
 			None => self.owed.push((":}", node.id, Part::Extra, "invisible bracket")),
@@ -888,6 +888,15 @@ impl Renderer {
 }
 
 /// True for a word that AsciiMath has a symbol for, which prints it with a space on each side.
+/// How a bracket is written: the angle brackets as `(:` and `:)`, and the others as themselves.
+fn spelling(bracket: &str) -> &str {
+	match bracket {
+		sym::OPEN_ANGLE => "(:",
+		sym::CLOSE_ANGLE => ":)",
+		_ => bracket,
+	}
+}
+
 fn name_for_word(text: &str) -> bool {
 	matches!(lexer::next(text, 0), lexer::Token { kind: Kind::Symbol(Symbol::Word(_)), span } if span.end == text.len())
 		&& !text.contains(is_blank)

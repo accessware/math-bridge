@@ -230,6 +230,8 @@ pub(crate) static BRACKETS: &[Sign] = &[
 	sign("]", ".>", "closing bracket"),
 	sign("{", "_<", "opening brace"),
 	sign("}", "_>", "closing brace"),
+	sign(sym::OPEN_ANGLE, "@<", "opening angle bracket"),
+	sign(sym::CLOSE_ANGLE, "@>", "closing angle bracket"),
 ];
 
 /// The vertical bar, the same on both sides: GTM 5. GTM 11.4 has the same sign for every use of it.
@@ -594,6 +596,11 @@ mod tests {
 			assert!(symbol || cells(a.braille).first() == Some(&ARROW), "{}", a.name);
 			for b in &all[i + 1..] {
 				assert_ne!(a.print, b.print);
+				// The angle brackets are the signs of less-than and greater-than, which the reader tells apart by the spaces.
+				let angle = |s: &Sign| s.print == sym::OPEN_ANGLE || s.print == sym::CLOSE_ANGLE;
+				if angle(b) && a.braille == b.braille {
+					continue;
+				}
 				assert!(!b.braille.starts_with(a.braille), "{} hides {}", a.name, b.name);
 			}
 		}

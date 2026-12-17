@@ -88,6 +88,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	// GTM 5, grouping devices.
 	("GTM 5", r"[2(x+y)]\div 4<10", r#".<#b"<x"6y">.>"/#d @< #aj"#),
 	("GTM 5", "|-6|=|6|=6", r#"_\"-#f_\ "7 _\#f_\ "7 #f"#),
+	("GTM 5", r"\langle T_n\rangle", "@<,t;5n@>"),
 	// GTM 6, fractions.
 	("GTM 6.1", r"\frac{5}{8}", "#e/h"),
 	("GTM 6.1", r"\frac{5.7}{2{,}000}", "#e4g/b1jjj"),
@@ -268,7 +269,6 @@ pub const LONE_ARROWS: &[(&str, &str, &str)] = &[
 
 /// Examples of constructs outside the subset. They must be reported as unsupported, or, where what is there could be part of something in the subset, as ambiguous or incomplete.
 pub const UNSUPPORTED: &[(&str, &str, &str)] = &[
-	("GTM 5", "@<,t;5n@>", "angle brackets"),
 	("GTM 8.3", "\"% sign", "a radical sign on its own"),
 	("GTM 14.2", "@$sf", "a shape the transcriber has made up"),
 	("GTM 13.1", r"^\o", "a boldface arrow"),

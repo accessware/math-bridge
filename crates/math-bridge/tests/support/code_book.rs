@@ -207,6 +207,7 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	// Rule 19: signs of grouping.
 	("19-9", "(x^2+y^2)(x-y)", r#"(x~2"+y~2")(x-y)"#),
 	("19-10", r"4-3[4-2(6-3)]\div 3", "#4-3`(4-2(6-3)`)./3"),
+	("19-11", r"\langle a,b\rangle", "..(a, b..)"),
 	("19-36", r"(\frac{x+y}{u+v})^2", "(?x+y/u+v#)^2"),
 	("19-37", r"a=[\frac{b}{c+\frac{d}{e}}]", "a .k `(,?b,/c+?d/e#,#`)"),
 	("19-39", r"\sqrt{\sqrt{x}}", ">.>x.}}"),

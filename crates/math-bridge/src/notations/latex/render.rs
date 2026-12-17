@@ -628,6 +628,8 @@ fn delimiter(print: &str) -> Option<&'static str> {
 		"]" => Some("]"),
 		"{" => Some("\\{"),
 		"}" => Some("\\}"),
+		sym::OPEN_ANGLE => Some("\\langle"),
+		sym::CLOSE_ANGLE => Some("\\rangle"),
 		_ => None,
 	}
 }

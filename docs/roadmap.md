@@ -10,13 +10,12 @@ The most valuable next step is not code. Certified transcribers, and braille rea
 
 In rough order of how often the notation occurs:
 
-1. Angle brackets, `⟨1, 2⟩`, for vectors. The OpenStax calculus books use them in about a thousand formulas.
-2. More contracted words in UEB. 160 are written and read, from a list worked out by hand. Capitalised words, words with an apostrophe or a hyphen, and the rest of English are spelled out.
-3. Words with a slash, such as `m/s` in `\text`, read as a unit over a unit in every notation.
-4. The rest of the omission signs: omitted signs and digits.
-5. The style of a fraction line: diagonal and bevelled fractions as something the tree keeps, not only reads.
-6. Numerals and words in a typeface, such as a bold zero vector. Letters are done.
-7. Spatial arrangements: matrices, piecewise functions, systems of equations, aligned work. These need a two-dimensional braille layout and are a large step; they are most of what the OpenStax books have that is not read (`<mtable>`, in about 4,400 formulas).
+1. More contracted words in UEB. 160 are written and read, from a list worked out by hand. Capitalised words, words with an apostrophe or a hyphen, and the rest of English are spelled out.
+2. Words with a slash, such as `m/s` in `\text`, read as a unit over a unit in every notation.
+3. The rest of the omission signs: omitted signs and digits.
+4. The style of a fraction line: diagonal and bevelled fractions as something the tree keeps, not only reads.
+5. Numerals and words in a typeface, such as a bold zero vector. Letters are done.
+6. Spatial arrangements: matrices, piecewise functions, systems of equations, aligned work. These need a two-dimensional braille layout and are a large step; they are most of what the OpenStax books have that is not read (`<mtable>`, in about 4,400 formulas).
 
 Each addition should come with its code-book examples in the tests before it is called supported.
 

@@ -995,6 +995,13 @@ proptest! {
 			NodeKind::Operator(op) => ["?", "|", "‖", "∣", ":", "∶", "∷", "."].contains(&op.as_str()),
 			_ => false,
 		});
+		// Less-than and greater-than are the angle brackets, and where they have no spaces, in a script, a pair of them reads as one.
+		let (mut less, mut greater) = (false, false);
+		tree.walk(&mut |node| {
+			less |= matches!(&node.kind, NodeKind::Operator(op) if op == "<");
+			greater |= matches!(&node.kind, NodeKind::Operator(op) if op == ">");
+		});
+		doubtful |= less && greater;
 		if !doubtful {
 			prop_assert!(written.diagnostics.is_empty(), "{:?}: {:?} from {tree}", written.text, written.diagnostics);
 		}

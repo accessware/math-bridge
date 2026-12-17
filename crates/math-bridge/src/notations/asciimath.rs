@@ -51,18 +51,14 @@ enum Symbol {
 	LimitName(&'static str),
 	/// `dx`, `dy`, `dz`, and `dt`: two letters that stay together.
 	Differential(char),
-	/// `(`, `[`, and `{`.
+	/// `(`, `[`, `{`, and `(:`.
 	Open(&'static str),
-	/// `)`, `]`, and `}`.
+	/// `)`, `]`, `}`, and `:)`.
 	Close(&'static str),
 	/// `{:`, which groups and prints nothing.
 	OpenInvisible,
 	/// `:}`.
 	CloseInvisible,
-	/// A left bracket that the tree has nothing for.
-	OpenUnsupported,
-	/// A right bracket that the tree has nothing for.
-	CloseUnsupported,
 	/// `|`, which may face either way or neither.
 	Bar,
 	/// `:|:`, which is never one of a pair.
@@ -223,8 +219,8 @@ static SYMBOLS: &[(&str, Symbol)] = &[
 	(":|:", SingleBar),
 	("|:", LeftBar),
 	(":|", RightBar),
-	("(:", OpenUnsupported), ("langle", OpenUnsupported), ("<<", OpenUnsupported),
-	(":)", CloseUnsupported), ("rangle", CloseUnsupported), (">>", CloseUnsupported),
+	("(:", Open(sym::OPEN_ANGLE)), ("langle", Open(sym::OPEN_ANGLE)), ("<<", Open(sym::OPEN_ANGLE)),
+	(":)", Close(sym::CLOSE_ANGLE)), ("rangle", Close(sym::CLOSE_ANGLE)), (">>", Close(sym::CLOSE_ANGLE)),
 	// Other signs.
 	("...", Operator(sym::ELLIPSIS)), ("ldots", Operator(sym::ELLIPSIS)),
 	("cdots", Operator(sym::MIDLINE_ELLIPSIS)),

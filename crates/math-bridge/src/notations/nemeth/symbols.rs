@@ -281,6 +281,9 @@ pub(crate) static GROUPING_SIGNS: &[Sign] = &[
 	sign("]", "@)", "right bracket"),
 	sign("{", ".(", "left brace"),
 	sign("}", ".)", "right brace"),
+	// Rule 19 list and Example 19-11.
+	sign(sym::OPEN_ANGLE, "..(", "left angle bracket"),
+	sign(sym::CLOSE_ANGLE, "..)", "right angle bracket"),
 ];
 
 /// The vertical bar (Rule 19 symbol list, Examples 19-26 and 24-19). It is kept out of [`GROUPING_SIGNS`] because the same cell is the left sign and the right one.

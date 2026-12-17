@@ -340,6 +340,8 @@ pub(crate) static COMMANDS: &[(&str, CommandKind)] = &[
 	("rbrack", CommandKind::Close("]")),
 	("lparen", CommandKind::Open("(")),
 	("rparen", CommandKind::Close(")")),
+	("langle", CommandKind::Open(crate::symbols::OPEN_ANGLE)),
+	("rangle", CommandKind::Close(crate::symbols::CLOSE_ANGLE)),
 	// The first command for each face is the one that is written.
 	("mathbf", CommandKind::Face(Face::Bold)),
 	("boldsymbol", CommandKind::Face(Face::Bold)),

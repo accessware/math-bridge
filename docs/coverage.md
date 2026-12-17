@@ -20,7 +20,7 @@ The subset is small on purpose. See `docs/limitations.md` for what is missing an
 | Quotation marks and dashes | `“ ”`, `‘ ’`, `« »`, `–`, and `—`, each a sign of its own. Two marks that go together are not a group. |
 | Words | Words and abbreviations: English letters, with single spaces, full stops, hyphens, and apostrophes. In UEB, 160 words are contracted and the rest spelled out. |
 | Other signs | `∅`; `!` (factorial) and `%` after an operand; `…` and `⋯` (ellipses), which stand where an operand would. |
-| Groups | `( )`, `[ ]`, `{ }`, a pair of vertical bars (an absolute value), and a pair of double ones `‖ ‖`, closed or still open. |
+| Groups | `( )`, `[ ]`, `{ }`, `⟨ ⟩`, a pair of vertical bars (an absolute value), and a pair of double ones `‖ ‖`, closed or still open. |
 | Fractions | A numerator over a denominator, with a horizontal line. |
 | Radicals | Square roots and roots with an index. |
 | Scripts | A superscript, a subscript, or both, on the right of a base. The base may be a single vertical bar, which then means "evaluated at". |
@@ -71,7 +71,7 @@ The subset is small on purpose. See `docs/limitations.md` for what is missing an
 | `::` | A proportion sign. |
 | `“ ” ‘ ’ « »`, `"`, `` ` `` | Quotation marks. A `"` opens or closes by what is before it. |
 | `–`, `—` | Dashes. Outside `\text`, a `–` is reported as `ambiguous`, since it may be a minus sign. Two hyphens are two minus signs. |
-| `( ) [ ]`, `\{ \}`, `\lbrace \rbrace \lbrack \rbrack \lparen \rparen` | Delimiters, paired into groups. |
+| `( ) [ ]`, `\{ \}`, `\lbrace \rbrace \lbrack \rbrack \lparen \rparen`, `\langle \rangle` | Delimiters, paired into groups. |
 | `\|`, `\vert` | A vertical bar. Read from left to right, it closes a pair if one is open directly around it and an operand comes before it, and opens one otherwise. Pairings that could be otherwise are reported as `ambiguous`. A bar after an operand that gets no partner is a single one: see below. |
 | `\mid` | A single vertical bar. |
 | `\lvert`, `\rvert` | A left and a right vertical bar. |
@@ -124,7 +124,7 @@ The language is the one described at <https://asciimath.org>. Where that leaves 
 | `bb`, `mathbf`, `bbb`, `mathbb`, `cc`, `mathcal`, `fr`, `mathfrak`, `sf`, `mathsf` | The letters of the argument in the typeface, as in LaTeX. Written with the first of each pair, and with brackets: `bb(v)`. |
 | `CC NN QQ RR ZZ` | `ℂ ℕ ℚ ℝ ℤ`, which are written so. |
 | `sin`, `log`, and the other function names of the site that the tree has | Function names. One goes with what comes after it, so `sin x/2` is a fraction with `sin x` over the line. `f` and `g` do so only before a bracket. |
-| `( ) [ ] { }` | Delimiters. Around an argument, a script, or a part of a fraction, they only group, and are not in the tree. |
+| `( ) [ ] { }`, `(: :)`, `<< >>`, `langle rangle` | Delimiters. The last three are angle brackets. Around an argument, a script, or a part of a fraction, they only group, and are not in the tree. |
 | `{: :}` | Invisible brackets. They group, and `:}` can stand for a right bracket that is not printed. |
 | `\|`, `\|:`, `:\|`, `:\|:`, `abs(x)` | Vertical bars: one to be paired, a left one, a right one, and a single one; and an absolute value. |
 | `norm(x)` | Double vertical bars. |
@@ -145,7 +145,7 @@ The language is the one described at <https://asciimath.org>. Where that leaves 
 | `and`, `or`, `if` | Words. |
 | The characters themselves, such as `≤` or `α` | The same signs and letters. |
 
-These are kept and reported as `unsupported`: matrices and determinants (the brackets and commas are read as such), the typefaces `tt`, `bbsf`, `bbfr`, `bbcc`, `sfit`, `bbit`, and `bbsfit`, `color`, `cancel`, `floor`, `ceil`, the angle brackets `(: :)`, and every symbol of the site that is not in the tree, such as `ox` and `gcd`.
+These are kept and reported as `unsupported`: matrices and determinants (the brackets and commas are read as such), the typefaces `tt`, `bbsf`, `bbfr`, `bbcc`, `sfit`, `bbit`, and `bbsfit`, `color`, `cancel`, `floor`, `ceil`, and every symbol of the site that is not in the tree, such as `ox` and `gcd`.
 
 A few things are not read as the reference implementation prints them, because what it prints cannot have been meant. `x^2_1` is read as `x_1^2`, `y'/2` as a fraction with the whole of `y'` over the line, and `^2` with nothing before it as a script with no base. Each is reported.
 
@@ -174,7 +174,7 @@ UnicodeMath is the linear format of Word's equation editor, the text that is typ
 | `∑ ∏ ⋃` and the other large operators, `lim`, `max`, `min` | Their `_` and `^` are under and over them. What they apply to follows `▒` or a space. |
 | `∫ ∬ ∮` and the other integrals | Their `_` and `^` are scripts. |
 | `sin`, `log`, and the other function names | A name, when the letters are exactly the name. What it applies to follows U+2061, a space, or brackets, and is one operand with it: `sin x/2` has `sin x` over the line. |
-| `( ) [ ] { }` | Brackets. They need not match: `[0,1)`. Other brackets, such as `⟨ ⟩`, are read as signs. |
+| `( ) [ ] { } ⟨ ⟩` | Brackets. They need not match: `[0,1)`. Other brackets, such as `⌊ ⌋`, are read as signs. |
 | `├`, `┤` | Make what follows them a left or a right bracket, or with a space, none. |
 | `〖 〗` | Brackets that are not printed. |
 | `\|`, `‖` | Vertical bars, paired as in AsciiMath. A bar with scripts is "evaluated at". |
@@ -241,6 +241,7 @@ The structures above, with nothing about fonts. A part that is missing is an emp
 | `<mtext>` | Words. Quotation marks and dashes in it are operators, as they are in `<mo>`. Low lines are a blank to be filled in, also in `<mo>` and `<mi>`. |
 | What converters put in tokens | What the content is decides how a token is read, whatever its element: a numeral in `<mo>`, `<mi>`, or `<mtext>` is a number; a `<mn>` with no digits is a letter or a sign; a letter in `<mo>` is a letter; a function name in `<mtext>` is one, unless it has a `mathvariant` or is `min` or `sec` after a number with nothing after it to apply to (`5 min`); and one letter in `<mtext>` in a typeface, as in `<mstyle mathvariant="bold"><mtext>v</mtext></mstyle>`, is a letter in it. A sign before a number (`<mn>−2</mn>`, also with a hyphen or an en dash, `±`, or `$`) is a sign of its own, and so are punctuation, `%`, and `°` after a number or a name (`<mn>2,</mn>`, `<mi>P.</mi>`, `<mn>45°</mn>`). A point after a number is split off only at the end of the expression, where it is read as a full stop and reported as perhaps a decimal point. A zero-width space is white space. |
 | `′`, `″`, `‴`, in `<mo>` | Primes: one, two, or three. After something, they are a superscript on it, as `<msup>` would make them. |
+| `〈 〉` and `〈 〉`, in `<mo>` | The angle brackets `⟨ ⟩`. Converters write these older ones, which Unicode has since told apart from those of mathematics. |
 | `°`, in `<mo>` or `<mi>`, and `º`, which converters use for it | A degree: a ring in a superscript on what is before it, as `<msup>` with `∘` is, or on nothing, also inside brackets. On its own, as a script, it is the ring. |
 | `<mfrac>` | A fraction. With `linethickness="0"` or `bevelled="true"` it is not a fraction with a horizontal line and is reported as unsupported. |
 | `<msqrt>`, `<mroot>` | A radical. |
@@ -325,7 +326,7 @@ The section given for each example is the section of the book it appears under, 
 | 17, 17.10.1, 14.8.4, 6.4.3 | Shapes. What names a shape has a space before it, which keeps the level, and takes no English-letter indicator. Anything else is unspaced. | 3-23, 5-4, 6-18, 8-13, 8-17, 8-31, 10-20, 10-22, 10-43, 11-12, 11-15, 14-75 to 14-77, 14-107, 17-1 to 17-5, 17-7, 17-8, 17-36 to 17-38, 17-43 to 17-45, 17-48, 17-62, 20-14 |
 | 24.1.j | A dot 5 between a shape that is a regular polygon and a numeral. | 24-23, 24-24 (tested separately) |
 | 18 | Abbreviated function names, written as their letters, with a space after the name or after its script (18.4.1), and none before a comma, a comparison sign's own space, or a closing fraction indicator. No English-letter indicator after one (18.1). | 18-2, 18-8, 18-9, 18-10, 18-12, 18-14, 18-15, 18-17, 18-18, 18-19, 6-15, and 18-20 and 18-21 (see below) |
-| 19 | Parentheses, brackets, and braces. | 19-9, 19-10, 19-36, 19-37 |
+| 19 | Parentheses, brackets, braces, and angle brackets. | 19-9, 19-10, 19-11, 19-36, 19-37 |
 | 19.2 | A brace or a bracket on its side, over or under an expression. | 19-18, 19-19, 19-20 |
 | 19.5.2 | Vertical bars in pairs. | 19-26 |
 | 19.5, 24.1.i | Double vertical bars in pairs. | 24-20 |
@@ -434,7 +435,7 @@ Each example is written exactly as the document has it, and read back exactly, u
 | RUEB 3.10, GTM 2.10 | Currency signs, before or after a numeral, as print has them. | 15 |
 | RUEB 3.11, GTM 2.10, 9.3.1 | The degree sign, after what it is on and with no level indicator; on nothing, as in `°C`. | 9, and 1 in GTM 9.4 read only |
 | RUEB 15.1 | Double vertical bars, each of two vertical lines. | None |
-| GTM 5 | Round, square, and curly brackets, and vertical bars as an absolute value. | 2, and in others |
+| GTM 5 | Round, square, curly, and angle brackets, and vertical bars as an absolute value. The angle brackets are the signs of less-than and greater-than: a pair encloses something with no space inside it, where the signs of comparison have spaces around them. | 2, and in others |
 | GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
 | GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, a subscript before a superscript, and left scripts. | 15, and 5 read only |
 | GTM 7.9 | What is directly under and over an item, each after its indicator, the lower first: limits, labels, and arrows other than `→`. A sum is written as a capital sigma. | 2 in GTM 1.7.9, 1 in 3.1.3, and 2 read only |
@@ -456,7 +457,7 @@ Each example is written exactly as the document has it, and read back exactly, u
 
 ### Read and reported, on purpose
 
-Nineteen examples of notation outside the subset must be kept and reported, and not taken for something else: other arrows, angle brackets, a radical sign on its own, shapes with something inside them or made up by the transcriber, enlarged brackets, a numeral with spaces, and a function name with a capital.
+Eighteen examples of notation outside the subset must be kept and reported, and not taken for something else: other arrows, a radical sign on its own, shapes with something inside them or made up by the transcriber, enlarged brackets, a numeral with spaces, and a function name with a capital.
 
 ### Input that breaks the rules
 
@@ -466,8 +467,8 @@ Braille that lacks a grade 1 indicator it needs is read as mathematics, and repo
 
 | Tests | What they establish |
 |---|---|
-| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 457 examples from the code book, in both directions. Eighteen more, each a sign on its own, do too, and 61 that are outside the subset or have more than one reading are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 161 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-eight, whose grade 1 indicators or spaces are placed in some other way or whose function names are contracted as GTM 9 (2014) has them, are read the same, and 17 outside the subset are reported. |
+| `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 458 examples from the code book, in both directions. Eighteen more, each a sign on its own, do too, and 61 that are outside the subset or have more than one reading are reported the intended way. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 162 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Thirty-eight, whose grade 1 indicators or spaces are placed in some other way or whose function names are contracted as GTM 9 (2014) has them, are read the same, and 17 outside the subset are reported. |
 | `tests/asciimath_spec.rs` | The tables, examples, special cases, and grammar of the AsciiMath site are read as they say, and so are the rules found by reading the reference implementation. The comparison with that program's output, described below, is not among the tests. |
 | `tests/omml_spec.rs` | Examples from ECMA-376, section 22.1, and its defaults, are read as they say; what is outside the subset is kept and reported; and the XML written for each structure is the intended one. |
 | `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the first five notations, and through Office Math and back; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |
@@ -476,7 +477,7 @@ Braille that lacks a grade 1 indicator it needs is read as mathematics, and repo
 | `tests/properties.rs` | The same invariants for generated text; generated expressions survive being written and read back in each notation, and through each other notation. UEB is written without ambiguity, and unfinished LaTeX, UEB, and AsciiMath stay unfinished. The checks that writers make of their own output find nothing in ordinary expressions in print, and little in Nemeth. |
 | `fuzz/` | The same invariants and round trips, for text that `cargo fuzz` varies by what code it reaches. It is run by hand; continuous integration checks only the inputs that it starts from. |
 | `tests/homework.rs` with `tests/support/homework.rs` | 160 expressions of the kind homework has, from arithmetic to calculus, statistics, and science, typed as people type them in LaTeX, are read without a problem, written in every notation without a problem, and read back from each as the same tree. A few that do not are listed with why, and the test checks that they still do not. The braille is not checked against anything. |
-| `tools/openstax-check` | Every formula of an OpenStax book, which you fetch (see the tool), is read from its MathML, written in every notation, and read back, and what goes wrong is grouped. Of the 22,226 different formulas in the College Algebra, Algebra and Trigonometry, and Precalculus books, 14,544 go through every notation and back without a diagnostic; of the 29,017 in the three Calculus volumes, 18,217. Most of the rest are tables (`<mtable>`), angle brackets, words in text, and notes of ambiguity that the braille codes have. It is run by hand; the books are not in this repository. |
+| `tools/openstax-check` | Every formula of an OpenStax book, which you fetch (see the tool), is read from its MathML, written in every notation, and read back, and what goes wrong is grouped. Of the 22,226 different formulas in the College Algebra, Algebra and Trigonometry, and Precalculus books, 14,576 go through every notation and back without a diagnostic; of the 29,017 in the three Calculus volumes, 18,843. Most of the rest are tables (`<mtable>`), words in text, and notes of ambiguity that the braille codes have. It is run by hand; the books are not in this repository. |
 | `tests/regressions.rs` | Each fault those tests found, as a fixed case. |
 | Unit tests in `src/` | The pieces: offsets, the tree, the source map, the XML tokenizer, and each parser and renderer. |
 | `tools/omml-check` | The validator of Microsoft's Open XML SDK accepts the Office Math written for 36 sample formulas and 4,000 generated ones. It checks the structure against the schema, not what Word shows. |

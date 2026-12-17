@@ -250,6 +250,10 @@ pub const QUESTION: &str = "?";
 pub const OPEN_QUOTE: &str = "\u{201C}";
 /// `”` RIGHT DOUBLE QUOTATION MARK, U+201D.
 pub const CLOSE_QUOTE: &str = "\u{201D}";
+/// `⟨` MATHEMATICAL LEFT ANGLE BRACKET, U+27E8, as for a vector or an inner product. The angle brackets U+2329 and U+3008 are read as this.
+pub const OPEN_ANGLE: &str = "\u{27E8}";
+/// `⟩` MATHEMATICAL RIGHT ANGLE BRACKET, U+27E9. U+232A and U+3009 are read as this.
+pub const CLOSE_ANGLE: &str = "\u{27E9}";
 /// `‘` LEFT SINGLE QUOTATION MARK, U+2018.
 pub const OPEN_SINGLE_QUOTE: &str = "\u{2018}";
 /// `’` RIGHT SINGLE QUOTATION MARK, U+2019.
@@ -471,8 +475,8 @@ pub fn operator_class(op: &str) -> OperatorClass {
 		LESS_OVER_EQUAL | GREATER_OVER_EQUAL | LESS_TILDE | GREATER_TILDE | SUBSET_OVER_EQUAL | SUPERSET_OVER_EQUAL
 		| DOT_EQUAL | DOTS_EQUAL | RING_EQUAL | DELTA_EQUAL | QUESTIONED_EQUAL => OperatorClass::Comparison,
 		_ if is_arrow(op) => OperatorClass::Comparison,
-		"(" | "[" | "{" => OperatorClass::Open,
-		")" | "]" | "}" => OperatorClass::Close,
+		"(" | "[" | "{" | OPEN_ANGLE => OperatorClass::Open,
+		")" | "]" | "}" | CLOSE_ANGLE => OperatorClass::Close,
 		"\u{2061}" | "\u{2062}" | "\u{2063}" | "\u{2064}" => OperatorClass::Invisible,
 		COMMA | COLON | SEMICOLON | PERIOD | DASH | EM_DASH => OperatorClass::Separator,
 		OPEN_QUOTE | OPEN_SINGLE_QUOTE | OPEN_ANGLE_QUOTE => OperatorClass::OpenQuote,
@@ -635,6 +639,9 @@ pub fn canonical_operator(op: &str) -> &str {
 		"\u{25C7}" => DIAMOND,
 		"\u{25B4}" => SOLID_TRIANGLE,
 		"\u{25FC}" => SOLID_SQUARE,
+		// The angle brackets of Miscellaneous Technical and of CJK, which converters use for those of mathematics.
+		"\u{2329}" | "\u{3008}" => OPEN_ANGLE,
+		"\u{232A}" | "\u{3009}" => CLOSE_ANGLE,
 		// The masculine ordinal indicator, which converters use for a degree sign.
 		"\u{00BA}" => DEGREE,
 		_ if is_blank_line(op) => BLANK,
@@ -731,12 +738,12 @@ pub(crate) fn is_primes(node: &crate::Node) -> bool {
 	node.row_items().is_some_and(|items| !items.is_empty() && leading_primes(items) == items.len())
 }
 
-/// True for `(`, `[`, and `{`.
+/// True for `(`, `[`, `{`, and `⟨`.
 pub fn is_open_delimiter(s: &str) -> bool {
 	operator_class(s) == OperatorClass::Open
 }
 
-/// True for `)`, `]`, and `}`.
+/// True for `)`, `]`, `}`, and `⟩`.
 pub fn is_close_delimiter(s: &str) -> bool {
 	operator_class(s) == OperatorClass::Close
 }

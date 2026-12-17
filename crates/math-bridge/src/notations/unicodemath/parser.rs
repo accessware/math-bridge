@@ -91,7 +91,7 @@ fn is_close(c: char) -> bool {
 	)
 }
 
-/// The left brackets that the tree has no group for. What they enclose is read as for any other, and they and the right one are signs in the row.
+/// The left brackets other than `(`, `[`, and `{`. What they enclose is read as for any other. Only the angle bracket makes a group in the tree; for the others, they and the right one are signs in the row.
 fn is_other_open(c: char) -> bool {
 	matches!(c, '\u{27E8}' | '\u{230A}' | '\u{2308}' | '\u{27E6}' | '\u{27EA}')
 }
@@ -119,7 +119,7 @@ fn override_sign(c: char) -> Option<&'static str> {
 
 /// True for the signs that the tree has a group for.
 fn makes_group(open: &str, close: Option<&str>) -> bool {
-	let group = |sign: &str| matches!(sign, "(" | "[" | "{");
+	let group = |sign: &str| matches!(sign, "(" | "[" | "{" | sym::OPEN_ANGLE);
 	let bar = |sign: &str| sign == sym::BAR || sign == sym::DOUBLE_BAR;
 	match close {
 		Some(close) => (group(open) && group_close(close)) || (bar(open) && close == open),
@@ -128,7 +128,7 @@ fn makes_group(open: &str, close: Option<&str>) -> bool {
 }
 
 fn group_close(sign: &str) -> bool {
-	matches!(sign, ")" | "]" | "}")
+	matches!(sign, ")" | "]" | "}" | sym::CLOSE_ANGLE)
 }
 
 /// The degree sign, which is a ring in a superscript in the tree.
