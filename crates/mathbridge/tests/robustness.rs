@@ -650,7 +650,8 @@ fn large_flat_input_is_linear_enough() {
 		});
 	}
 	for piece in ["8", "0", ",8", ",0", "8;x0 ", ",-", "^8"] {
-		within(20, "100 kB of quotation marks in UEB", || {
+		// About 10 seconds in a debug build on a desktop, and twice that on a macOS runner; it is linear in a release build. Quadratic work would take minutes.
+		within(40, "100 kB of quotation marks in UEB", || {
 			translate(&piece.repeat(100_000 / piece.len()), Notation::Ueb, Notation::Latex, &options);
 		});
 	}
