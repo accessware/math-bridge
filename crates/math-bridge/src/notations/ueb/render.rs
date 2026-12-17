@@ -113,6 +113,9 @@ enum Kind {
 	/// A round, square, or curly bracket.
 	OpenBracket,
 	CloseBracket,
+	/// An angle bracket, which is not in the lists of RUEB 2.6.2 and 2.6.3: a letter next to one does not stand alone.
+	OpenAngle,
+	CloseAngle,
 	OpenBar,
 	CloseBar,
 	/// A fraction, radical, or grouping indicator. Each is also a contraction.
@@ -142,6 +145,7 @@ impl Kind {
 		matches!(
 			self,
 			Kind::OpenBracket
+				| Kind::OpenAngle
 				| Kind::OpenQuote
 				| Kind::OpenBar
 				| Kind::Open
@@ -153,7 +157,15 @@ impl Kind {
 
 	/// True if a space just before this token would serve no purpose.
 	fn closes(self) -> bool {
-		matches!(self, Kind::CloseBracket | Kind::CloseQuote | Kind::CloseBar | Kind::Close | Kind::FractionLine)
+		matches!(
+			self,
+			Kind::CloseBracket
+				| Kind::CloseAngle
+				| Kind::CloseQuote
+				| Kind::CloseBar
+				| Kind::Close
+				| Kind::FractionLine
+		)
 	}
 
 	/// True if a word after this token has a space before it.
@@ -592,7 +604,12 @@ impl Linearizer {
 				self.sign(Kind::Comparison, sign, id, Part::Atom);
 			}
 		} else if let Some(sign) = sign_for(BRACKETS, op) {
-			let kind = if class == OperatorClass::Open { Kind::OpenBracket } else { Kind::CloseBracket };
+			let kind = match (class == OperatorClass::Open, op == sym::OPEN_ANGLE || op == sym::CLOSE_ANGLE) {
+				(true, false) => Kind::OpenBracket,
+				(false, false) => Kind::CloseBracket,
+				(true, true) => Kind::OpenAngle,
+				(false, true) => Kind::CloseAngle,
+			};
 			self.sign(kind, sign, id, Part::Atom);
 		} else if let Some(parts) = modified::decompose(op) {
 			self.compound(id, parts);
@@ -633,7 +650,11 @@ impl Linearizer {
 		let find = |print: &str| if print == sym::BAR { Some(&ueb::BAR) } else { sign_for(BRACKETS, print) };
 		match find(open) {
 			Some(sign) => {
-				let kind = if open == sym::BAR { Kind::OpenBar } else { Kind::OpenBracket };
+				let kind = match open {
+					sym::BAR => Kind::OpenBar,
+					sym::OPEN_ANGLE => Kind::OpenAngle,
+					_ => Kind::OpenBracket,
+				};
 				self.sign(kind, sign, node.id, Part::Open);
 			}
 			None => self.unsupported(node, format!("the delimiter {open:?} is not supported and was left out")),
@@ -644,12 +665,17 @@ impl Linearizer {
 			"(" => ")",
 			"[" => "]",
 			"{" => "}",
+			sym::OPEN_ANGLE => sym::CLOSE_ANGLE,
 			other => other,
 		};
 		let Some(close) = close.or((self.unclosed == Unclosed::Close).then_some(matching)) else { return };
 		match find(close) {
 			Some(sign) => {
-				let kind = if close == sym::BAR { Kind::CloseBar } else { Kind::CloseBracket };
+				let kind = match close {
+					sym::BAR => Kind::CloseBar,
+					sym::CLOSE_ANGLE => Kind::CloseAngle,
+					_ => Kind::CloseBracket,
+				};
 				self.sign(kind, sign, node.id, Part::Close);
 			}
 			None => self.unsupported(node, format!("the delimiter {close:?} is not supported and was left out")),

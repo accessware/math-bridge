@@ -939,7 +939,7 @@ impl Parser<'_> {
 		self.sink.node_with(id, NodeKind::Identifier(letter.to_string()), span)
 	}
 
-	/// RUEB 2.6.3: whether only closing punctuation comes between `i` and the next space or the end.
+	/// RUEB 2.6.3: whether only closing punctuation comes between `i` and the next space or the end. An angle bracket is not in its list.
 	fn alone_after(&self, mut i: usize) -> bool {
 		loop {
 			let Some(cell) = self.cell(i) else { return i >= self.cells.len() };
@@ -949,7 +949,7 @@ impl Parser<'_> {
 				quote.braille.len()
 			} else if cell == ueb::COMMA || cell == ueb::FACTORIAL || self.sign_at(i, PUNCTUATION).is_some() {
 				1
-			} else if matches!(self.close_at(i), Some((Close::Bracket(_), _)))
+			} else if matches!(self.close_at(i), Some((Close::Bracket(sign), _)) if sign.print != sym::CLOSE_ANGLE)
 				|| ((cell == ueb::CAPITAL || cell == ueb::GRADE1) && self.at(i + 1, ueb::TERMINATOR))
 			{
 				2
@@ -1303,7 +1303,8 @@ impl Parser<'_> {
 		if depth >= self.sink.max_depth() {
 			return self.too_deep(2);
 		}
-		self.only_brackets = only_brackets;
+		// RUEB 2.6.2 names round, square, and curly brackets, and not angle brackets.
+		self.only_brackets = only_brackets && sign.print != sym::OPEN_ANGLE;
 		let (id, row, start) = (self.sink.fresh(), self.sink.fresh(), self.here());
 		self.take(2, id, Part::Open, sign.name);
 		let content = self.here();

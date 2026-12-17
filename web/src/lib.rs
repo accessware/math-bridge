@@ -252,7 +252,7 @@ mod tests {
 	#[test]
 	fn one_fault_is_reported_once() {
 		let mut editor = Editor::new("nemeth", "latex");
-		editor.set_text(false, r"\mathrm{d}");
+		editor.set_text(false, r"\cancel{x}");
 		assert_eq!(editor.problems(false).len(), 1);
 	}
 

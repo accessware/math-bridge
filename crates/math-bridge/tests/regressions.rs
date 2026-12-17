@@ -2148,12 +2148,14 @@ fn angle_brackets() {
 	] {
 		assert_eq!(translate(text, notation, Latex, &ascii()).text(), r"\langle a,b\rangle", "{text}");
 	}
+	// RUEB 2.6.2 and 2.6.3 do not list angle brackets, so a letter next to one does not stand alone, and needs no grade 1 indicator.
+	assert_eq!(translate(r"\langle a,b\rangle", Latex, Ueb, &ascii()).text(), canonical("@<a1 b@>"));
 	// In UEB the same signs are less-than and greater-than, which have spaces around them, and inside a script, where they do not, they close no bracket that is not open.
 	for (latex, ueb) in [
-		(r"\langle a,b\rangle<3", "@<a1 ;b@> @< #c"),
+		(r"\langle a,b\rangle<3", "@<a1 b@> @< #c"),
 		("a<b>c", "a @< ;b @> ;c"),
 		(r"x^{a<b},\langle a\rangle", ";;x9<a@<b>1 @<a@>"),
-		(r"\langle\langle u\rangle,v\rangle", "@<@<;u@>1 ;v@>"),
+		(r"\langle\langle u\rangle,v\rangle", "@<@<u@>1 v@>"),
 	] {
 		let t = translate(latex, Latex, Ueb, &ascii());
 		assert_eq!(t.text(), canonical(ueb), "{latex}");
@@ -2177,6 +2179,16 @@ fn angle_brackets() {
 		let back = translate(t.text(), Ueb, Latex, &ascii());
 		let print = translate(latex, Latex, Latex, &ascii());
 		assert!(back.parsed.tree.same_structure(&print.parsed.tree), "{latex}: {}", back.parsed.tree);
+	}
+}
+
+/// A combining mark too deep to put over what is before it, when that is several items, left them in a row of their own that nothing kept. The property tests found it, on macOS, with a depth limit of 2.
+#[test]
+fn a_mark_too_deep_keeps_what_is_before_it() {
+	let mut options = Options::default();
+	options.limits.max_depth = 2;
+	for input in ["α┴(()├| °({)\u{302}┤|", "┴(()├ °(x)\u{302}"] {
+		check_everything(input, Notation::UnicodeMath, &options);
 	}
 }
 

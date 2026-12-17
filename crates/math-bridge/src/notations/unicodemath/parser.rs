@@ -576,16 +576,22 @@ impl<'a> Parser<'a> {
 			if !is_combining(c) && !scripted {
 				return last;
 			}
-			let base = match last {
-				Last::One(node) => node,
+			let (base, many) = match last {
+				Last::One(node) => (node, false),
 				Last::Many(mut items, span) => match items.len() {
-					1 => items.remove(0),
-					_ => self.sink.node(NodeKind::Row(items), span),
+					1 => (items.remove(0), false),
+					_ => (self.sink.node(NodeKind::Row(items), span), true),
 				},
 			};
 			if depth >= self.sink.max_depth() || !self.sink.can_wrap(&base, depth) {
-				let unknown = self.too_deep(token.span);
-				return Last::Many(vec![base, unknown], Span::new(token.span.start, self.pos));
+				// What was read stays as it was, items of the row, and not in a row of its own.
+				let mut items = match base.kind {
+					NodeKind::Row(items) if many => items,
+					_ => vec![base],
+				};
+				let start = items.first().map_or(token.span.start, |item| self.sink.span(item.id).start);
+				items.push(self.too_deep(token.span));
+				return Last::Many(items, Span::new(start, self.pos));
 			}
 			last = Last::One(if is_combining(c) {
 				self.accent(from, base, c, token.span)

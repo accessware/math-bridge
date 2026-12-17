@@ -435,7 +435,7 @@ Each example is written exactly as the document has it, and read back exactly, u
 | RUEB 3.10, GTM 2.10 | Currency signs, before or after a numeral, as print has them. | 15 |
 | RUEB 3.11, GTM 2.10, 9.3.1 | The degree sign, after what it is on and with no level indicator; on nothing, as in `°C`. | 9, and 1 in GTM 9.4 read only |
 | RUEB 15.1 | Double vertical bars, each of two vertical lines. | None |
-| GTM 5 | Round, square, curly, and angle brackets, and vertical bars as an absolute value. The angle brackets are the signs of less-than and greater-than: a pair encloses something with no space inside it, where the signs of comparison have spaces around them. | 2, and in others |
+| GTM 5 | Round, square, curly, and angle brackets, and vertical bars as an absolute value. The angle brackets are the signs of less-than and greater-than: a pair encloses something with no space inside it, where the signs of comparison have spaces around them. RUEB 2.6.2 and 2.6.3 do not list them, so a letter next to one does not stand alone. | 2, and in others |
 | GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
 | GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, a subscript before a superscript, and left scripts. | 15, and 5 read only |
 | GTM 7.9 | What is directly under and over an item, each after its indicator, the lower first: limits, labels, and arrows other than `→`. A sum is written as a capital sigma. | 2 in GTM 1.7.9, 1 in 3.1.3, and 2 read only |
@@ -512,7 +512,7 @@ The six among the short inputs are two names for the asterisk, for which the ref
 
 ### Nemeth
 
-Over the 573 code-book examples and 85 further expressions, the two programs write the same braille for 529 of 658. Nineteen of the further expressions are the comma and function-name cases where the code book leaves the spacing or an indicator to judgement (see `docs/limitations.md`); MathCAT writes all of them the same way.
+Over the 574 code-book examples and 85 further expressions, the two programs write the same braille for 530 of 659. Nineteen of the further expressions are the comma and function-name cases where the code book leaves the spacing or an indicator to judgement (see `docs/limitations.md`); MathCAT writes all of them the same way.
 
 One hundred and twenty-four of the 129 differences are code-book examples, and in each the book agrees with this library:
 
@@ -546,7 +546,7 @@ Of the other five, one is a sum that begins with `◊`, after which MathCAT writ
 
 ### UEB
 
-Over the 193 examples from the UEB documents that are written exactly, and 558 further expressions (those of the Nemeth comparison), the two programs write the same braille for 581 of 751, and for 177 of the 193 published examples. The 170 differences are these:
+Over the 194 examples from the UEB documents that are written exactly, and 559 further expressions (those of the Nemeth comparison), the two programs write the same braille for 583 of 753, and for 178 of the 194 published examples. The 170 differences are these:
 
 - A degree sign with nothing before it (2), as in `°C`. This library writes the degree sign, as RUEB 3.11.1 does. The MathML has it as a script before the letter, and MathCAT writes a superscript ring.
 - Quotation marks (17). This library writes marks of one cell, as RUEB 7.6.1 and the published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them. MathCAT writes two. Some of these expressions have an ellipsis or a full stop too.
