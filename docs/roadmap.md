@@ -4,7 +4,7 @@ This is a list of directions, roughly in the order they seem worth taking. None 
 
 ## First: review by people who read and write braille mathematics
 
-The most valuable next step is not code. Certified transcribers, and braille readers who use Nemeth or UEB for mathematics, should look at the output for the current subset, at the judgements listed in `docs/limitations.md`, and at how unfinished input is presented. Their corrections come before everything below. The web page in `web/` is there to make that easy: it needs no installation, and a link to it can carry an expression.
+The most valuable next step is not code. Certified transcribers, and braille readers who use Nemeth or UEB for mathematics, should look at the output for the current subset, at the judgements listed in `docs/limitations.md`, and at how unfinished input is presented. Their corrections come before everything below. The web page in `web/` is there to make that easy: it needs no installation, and a link to it can carry an expression. The review packet at [accessware.org/mathbridge/review](https://accessware.org/mathbridge/review/), which `tools/review-packet` writes, asks about 174 expressions and the judgements among them, item by item.
 
 ## Widening the subset
 

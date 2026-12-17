@@ -97,7 +97,7 @@ pub fn read_otherwise(tree: &Node, options: &Options) -> Vec<(Notation, String)>
 	let mut found = Vec::new();
 	for notation in Notation::ALL {
 		let written = render(tree, notation, options);
-		if written.diagnostics.iter().any(|d| d.message.contains("will be read as something else")) {
+		if written.diagnostics.iter().any(|d| d.message.starts_with("as written here, this will be read as")) {
 			found.push((notation, written.text));
 		}
 	}

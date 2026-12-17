@@ -2192,6 +2192,23 @@ fn a_mark_too_deep_keeps_what_is_before_it() {
 	}
 }
 
+/// Braille that will be read as something other than what was meant says what it will be read as, where both can be named. It said only "something else", which is no help to a transcriber.
+#[test]
+fn what_will_be_read_otherwise_is_named() {
+	let options = Options::default();
+	for (latex, expected) in [
+		(r"\sum a_n", "will be read as the capital letter sigma \"Σ\", where a summation sign \"∑\" was meant"),
+		(r"3\colon30", "will be read as a ratio sign \"∶\", where a colon \":\" was meant"),
+	] {
+		let t = translate(latex, Latex, Ueb, &options);
+		assert!(
+			t.rendered.diagnostics.iter().any(|d| d.message.ends_with(expected)),
+			"{latex}: {:?}",
+			t.rendered.diagnostics
+		);
+	}
+}
+
 fn codes_of(diagnostics: &[mathbridge::Diagnostic]) -> Vec<DiagnosticCode> {
 	diagnostics.iter().map(|d| d.code).collect()
 }

@@ -54,9 +54,7 @@ pub(crate) fn read_back(
 			return;
 		}
 		let node = wanted.get(at).map_or(tree.id, |w| w.1);
-		let diagnostic = Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, READ_OTHERWISE)
-			.with_alternatives(&["what was meant"]);
-		rendered.diagnostics.push(diagnostic);
+		rendered.diagnostics.push(read_otherwise(node, wanted.get(at), got.get(at)));
 		return;
 	}
 	if notices == Notices::Ignore {
@@ -158,10 +156,7 @@ pub(crate) fn read_back_print(
 	outline(&read.tree, rendered.notation, &mut got);
 	let at = (0..wanted.len()).find(|&i| got.get(i).map(|g| &g.0) != Some(&wanted[i].0));
 	let node = at.map_or(tree.id, |at| wanted[at].1);
-	rendered.diagnostics.push(
-		Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, READ_OTHERWISE)
-			.with_alternatives(&["what was meant"]),
-	);
+	rendered.diagnostics.push(read_otherwise(node, at.and_then(|at| wanted.get(at)), at.and_then(|at| got.get(at))));
 }
 
 /// True if what was written nests too deeply to be read at the caller's own limit, so that there is nothing to compare. Reading it at a higher one could take more of the stack than the caller allowed for.
@@ -169,8 +164,75 @@ fn is_too_deep(read: &Parsed) -> bool {
 	read.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep)
 }
 
-/// What is said where what was written will not be read as it was meant.
+/// What is said where what was written will not be read as it was meant, and nothing names what it will be read as.
 const READ_OTHERWISE: &str = "as written here, this will be read as something else";
+
+/// The start of the same, where something does.
+const READ_AS: &str = "as written here, this will be read as";
+
+/// The report that what was written will be read otherwise, given the first entry of each outline that differs. It says what will be read and what was meant where both are something a person can name, and only that it will be read otherwise where they are not.
+fn read_otherwise(node: NodeId, wanted: Option<&(String, NodeId)>, got: Option<&(String, NodeId)>) -> Diagnostic {
+	let named = |entry: Option<&(String, NodeId)>| entry.and_then(|(head, _)| name_of(head));
+	match (named(wanted), named(got)) {
+		(Some(meant), Some(read)) if meant != read => Diagnostic::for_node(
+			DiagnosticCode::AmbiguousSymbol,
+			node,
+			format!("{READ_AS} {read}, where {meant} was meant"),
+		)
+		.with_alternatives(&[meant.as_str()]),
+		_ => Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, READ_OTHERWISE)
+			.with_alternatives(&["what was meant"]),
+	}
+}
+
+/// An entry of an outline in words, if it is something a person can name.
+fn name_of(head: &str) -> Option<String> {
+	let flag = |word: Option<&str>| word == Some("true");
+	let mut words = head.split(' ');
+	let first = words.next()?;
+	Some(match first {
+		"row" | "end" | "space" | "unknown" => return None,
+		"text" => format!("the word \"{}\"", head.strip_prefix("text ")?),
+		"group" => format!("the brackets \"{}\"", head.strip_prefix("group ")?.replace('?', "")),
+		"fraction" => "a fraction".to_string(),
+		"radical" if flag(words.next()) => "a root with an index".to_string(),
+		"radical" => "a square root".to_string(),
+		"scripts" | "modified" => {
+			let (under, over) = (flag(words.next()), flag(words.next()));
+			let (low, high) =
+				if first == "scripts" { ("subscript", "superscript") } else { ("something under", "something over") };
+			match (under, over) {
+				(true, true) => format!("a {low} and a {high}"),
+				(true, false) => format!("a {low}"),
+				(false, true) => format!("a {high}"),
+				(false, false) => return None,
+			}
+		}
+		_ => match LOOKALIKES.iter().find(|(sign, _)| *sign == head) {
+			Some((_, name)) => format!("{name} \"{head}\""),
+			None => format!("\"{head}\""),
+		},
+	})
+}
+
+/// Names for signs that look and sound like others, and that braille may not tell apart.
+const LOOKALIKES: &[(&str, &str)] = &[
+	(":", "a colon"),
+	(sym::RATIO, "a ratio sign"),
+	(sym::SUM, "a summation sign"),
+	("Σ", "the capital letter sigma"),
+	(sym::PRODUCT, "a product sign"),
+	("Π", "the capital letter pi"),
+	(sym::MINUS, "a minus sign"),
+	("-", "a hyphen"),
+	("<", "a less-than sign"),
+	(">", "a greater-than sign"),
+	(sym::OPEN_ANGLE, "a left angle bracket"),
+	(sym::CLOSE_ANGLE, "a right angle bracket"),
+	(".", "a full stop"),
+	(sym::BAR, "a vertical bar"),
+	(sym::SUCH_THAT, "a single vertical bar"),
+];
 
 /// True if nothing in `tree` is still to be completed or was not understood.
 fn is_finished(tree: &Node) -> bool {
