@@ -29,8 +29,12 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
+      # Optimized, so that the robustness and property tests take minutes and not most of an hour on a slow runner, and so that their time limits measure the library and not the debug build. With the debug build's checks kept on: overflow, and the assertions that segments cover the text.
       - name: Test
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --release
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+          CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Documentation
