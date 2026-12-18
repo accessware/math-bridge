@@ -19,7 +19,7 @@ use crate::{
 	},
 	tree::{Node, NodeId, NodeKind},
 	words::printed_spaces,
-	xml::{self, Token, escape},
+	xml::{self, escape},
 };
 
 /// How many sums and functions are put into one another. The tree has them side by side, so there can be any number.
@@ -156,14 +156,8 @@ impl Renderer {
 
 	/// `text` as it can stand in XML, which has no control characters. One that is left out is reported.
 	fn escaped(&mut self, text: &str, node: NodeId) -> String {
-		let allowed =
-			|c: char| !matches!(c, '\0'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}');
 		let mut out = String::with_capacity(text.len());
-		if text.chars().all(allowed) {
-			escape(text, &mut out);
-		} else {
-			let replaced: String = text.chars().map(|c| if allowed(c) { c } else { '\u{FFFD}' }).collect();
-			escape(&replaced, &mut out);
+		if escape(text, &mut out) {
 			let message = "a control character cannot be written in XML; U+FFFD was written for it";
 			self.w.diag(DiagnosticCode::NotRepresentable, node, message);
 		}
@@ -427,8 +421,11 @@ impl Renderer {
 					self.close_mark(mark, *over, id, i + 1 == marks.len(), height);
 				}
 			}
-			NodeKind::Unknown { notation: Notation::Omml, text } if can_stand(text) => {
-				self.tag(text, id, Part::Atom);
+			// What this crate does not read is written again as it was, made well formed, if it can be.
+			NodeKind::Unknown { notation: Notation::Omml, text }
+				if let Some(text) = xml::rewrite(text, xml::XML_ENTITIES, &["m", "w"]) =>
+			{
+				self.tag(&text, id, Part::Atom);
 			}
 			NodeKind::Unknown { notation, text } => {
 				self.text(Style::Normal, text, id, Part::Atom, "unrecognized");
@@ -592,13 +589,4 @@ fn marks(row: &Option<Box<Node>>, over: bool) -> Vec<(Mark<'_>, bool)> {
 		_ => Mark::Limit(row),
 	};
 	vec![(mark, over)]
-}
-
-/// True if `text`, which could not be read, can be written as it was: one element, of a kind that the document has names for.
-fn can_stand(text: &str) -> bool {
-	xml::is_one_element(text)
-		&& xml::tokenize(text).iter().all(|(token, _)| match token {
-			Token::Start { name, .. } | Token::End { name } => name.starts_with("m:") || name.starts_with("w:"),
-			_ => true,
-		})
 }

@@ -2282,6 +2282,83 @@ fn unicodemath_is_read_back_as_it_was_written() {
 	assert_eq!(translate("?1", Nemeth, unicodemath, &close).text(), "1/");
 }
 
+/// What MathML and Office Math write is well formed, even where they write again what they did not read: a prefix that nothing declares is left off, values go in quotation marks, and text is escaped. A character XML does not allow is not written, or read from a reference.
+#[test]
+fn xml_is_written_well_formed() {
+	let options = Options::default();
+	let mathml = |input: &str| translate(input, MathMl, MathMl, &options);
+	let math = r#"<math xmlns="http://www.w3.org/1998/Math/MathML">"#;
+	for (input, expected) in [
+		(
+			r#"<mml:math xmlns:mml="http://www.w3.org/1998/Math/MathML"><mml:mtable><mml:mtr/></mml:mtable></mml:math>"#,
+			format!("{math}<mtable><mtr/></mtable></math>"),
+		),
+		(
+			"<math><mtable columnalign=left><mtr><mtd><mtext>a &amp; b</mtext></mtd></mtr></mtable></math>",
+			format!(
+				r#"{math}<mtable columnalign="left"><mtr><mtd><mtext>a &amp; b</mtext></mtd></mtr></mtable></math>"#
+			),
+		),
+		(
+			"<math><mtable><mtr><mtd><mi>&infin;</mi></mtd></mtr></mtable></math>",
+			format!("{math}<mtable><mtr><mtd><mi>∞</mi></mtd></mtr></mtable></math>"),
+		),
+	] {
+		assert_eq!(mathml(input).text(), expected, "{input}");
+	}
+	// What cannot be written again well formed is shown as an error.
+	let t = mathml("<math><mtable><mtr><mtd><mi>&unknownname;</mi></mtd></mtr></mtable></math>");
+	assert!(t.text().contains("<merror>"), "{}", t.text());
+	// A control character is not written, and is reported.
+	let t = translate("x\u{1}y", Latex, MathMl, &options);
+	assert!(!t.text().contains('\u{1}'), "{}", t.text());
+	assert!(t.rendered.diagnostics.iter().any(|d| d.message.contains("control character")));
+	assert!(!mathml("<math><mi>&#x1;</mi></math>").text().contains('\u{1}'));
+}
+
+/// What a MathML or Office Math reader does not support is passed over up to its own end tag, and no further, though something in it is left open. A value need not be in quotation marks, as HTML allows. The names of more characters are known. And a left delimiter that is an argument alone begins a group, as it does in a row.
+#[test]
+fn mathml_is_read_past_what_is_not_supported() {
+	let options = Options::default();
+	let tree = |input: &str, notation| parse(input, notation, &options).tree.to_string();
+	assert_eq!(
+		tree("<math><mtable><mtr><mtd><mi>x</mi></mtd></mtable><mi>y</mi></math>", MathMl),
+		r#"(row (unknown mathml "<mtable><mtr><mtd><mi>x</mi></mtd></mtable>") (id "y"))"#
+	);
+	let word = r#"<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:eqArr><m:e><m:r><m:t>x</m:t></m:r></m:eqArr><m:r><m:t>y</m:t></m:r></m:oMath>"#;
+	assert!(tree(word, Omml).ends_with(r#"(id "y"))"#), "{}", tree(word, Omml));
+	assert_eq!(translate("<math><mi mathvariant=bold>x</mi></math>", MathMl, Latex, &options).text(), r"\mathbf{x}");
+	let t = translate("<math><mfrac linethickness=0><mn>1</mn><mn>2</mn></mfrac></math>", MathMl, Latex, &options);
+	assert!(t.parsed.has(DiagnosticClass::Unsupported), "a fraction with no line was read as one with a line");
+	let t = translate(
+		"<math><mi>&infin;</mi><mo>&sum;</mo><mi>x</mi><mo>&int;</mo><mo>&part;</mo><mo>&nabla;</mo></math>",
+		MathMl,
+		Latex,
+		&options,
+	);
+	assert_eq!(t.text(), r"\infty\sum x\int\partial\nabla");
+	assert!(t.is_clean(), "{:?}", codes(&t));
+	for (mathml, latex) in
+		[("<mfrac><mo>(</mo><mn>2</mn></mfrac>", r"\frac{(}{2}"), ("<msup><mi>x</mi><mo>(</mo></msup>", "x^{(}")]
+	{
+		let input = format!("<math>{mathml}</math>");
+		assert!(parse(&input, MathMl, &options).tree.same_structure(&parse(latex, Latex, &options).tree), "{mathml}");
+		assert!(
+			!codes(&translate(&input, MathMl, Latex, &options)).contains(&DiagnosticCode::NestingTooDeep),
+			"{mathml}"
+		);
+	}
+}
+
+/// A prime after something in a group that is already as deep as the limit allows stays a sign, and does not make the tree too tall.
+#[test]
+fn a_prime_keeps_to_the_depth_limit() {
+	let mut options = Options::default();
+	options.limits.max_depth = 1;
+	let parsed = parse("<math><mo>(</mo><merror><mtext>^</mtext></merror><mo>′</mo></math>", MathMl, &options);
+	assert!(parsed.tree.depth() <= options.limits.max_tree_height(), "{}", parsed.tree);
+}
+
 /// A slash in a text of several words is prose, and stays in the text: only a unit, one word, is split at its slash.
 #[test]
 fn a_slash_in_prose_stays_in_the_text() {

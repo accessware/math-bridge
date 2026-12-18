@@ -66,11 +66,20 @@ impl Renderer {
 		self.w.push(text, node, Part::Extra, label);
 	}
 
+	/// `text` as it can stand in XML, which has no control characters. One that is left out is reported.
+	fn escaped(&mut self, text: &str, node: NodeId) -> String {
+		let mut out = String::with_capacity(text.len());
+		if escape(text, &mut out) {
+			let message = "a control character cannot be written in XML; U+FFFD was written for it";
+			self.w.diag(DiagnosticCode::NotRepresentable, node, message);
+		}
+		out
+	}
+
 	/// A token element holding `text`.
 	fn token(&mut self, name: &str, text: &str, node: NodeId, part: Part, label: &'static str) {
 		self.tag(&format!("<{name}>"), node);
-		let mut escaped = String::with_capacity(text.len());
-		escape(text, &mut escaped);
+		let escaped = self.escaped(text, node);
 		self.w.push(&escaped, node, part, label);
 		self.tag(&format!("</{name}>"), node);
 	}
@@ -152,8 +161,7 @@ impl Renderer {
 					self.w.push("\u{00A0}", node.id, Part::Extra, "space");
 				}
 				for (i, c) in text.chars().enumerate() {
-					let mut escaped = String::new();
-					escape(c.encode_utf8(&mut [0; 4]), &mut escaped);
+					let escaped = self.escaped(c.encode_utf8(&mut [0; 4]), node.id);
 					self.w.push_text_char(i, c, &escaped, node.id);
 				}
 				if text_spaces.1 {
@@ -272,8 +280,11 @@ impl Renderer {
 					}
 				}
 			}
-			NodeKind::Unknown { notation: Notation::MathMl, text } if xml::is_one_element(text) => {
-				self.w.push(text, node.id, Part::Atom, "unrecognized");
+			// What this crate does not read is written again as it was, made well formed, if it can be: in the default namespace, with its attributes quoted.
+			NodeKind::Unknown { notation: Notation::MathMl, text }
+				if let Some(text) = xml::rewrite(text, super::ENTITIES, &[]) =>
+			{
+				self.w.push(&text, node.id, Part::Atom, "unrecognized");
 			}
 			NodeKind::Unknown { notation, text } => {
 				// What could not be read is shown as it was written, in the element MathML provides for reporting errors.

@@ -151,7 +151,7 @@ impl<'a> Parser<'a> {
 			.collect();
 		let items = self.names_in_text(items);
 		let items = self.degrees_here(items, depth);
-		self.primes_here(items)
+		self.primes_here(items, depth)
 	}
 
 	/// A function name in `<mtext>`, as in `<mtext>sin</mtext><mi>x</mi>`, is one, as converters write it, except `min` and `sec` after a number with nothing after them to apply to: `5 min` is minutes, and `2 sec x` is a secant. With a `mathvariant`, it is words.
@@ -183,15 +183,19 @@ impl<'a> Parser<'a> {
 		items
 	}
 
-	/// A prime in a row is a superscript on what comes before it, as it is in UnicodeMath and in print: `<mi>y</mi><mo>′</mo>` is `y′`.
-	fn primes_here(&mut self, items: Vec<Node>) -> Vec<Node> {
+	/// A prime in a row is a superscript on what comes before it, as it is in UnicodeMath and in print: `<mi>y</mi><mo>′</mo>` is `y′`. The row is nested `depth` constructs deep; where a superscript would make the tree too tall, the prime stays a sign.
+	fn primes_here(&mut self, items: Vec<Node>, depth: usize) -> Vec<Node> {
 		if !items.iter().any(|item| prime_count(item) > 0) {
 			return items;
 		}
 		let mut out: Vec<Node> = Vec::with_capacity(items.len());
 		for item in items {
 			let count = prime_count(&item);
-			let bears = out.last().is_some_and(|base| !matches!(base.kind, NodeKind::Operator(_) | NodeKind::Text(_)));
+			let bears = out.last().is_some_and(|base| {
+				!matches!(base.kind, NodeKind::Operator(_) | NodeKind::Text(_))
+					&& self.sink.can_wrap(base, depth)
+					&& self.sink.can_wrap_leaf(depth)
+			});
 			if count == 0 || !bears {
 				out.push(item);
 				continue;
@@ -593,6 +597,14 @@ impl<'a> Parser<'a> {
 			);
 		}
 
+		// An argument that is a left delimiter alone begins a group that is not closed, as it would in a row. One that is a row was paired already.
+		let lone_open = |items: &[Node]| matches!(items, [Node { kind: NodeKind::Operator(op), .. }] if crate::symbols::is_open_delimiter(op));
+		for (i, argument) in arguments.iter_mut().enumerate() {
+			let base = i == 0 && !matches!(local, "mfrac" | "mroot");
+			if !base && lone_open(&argument.items) {
+				argument.items = self.pair(std::mem::take(&mut argument.items), depth + 1, false);
+			}
+		}
 		let mut arguments = arguments.into_iter();
 		let first = arguments.next();
 		let mut rows: Vec<Option<Node>> = Vec::new();
@@ -990,15 +1002,20 @@ impl<'a> Parser<'a> {
 	/// Passes over the element whose start tag is the current token and returns the text it covers. Tags are counted, not matched by name.
 	fn skip_span(&mut self) -> Span {
 		let start = self.offset();
-		let mut open = 0usize;
+		// By name, so that an element left open inside does not take the end tag of one outside, and with it the rest of the input: an end tag closes its own element and what is still open in it, and one for an element outside ends this one, and is left for that.
+		let mut open: Vec<&str> = Vec::new();
 		while let Some(&(token, _)) = self.tokens.get(self.pos) {
-			self.pos += 1;
 			match token {
-				Token::Start { self_closing: false, .. } => open += 1,
-				Token::End { .. } => open = open.saturating_sub(1),
+				Token::Start { name, self_closing: false, .. } => open.push(name),
+				Token::End { name } => match open.iter().rposition(|n| *n == name) {
+					Some(at) => open.truncate(at),
+					None if !open.is_empty() => break,
+					None => {}
+				},
 				_ => {}
 			}
-			if open == 0 {
+			self.pos += 1;
+			if open.is_empty() {
 				break;
 			}
 		}

@@ -124,27 +124,53 @@ pub(crate) fn local_name(name: &str) -> &str {
 	name.rsplit(':').next().unwrap_or(name)
 }
 
-/// The value of attribute `wanted` in the attribute text of a start tag, with character references not decoded.
-pub(crate) fn attribute<'a>(attributes: &'a str, wanted: &str) -> Option<&'a str> {
+/// One attribute of a start tag: its name as written, and its value as written, without quotation marks and with character references not decoded. `None` for one with no value, which HTML allows.
+type Attribute<'a> = (&'a str, Option<&'a str>);
+
+/// The attributes in the attribute text of a start tag, in order. A value may be in quotation marks or, as HTML allows, without them. `Err` holds those read before something that is no attribute.
+fn attribute_list(attributes: &str) -> Result<Vec<Attribute<'_>>, Vec<Attribute<'_>>> {
+	let mut found = Vec::new();
 	let mut rest = attributes;
 	loop {
 		rest = rest.trim_start();
+		if rest.is_empty() {
+			return Ok(found);
+		}
+		if !is_name_start(rest.as_bytes()[0]) {
+			return Err(found);
+		}
 		let name_len = rest.bytes().take_while(|b| is_name_byte(*b)).count();
-		if name_len == 0 {
-			return None;
-		}
 		let name = &rest[..name_len];
-		rest = rest[name_len..].trim_start();
-		let Some(after_equals) = rest.strip_prefix('=') else { continue };
-		rest = after_equals.trim_start();
-		let quote = rest.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-		let value_len = rest[1..].find(quote)?;
-		let value = &rest[1..1 + value_len];
-		if local_name(name) == wanted {
-			return Some(value);
+		rest = &rest[name_len..];
+		let Some(value) = rest.trim_start().strip_prefix('=') else {
+			found.push((name, None));
+			continue;
+		};
+		let value = value.trim_start();
+		match value.chars().next() {
+			Some(quote @ ('"' | '\'')) => {
+				let Some(len) = value[1..].find(quote) else { return Err(found) };
+				found.push((name, Some(&value[1..1 + len])));
+				rest = &value[1 + len + 1..];
+			}
+			_ => {
+				let len = value
+					.find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '=' | '<' | '>' | '`'))
+					.unwrap_or(value.len());
+				if len == 0 {
+					return Err(found);
+				}
+				found.push((name, Some(&value[..len])));
+				rest = &value[len..];
+			}
 		}
-		rest = &rest[1 + value_len + 1..];
 	}
+}
+
+/// The value of attribute `wanted` in the attribute text of a start tag, with character references not decoded. The value may be unquoted, as HTML allows: `mathvariant=bold`.
+pub(crate) fn attribute<'a>(attributes: &'a str, wanted: &str) -> Option<&'a str> {
+	let (Ok(list) | Err(list)) = attribute_list(attributes);
+	list.into_iter().find(|(name, _)| local_name(name) == wanted).and_then(|(_, value)| value)
 }
 
 /// True if `text` is exactly one well-formed element: its tags balance by name and nothing is cut off or stray.
@@ -201,9 +227,10 @@ pub(crate) fn decode<'a>(raw: &'a str, names: &[(&str, &str)]) -> (String, Vec<&
 		let decoded = if !terminated {
 			None
 		} else if let Some(hex) = body.strip_prefix("#x").or_else(|| body.strip_prefix("#X")) {
-			u32::from_str_radix(hex, 16).ok().and_then(char::from_u32).filter(|c| *c != '\0').map(String::from)
+			// A reference to a character that XML does not allow, as `&#x1;`, is not one.
+			u32::from_str_radix(hex, 16).ok().and_then(char::from_u32).filter(|c| is_allowed(*c)).map(String::from)
 		} else if let Some(decimal) = body.strip_prefix('#') {
-			decimal.parse::<u32>().ok().and_then(char::from_u32).filter(|c| *c != '\0').map(String::from)
+			decimal.parse::<u32>().ok().and_then(char::from_u32).filter(|c| is_allowed(*c)).map(String::from)
 		} else {
 			names.iter().find(|(name, _)| *name == body).map(|(_, value)| value.to_string())
 		};
@@ -221,16 +248,86 @@ pub(crate) fn decode<'a>(raw: &'a str, names: &[(&str, &str)]) -> (String, Vec<&
 	(out, unknown)
 }
 
-/// Appends `text` to `out` with the characters XML reserves escaped.
-pub(crate) fn escape(text: &str, out: &mut String) {
+/// True if XML 1.0 allows `c` in a document, as text or written as a reference: not the control characters other than tab and the two line ends, and not U+FFFE or U+FFFF.
+pub(crate) fn is_allowed(c: char) -> bool {
+	!matches!(c, '\0'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}')
+}
+
+/// Appends `text` to `out` with the characters XML reserves escaped, and U+FFFD for each one that XML does not allow. True if there was one.
+pub(crate) fn escape(text: &str, out: &mut String) -> bool {
+	let mut replaced = false;
 	for c in text.chars() {
 		match c {
 			'&' => out.push_str("&amp;"),
 			'<' => out.push_str("&lt;"),
 			'>' => out.push_str("&gt;"),
+			c if !is_allowed(c) => {
+				out.push('\u{FFFD}');
+				replaced = true;
+			}
 			c => out.push(c),
 		}
 	}
+	replaced
+}
+
+/// `text`, which must be one element, written again so that it is well formed: every attribute with a value in quotation marks, and text and values escaped, with the references in them decoded by `names`. With no `prefixes`, each element is written by its local name, in the default namespace; otherwise each must have one of them, which the caller declares. Declarations of namespaces are left out, and an attribute may have no prefix but `xml` and those.
+///
+/// `None` if it is not one element, or if something in it cannot be written so: a name with another prefix, an attribute with no value, a reference that is not known, a character that XML does not allow, or a CDATA section, whose content is not looked at.
+pub(crate) fn rewrite(text: &str, names: &[(&str, &str)], prefixes: &[&str]) -> Option<String> {
+	if !is_one_element(text) {
+		return None;
+	}
+	let element = |name: &str| -> Option<String> {
+		match name.split_once(':') {
+			_ if prefixes.is_empty() => Some(local_name(name).to_string()),
+			Some((prefix, _)) if prefixes.contains(&prefix) => Some(name.to_string()),
+			_ => None,
+		}
+	};
+	let clean = |raw: &str, out: &mut String| -> Option<()> {
+		let (decoded, unknown) = decode(raw, names);
+		(unknown.is_empty() && !escape(&decoded, out)).then_some(())
+	};
+	let mut out = String::with_capacity(text.len());
+	for (token, _) in tokenize(text) {
+		match token {
+			Token::Start { name, attributes, self_closing } => {
+				out.push('<');
+				out.push_str(&element(name)?);
+				for (attribute, value) in attribute_list(attributes).ok()? {
+					let own = match attribute.split_once(':') {
+						None => true,
+						Some(("xmlns", _)) => continue,
+						Some((other, _)) => other == "xml" || prefixes.contains(&other),
+					};
+					if attribute == "xmlns" {
+						continue;
+					}
+					if !own {
+						return None;
+					}
+					out.push(' ');
+					out.push_str(attribute);
+					let mut written = String::new();
+					clean(value?, &mut written)?;
+					out.push_str("=\"");
+					out.push_str(&written.replace('"', "&quot;"));
+					out.push('"');
+				}
+				out.push_str(if self_closing { "/>" } else { ">" });
+			}
+			Token::End { name } => {
+				out.push_str("</");
+				out.push_str(&element(name)?);
+				out.push('>');
+			}
+			Token::Text(raw) => clean(raw, &mut out)?,
+			Token::Ignorable => {}
+			Token::CData | Token::Partial | Token::Stray => return None,
+		}
+	}
+	Some(out)
 }
 
 #[cfg(test)]

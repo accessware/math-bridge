@@ -1424,15 +1424,20 @@ impl<'a> Parser<'a> {
 	/// Passes over the element whose start tag is the current token and returns the text it covers. Tags are counted, not matched by name.
 	fn skip_span(&mut self) -> Span {
 		let start = self.offset();
-		let mut open = 0usize;
+		// By name, so that an element left open inside does not take the end tag of one outside, and with it the rest of the input: an end tag closes its own element and what is still open in it, and one for an element outside ends this one, and is left for that.
+		let mut open: Vec<&str> = Vec::new();
 		while let Some(&(token, _)) = self.tokens.get(self.pos) {
-			self.pos += 1;
 			match token {
-				Token::Start { self_closing: false, .. } => open += 1,
-				Token::End { .. } => open = open.saturating_sub(1),
+				Token::Start { name, self_closing: false, .. } => open.push(name),
+				Token::End { name } => match open.iter().rposition(|n| *n == name) {
+					Some(at) => open.truncate(at),
+					None if !open.is_empty() => break,
+					None => {}
+				},
 				_ => {}
 			}
-			if open == 0 {
+			self.pos += 1;
+			if open.is_empty() {
 				break;
 			}
 		}
