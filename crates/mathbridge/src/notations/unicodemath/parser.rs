@@ -838,10 +838,15 @@ impl<'a> Parser<'a> {
 		let (parts, close) = (Part::Extra, Part::After(slot));
 		let (mut row, mut closed) =
 			if items.is_empty() { (self.sink.empty_row(start), false) } else { self.part(id, [parts, close], items) };
-		// `a_b_c`: the second subscript is on the first.
+		// `a_b_c`: the second subscript is on the first, if the tree can be as tall as that makes it.
+		let wraps = match &row.kind {
+			NodeKind::Row(items) if items.len() == 1 => self.sink.can_wrap(&items[0], depth + 1),
+			_ => self.sink.can_wrap(&row, depth + 1),
+		};
 		if let Some(mark) = mark
 			&& self.peek().kind == Kind::Char(mark)
 			&& closed
+			&& wraps
 		{
 			let from = self.sink.mark();
 			let base = match row.kind {

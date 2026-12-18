@@ -2359,6 +2359,24 @@ fn a_prime_keeps_to_the_depth_limit() {
 	assert!(parsed.tree.depth() <= options.limits.max_tree_height(), "{}", parsed.tree);
 }
 
+/// A script on a script in UnicodeMath, `W′_m` as a subscript, keeps to the depth limit, and the root stays a row.
+#[test]
+fn a_script_on_a_script_keeps_to_the_depth_limit() {
+	for max_depth in 1..6 {
+		let mut options = Options::default();
+		options.limits.max_depth = max_depth;
+		for input in ["√()_W′_m)", "a_b_c_d_e_f", "x^y^z^w"] {
+			let parsed = parse(input, Notation::UnicodeMath, &options);
+			assert!(parsed.tree.row_items().is_some(), "{input} at depth {max_depth}: {}", parsed.tree);
+			assert!(
+				parsed.tree.depth() <= options.limits.max_tree_height(),
+				"{input} at depth {max_depth}: {}",
+				parsed.tree
+			);
+		}
+	}
+}
+
 /// A slash in a text of several words is prose, and stays in the text: only a unit, one word, is split at its slash.
 #[test]
 fn a_slash_in_prose_stays_in_the_text() {
