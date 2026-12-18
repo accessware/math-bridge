@@ -66,6 +66,7 @@ jobs:
           cmp LICENSE crates/mathbridge/LICENSE
           cmp LICENSE crates/mathbridge-cli/LICENSE
           cmp LICENSE bindings/python/LICENSE
+          cmp LICENSE bindings/js/LICENSE
           # crates.io resolves a relative link against the crate's folder, not the repository's root, so the README's links have to be full URLs.
           if grep -nE '\]\((\.?/?[A-Za-z0-9_.-]+/|[A-Za-z0-9_-]+\.md)' README.md | grep -v 'https\?://'; then echo "the README has a relative link"; exit 1; fi
           cargo package --list -p mathbridge --locked > package.txt

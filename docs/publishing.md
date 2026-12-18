@@ -40,15 +40,16 @@ A version can be yanked later, which stops new projects from picking it, but it 
 
 ## npm (JavaScript)
 
-What goes up: `bindings/js`, built. The package is the one file `dist/mathbridge.js` and its types, `dist/mathbridge.d.ts`.
+What goes up: `bindings/js`, built. The package is the one file `dist/mathbridge.js` and its types, `dist/mathbridge.d.ts`, with the README, the licence, and `package.json`.
 
-1. Build it with all seven notations: `node build.mjs` in `bindings/js`. That needs the wasm-bindgen CLI at the version in `Cargo.toml`.
-2. `npm test` passes.
-3. `npm pack --dry-run` lists what goes up. It should be `dist/`, `README.md`, `LICENSE`, and `package.json`, and nothing else.
-4. Check `package.json`: `name`, `version`, `license`, `repository`, `exports`, `types`, and `engines` (Node 22 or later, for top-level await and `DecompressionStream`).
-5. Read `bindings/js/README.md` as it will appear on npmjs.com. Links to other files in the repository must be full URLs, since the page is not on GitHub.
-6. Publish from CI with provenance: `npm publish --provenance --access public`. The workflow needs `id-token: write`. Provenance lets anyone see that the package was built from this repository.
-7. Afterwards, import it in a clean folder, `npm install mathbridge`, and run one translation in Node and in a browser.
+`.github/workflows/release-npm.yml` does it. Start it from the Actions tab ("Release (npm)", "Run workflow"). With "publish" off it builds, tests, and packs the package, and keeps the packed file as an artifact; with it on, it uploads that file too.
+
+1. It builds with all seven notations, with the wasm-bindgen CLI at the version in `Cargo.toml`, and runs `npm test`.
+2. It packs the package and checks that it holds exactly `dist/mathbridge.js`, `dist/mathbridge.d.ts`, `README.md`, `LICENSE`, and `package.json`.
+3. It installs the packed file in an empty project and translates with it in Node.
+4. `bindings/js/LICENSE` is a copy of the root one, which CI checks. Links in `bindings/js/README.md` have to be full URLs, since npmjs.com does not resolve relative ones against the repository.
+5. The upload uses npm's trusted publishing: on npmjs.com, the package's settings trust the workflow `release-npm.yml` of `accessware/mathbridge`. No token is stored, and npm records provenance, which lets anyone see that the package was built from this repository. npm lets a package trust a workflow only once it exists, so its first version is uploaded by hand: download the `npm-package` artifact of a run with "publish" off, and `npm publish mathbridge-0.1.0.tgz --access public` while logged in.
+6. Afterwards, `npm install mathbridge` in a clean folder, and run one translation in Node and in a browser.
 
 npm allows an unpublish only within 72 hours, and never reuses the version.
 

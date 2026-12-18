@@ -1,0 +1,96 @@
+# The JavaScript package on npm. Started by hand from the Actions tab: with "publish" left off it only builds, tests, and packs it, and keeps the packed file as an artifact; with it on it uploads that file too. The upload uses npm's trusted publishing, so no token is kept anywhere, and npm records provenance: that the package was built here, from this commit. Trusted publishing can be set up only for a package that exists, so the first version was uploaded by hand. See docs/publishing.md.
+name: Release (npm)
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload to npm once the package has been built and tested
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build, test, and pack
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bindings/js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+      # It has to be the version that the package is built with.
+      - name: Install wasm-bindgen
+        run: |
+          version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"$/\1/p' Cargo.toml)
+          cargo install wasm-bindgen-cli --locked --version "$version"
+      - name: Build and test it, with every notation
+        run: |
+          cmp ../../LICENSE LICENSE
+          node build.mjs
+          npm test
+      # What goes up: the module, its types, the README, the licence, and package.json, and nothing else.
+      - name: Pack it
+        run: |
+          npm pack --json > pack.json
+          node -e '
+            const [pack] = JSON.parse(require("fs").readFileSync("pack.json", "utf8"));
+            const files = pack.files.map((f) => f.path).sort();
+            const wanted = ["LICENSE", "README.md", "dist/mathbridge.d.ts", "dist/mathbridge.js", "package.json"];
+            console.log(pack.filename, pack.size, "bytes packed:", files.join(", "));
+            if (JSON.stringify(files) !== JSON.stringify(wanted)) {
+              console.error("expected", wanted.join(", "));
+              process.exit(1);
+            }
+            require("fs").writeFileSync("package-file", pack.filename);
+          '
+      - name: Install the packed file in an empty project, as a user would, and translate
+        run: |
+          file="$PWD/$(cat package-file)"
+          mkdir "$RUNNER_TEMP/user" && cd "$RUNNER_TEMP/user"
+          npm init -y > /dev/null
+          npm install "$file"
+          cat > try.mjs <<'JS'
+          import { translate, Editor } from "mathbridge";
+          const t = translate("\\frac{1}{2}", "latex", "nemeth");
+          if (t.text !== "⠹⠂⠌⠆⠼" || !t.isClean) throw new Error(`got ${t.text}`);
+          const editor = new Editor("nemeth", "latex");
+          editor.setText("latex", "x");
+          console.log("translated:", t.text, "and the editor holds", editor.text("nemeth"));
+          JS
+          node try.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: bindings/js/mathbridge-*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Upload to npm
+    if: inputs.publish
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      # For trusted publishing and provenance.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+      - run: npm publish ./mathbridge-*.tgz --access public --provenance
