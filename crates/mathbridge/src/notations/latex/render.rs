@@ -298,6 +298,32 @@ impl Renderer {
 					sym::DOUBLE_BAR => Some("\\rVert"),
 					_ => delimiter(print),
 				};
+				// A delimiter that prints nothing is `.` after `\left` or `\right`, and the other one of the pair then needs the other command. Those pair their delimiters, whatever they are, and so they are needed too where something left open inside would take the closing one.
+				let sized = open.is_empty() || close.as_deref() == Some("") || (close.is_some() && body.ends_open());
+				if sized {
+					let side = |sign: &str| match sign {
+						"" => Some("."),
+						sym::BAR => Some("|"),
+						sym::DOUBLE_BAR => Some("\\|"),
+						sign => self::delimiter(sign),
+					};
+					match side(open) {
+						Some(text) => self.put(&format!("\\left{text}"), node.id, Part::Open, "left delimiter"),
+						None => self.problem(node, format!("the delimiter {open:?} is not supported and was left out")),
+					}
+					self.place = Place::inside(open);
+					self.in_braces = false;
+					self.items(body, height + 1);
+					if let Some(close) = close {
+						match side(close) {
+							Some(text) => self.put(&format!("\\right{text}"), node.id, Part::Close, "right delimiter"),
+							None => {
+								self.problem(node, format!("the delimiter {close:?} is not supported and was left out"))
+							}
+						}
+					}
+					return;
+				}
 				if close.as_ref().is_some_and(|close| {
 					close != open && [open, close].iter().any(|sign| *sign == sym::BAR || *sign == sym::DOUBLE_BAR)
 				}) {

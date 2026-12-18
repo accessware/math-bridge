@@ -1,6 +1,10 @@
 //! Units with a slash between them, such as `m/s` in a text.
 //!
-//! Braille writes no slash inside a word. GTM 2.10 writes `km/h` as a unit, the slash, and a unit, and Nemeth Examples 4-15, 20-46, and 20-48 write `mi/h`, `joule/sec`, and `mi/hr` the same way. So a slash in a text with a letter on each side splits the text, and becomes a sign of its own, as in `\mathrm{m}/\mathrm{s}`. That is done here, for every notation, so that the tree is the same whichever one the text came from.
+//! Braille writes no slash inside a word. GTM 2.10 writes `km/h` as a unit, the slash, and a unit, and Nemeth Examples 4-15, 20-46, and 20-48 write `mi/h`, `joule/sec`, and `mi/hr` the same way. So a slash in a text that is one word, with a letter on each side, splits the text, and becomes a sign of its own, as in `\mathrm{m}/\mathrm{s}`. That is done here, for every notation, so that the tree is the same whichever one the text came from. Print shows the two the same.
+//!
+//! A text of several words is prose, as in `\text{if a/b then}`, and keeps its slash.
+
+use std::collections::HashMap;
 
 use super::Sink;
 use crate::{
@@ -11,10 +15,20 @@ use crate::{
 };
 
 impl Sink<'_> {
-	/// Splits the texts in `node` and below it at their slashes, where each is an item of a row or the base of one.
-	pub(super) fn split_units(&mut self, node: &mut Node) {
+	/// Splits the texts in `root` and below it at their slashes, where each is an item of a row or the base of one.
+	pub(super) fn split_units(&mut self, root: &mut Node) {
+		let mut any = false;
+		root.walk(&mut |node| any |= text_of(node).is_some_and(|text| !slashes(text).is_empty()));
+		if any {
+			// Splitting gives segments to other nodes, but moves none, so where each one is stays the same.
+			let by_node = self.segments_by_node();
+			self.split_units_in(root, &by_node);
+		}
+	}
+
+	fn split_units_in(&mut self, node: &mut Node, by_node: &HashMap<NodeId, Vec<usize>>) {
 		for child in node.children_mut() {
-			self.split_units(child);
+			self.split_units_in(child, by_node);
 		}
 		let NodeKind::Row(items) = &mut node.kind else { return };
 		if !items.iter().any(|item| text_of(item).is_some_and(|text| !slashes(text).is_empty())) {
@@ -24,13 +38,13 @@ impl Sink<'_> {
 			match &mut item.kind {
 				NodeKind::Text(text) => {
 					let text = std::mem::take(text);
-					items.extend(self.pieces(item.id, text));
+					items.extend(self.pieces(item.id, text, by_node));
 				}
 				NodeKind::Scripts { base, .. } if matches!(base.kind, NodeKind::Text(_)) => {
 					let NodeKind::Text(text) = std::mem::replace(&mut base.kind, NodeKind::Row(Vec::new())) else {
 						unreachable!()
 					};
-					let mut pieces = self.pieces(base.id, text);
+					let mut pieces = self.pieces(base.id, text, by_node);
 					// What a script is on is the last unit: the square in `m/s^2` is on the seconds.
 					let last = pieces.pop().expect("there is always a piece");
 					let start = self.span(last.id).start;
@@ -46,15 +60,16 @@ impl Sink<'_> {
 	}
 
 	/// The text `text` of node `id`, as the texts between its slashes with the slashes between them. The first keeps `id`, and each takes the segments of its own characters. If a slash has no segment of its own, as no parser leaves one, the text is kept whole.
-	fn pieces(&mut self, id: NodeId, text: String) -> Vec<Node> {
+	fn pieces(&mut self, id: NodeId, text: String, by_node: &HashMap<NodeId, Vec<usize>>) -> Vec<Node> {
 		let whole = self.span(id);
 		let at = slashes(&text);
+		let own: &[usize] = by_node.get(&id).map_or(&[], Vec::as_slice);
 		let spans: Option<Vec<Span>> = at
 			.iter()
 			.map(|&i| {
-				self.segments
-					.iter()
-					.find(|seg| seg.node == id && seg.part == Part::Char(char_index(i)))
+				own.iter()
+					.map(|&k| &self.segments[k])
+					.find(|seg| seg.part == Part::Char(char_index(i)))
 					.map(|seg| seg.span)
 			})
 			.collect();
@@ -65,10 +80,8 @@ impl Sink<'_> {
 		let mut ids = vec![id];
 		ids.extend((0..at.len()).map(|_| self.fresh()));
 		let slash_ids: Vec<NodeId> = (0..at.len()).map(|_| self.fresh()).collect();
-		for seg in &mut self.segments {
-			if seg.node != id {
-				continue;
-			}
+		for &index in own {
+			let seg = &mut self.segments[index];
 			if let Part::Char(k) = seg.part {
 				let k = k as usize;
 				if let Some(n) = at.iter().position(|&i| i == k) {
@@ -110,8 +123,11 @@ fn text_of(node: &Node) -> Option<&str> {
 	}
 }
 
-/// Where, in characters, `text` has a slash with a letter on each side.
+/// Where, in characters, `text` has a slash with a letter on each side, if it is one word.
 fn slashes(text: &str) -> Vec<usize> {
+	if text.contains(char::is_whitespace) {
+		return Vec::new();
+	}
 	let chars: Vec<char> = text.chars().collect();
 	(1..chars.len().saturating_sub(1))
 		.filter(|&i| chars[i] == '/' && chars[i - 1].is_alphabetic() && chars[i + 1].is_alphabetic())

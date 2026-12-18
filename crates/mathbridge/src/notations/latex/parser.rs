@@ -73,11 +73,13 @@ struct Stop {
 	bracket: bool,
 	/// A right vertical bar of this kind: the row is directly between bars.
 	bar: Option<&'static str>,
+	/// A `\right`: the row is somewhere inside a group that `\left` began.
+	right: bool,
 }
 
 impl Stop {
-	const NOTHING: Stop = Stop { brace: false, close: false, bracket: false, bar: None };
-	const BRACE: Stop = Stop { brace: true, close: false, bracket: false, bar: None };
+	const NOTHING: Stop = Stop { brace: false, close: false, bracket: false, bar: None, right: false };
+	const BRACE: Stop = Stop { brace: true, close: false, bracket: false, bar: None, right: false };
 }
 
 /// What [`Parser::atom`] found.
@@ -209,7 +211,7 @@ impl<'a> Parser<'a> {
 			self.skip_space(owner);
 			let (tok, end) = self.peek();
 			let span = Span::new(self.pos, end);
-			if tok == Tok::End {
+			if tok == Tok::End || (stop.right && tok == Tok::Command("right")) {
 				break;
 			}
 			if tok == Tok::Char('}') {
@@ -718,7 +720,13 @@ impl<'a> Parser<'a> {
 						None => continue,
 					},
 					Some(CommandKind::Sizing(side)) => {
-						// `\left` and `\right` size the delimiter that follows. `\left.` is a delimiter that prints nothing.
+						if side == Side::Left
+							&& depth < self.sink.max_depth()
+							&& let Some(piece) = self.sized_group(owner, span, stop, depth)
+						{
+							return piece;
+						}
+						// A `\right` with no `\left`, or a `\left` with no delimiter after it or too deep to pair: it sizes the delimiter that follows, if there is one, and `.` is a delimiter that prints nothing.
 						self.sink.seg(span, owner, Part::Extra, "sizing command");
 						self.pos = end;
 						self.skip_space(owner);
@@ -1051,6 +1059,86 @@ impl<'a> Parser<'a> {
 		self.sink.node_with(id, kind, Span::new(open_span.start, self.pos))
 	}
 
+	/// The delimiter after `\left` or `\right` at the current position, which is the given span, and what it is: `.` is one that prints nothing, `""`.
+	fn sized_delimiter(&self) -> Option<(&'static str, Span)> {
+		let (tok, end) = self.peek();
+		let span = Span::new(self.pos, end);
+		let sign = match tok {
+			Tok::Char('.') => "",
+			_ => open_delimiter(tok)
+				.or_else(|| close_delimiter(tok))
+				.or_else(|| self.bar_side(tok).map(|(sign, _)| sign))?,
+		};
+		Some((sign, span))
+	}
+
+	/// `\left`, at `left`, its delimiter, what comes after it, and the `\right` that closes it, with its delimiter. Only that `\right` closes the group: a bracket inside it is paired with another or with nothing, as TeX does. `None`, with nothing read, if no delimiter follows `\left`.
+	///
+	/// `\left.` with a bar after its `\right` that has scripts, as in `\left. x^2 \right|_0^1`, is not a group: it is what is written before a bar that is evaluated at the scripts, which carries them.
+	fn sized_group(&mut self, owner: NodeId, left: Span, stop: Stop, depth: usize) -> Option<Piece> {
+		self.pos = left.end;
+		while let (Tok::Space, end) = self.peek() {
+			self.pos = end;
+		}
+		let Some((open, open_span)) = self.sized_delimiter() else {
+			self.pos = left.start;
+			return None;
+		};
+		let from = self.sink.mark();
+		let id = self.sink.fresh();
+		self.sink.seg(left, id, Part::Extra, "sizing command");
+		if left.end < open_span.start {
+			self.sink.seg(Span::new(left.end, open_span.start), id, Part::Extra, "space");
+		}
+		let label = if open.is_empty() { "null delimiter" } else { "left delimiter" };
+		self.sink.seg(open_span, id, Part::Open, label);
+		self.pos = open_span.end;
+		let start = self.pos;
+		let inside = Stop { close: false, bar: None, right: true, ..stop };
+		let items = self.row(id, inside, depth + 1);
+		let end = self.pos;
+		let (tok, right_end) = self.peek();
+		let mut close = None;
+		if tok == Tok::Command("right") {
+			let right = Span::new(self.pos, right_end);
+			self.pos = right_end;
+			self.sink.seg(right, id, Part::Extra, "sizing command");
+			self.skip_space(id);
+			match self.sized_delimiter() {
+				Some((sign, span))
+					if open.is_empty() && matches!(sign, sym::BAR | sym::DOUBLE_BAR) && {
+						let after = self.text[span.end..].trim_start();
+						after.starts_with(['^', '_'])
+					} =>
+				{
+					// Evaluated at: the bar is read next, with its scripts, as one that is not of a pair.
+					self.sink.reassign(from, id, owner);
+					self.sized = Some((span.start, Side::Right));
+					return Some(Piece::Many(items, Span::new(left.start, self.pos)));
+				}
+				Some((sign, span)) => {
+					let label = if sign.is_empty() { "null delimiter" } else { "right delimiter" };
+					self.sink.seg(span, id, Part::Close, label);
+					self.pos = span.end;
+					close = Some(sign.to_string());
+				}
+				None => {
+					let message = "\\right has no delimiter after it".to_string();
+					self.sink.diag(DiagnosticCode::UnexpectedToken, right, message);
+					close = Some(String::new());
+				}
+			}
+		}
+		if open.is_empty() && close.as_deref() == Some("") {
+			// Nothing printed on either side: what is inside is all there is.
+			self.sink.reassign(from, id, owner);
+			return Some(Piece::Many(items, Span::new(left.start, self.pos)));
+		}
+		let body = self.sink.node(NodeKind::Row(items), Span::new(start, end));
+		let kind = NodeKind::Group { open: open.to_string(), body: Box::new(body), close };
+		Some(Piece::One(self.sink.node_with(id, kind, Span::new(left.start, self.pos))))
+	}
+
 	/// A left vertical bar, what comes after it, and the right bar if there is one. If something around the bar closes first, or if it comes after an operand and the input ends, the bar was not one of a pair, and it and what follows it are items of the row it is in.
 	fn bar_group(&mut self, sign: &'static str, side: Side, open_span: Span, stop: Stop, depth: usize) -> Piece {
 		let after_operand = self.after_operand == Some(open_span.start);
@@ -1366,7 +1454,11 @@ impl<'a> Parser<'a> {
 			self.sink.seg(Span::new(self.pos, end), id, Part::Before(Slot::Index), "left bracket");
 			self.pos = end;
 			let start = self.pos;
-			let items = self.row(id, Stop { brace: stop.brace, close: false, bracket: true, bar: None }, depth + 1);
+			let items = self.row(
+				id,
+				Stop { brace: stop.brace, close: false, bracket: true, bar: None, right: stop.right },
+				depth + 1,
+			);
 			index = Some(self.sink.node(NodeKind::Row(items), Span::new(start, self.pos)));
 			match self.peek() {
 				(Tok::Char(']'), end) => {

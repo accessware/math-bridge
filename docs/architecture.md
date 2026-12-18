@@ -295,7 +295,7 @@ An unfinished construct stays open on both sides, so print is written as typed h
 
 "Round trip" means different things, and the tests say which one they check.
 
-- Exact text. The same characters come back. This holds for Nemeth written by this library and read back and written again, and likewise for UEB, LaTeX, and MathML. It does not hold for arbitrary input: `x^{2}` comes back as `x^2`, and `\left(` as `(`.
+- Exact text. The same characters come back. This holds for Nemeth written by this library and read back and written again, and likewise for UEB, LaTeX, and MathML. It does not hold for arbitrary input: `x^{2}` comes back as `x^2`, and `\left( x \right)` as `(x)`.
 - Structure. The same tree comes back (`Node::same_structure`, which ignores ids). This holds when a tree is written in a notation without any diagnostic and read back from it, and is what the property tests check.
 - Presentation. The two would print the same, though their trees differ. LaTeX `{ab}^2` and `ab^2` print identically; the tree keeps the braces' grouping, Nemeth has no way to write it and no need to, and what comes back from Nemeth is the second form. Two numerals written side by side print as one numeral and are read back as one. Cases like these are listed in `docs/limitations.md`.
 - Meaning. Not modelled, and never claimed.

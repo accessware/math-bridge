@@ -443,7 +443,11 @@ fn outline(node: &Node, notation: Notation, out: &mut Vec<(String, NodeId)>, ski
 			OperatorClass::CloseQuote if op == sym::CLOSE_ANGLE_QUOTE => sym::CLOSE_QUOTE.to_string(),
 			_ => sym::ordinary_length(op).to_string(),
 		},
-		NodeKind::Group { open, close, .. } => format!("group {open}{}", close.as_deref().unwrap_or("?")),
+		// Braille writes nothing for a delimiter that prints nothing, which is then the same as one not yet typed.
+		NodeKind::Group { open, close, .. } => match close.as_deref() {
+			Some("") | None if matches!(notation, Notation::Nemeth | Notation::Ueb) => format!("group {open}?"),
+			close => format!("group {open}{}", close.unwrap_or("?")),
+		},
 		NodeKind::Fraction { denominator, closed, .. } => format!("fraction {} {closed}", denominator.is_some()),
 		NodeKind::Radical { index, closed, .. } => format!("radical {} {closed}", index.is_some()),
 		// Nor has Nemeth a sign that closes a script.

@@ -89,11 +89,11 @@ fn delimiters() {
 		("«(a+b)»", "(a+b)"),
 		("«|x|»", "|x|"),
 	]);
-	// 22.1.2.33: no character, as after a brace that begins several cases.
+	// 22.1.2.33: no character, as after a brace that begins several cases. The group is closed, by a delimiter that prints nothing.
 	let input = runs("<m:d><m:dPr><m:endChr m:val=\"\"/></m:dPr><m:e>«x»</m:e></m:d>");
 	let t = translate(&input, Omml, Latex, &options());
-	assert_eq!(t.text(), "(x");
-	assert!(t.parsed.has(DiagnosticClass::Incomplete));
+	assert_eq!(t.text(), r"\left(x\right.");
+	assert!(!t.parsed.has(DiagnosticClass::Incomplete));
 }
 
 #[test]

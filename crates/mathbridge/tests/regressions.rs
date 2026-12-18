@@ -2282,6 +2282,67 @@ fn unicodemath_is_read_back_as_it_was_written() {
 	assert_eq!(translate("?1", Nemeth, unicodemath, &close).text(), "1/");
 }
 
+/// A slash in a text of several words is prose, and stays in the text: only a unit, one word, is split at its slash.
+#[test]
+fn a_slash_in_prose_stays_in_the_text() {
+	let options = Options::default();
+	for (input, notation) in [
+		(r"\text{if a/b then}", Latex),
+		("<math><mtext>either/or, as you like</mtext></math>", MathMl),
+		(r#""if a/b then""#, AsciiMath),
+	] {
+		let parsed = parse(input, notation, &options);
+		let items = parsed.tree.row_items().unwrap();
+		assert!(
+			matches!(items, [mathbridge::Node { kind: NodeKind::Text(text), .. }] if text.contains('/')),
+			"{input}: {}",
+			parsed.tree
+		);
+	}
+	assert_eq!(translate(r"\text{if a/b then}", Latex, Latex, &options).text(), r"\text{if a/b then}");
+}
+
+/// `\left` and `\right` pair with each other, and with nothing else: a bracket inside them pairs with another or with none, and `.` is a delimiter that prints nothing, which the tree keeps as `""`. They were paired as plain brackets, so `\right.` was dropped and the group took in what came after it.
+#[test]
+fn left_and_right_pair_with_each_other() {
+	let options = Options::default();
+	for (latex, tree, written) in [
+		(r"\left( x \right. + 1", r#"(row (group "(" (row (id "x")) "") (op "+") (num "1"))"#, r"\left(x\right.+1"),
+		(r"\left.x\right)", r#"(row (group "" (row (id "x")) ")"))"#, r"\left.x\right)"),
+		(r"\left\{ x \right.=y", r#"(row (group "{" (row (id "x")) "") (op "=") (id "y"))"#, r"\left\{x\right.=y"),
+		(
+			r"\left( (a \right) + b",
+			r#"(row (group "(" (row (group "(" (row (id "a")) unclosed)) ")") (op "+") (id "b"))"#,
+			r"\left((a\right)+b",
+		),
+		(r"\left[ 0, 1 \right)", r#"(row (group "[" (row (num "0") (op ",") (num "1")) ")"))"#, "[0,1)"),
+		(r"\left| x \right|", r#"(row (group "|" (row (id "x")) "|"))"#, "|x|"),
+		(r"\left. x \right.", r#"(row (id "x"))"#, "x"),
+		// Evaluated at: the bar carries the scripts, as without `\left.`.
+		(
+			r"\left. x^2 \right|_0^1",
+			r#"(row (scripts (id "x") (sup (row (num "2")))) (scripts (op "|") (sub (row (num "0"))) (sup (row (num "1")))))"#,
+			"x^2|_0^1",
+		),
+		// With no delimiter after it, `\left` is passed over, as it was.
+		(r"\left x", "(row (id \"x\"))", "x"),
+	] {
+		let parsed = parse(latex, Latex, &options);
+		assert_eq!(parsed.tree.to_string(), tree, "{latex}");
+		mathbridge::map::check_coverage(&parsed.segments, latex.len()).unwrap();
+		let t = translate(latex, Latex, Latex, &options);
+		assert_eq!(t.text(), written, "{latex}");
+		assert!(parse(written, Latex, &options).tree.same_structure(&parsed.tree), "{written}");
+	}
+	assert!(translate(r"\left\{ x \right.=y", Latex, Latex, &options).is_clean());
+	// Word writes a brace on the left of cases with an empty `endChr`, which is closed all the same.
+	let word = r#"<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:d><m:dPr><m:begChr m:val="{"/><m:endChr m:val=""/></m:dPr><m:e><m:r><m:t>x</m:t></m:r></m:e></m:d><m:r><m:t>=y</m:t></m:r></m:oMath>"#;
+	let t = translate(word, Omml, Latex, &options);
+	assert_eq!(t.text(), r"\left\{x\right.=y");
+	assert!(t.is_clean(), "{:?}", codes(&t));
+	assert_eq!(translate(t.text(), Latex, Omml, &options).text(), word);
+}
+
 /// A slash between letters in a text is a unit over a unit, as `\text{ mi}/\text{h}` is (Nemeth Examples 4-15 and 20-48, GTM 2.10), whichever notation the text is in. Braille writes no slash inside a word, so the text was left out.
 #[test]
 fn a_slash_in_a_text_is_a_unit_over_a_unit() {

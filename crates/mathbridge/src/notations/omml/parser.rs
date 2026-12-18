@@ -893,7 +893,8 @@ impl<'a> Parser<'a> {
 			self.sink.seg(parts.head, id, Part::Open, "left delimiter");
 			let end = content_end(&self.sink, &body, start).max(start);
 			let body = Box::new(self.sink.node(NodeKind::Row(body), Span::new(start, end)));
-			let close = Some(close).filter(|close| parts.closed && !close.is_empty());
+			// An empty `endChr` is a delimiter that prints nothing, as Word writes for a brace on the left of cases: closed all the same.
+			let close = parts.closed.then_some(close);
 			let node = self.sink.node_with(id, NodeKind::Group { open, body, close }, parts.span);
 			self.push(node, depth, items);
 		} else {

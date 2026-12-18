@@ -79,11 +79,11 @@ pub enum NodeKind {
 	Operator(String),
 	/// Explicit grouping with printed delimiters.
 	Group {
-		/// The opening delimiter: `(`, `[`, or `{`.
+		/// The opening delimiter: `(`, `[`, or `{`. Empty for one that prints nothing, as LaTeX's `\left.` is.
 		open: String,
 		/// What the delimiters enclose. Always a `Row`.
 		body: Box<Node>,
-		/// The closing delimiter, or `None` if the group was never closed.
+		/// The closing delimiter, or `None` if the group was never closed. `Some("")` for one that prints nothing, as LaTeX's `\right.` and Office Math's empty `endChr` are: the brace that begins several cases is closed by that.
 		close: Option<String>,
 	},
 	/// A fraction with a horizontal line.

@@ -482,7 +482,9 @@ impl Linearizer {
 
 	fn group(&mut self, node: &Node, open: &str, body: &Node, close: Option<&str>, height: usize) {
 		let find = |print: &str| if print == sym::BAR { Some(&ueb::BAR) } else { sign_for(BRACKETS, print) };
+		// A delimiter that prints nothing, as `\left.` makes, is written as nothing.
 		match find(open) {
+			_ if open.is_empty() => {}
 			Some(sign) => {
 				let kind = match open {
 					sym::BAR => Kind::OpenBar,
@@ -503,6 +505,9 @@ impl Linearizer {
 			other => other,
 		};
 		let Some(close) = close.or((self.unclosed == Unclosed::Close).then_some(matching)) else { return };
+		if close.is_empty() {
+			return;
+		}
 		match find(close) {
 			Some(sign) => {
 				let kind = match close {

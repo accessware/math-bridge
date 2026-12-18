@@ -490,7 +490,9 @@ impl Linearizer {
 			NodeKind::Operator(op) => self.operator(node, op, level, place),
 			NodeKind::Group { open, body, close } => {
 				let bars = [Some(open), close.as_ref()].into_iter().flatten().any(|d| d == sym::BAR);
+				// A delimiter that prints nothing, as `\left.` makes, is written as nothing.
 				match delimiter_for(open) {
+					_ if open.is_empty() => {}
 					Some(sign) => self.sign(Kind::OpenGroup, sign, level, node.id, Part::Open),
 					None => self.unsupported(node, format!("the delimiter {open:?} is not supported and was left out")),
 				}
@@ -498,7 +500,7 @@ impl Linearizer {
 				self.place = Place::inside(open);
 				self.slot(body, level, radicals, height + 1);
 				self.list_row = false;
-				if let Some(close) = close {
+				if let Some(close) = close.as_ref().filter(|close| !close.is_empty()) {
 					match delimiter_for(close) {
 						Some(sign) => self.sign(Kind::CloseGroup, sign, level, node.id, Part::Close),
 						None => {
