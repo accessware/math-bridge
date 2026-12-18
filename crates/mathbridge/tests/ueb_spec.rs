@@ -8,9 +8,7 @@ use mathbridge::{
 	braille::{BrailleEncoding, ascii_to_unicode, unicode_to_ascii},
 	parse, translate,
 };
-use ueb_book::{
-	DOUBTFUL, EXAMPLES, LONE_ARROWS, OTHER_PLACEMENTS, QUOTATIONS_READ, TRAILING_SIGNS, UNSUPPORTED, WITHIN_GRADE1,
-};
+use ueb_book::{DOUBTFUL, EXAMPLES, LONE_ARROWS, OTHER_PLACEMENTS, TRAILING_SIGNS, UNSUPPORTED, WITHIN_GRADE1};
 
 fn ascii_options() -> Options {
 	let mut options = Options::default();
@@ -115,17 +113,6 @@ fn signs_with_two_readings() {
 		assert!(!read.diagnostics.is_empty(), "{id}");
 		let ambiguous = |d: &mathbridge::Diagnostic| d.class() == DiagnosticClass::Ambiguous;
 		assert!(t.diagnostics().chain(&read.diagnostics).all(ambiguous), "{id}");
-	}
-}
-
-#[test]
-fn quotation_marks_and_dashes_among_words() {
-	for &(id, braille, tree) in QUOTATIONS_READ {
-		let read = parse(braille, Notation::Ueb, &Options::default());
-		assert_eq!(read.tree.to_string(), tree, "{id}: {braille}");
-		let missing =
-			|d: &mathbridge::Diagnostic| matches!(d.class(), DiagnosticClass::Malformed | DiagnosticClass::Unsupported);
-		assert!(!read.diagnostics.iter().any(missing), "{id}: {:?}", read.diagnostics);
 	}
 }
 

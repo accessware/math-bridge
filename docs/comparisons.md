@@ -62,10 +62,10 @@ Of the other five, one is a sum that begins with `◊`, after which MathCAT writ
 
 ### UEB
 
-Over the 194 examples from the UEB documents that are written exactly, and 559 further expressions (those of the Nemeth comparison), the two programs write the same braille for 583 of 753, and for 178 of the 194 published examples. The 170 differences are these:
+Over the 154 examples from the UEB documents that are written exactly, and 561 further expressions (those of the Nemeth comparison), the two programs write the same braille for 552 of 715, and for 146 of the 154 published examples. The 163 differences are these:
 
 - A degree sign with nothing before it (2), as in `°C`. This library writes the degree sign, as RUEB 3.11.1 does. The MathML has it as a script before the letter, and MathCAT writes a superscript ring.
-- Quotation marks (17). This library writes marks of one cell, as RUEB 7.6.1 and the published examples do, and of two only where RUEB 7.6.7 and 7.6.8 ask for them. MathCAT writes two. Some of these expressions have an ellipsis or a full stop too.
+- Quotation marks (13). This library writes marks of one cell, as RUEB 7.6.1 does, and of two only where RUEB 7.6.7 and 7.6.8 ask for them. MathCAT writes two. Some of these expressions have an ellipsis or a full stop too.
 - Ellipses (5). This library puts a space on each side. MathCAT puts none.
 - Commas in scripts (6). This library leaves out the space after them. MathCAT has one.
 - Primes with a subscript or a superscript (7). This library writes a prime straight after what it marks. MathCAT, given MathML with the prime in the superscript, writes a superscript indicator first.
@@ -74,7 +74,7 @@ Over the 194 examples from the UEB documents that are written exactly, and 559 f
 - A triple prime (1). This library uses a grade 1 word indicator, and MathCAT a symbol indicator.
 - An absolute value with a superscript (1). MathCAT puts grouping indicators around it.
 - `ar` as two letters (1). MathCAT writes a contraction.
-- Capitals with a script on the last (2), as in `CO_3`. This library follows GTM 16.2 and gives each letter its own indicator. MathCAT writes a capitalised word indicator. One of these is the published example that differs, the chemical equation in GTM 1.7.9, which this library writes as the GTM does.
+- Capitals with a script on the last (2), as in `CO_3`. This library follows GTM 16.2 and gives each letter its own indicator. MathCAT writes a capitalised word indicator. One of these is a published example, the chemical equation in GTM 1.7.9, which this library writes as the GTM does.
 - Function names (20). This library writes them in full, as the 2025 revision of GTM 1.7 has them. MathCAT 0.7.8 writes the contractions of GTM 9 (2014), such as `s9` for `sin` and `>ctan` for `arctan`.
 - A function name as a superscript (1). This library spells it out in grouping indicators. MathCAT contracts `sin` and uses none.
 - Letters in a typeface (6). This library writes a typeform symbol indicator before each letter, and MathCAT one word indicator before two bold Greek letters. For a script letter MathCAT writes a cell more than the indicator of RUEB 9.2 (`@22`). For double-struck and sans-serif letters this library writes transcriber-defined indicators (RUEB 9.5.1); MathCAT writes the script indicator for the first and nothing for the second.
@@ -83,14 +83,13 @@ Over the 194 examples from the UEB documents that are written exactly, and 559 f
 - Many capitals (1). MathCAT writes a capitals passage. This library gives each letter its own indicator, as GTM 10 does in `A ∩ B ⊂ A ∪ B`.
 - Full stops (15). This library leaves a space after one. MathCAT has none.
 - Colons (2). This library leaves a space after one, as GTM 11.5.5 does, and treats a letter before it as standing alone. MathCAT does neither.
-- Ratio signs between letters (2). This library writes a grade 1 indicator before one, as RUEB 2.6.3 does in `a:b :: x:y`, the other published example that differs. MathCAT writes none.
-- A bar under a letter (5). This library writes no grade 1 indicator before it, as in GTM 15.6 (`p,:`), the third published example that differs. MathCAT does.
+- A ratio sign between letters (1). This library writes a grade 1 indicator before it, as RUEB 2.6.3 asks. MathCAT writes none.
+- A bar under a letter (5). This library writes no grade 1 indicator before it, as in GTM 15.6 (`p,:`), one of the published examples. MathCAT does.
 - Bars under and over one item (4). This library puts grouping indicators around the item and the first, as GTM 12.2 asks. MathCAT writes the indicators for directly below and directly above, each with a bar after it.
 - A prime after a bar (2). MathCAT puts grouping indicators before it.
 - The upper and the lower limit (2). This library puts grouping indicators around `lim` for the bar over it, or under it. MathCAT does not.
 - Three dots, `⋃`, `∬`, `∭`, and `Ⓐ` (5). MathCAT 0.7.8 has no braille for these characters, and writes their code points.
-- Words (12). MathCAT contracts them, as GTM 1.7.6 prefers. This library contracts only the 160 words it has a form for, and spells these out, with grade 1 indicators. That includes `1 in.`, which RUEB 10.12.2 spells out, as this library does.
-- `yrs` (1). This library writes a grade 1 indicator before it, as RUEB 10.12.2 does, since it would be read as a shortform. MathCAT does not.
+- Words (11). MathCAT contracts them, as GTM 1.7.6 prefers. This library contracts only the 160 words it has a form for, and spells these out, with grade 1 indicators.
 - An exponent on a unit (9), as in `6 m²`. This library writes it straight after the unit, as GTM 7.2 does (`#f m;9#b`). MathCAT puts grouping indicators around the unit.
 - Signs of operation after a unit (6). This library spaces them, as GTM 3.1.5 (2018) does. MathCAT does so only with its `UseSpacesAroundAllOperators` option, which spaces every sign of operation and is meant for these; the comparison leaves the option off.
 - Double arrows (3). This library writes two cells for the double shaft, as GTM 13.2 does for `⇒`. MathCAT writes one.
@@ -106,7 +105,7 @@ Over the 194 examples from the UEB documents that are written exactly, and 559 f
 
 ### MathCAT's next version
 
-On 2026-12-12 the comparison was run against commit `25ee42e2` of MathCAT's public `braille-parser` branch, which calls itself 0.7.9-beta.1. It is not a release, and these figures will go out of date. They are from before the signs and blanks added since, so the first column has fewer expressions than the sections above. `tools/mathcat-diff` stays on 0.7.8 until there is one.
+On 2026-12-12 the comparison was run against commit `25ee42e2` of MathCAT's public `braille-parser` branch, which calls itself 0.7.9-beta.1. It is not a release, and these figures will go out of date. They are from before the signs and blanks added since, and before the examples from *The Rules of Unified English Braille* were taken out of the tests, so their counts are not those of the sections above. `tools/mathcat-diff` stays on 0.7.8 until there is one.
 
 Braille it writes, from the same MathML as above:
 

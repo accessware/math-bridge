@@ -1,15 +1,14 @@
 //! Examples from the UEB rulebooks that this crate must agree with.
 //!
-//! Every row is an example from one of four documents. The first column says which, and where in it:
+//! Every row is an example from one of three documents. The first column says which, and where in it:
 //!
 //! * `GTM`: *Unified English Braille Guidelines for Technical Material*, International Council on English Braille (ICEB), 2014, as corrected by its errata.
 //! * `GTM 1.7` and `GTM 3`: its revised sections 1.7 (July 2025) and 3 (October 2018).
-//! * `RUEB`: *The Rules of Unified English Braille*, third edition, ICEB, 2024.
 //! * `BANA`: *Guidance on Transcribing Mathematics and Science in UEB*, Braille Authority of North America, May 2026, by example number.
 //!
 //! The second column is the example's print, transcribed by hand into LaTeX. The third is its braille as ASCII braille, joined into one line where the document divides it. Where an example is words and mathematics, or several expressions, a row may be one expression from it, with its braille unaltered.
 //!
-//! The examples belong to ICEB and BANA. They are quoted here to check this software against the rules, and are not covered by this repository's MIT licence. See `docs/research.md`.
+//! The examples from *The Rules of Unified English Braille* were taken out until ICEB says whether they may be quoted, since that book's licence forbids commercial use and derivative works. Its rules are still cited by number. The examples here belong to ICEB and BANA. They are quoted here to check this software against the rules, and are not covered by this repository's MIT licence. See `docs/research.md`.
 
 /// Examples that must translate exactly in both directions and without any diagnostic.
 pub const EXAMPLES: &[(&str, &str, &str)] = &[
@@ -72,15 +71,15 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 3.1.1", r"5\cdot 3=15", r#"#e"4#c "7 #ae"#),
 	("GTM 3.6", r"3\square 7=10", r##"#c$#d:#g "7 #aj"##),
 	("GTM 3.1.1", r"\triangle ABC\sim\triangle DEF", ";$#c:,,abc @9 ;$#c:,,def"),
-	// GTM 11 and 14, RUEB 3.21: the partial derivative, shapes, and percent.
+	// GTM 11 and 14: the partial derivative and shapes.
 	("GTM 11.5.1", r"\frac{\partial y}{\partial x}", ";;(@dy./@dx)"),
 	("GTM 14.1.2", r"\triangle ABC", ";$#c:,,abc"),
 	("GTM 14.3.1", r"2\oplus 3=3\oplus 2", r#"#b$=["6:#c "7 #c$=["6:#b"#),
-	// RUEB 3.10 and GTM 2.10: currency signs.
+	// GTM 2.10: currency signs.
 	("GTM 2.10", r"\$0.30", "@s#j4cj"),
 	("GTM 2.10", "30¢", "#cj@c"),
 	("GTM 2.10", r"\pounds 1.75", "@l#a4ge"),
-	// RUEB 3.11, GTM 2.10 and 9.3.1: the degree sign.
+	// GTM 2.10 and 9.3.1: the degree sign.
 	("GTM 2.10", r"360^\circ", "#cfj^j"),
 	("GTM 2.10", r"0^\circ C", "#j^j,c"),
 	("GTM 2.10", r"32^\circ F", "#cb^j,f"),
@@ -134,8 +133,6 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 10", r"B=\{2, 4, 5, 8\}", r##";,b "7 _<#b1 #d1 #e1 #h_>"##),
 	("GTM 10", r"3\in A\cap B", "#c ^e ,a.8,b"),
 	("GTM 10", r"A\cap B\subset A\cup B", ",a.8,B ^< ,a.6,B"),
-	// RUEB 9.1.3: letters in bold type.
-	// RUEB, primes as the signs for feet and inches.
 	// BANA's guidance.
 	("BANA 2-1", r"6=1\times 2\times 3=1+2+3", r##"#f "7 #a"8#b"8#c "7 #a"6#b"6#c"##),
 	("BANA 4-4, line 1", "8x^3+125y^3", r##"#hx9#c"6#abey9#c"##),
@@ -193,7 +190,6 @@ pub const EXAMPLES: &[(&str, &str, &str)] = &[
 	("GTM 2.10", r##"1\text{ L}"##, r##"#a ;,l"##),
 	("GTM 2.10", r##"2\text{ lbs}"##, r##"#b lbs"##),
 	("GTM 7.2", r##"6\text{ m}^2"##, r##"#f m;9#b"##),
-	// Quotation marks and dashes.
 ];
 
 /// Examples whose grade 1 indicators are placed in some other way that the rules also allow, or allowed before the 2025 revision of GTM 1.7, or that are spaced for clarity, as GTM 14.3.1 allows, or that contract `sin`, as GTM 9 (2014) does. The 2025 revision of GTM 1.7 says that function names are not words, and the library writes them in full. They must be read as the same print and without any diagnostic. What is written for that print is different.
@@ -292,8 +288,4 @@ pub const DOUBTFUL: &[(&str, &str, &str)] = &[
 	("GTM 3.1.1", "2:4=6:12", r##"#b3#d "7 #f3#ab"##),
 	("GTM 3.2", "x∶y", "x;3y"),
 	("GTM 1.7.3 (b)", "y=x^2-4; y=x^2-2x; y=x-x^2.", r#";;;y "7 x9#b"-#d2 y "7 x9#b"-#bx2 y "7 x"-x9#b4;'"#),
-];
-
-/// What is read in examples of quotation marks and dashes that this crate would not write so: print has no space where a word meets a quotation mark or a dash inside it, and the tree has no place for that, or there are contracted words around it. Each is a part of the example, with the tree it must be read as.
-pub const QUOTATIONS_READ: &[(&str, &str, &str)] = &[
 ];

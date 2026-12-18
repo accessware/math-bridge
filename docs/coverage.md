@@ -405,7 +405,7 @@ The reader accepts braille that breaks a rule when what was meant is still clear
 The authorities are these, cited by the abbreviations in front:
 
 - GTM: *Unified English Braille Guidelines for Technical Material* (International Council on English Braille, 2014), with its revised sections 1.7 (July 2025) and 3 (October 2018), and its errata.
-- RUEB: *The Rules of Unified English Braille*, third edition (ICEB, 2024).
+- RUEB: *The Rules of Unified English Braille*, third edition (ICEB, 2024). Its rules are cited, but its examples are not in the tests until ICEB says whether they may be quoted, since its licence forbids commercial use and derivative works. Where a rule had only RUEB's examples, it is tested with examples of the project's own, in `tests/regressions.rs` and `tests/ueb_spec.rs`.
 - BANA: *Guidance on Transcribing Mathematics and Science in UEB* (Braille Authority of North America, May 2026), by example number.
 
 Only the mathematics is read and written, with the same subset as Nemeth except for contracted words other than the 160 the library has a form for, and for marks that the GTM has no sign for: a hat upside down, an arc under something or curving up, and horizontal braces and brackets. Those are reported as `unsupported` and left out. The braille around it is taken to be contracted, which decides where grade 1 indicators go. An option (`UebOptions::grade1`, and `--grade1` on the command line) takes it to be in grade 1 mode throughout.
@@ -420,32 +420,32 @@ Each example is written exactly as the document has it, and read back exactly, u
 | GTM 1.7.4, 1.7.7, RUEB 5.11 | Writes no grade 1 indicators where grade 1 mode is already in effect. | 10 examples from grade 1 passages, with the option on |
 | RUEB 2.6, 5.7, 10.9 | A letter standing alone (other than a, i, or o), and letters that would be read as a shortform, take a grade 1 indicator. | Through the examples of GTM 1.7 and 9 |
 | RUEB 6.5.2, GTM 1.7.2 | A letter from a to j after a digit takes a grade 1 indicator. | Through the examples of GTM 1.7 and BANA 7 |
-| RUEB 9.2, 9.5, GTM 1.5 | A typeform symbol indicator before each letter in a typeface, before its grade 1 and capitals indicators: bold `⠘⠆`, script `⠈⠆`, and, by the judgement below, Fraktur `⠈⠆`, double-struck `⠈⠼⠆`, and sans serif `⠘⠼⠆`. | 2 from RUEB 9.1.3 |
+| RUEB 9.2, 9.5, GTM 1.5 | A typeform symbol indicator before each letter in a typeface, before its grade 1 and capitals indicators: bold `⠘⠆`, script `⠈⠆`, and, by the judgement below, Fraktur `⠈⠆`, double-struck `⠈⠼⠆`, and sans serif `⠘⠼⠆`. | None from the documents. Tested by the rules, in `tests/ueb_spec.rs` |
 | GTM 2.7, RUEB 9.2.1, 9.3 | A numeral in a typeface: the symbol indicator before the numeric indicator for one digit, and for more the word indicator, with the terminator if something follows in the symbols-sequence. | None of its own: GTM 2.7's examples have digits in bold within a numeral. Tested by the rules, in `tests/regressions.rs` |
 | GTM 2.1, 2.2, RUEB 6 | Numeric mode, with the decimal point and commas. | 5 |
-| RUEB 7.1, 7.5, 2.6.3 | `:`, `;`, `.`, and `?`, with a grade 1 indicator where one would be read as a contraction or an opening quotation mark. | 5; 1 more and a time of day have a second reading (tested separately) |
-| RUEB 7.6, 5.7.1, 10.9.7 | Quotation marks: double, single, and angle. The opening one goes before a grade 1 indicator (7.6.9). Where one cell would be a question mark (7.6.7) or a word (7.6.8), both of the pair have two, and a single one that would be a word takes a grade 1 indicator (7.6.10). | 4, and parts of 10 read only |
-| RUEB 7.2, 6.3.1, 7.5.4 | The dash, which ends numeric mode, and the long dash if print has both lengths. | 5, and 2 read only |
+| RUEB 7.1, 7.5, 2.6.3 | `:`, `;`, `.`, and `?`, with a grade 1 indicator where one would be read as a contraction or an opening quotation mark. | 3; 1 more has a second reading (tested separately) |
+| RUEB 7.6, 5.7.1, 10.9.7 | Quotation marks: double, single, and angle. The opening one goes before a grade 1 indicator (7.6.9). Where one cell would be a question mark (7.6.7) or a word (7.6.8), both of the pair have two, and a single one that would be a word takes a grade 1 indicator (7.6.10). | None from the documents. Tested in `tests/regressions.rs` |
+| RUEB 7.2, 6.3.1, 7.5.4 | The dash, which ends numeric mode, and the long dash if print has both lengths. | None from the documents. Tested in `tests/regressions.rs` |
 | GTM 3, 3.1.1, 3.2 | Ratio, unspaced, and proportion, spaced. | 2, and 2 with a second reading (tested separately) |
-| GTM 1.7.5, 1.7.6, 1.7.9, 2.10, 7.2, RUEB 10.12.2 | Words and units, contracted where the library has a form for the word and spelled out otherwise, in grade 1 mode if they could be contracted, and spaced from what is next to them. | 16, and 1 read only |
+| GTM 1.7.5, 1.7.6, 1.7.9, 2.10, 7.2, RUEB 10.12.2 | Words and units, contracted where the library has a form for the word and spelled out otherwise, in grade 1 mode if they could be contracted, and spaced from what is next to them. | 12, and 1 read only |
 | GTM 3.1.5 | Signs of operation after a unit, spaced. | 2 |
 | GTM 3.1.1, 3.1.3 | Signs of operation unspaced, and signs of comparison spaced, except in a script or a limit. A tilde after an operand is a sign of comparison, and any other means "not", unspaced. | 22 |
 | GTM 3.6, RUEB 7.2.3, 7.5.2 to 7.5.4 | Something left out: one low line for a blank of any length, and a question mark, with a grade 1 indicator where it stands alone or after a space or an opening bracket. | 2 |
 | GTM 14, 3.6, RUEB 11.7 | Shapes, with a terminator if anything but a space follows, and a grade 1 indicator unless the shape is a filled one. They are written unspaced from what follows. | 3, and 1 read only |
-| GTM 11, 11.5.1, RUEB 3.21 | `∂`, `∇`, `∠`, and the percent sign, unspaced. | 4. None for `∇` and `∠` |
+| GTM 11, 11.5.1, RUEB 3.21 | `∂`, `∇`, `∠`, and the percent sign, unspaced. | 1, for `∂`. None for `∇`, `∠`, and the percent sign |
 | GTM 3, RUEB Appendix 3 | `≅` and `≑` as signs of their own. The other compounded and modified signs of comparison, which UEB has no sign for, are written as the sign with what is under and over it (GTM 12), and read back as one sign. | Tested in `tests/regressions.rs` |
-| RUEB 3.10, GTM 2.10 | Currency signs, before or after a numeral, as print has them. | 15 |
-| RUEB 3.11, GTM 2.10, 9.3.1 | The degree sign, after what it is on and with no level indicator; on nothing, as in `°C`. | 9, and 1 in GTM 9.4 read only |
+| RUEB 3.10, GTM 2.10 | Currency signs, before or after a numeral, as print has them. | 3 |
+| RUEB 3.11, GTM 2.10, 9.3.1 | The degree sign, after what it is on and with no level indicator; on nothing, as in `°C`. | 4, and 1 in GTM 9.4 read only |
 | RUEB 15.1 | Double vertical bars, each of two vertical lines. | None |
 | GTM 5 | Round, square, curly, and angle brackets, and vertical bars as an absolute value. The angle brackets are the signs of less-than and greater-than: a pair encloses something with no space inside it, where the signs of comparison have spaces around them. RUEB 2.6.2 and 2.6.3 do not list them, so a letter next to one does not stand alone. | 2, and in others |
 | GTM 6.1 to 6.4 | Simple numeric fractions, mixed numbers, the slash, and general fractions with their indicators. | 7, and 1 read only |
-| GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, a subscript before a superscript, and left scripts. | 15, and 5 read only |
+| GTM 7.1 to 7.7, RUEB 5.9.2 | Level indicators and what counts as one item, braille grouping indicators around more, scripts on scripts, a subscript before a superscript, and left scripts. | 14, and 4 read only |
 | GTM 7.9 | What is directly under and over an item, each after its indicator, the lower first: limits, labels, and arrows other than `→`. A sum is written as a capital sigma. | 2 in GTM 1.7.9, 1 in 3.1.3, and 2 read only |
 | GTM 8.1, 8.2 | Square roots, and roots with an index. | 5, and 3 read only |
 | GTM 9.3 to 9.5 | Function names, written in full as the 2025 revision of GTM 1.7 has them ("not considered words"), and the spaces beside them. The contractions of GTM 9 (2014), such as `s9` for `sin`, are read. | 6, and 9 read only |
 | GTM 10 | The signs of set notation, the empty set, and `∧ ∨ ¬`. | 5, and 1 read only |
 | GTM 11.5.5 | The quantifiers. | 1 read only, since print has a space before the second one |
-| GTM 13, RUEB 3.2 | Arrows, as signs of comparison. They need grade 1 mode. | 2 in GTM 1.7.9, 1 read only, and 10 on their own (tested separately) |
+| GTM 13, RUEB 3.2 | Arrows, as signs of comparison. They need grade 1 mode. | 2 in GTM 1.7.9, 1 read only, and 8 on their own (tested separately) |
 | GTM 11.5.6 | A vertical bar that means "such that", spaced like a sign of comparison. | 1 read only |
 | GTM 12 | The negation of a sign of comparison: the line through the item before it. | None for the set signs |
 | GTM 12.1, 15.6 | Bars, arrows, dots, tildes, and hats over and under the item before them, and arcs over it, with grouping indicators around more than one item and around a digit that has a numeral before it. | 10, and 2 read only |
@@ -453,7 +453,7 @@ Each example is written exactly as the document has it, and read back exactly, u
 | GTM 11, 11.5.2 | The integral sign, unspaced, with its limits as a subscript and a superscript, and infinity. The closed integral `∮` of the GTM 11 list, which is no contraction and takes no grade 1 indicator. | 1 in GTM 1.7.3, 1 in 1.7.9, 1 in 3.1.3, and 2 read only |
 | GTM 13.3, 14.3.3, 3 | Arrows with half barbs (`⇀ ↽`), one over another with the vertical juxtaposition indicator (`⇋` is the GTM's example), with a straight tip at the tail (`↤`), and negated as the signs of GTM 3 are, as `∄` is. | Tested in `tests/regressions.rs` |
 | GTM 14.3.1 | Signs of operation, letters, and numerals in a circle: the circle, the indicator for what it encloses, what it encloses, and the shape terminator before anything but a space. The circled plus is the GTM's; the others are put together the same way. | 1, and 1 spaced for clarity, read only |
-| GTM 11.3, 11.5.1, RUEB 2.6.3, 3.15 | Primes. | 2, and 3 read only |
+| GTM 11.3, 11.5.1, RUEB 2.6.3, 3.15 | Primes. | 2 read only |
 | RUEB 8.4, GTM 16.2 | Capitals: an indicator for one letter, and a word indicator for several side by side unless a script or a lower-case letter follows. | Through others |
 | BANA | Its examples within the subset. | 12 |
 
@@ -470,7 +470,7 @@ Braille that lacks a grade 1 indicator it needs is read as mathematics, and repo
 | Tests | What they establish |
 |---|---|
 | `tests/nemeth_spec.rs` with `tests/support/code_book.rs` | Nemeth output and input agree with 544 rows from the code book, in both directions: 524 examples, some of them in parts. Eighteen more, each a sign on its own, do too, and 65 that are outside the subset or have more than one reading are reported the intended way. |
-| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 194 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Four more do too, and are reported as having a second reading. Forty-one, whose grade 1 indicators or spaces are placed in some other way or whose function names are contracted as GTM 9 (2014) has them, are read the same. Ten in grade 1 already, eleven signs with nothing after them, and eleven with quotation marks and dashes among words are read as they should be, and 16 outside the subset are reported. That is 287 rows in all. |
+| `tests/ueb_spec.rs` with `tests/support/ueb_book.rs` | UEB output and input agree with 154 published examples in both directions. A test of its own checks the typefaces that the documents have no examples of. Three more do too, and are reported as having a second reading. Thirty-seven, whose grade 1 indicators or spaces are placed in some other way or whose function names are contracted as GTM 9 (2014) has them, are read the same. Ten in grade 1 already and nine signs with nothing after them are read as they should be, and 16 outside the subset are reported. That is 229 rows in all. |
 | `tests/asciimath_spec.rs` | The tables, examples, special cases, and grammar of the AsciiMath site are read as they say, and so are the rules found by reading the reference implementation. The comparison with that program's output, described in `docs/comparisons.md`, is not among the tests. |
 | `tests/omml_spec.rs` | Examples from ECMA-376, section 22.1, and its defaults, are read as they say; what is outside the subset is kept and reported; and the XML written for each structure is the intended one. |
 | `tests/golden.rs` | Fifty-five expressions translate exactly in every direction between the first five notations, and through Office Math and back; sixty-three unfinished or faulty inputs give the expected output and the expected classes of diagnostic. The braille in this file was written by the library, not taken from the books. |

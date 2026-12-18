@@ -45,15 +45,6 @@ const SOURCES: &[Source] = &[
 		url: "https://www.brailleauthority.org/nemeth-code",
 	},
 	Source {
-		key: "rueb-2024",
-		code: "ueb",
-		title: "The Rules of Unified English Braille",
-		publisher: "International Council on English Braille",
-		edition: "Third edition, 2024",
-		notice: "Copyright: Third Edition © 2024, International Council on English Braille.",
-		url: "https://iceb.org/",
-	},
-	Source {
 		key: "gtm-2014",
 		code: "ueb",
 		title: "Unified English Braille Guidelines for Technical Material",
@@ -102,14 +93,12 @@ struct Example<'a> {
 	note: Option<&'static str>,
 }
 
-/// Which UEB document a reference such as `GTM 13.2` or `RUEB 9.1.3` is in.
+/// Which UEB document a reference such as `GTM 13.2` or `BANA 5-4` is in.
 fn ueb_source(reference: &str) -> &'static str {
 	let section = |prefix: &str| {
 		reference.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', ' ']))
 	};
-	if reference.starts_with("RUEB") {
-		"rueb-2024"
-	} else if reference.starts_with("BANA") {
+	if reference.starts_with("BANA") {
 		"bana-ueb-math-2026"
 	} else if section("GTM 1.7") {
 		"gtm-1.7-2025"

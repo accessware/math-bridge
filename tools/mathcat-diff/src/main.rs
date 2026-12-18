@@ -594,15 +594,11 @@ mod tests {
 			],
 		),
 		(
-			"Quotation marks. mathbridge writes one cell, as RUEB 7.6.1 and the four published examples here do, \
-			 and two only where RUEB 7.6.7 and 7.6.8 ask for them. MathCAT writes two. Some of these have an \
+			"Quotation marks. mathbridge writes one cell, as RUEB 7.6.1 does, and two only where RUEB 7.6.7 and \
+			 7.6.8 ask for them. MathCAT writes two. Some of these have an \
 			 ellipsis or a full stop too.",
 			&[
-				"“a”",
 				r"“\square+\bigcirc=\triangle”",
-				"“g”",
-				"“ei”",
-				"“ie”",
 				r"“.5\text{ oz.}”",
 				"“-4”",
 				"“x=y”",
@@ -794,9 +790,9 @@ mod tests {
 			&[r"\{x: x>0\}", r"f\colon(x, y)"],
 		),
 		(
-			"A ratio sign between letters. mathbridge writes a grade 1 indicator before it, as RUEB 2.6.3 does in \
-			 `a:b :: x:y`. MathCAT writes none.",
-			&["a:b::x:y", "a+b:b::c+d:d"],
+			"A ratio sign between letters. mathbridge writes a grade 1 indicator before it, as RUEB 2.6.3 asks. \
+			 MathCAT writes none.",
+			&["a+b:b::c+d:d"],
 		),
 		(
 			"A bar under a letter. mathbridge writes no grade 1 indicator before it, as in GTM 15.6. MathCAT does.",
@@ -861,11 +857,6 @@ mod tests {
 			],
 		),
 		(
-			"Grade 1 indicators. mathbridge spells a word out, and writes them where it could have been contracted, and \
-			 before a ratio or a shortform. MathCAT does not.",
-			&[r"3\text{ yrs}"],
-		),
-		(
 			"An ellipsis after a full stop, beside a word.",
 			&[r"13_{\text{seven}}.\ldots", r"\overline{\text{velocity}}.\ldots"],
 		),
@@ -873,7 +864,6 @@ mod tests {
 			"A word. mathbridge contracts only the words it has a form for, and spells the others out, with grade 1 \
 			 indicators. MathCAT contracts more of them, as GTM 1.7.6 prefers.",
 			&[
-				r"1\text{ in.}",
 				r"\text{Sine }\theta=\frac{\text{opposite}}{\text{hypotenuse}}",
 				r"\{x\mid x\text{ has the property }R\}",
 				r"2\text{ mi.}/\text{min.}",

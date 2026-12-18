@@ -2385,6 +2385,28 @@ fn a_space_before_a_degree_sign_is_kept() {
 	}
 }
 
+/// Quotation marks and dashes among words in UEB are read as the tree they stand for, without a report of anything missing: around a word with letters after it (RUEB 7.6.1), single ones (7.6.2), around a letter inside a word (7.6.7), around a word spelled out (7.6.9), opening before an ellipsis (7.6.8, 7.6.10, and 7.6.11), and a dash after a letter (7.2.4). The examples are this project's own, not the book's.
+#[test]
+fn quotation_marks_and_dashes_among_words_in_ueb() {
+	for (braille, tree) in [
+		("8bag0s", r#"(row (op "“") (text "bag") (op "”") (id "s"))"#),
+		("8base0es", r#"(row (op "“") (text "base") (op "”") (id "e") (id "s"))"#),
+		(",8,paris,0", r#"(row (op "‘") (text "Paris") (op "’"))"#),
+		(",london^8o^0s", r#"(row (text "London") (op "“") (id "o") (op "”") (id "s"))"#),
+		("8;;,f-r-e-d0", r#"(row (op "“") (id "F") (op "−") (id "r") (op "−") (id "e") (op "−") (id "d") (op "”"))"#),
+		(".<^8 444", r#"(row (group "[" (row (op "“") (op "…")) unclosed))"#),
+		(".<;,8 444", r#"(row (group "[" (row (op "‘") (op "…")) unclosed))"#),
+		("a_8444", r#"(row (id "a") (op "«") (op "…"))"#),
+		(";,p\",-", r#"(row (id "P") (op "—"))"#),
+	] {
+		let read = parse(braille, Ueb, &Options::default());
+		assert_eq!(read.tree.to_string(), tree, "{braille}");
+		let missing =
+			|d: &mathbridge::Diagnostic| matches!(d.class(), DiagnosticClass::Malformed | DiagnosticClass::Unsupported);
+		assert!(!read.diagnostics.iter().any(missing), "{braille}: {:?}", read.diagnostics);
+	}
+}
+
 /// A slash in a text of several words is prose, and stays in the text: only a unit, one word, is split at its slash.
 #[test]
 fn a_slash_in_prose_stays_in_the_text() {
