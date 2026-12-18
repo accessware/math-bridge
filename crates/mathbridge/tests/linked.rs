@@ -264,3 +264,16 @@ fn an_empty_text_takes_the_whole_translation() {
 	linked.set_text(BRAILLE, &cells("x"));
 	assert!(linked.text(PRINT).starts_with("<m:oMath"), "{}", linked.text(PRINT));
 }
+
+#[test]
+fn a_long_text_with_its_own_spelling_throughout_can_be_edited() {
+	// Every `\frac12` leaves out braces that the translation writes, and each is a place where the merge has a choice. There are thousands of them, which must not take a stack frame each.
+	let mut linked = Linked::new(Nemeth, Latex, Options::default());
+	linked.set_text(PRINT, &format!("{}x", r"\frac12+".repeat(6000)));
+	let braille = linked.text(BRAILLE).to_string();
+	let x = braille.rfind(&cells("x")).expect("the braille has an x");
+	let edit = mathbridge::Edit::replace(x..x + 3, cells("y"));
+	assert_eq!(linked.apply(BRAILLE, &edit), Ok(Change::Merged));
+	assert!(linked.text(PRINT).starts_with(r"\frac12+\frac12+"), "the author's spelling was not kept");
+	assert!(linked.text(PRINT).ends_with(r"\frac12+y"), "{}", &linked.text(PRINT)[linked.text(PRINT).len() - 20..]);
+}

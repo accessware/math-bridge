@@ -472,9 +472,14 @@ fn combine(stretches: &[Stretch]) -> Vec<String> {
 		Stretch::Settled(_) => None,
 	};
 	let sizes: Vec<usize> = stretches.iter().filter_map(size).collect();
+	// The most that the stretches from each one on can make up.
+	let mut most = vec![0; sizes.len() + 1];
+	for i in (0..sizes.len()).rev() {
+		most[i] = most[i + 1] + sizes[i].saturating_sub(1);
+	}
 	let mut choices = Vec::new();
-	for total in 0..=sizes.iter().map(|size| size - 1).sum() {
-		choose(&sizes, total, &mut Vec::new(), &mut choices);
+	for total in 0..=most[0] {
+		choose(&sizes, &most, total, &mut choices);
 		if choices.len() >= MAX_MERGES {
 			break;
 		}
@@ -493,22 +498,72 @@ fn combine(stretches: &[Stretch]) -> Vec<String> {
 	choices.into_iter().map(write).collect()
 }
 
-/// Adds to `found` the ways to take one of each of `sizes` so that the positions of what is taken add up to `total`, after those in `taken`.
-fn choose(sizes: &[usize], total: usize, taken: &mut Vec<usize>, found: &mut Vec<Vec<usize>>) {
-	if found.len() >= MAX_MERGES {
-		return;
-	}
-	let Some((size, rest)) = sizes.split_first() else {
-		if total == 0 {
-			found.push(taken.clone());
+/// Adds to `found` the ways to take one of each of `sizes` so that the positions of what is taken add up to `total`, in order, up to [`MAX_MERGES`] of them. `most[i]` is the most that the sizes from the `i`th on can make up.
+///
+/// It is a loop and not a recursion, since there can be thousands of sizes: one for each place in a long text where its author left out what a translation writes.
+fn choose(sizes: &[usize], most: &[usize], total: usize, found: &mut Vec<Vec<usize>>) {
+	let Some(last) = sizes.len().checked_sub(1) else {
+		if total == 0 && found.len() < MAX_MERGES {
+			found.push(Vec::new());
 		}
 		return;
 	};
-	// No more than the rest can make up for.
-	let most: usize = rest.iter().map(|size| size - 1).sum();
-	for at in total.saturating_sub(most)..(*size).min(total + 1) {
-		taken.push(at);
-		choose(rest, total - at, taken, found);
-		taken.pop();
+	// `taken[d]` is the position taken from the `d`th size, and `left[d]` what that one and those after it have to make up. No position is lower than what the rest could make up for.
+	let mut taken = vec![total.saturating_sub(most[1])];
+	let mut left = vec![total];
+	while let Some(&at) = taken.last() {
+		if found.len() >= MAX_MERGES {
+			return;
+		}
+		let d = taken.len() - 1;
+		if at >= sizes[d].min(left[d] + 1) {
+			taken.pop();
+			left.pop();
+			if let Some(previous) = taken.last_mut() {
+				*previous += 1;
+			}
+		} else if d == last {
+			if left[d] == at {
+				found.push(taken.clone());
+			}
+			taken[d] += 1;
+		} else {
+			let rest = left[d] - at;
+			left.push(rest);
+			taken.push(rest.saturating_sub(most[d + 2]));
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	/// Every way, in order, by counting through all of them.
+	fn every_way(sizes: &[usize], total: usize) -> Vec<Vec<usize>> {
+		let mut all = vec![Vec::new()];
+		for &size in sizes {
+			all = all
+				.into_iter()
+				.flat_map(|taken: Vec<usize>| (0..size).map(move |at| [taken.clone(), vec![at]].concat()))
+				.collect();
+		}
+		all.retain(|taken| taken.iter().sum::<usize>() == total);
+		all
+	}
+
+	#[test]
+	fn the_ways_to_choose_are_all_there_in_order() {
+		for sizes in [vec![], vec![1], vec![3], vec![2, 2], vec![1, 3, 2], vec![4, 1, 1, 3], vec![2, 2, 2, 2, 2]] {
+			let mut most = vec![0; sizes.len() + 1];
+			for i in (0..sizes.len()).rev() {
+				most[i] = most[i + 1] + sizes[i] - 1;
+			}
+			for total in 0..=most[0] + 1 {
+				let mut found = Vec::new();
+				choose(&sizes, &most, total, &mut found);
+				assert_eq!(found, every_way(&sizes, total), "{sizes:?} adding up to {total}");
+			}
+		}
 	}
 }
