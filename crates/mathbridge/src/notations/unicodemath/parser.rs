@@ -1276,7 +1276,7 @@ impl<'a> Parser<'a> {
 	/// Text in quotation marks. Nothing at all if there is nothing in it but spaces.
 	fn quoted(&mut self, owner: NodeId, span: Span, inside: Span, closed: bool) -> Last {
 		let written = &self.text[inside.start..inside.end];
-		let unescaped = written.replace("\\\"", "\"");
+		let unescaped = unescape(written);
 		let text = words::tidy(&unescaped);
 		let id = if text.is_empty() { owner } else { self.sink.fresh() };
 		self.sink.seg(Span::new(span.start, inside.start), id, Part::Extra, "quotation mark");
@@ -1284,11 +1284,12 @@ impl<'a> Parser<'a> {
 			let open = Span::new(span.start, inside.start);
 			self.sink.diag(DiagnosticCode::UnclosedDelimiter, open, "this text is not closed");
 		}
-		// Characters of the text, with white space as one, as `text_segs` has them, and the backslash of `\"` as nothing.
+		// Characters of the text, with white space as one, as `text_segs` has them, and the backslash of `\"` or `\\` as nothing.
 		let lead = written.len() - written.trim_start().len();
 		let trail = written.trim_end().len();
 		let mut at = 0u32;
 		let mut in_space = false;
+		let mut escaped = false;
 		let mut chars = written.char_indices().peekable();
 		while let Some((offset, c)) = chars.next() {
 			let here = Span::new(inside.start + offset, inside.start + offset + c.len_utf8());
@@ -1296,7 +1297,9 @@ impl<'a> Parser<'a> {
 				self.sink.seg(here, id, Part::Extra, "space");
 				continue;
 			}
-			if c == '\\' && chars.peek().is_some_and(|&(_, next)| next == '"') {
+			let escapes = !escaped && c == '\\' && chars.peek().is_some_and(|&(_, next)| matches!(next, '"' | '\\'));
+			escaped = escapes;
+			if escapes {
 				self.sink.seg(here, id, Part::Extra, "backslash");
 				continue;
 			}
@@ -1316,6 +1319,20 @@ impl<'a> Parser<'a> {
 		}
 		Last::One(self.sink.node_with(id, NodeKind::Text(text), span))
 	}
+}
+
+/// The text of a quotation as it is written, without the backslashes that make the next `"` or `\\` part of it.
+fn unescape(written: &str) -> String {
+	let mut out = String::with_capacity(written.len());
+	let mut chars = written.chars().peekable();
+	while let Some(c) = chars.next() {
+		if c == '\\' && chars.peek().is_some_and(|&next| matches!(next, '"' | '\\')) {
+			out.extend(chars.next());
+		} else {
+			out.push(c);
+		}
+	}
+	out
 }
 
 #[cfg(test)]

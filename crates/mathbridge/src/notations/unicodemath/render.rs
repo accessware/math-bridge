@@ -220,8 +220,11 @@ fn is_bare(items: &[Node], place: Place) -> bool {
 			Place::Prefixed => !has_limits_written(node),
 			_ => true,
 		},
+		// Scripts on a sign are not an operand either, as the sign is not: `…^0/0` has nothing over its fraction line.
 		NodeKind::Scripts { open: None, base, .. } => {
-			!matches!(place, Place::Script | Place::Prefixed) && !is_function(base)
+			!matches!(place, Place::Script | Place::Prefixed)
+				&& !is_function(base)
+				&& !matches!(&base.kind, NodeKind::Operator(op) if !sym::is_sign_identifier(op))
 		}
 		NodeKind::Operator(op) => sym::is_sign_identifier(op),
 		_ => false,
@@ -368,8 +371,11 @@ impl Renderer {
 			{
 				self.space(item.id);
 			}
-			if fraction && self.after_function {
-				// What a function applies to is all one operand with it, so a fraction after it goes in brackets that are not printed.
+			// A factorial sign is read as part of the operand before it, which is the denominator: `1/2!` is a half of two factorial.
+			let factorial_after =
+				matches!(items.get(i + 1), Some(Node { kind: NodeKind::Operator(op), .. }) if op == sym::FACTORIAL);
+			if fraction && (self.after_function || factorial_after) {
+				// What a function applies to is all one operand with it, so a fraction after it goes in brackets that are not printed. So does a fraction that a factorial is on.
 				self.put("\u{3016}", item.id, Part::Extra, "left grouping bracket");
 				self.node(item, height);
 				self.put("\u{3017}", item.id, Part::Extra, "right grouping bracket");
@@ -393,7 +399,8 @@ impl Renderer {
 					self.space(node.id);
 				}
 				self.settle();
-				for (i, c) in text.char_indices() {
+				// By character, as every notation counts them: a digit in a face, as in `𝟐`, takes four bytes.
+				for (i, c) in text.chars().enumerate() {
 					let label = if c == '.' { "decimal point" } else { "digit" };
 					self.put(&c.to_string(), node.id, Part::Char(i as u32), label);
 				}
@@ -447,6 +454,10 @@ impl Renderer {
 				if let Some(denominator) = denominator {
 					let parts = [Part::Before(Slot::Denominator), Part::Close];
 					self.part(denominator, Place::Operand, *closed, node.id, parts, height);
+				} else if self.close_unclosed {
+					// No denominator yet, which closed is an empty one, as an empty denominator is written.
+					self.put("(", node.id, Part::Before(Slot::Denominator), "left parenthesis");
+					self.put(")", node.id, Part::Close, "right parenthesis");
 				}
 				self.reach = true;
 			}
@@ -560,8 +571,9 @@ impl Renderer {
 			};
 			self.put(&"'".repeat(count), prime.id, Part::Atom, "prime");
 		}
-		// A ring in a superscript is a degree, which UnicodeMath writes as the sign. Like a prime, it goes before a subscript, which would take it.
-		let degree = sup.as_deref().filter(|sup| open.is_none() && is_degree(sup));
+		// A ring in a superscript is a degree, which UnicodeMath writes as the sign. Like a prime, it goes before a subscript, which would take it. After a sign it would be on nothing, and is written as a script.
+		let on_sign = matches!(&base.kind, NodeKind::Operator(op) if !sym::is_sign_identifier(op));
+		let degree = sup.as_deref().filter(|sup| open.is_none() && !on_sign && is_degree(sup));
 		if let Some(sup) = degree {
 			let ring = sup.row_items().and_then(<[Node]>::first).unwrap_or(sup);
 			self.put("\u{B0}", ring.id, Part::Atom, "degree sign");
@@ -736,7 +748,8 @@ impl Renderer {
 			self.w.push(" ", node.id, Part::Extra, "space");
 		}
 		for (i, c) in text.chars().enumerate() {
-			let written = if c == '"' { "\\\"".to_string() } else { c.to_string() };
+			// The reader takes a backslash before either of these as making it part of the text.
+			let written = if matches!(c, '"' | '\\') { format!("\\{c}") } else { c.to_string() };
 			self.w.push_text_char(i, c, &written, node.id);
 		}
 		if after {

@@ -949,7 +949,7 @@ proptest! {
 		check_read_back(&tree, &Options::default());
 	}
 
-	/// Every writer reads back what it wrote, and reports it if it would be read as something else. That must not hide a mistake in one: it is for trees that only odd input gives, and these are ordinary ones. Each braille code has a test of its own. UnicodeMath is new, and still reports some of these: a mark over a sign, limits under limits, and the like. What it reports is checked by the test above.
+	/// Every writer reads back what it wrote, and reports it if it would be read as something else. That must not hide a mistake in one: it is for trees that only odd input gives, and these are ordinary ones. Each braille code has a test of its own, and so does UnicodeMath, which still reports too many of these.
 	#[test]
 	fn ordinary_trees_are_written_as_they_are(tree in tree()) {
 		let mut found = read_otherwise(&tree, &Options::default());
@@ -1173,6 +1173,24 @@ fn nemeth_is_seldom_read_as_something_else() {
 	}
 	// It was 295 when this was written, nearly all of them odd: a quotation that begins with a script, or a script that holds only `≈`.
 	assert!(found.len() < 400, "{} of {plain}: {:?}", found.len(), &found[..10]);
+}
+
+/// UnicodeMath is the newest writer, and still writes some ordinary trees so that they are read as something else: scripts before a function name, a mark over a sign or over another mark, marks both under and over. It reports them. Each one fixed lowers this, and none may come back.
+#[test]
+fn unicodemath_is_read_otherwise_less_and_less() {
+	use proptest::{strategy::ValueTree, test_runner::TestRunner};
+	let mut runner = TestRunner::deterministic();
+	let trees = tree();
+	let mut found = Vec::new();
+	for _ in 0..3_000 {
+		let tree = trees.new_tree(&mut runner).expect("a tree").current();
+		let written = render(&tree, Notation::UnicodeMath, &Options::default());
+		if written.diagnostics.iter().any(|d| d.code == mathbridge::DiagnosticCode::ReadOtherwise) {
+			found.push(format!("{tree}"));
+		}
+	}
+	// It was 617 before a factorial after a fraction, a degree on a sign, and scripts on a sign in a fraction were written so as to be read back as they were meant.
+	assert!(found.len() <= 426, "{} of 3000: {:?}", found.len(), &found[..found.len().min(5)]);
 }
 
 /// Writes formulas for `tools/omml-check` to the file that `MATHBRIDGE_OMML_OUT` names, one on each line.

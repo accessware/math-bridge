@@ -2232,6 +2232,56 @@ fn what_will_be_read_otherwise_is_found_beside_other_reports() {
 	}
 }
 
+/// UnicodeMath that was written so that it read back as something else, with nothing said: a backslash in a text, which then escaped its closing quotation mark, and a fraction with a factorial after it, which went on the denominator. And what was said but could be written right: scripts on a sign in a fraction, and a degree on a sign.
+#[test]
+fn unicodemath_is_read_back_as_it_was_written() {
+	let options = Options::default();
+	let unicodemath = Notation::UnicodeMath;
+	for (latex, from, expected) in [
+		(r"text(a\)+x", AsciiMath, r#""a\\"+x"#),
+		(r#""b\\c\\""#, Notation::UnicodeMath, r#""b\\c\\""#),
+		(r"\frac{1}{2}!", Latex, "〖1/2〗!"),
+		(r"\frac{1}{2}!!", Latex, "〖1/2〗!!"),
+		(r"\frac{\ldots^0}{0}", Latex, "(…^0)/0"),
+		(r"\frac{+^2}{0}", Latex, "(+^2)/0"),
+		(r"\ldots^\circ", Latex, "…^(∘)"),
+		(r"x^\circ", Latex, "x°"),
+	] {
+		let parsed = parse(latex, from, &options);
+		let t = parsed.render(unicodemath, &options);
+		assert_eq!(t.text, expected, "{latex}");
+		assert!(t.diagnostics.is_empty(), "{latex}: {:?}", t.diagnostics);
+		let back = parse(&t.text, unicodemath, &options);
+		assert!(back.tree.same_structure(&parsed.tree), "{latex}: {} and {}", back.tree, parsed.tree);
+	}
+	// A backslash before anything else is itself.
+	let back = parse(r#""a\b""#, unicodemath, &options);
+	assert!(matches!(&back.tree.row_items().unwrap()[0].kind, NodeKind::Text(t) if t == r"a\b"), "{}", back.tree);
+	// A digit in a face is one character, though four bytes.
+	let t = translate(r"\mathbf{12}", Latex, unicodemath, &options);
+	assert_eq!(t.text(), "𝟏𝟐");
+	for (source, target) in t.map.source_segments() {
+		assert!(
+			target.is_some()
+				|| source.part == mathbridge::map::Part::Open
+				|| source.part == mathbridge::map::Part::Close
+				|| source.part == mathbridge::map::Part::Extra,
+			"{source:?} has no counterpart"
+		);
+	}
+	assert!(
+		t.map.target_segments().all(|(_, source)| source.is_some()),
+		"{:?}",
+		t.map.target_segments().collect::<Vec<_>>()
+	);
+	// A fraction with no denominator yet is closed with an empty one, if closing is asked for.
+	let mut close = ascii();
+	close.unicodemath.unclosed = Unclosed::Close;
+	assert_eq!(translate("?1", Nemeth, unicodemath, &close).text(), "1/()");
+	close.unicodemath.unclosed = Unclosed::AsTyped;
+	assert_eq!(translate("?1", Nemeth, unicodemath, &close).text(), "1/");
+}
+
 /// A slash between letters in a text is a unit over a unit, as `\text{ mi}/\text{h}` is (Nemeth Examples 4-15 and 20-48, GTM 2.10), whichever notation the text is in. Braille writes no slash inside a word, so the text was left out.
 #[test]
 fn a_slash_in_a_text_is_a_unit_over_a_unit() {

@@ -97,6 +97,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
 				parsed.options.asciimath.unclosed = mode;
 				parsed.options.nemeth.unclosed = mode;
 				parsed.options.ueb.unclosed = mode;
+				parsed.options.unicodemath.unclosed = mode;
 			}
 			"--max-depth" => {
 				let depth = args.next().and_then(|v| v.parse::<usize>().ok()).filter(|d| (1..=1024).contains(d));
