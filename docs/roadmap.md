@@ -28,7 +28,7 @@ Each addition should come with its code-book examples in the tests before it is 
   - Typst is not at 1.0, and names have been renamed and deprecated between versions, so the table would need keeping up.
   - Code mode (`#let`, `#set`, calls with `#`, functions an author defines) would be outside the subset and reported.
   - Students write Typst more than transcribers receive it, so it should wait until someone asks for it.
-- Other national braille codes (French, Spanish, and others), each from its own authority's specification. UEB was the test of whether a second code fits; `docs/architecture.md` says what it showed.
+- Other national braille codes (French, Spanish, and others), each from its own authority's specification. UEB was the test of whether a second code fits; `docs/history.md` says what it showed.
 - Contracted UEB, so that mathematics and words can be read together.
 - Surrounding text: Nemeth inside UEB with the switch indicators, and LaTeX math inside a document. This is a layer above the library as it stands.
 
