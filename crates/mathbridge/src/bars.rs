@@ -489,6 +489,8 @@ pub(crate) struct Place {
 	pub(crate) after_ellipsis: bool,
 	/// Directly after `∃`.
 	pub(crate) after_exists: bool,
+	/// A single double bar has come before in this row. Print writes it as it writes either one of a pair, so a pair of double bars after it could be read as its partner and something else.
+	pub(crate) after_lone_double_bar: bool,
 	/// The bar that opened what this is in is a single one, which braille shows only once something other than a right bar ends it.
 	single_bar: bool,
 	/// The item before this one ends in a script that has such a bar in it. True if a bar after a space would not be taken for its partner.
@@ -512,6 +514,7 @@ impl Place {
 		self.after_ellipsis =
 			matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::Ellipsis);
 		self.after_exists = is_exists(item);
+		self.after_lone_double_bar |= is_operator(item, DOUBLE_BAR);
 		let sign = matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) != OperatorClass::Ellipsis);
 		self.since_bars = match self.since_bars {
 			_ if is_any_bar_group(item) => SinceBars::Nothing,

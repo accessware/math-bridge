@@ -26,7 +26,7 @@ Nothing is published yet. This is what to check, registry by registry, before th
 
 ## crates.io (Rust)
 
-What goes up: the library, `mathbridge`, and the CLI, `mathbridge-cli`, which installs the command `mathbridge`. The binding crates stay unpublished, since they are only the means to the other packages. 0.1.0 of both went up on 2026-12-18, and 0.1.1 the same day, only to give the README full links: crates.io keeps the README each version was uploaded with, and resolves a relative link against the crate's folder.
+What goes up: the library, `mathbridge`, and the CLI, `mathbridge-cli`, which installs the command `mathbridge`. The binding crates stay unpublished, since they are only the means to the other packages. 0.1.0 of both went up on 2026-12-18, and 0.1.1 the same day, to give the README full links (crates.io keeps the README each version was uploaded with, and resolves a relative link against the crate's folder) and to write a pair of double bars after a single one in LaTeX as `\lVert` and `\rVert`.
 
 1. The version is set once, in `[workspace.package]`. The CLI's dependency on the library names it too, so change that with it.
 2. `rust-version` is 1.95, since the code uses `if let` guards. CI's "The oldest Rust" step builds both crates with it; raise both together.

@@ -2548,3 +2548,20 @@ fn numerals_in_a_typeface() {
 fn codes_of(diagnostics: &[mathbridge::Diagnostic]) -> Vec<DiagnosticCode> {
 	diagnostics.iter().map(|d| d.code).collect()
 }
+
+/// A pair of double bars after a single one is written in LaTeX with `\lVert` and `\rVert`, since `\|` would be read as the partner of the single one: `0\|a\|b\|` is `‖a‖`, then `b` and a single bar. Found by the property tests.
+#[test]
+fn double_bars_after_a_single_one_are_written_as_a_pair() {
+	let mathml = "<math><mn>0</mn><mo>‖</mo><mi>a</mi><mrow><mo>‖</mo><mi>b</mi><mo>‖</mo></mrow></math>";
+	let t = translate(mathml, MathMl, Latex, &Options::default());
+	assert_eq!(t.parsed.tree.to_string(), r#"(row (num "0") (op "‖") (id "a") (group "‖" (row (id "b")) "‖"))"#);
+	assert_eq!(t.text(), r"0\|a\lVert b\rVert");
+	assert!(
+		t.rendered.diagnostics.iter().all(|d| d.code != DiagnosticCode::ReadOtherwise),
+		"{:?}",
+		t.rendered.diagnostics
+	);
+	// Without the single bar, the pair needs nothing more than `\|`.
+	assert_eq!(translate(r"\lVert b\rVert", Latex, Latex, &Options::default()).text(), r"\|b\|");
+	check_everything(r"0\|a\lVert b\rVert", Latex, &Options::default());
+}

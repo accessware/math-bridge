@@ -289,7 +289,8 @@ impl Renderer {
 				let plain_bars = is_any_bar_group(node)
 					&& body.row_items().is_some_and(ends_operand)
 					&& !place.doubtful()
-					&& !(place.in_bars && place.after_operand);
+					&& !(place.in_bars && place.after_operand)
+					&& !(open == sym::DOUBLE_BAR && place.after_lone_double_bar);
 				let delimiter = |print: &str, sided: &'static str| match print {
 					sym::BAR if plain_bars => Some("|"),
 					sym::BAR => Some(sided),
