@@ -84,6 +84,13 @@ fn an_unfinished_expression_stays_unfinished() {
 	assert_eq!(linked.text(BRAILLE), cells("?3/2"));
 	linked.set_text(BRAILLE, &cells("?3/2#"));
 	assert_eq!(linked.text(PRINT), r"\frac{3}{2}");
+
+	// UnicodeMath too: a radical open in the braille is open in the print.
+	let mut linked = Linked::new(Nemeth, Notation::UnicodeMath, Options::default());
+	linked.set_text(BRAILLE, &cells(">x"));
+	assert_eq!(linked.text(PRINT), "√(x");
+	linked.set_text(BRAILLE, &cells(">x]"));
+	assert_eq!(linked.text(PRINT), "√x");
 }
 
 #[test]

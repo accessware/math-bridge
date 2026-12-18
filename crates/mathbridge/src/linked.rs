@@ -10,7 +10,7 @@
 //!
 //! # Unfinished input
 //!
-//! A fraction that is open in one text is open in the other. So LaTeX and AsciiMath are written as far as the expression has got, whatever [`Options`] says. MathML and Office Math have no way to leave one open.
+//! A fraction that is open in one text is open in the other. So LaTeX, AsciiMath and UnicodeMath are written as far as the expression has got, whatever [`Options`] says. MathML and Office Math have no way to leave one open.
 
 use crate::{
 	Notation, Options, Parsed, Rendered, Unclosed,
@@ -68,6 +68,7 @@ impl Linked {
 		options.asciimath.unclosed = Unclosed::AsTyped;
 		options.nemeth.unclosed = Unclosed::AsTyped;
 		options.ueb.unclosed = Unclosed::AsTyped;
+		options.unicodemath.unclosed = Unclosed::AsTyped;
 		Linked { first: parse("", first, &options), second: parse("", second, &options), options }
 	}
 
