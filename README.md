@@ -143,20 +143,22 @@ cargo test
 ```
 
 - Against the code books. 515 examples from *The Nemeth Braille Code for Mathematics and Science Notation 2022* must be written exactly as the book writes them and read back exactly, and so must sixteen signs that stand on their own. Another 77 that fall outside the subset or have a second reading must be reported the intended way. The same goes for UEB and 189 examples from ICEB's *Guidelines for Technical Material* and *The Rules of Unified English Braille*, and from BANA's guidance, with 4 more that have a second reading and 20 outside the subset. `docs/coverage.md` lists the examples behind each rule.
-- Against AsciiMath's own documentation. The tables, special cases, and grammar of <https://asciimath.org> are tests, with what they leave open settled by reading the reference implementation. Its output was then compared with this library's reading of some 20,000 expressions; `docs/coverage.md` gives the result.
+- Against AsciiMath's own documentation. The tables, special cases, and grammar of <https://asciimath.org> are tests, with what they leave open settled by reading the reference implementation. Its output was then compared with this library's reading of some 20,000 expressions; `docs/comparisons.md` gives the result.
 - Against the standard for Office Math. Examples from section 22.1 of ECMA-376 are tests, and what the library writes is checked with the validator in Microsoft's Open XML SDK (`tools/omml-check`). That shows that the XML is well made. Nobody has yet looked at it in Word.
 - Against the note that defines UnicodeMath. Examples from each section of Unicode Technical Note 28 are tests. Nobody has yet compared them with what Word builds from them.
 - Unfinished and damaged input. Every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation, plus generated and arbitrary text, must parse without a panic, lose nothing, and produce valid trees and maps.
 - Fuzzing. The targets in `fuzz/` check the same things, for text that changes with an eye to what code it reaches. See [`fuzz/README.md`](fuzz/README.md).
 - Round trips, golden translations, and source mapping, each stating what kind of equivalence it checks.
-- Against MathCAT. `tools/mathcat-diff` compares this library's braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same expressions. In Nemeth they agree on 530 of 659. Of the 129 differences, 124 are the book's own examples, and there the book agrees with this library. In UEB they agree on 583 of 753, and on 178 of the 194 published examples compared; most of the differences are places where the rules leave a choice. `docs/coverage.md` describes them all. The tool is a separate workspace so that MathCAT is never a dependency of the library.
+- Against MathCAT. `tools/mathcat-diff` compares this library's braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same expressions. In Nemeth they agree on 530 of 659. Of the 129 differences, 124 are the book's own examples, and there the book agrees with this library. In UEB they agree on 583 of 753, and on 178 of the 194 published examples compared; most of the differences are places where the rules leave a choice. `docs/comparisons.md` describes them all. The tool is a separate workspace so that MathCAT is never a dependency of the library.
 
 Formatting uses nightly rustfmt (`cargo +nightly fmt --all`), and `cargo clippy --all-targets` is expected to be clean. Continuous integration runs all of this on Linux, macOS, and Windows, and compiles the library for WebAssembly, Android, and iOS.
 
 ## Documentation
 
 - [`docs/architecture.md`](docs/architecture.md): the design, and why.
+- [`docs/history.md`](docs/history.md): what adding each notation showed about the design.
 - [`docs/coverage.md`](docs/coverage.md): what is supported, rule by rule, and the tests behind it.
+- [`docs/comparisons.md`](docs/comparisons.md): how the output compares with MathCAT's and with `ASCIIMathML.js`.
 - [`docs/limitations.md`](docs/limitations.md): what is missing, and where the library's behaviour is a judgement.
 - [`docs/research.md`](docs/research.md): the specifications, the existing systems, the libraries considered, and their licences.
 - [`docs/roadmap.md`](docs/roadmap.md): what might come next.

@@ -4,7 +4,7 @@ MathBridge is an experimental proof of concept. This document lists what it does
 
 ## It has not been reviewed by a braille transcriber
 
-Every braille rule the library implements is tested against published examples where there are any, and its output agrees with MathCAT's on most of the expressions compared (see `docs/coverage.md`). A fluent Nemeth reader, who is not a certified transcriber, has looked over a few of the outputs and found them right, and agreed with the judgements about commas and function names listed below, as does MathCAT. That is evidence, not certification. Nobody qualified in Nemeth transcription has reviewed the output, the spot check was not systematic, and nobody has used the library for real work. The UEB is newer, and no UEB reader has looked at it yet. It should not be used to produce braille for someone to study or work from.
+Every braille rule the library implements is tested against published examples where there are any, and its output agrees with MathCAT's on most of the expressions compared (see `docs/comparisons.md`). A fluent Nemeth reader, who is not a certified transcriber, has looked over a few of the outputs and found them right, and agreed with the judgements about commas and function names listed below, as does MathCAT. That is evidence, not certification. Nobody qualified in Nemeth transcription has reviewed the output, the spot check was not systematic, and nobody has used the library for real work. The UEB is newer, and no UEB reader has looked at it yet. It should not be used to produce braille for someone to study or work from.
 
 ## The subset is small
 
@@ -14,9 +14,9 @@ Not supported in any notation:
 - Contracted words in UEB, apart from the 160 on the library's list (see the judgements below). Other words are written spelled out, and other contracted ones in the input are reported and kept as unknown braille.
 - Text with anything in it but English letters, spaces, the marks `, ; : ?`, full stops, hyphens, and apostrophes, in braille: `\text{1st}` is reported and left out. So are possessives of letters (`x's`) and a degree sign in words. One in mathematics is read.
 - A slash in a text with something other than a letter on either side of it, as in `\text{1/2 cup}` or `\text{miles / hour}`. Braille writes no slash inside a word, so the text is reported and left out. With a letter on each side, as in `\text{ m/s}`, the slash is a unit over a unit; see `docs/coverage.md`.
-- Function names other than the twenty-three in `docs/coverage.md`, with `\limsup` and `\liminf` among them. In braille, a name that is not listed is read as letters, so `arcsec` is read as the letters a, r, c and the function name `sec`.
+- Function names other than the twenty-three in `docs/coverage.md`. `\limsup` and `\liminf` are not among those: the upper and lower limits are read and written as `\varlimsup` and `\varliminf`. In braille, a name that is not listed is read as letters, so `arcsec` is read as the letters a, r, c and the function name `sec`.
 - `⊢` and `⊨`, `⊊` and `⊋`, `≺` and `≻`, `⊘` and `⊚`, and every other sign of operation or comparison that is not in `docs/coverage.md`.
-- The signs `$`, `‰`, `∡`, and `▽`. An inverted triangle is the same braille as del in Nemeth (Example 17-54), and the library does not read one print sign as the other.
+- The signs `‰`, `∡`, and `▽`. An inverted triangle is the same braille as del in Nemeth (Example 17-54), and the library does not read one print sign as the other.
 - Shapes other than those in `docs/coverage.md`: polygons of seven sides or more, shaded ones, ones with something inside them other than a sign of operation, a letter, or a numeral in a circle, and right, acute, and isosceles ones (Rules 17.3 to 17.6). Nor the plural of a shape (Rule 17.9).
 - Arrows other than those in `docs/coverage.md`: curved, bold, and circular ones, slanting ones that point both ways, and ones with two heads, a hook, or a tail (`↠`, `↪`, `↣`), which the Nemeth Code has no components for.
 - `¬` in Nemeth. The Nemeth Code has no symbol for it, so it is left out and reported. The sign the code gives for "not" is the tilde (Rule 20.9). The library does not put one sign in place of the other.
@@ -31,7 +31,6 @@ Not supported in any notation:
 - Numbers other than ASCII digits with at most one decimal point and commas grouping the whole part.
 - More than one expression, and any surrounding text. Switching between Nemeth and UEB, with the indicators that mark the switch, is outside the library.
 - Any braille code other than Nemeth and UEB.
-- Contracted UEB, apart from function names and the words on the library's list. Other words and punctuation around the mathematics are kept and reported.
 
 ## Judgements where the code book does not decide
 
@@ -174,7 +173,7 @@ These are the places where the library does something the book does not spell ou
 
 - Positions map between the two texts of one translation. There is no mapping across edits other than `Edit::transform_offset`, and node ids are not stable from one parse to the next.
 - A position next to text with no counterpart is resolved by rules of thumb (stay with the same node; stay inside the part an indicator bounds; otherwise follow the affinity). These give sensible answers for the cases tested and are not derived from any standard.
-- Offsets are bytes, UTF-16 units, or Unicode scalar values. Grapheme clusters are not considered. Within the subset every character is one scalar value, so this does not yet matter.
+- Offsets are bytes, UTF-16 units, or Unicode scalar values. Grapheme clusters are not considered. Within the subset this matters in one place: UnicodeMath has a combining mark after what it is over or under (`x̂`, `x⃗`), and an offset can fall between the two. A caller that moves a caret by grapheme cluster has to do that itself.
 
 ## Two texts of one expression
 
@@ -202,7 +201,7 @@ These are the places where the library does something the book does not spell ou
 
 ## AsciiMath
 
-- The reader was compared once with the output of the reference implementation (see `docs/coverage.md`), and not with what a browser shows. The comparison is not repeated by the tests.
+- The reader was compared once with the output of the reference implementation (see `docs/comparisons.md`), and not with what a browser shows. The comparison is not repeated by the tests.
 - `P(x)/2` puts only the `x` over the line, as the reference does. Only `f`, `g`, and names such as `sin` take their brackets with them. `f'(x)/2` puts only the `x` over the line too, and that is reported.
 - `a/b/c` is a fraction and then a solidus, as in the reference, and is reported.
 - Vertical bars are paired by the rule that the LaTeX reader uses, which is not the one in the reference. For bars within bars, such as `|x+|y||`, the groups can differ. The characters printed are the same, but what is over a fraction line next to such a bar can differ too.
@@ -242,6 +241,6 @@ These are the places where the library does something the book does not spell ou
 ## Other
 
 - The API is unstable and will change.
-- There are no bindings for other languages. The web page in `web/` has what it needs for itself, and no more.
+- Bindings for JavaScript, Python, Swift, and Kotlin are in `bindings/`, but none is published to a package registry yet, and there is no C API.
 - The tests run on Linux, macOS, and Windows in continuous integration. The library has no dependencies, forbids unsafe code, and uses nothing specific to an operating system. It is also compiled there for WebAssembly (`wasm32-unknown-unknown`), Android (64-bit and 32-bit ARM), and iOS, but it has not been run on any of those, so nothing shows that the tests pass on them.
 - The comparison with MathCAT covers only this library's subset.

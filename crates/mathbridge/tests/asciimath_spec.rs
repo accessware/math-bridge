@@ -5,7 +5,7 @@
 //! * the site, <https://asciimath.org>: its tables of symbols, its special cases, and its grammar; and
 //! * the reference implementation, `ASCIIMathML.js` 2.5.2, which settles what the site leaves open. Functions are named after the ones there.
 //!
-//! The expectations were worked out by reading those. The output of the reference implementation was compared separately: see `docs/coverage.md`.
+//! The expectations were worked out by reading those. The output of the reference implementation was compared separately: see `docs/comparisons.md`.
 //!
 //! What AsciiMath is read as is given in LaTeX, whose braces show what is in what.
 

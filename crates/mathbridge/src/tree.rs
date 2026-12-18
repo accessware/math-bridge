@@ -75,7 +75,7 @@ pub enum NodeKind {
 	Identifier(String),
 	/// Words or abbreviations, as printed, with one space between words and none around them: `ft.`, `sq. ft.`, `bags of red marbles`. The marks of punctuation that may be in it are the full stop, the hyphen, and the apostrophe; the parsers of LaTeX and MathML also keep anything else they find, and renderers report what they cannot express.
 	Text(String),
-	/// An operator, relation, mark of punctuation, or stray delimiter, as its Unicode character (`+`, `−` U+2212, `×`, `≤`, `,`, ...). See [`crate::symbols`].
+	/// An operator, relation, mark of punctuation, or stray delimiter, as its Unicode character (`+`, `−` U+2212, `×`, `≤`, `,`, ...). See [`crate::symbols`]. A single vertical bar is `∣` U+2223 where it means "such that", though Unicode names that character DIVIDES, and `|` where it means "divides" or "given": see [`SUCH_THAT`](crate::symbols::SUCH_THAT) and [`BAR`](crate::symbols::BAR).
 	Operator(String),
 	/// Explicit grouping with printed delimiters.
 	Group {

@@ -97,7 +97,7 @@ LaTeX mathematics has no single formal standard. The authoritative layers are Te
 
 Reading. LPPL 1.3c is a free licence but is not the MIT licence, and it puts conditions on distributing modified versions. Reading these sources in order to write a parser raises no issue. A table derived from `unicode-math-table.tex` or `SYMLIST` would be an LPPL-derived work, so such data either stays in a separately licensed file with attribution, or the mappings are derived from the W3C `unicode.xml` instead. The TeXbook is cited and never copied.
 
-The related AsciiMath notation is described at <https://asciimath.org/>, with an informal grammar. The reference implementation is `ASCIIMathML.js` (<https://github.com/asciimath/asciimathml>), under the MIT licence, "Copyright (c) 2014 Peter Jipsen and other ASCIIMathML.js contributors". Version 2.5.2 was read on 2026-12-12, and run to compare its output with this library's (see `docs/coverage.md`). The names of the symbols in `asciimath.rs` are those of the language, taken from the site and from that source. The code and the arrangement of the table are this project's own.
+The related AsciiMath notation is described at <https://asciimath.org/>, with an informal grammar. The reference implementation is `ASCIIMathML.js` (<https://github.com/asciimath/asciimathml>), under the MIT licence, "Copyright (c) 2014 Peter Jipsen and other ASCIIMathML.js contributors". Version 2.5.2 was read on 2026-12-12, and run to compare its output with this library's (see `docs/comparisons.md`). The names of the symbols in `asciimath.rs` are those of the language, taken from the site and from that source. The code and the arrangement of the table are this project's own.
 
 ### Braille encodings
 
@@ -329,7 +329,7 @@ The verdict column says what the project did: used, used in development only (a 
 | `nom` | 8.0.0 (2025-01-26) | MIT | Not used. It has no recovery facility, and its maintenance is slow. |
 | `pest` | 2.9.7 (2026-11-24) | MIT OR Apache-2.0 | Not used. The first failure ends the parse with one error, and a default feature pulls in a C build dependency on common targets. |
 | `lalrpop`, `lalrpop-util` | 0.23.2 (2026-10-19) | Apache-2.0 OR MIT | Not used. It needs a build script and an unambiguous LR(1) grammar, and it has no mode for partial input. |
-| `peg` | 0.8.6 (2026-05-04) | MIT | Not used. No recovery interface was found (unverified beyond its README and test list). |
+| `peg` | 0.8.6 (2026-05-04) | MIT | Not used. No recovery interface was found (unverified beyond its README and test list). MathCAT's back-translation moved to it on 2026-12-11 (see above), and gets past a mistake by parsing again, up to three times, not within one parse. |
 | `combine` | 4.6.10 (2026-12-08) | MIT | Not used. No advantage was found, and its claim of partial-input support is unverified. |
 | `ariadne`, `codespan-reporting`, `miette` | 0.6.0, 0.13.1, 7.6.0 | MIT, Apache-2.0, Apache-2.0 | Not used in the library. They render diagnostics, which concerns only a command-line tool. |
 
@@ -499,7 +499,7 @@ The library has no dependencies and contains no code, rule, or table taken from 
 
 ### MathCAT is a test oracle and nothing more
 
-MathCAT is the only other implementation used, and only by `tools/mathcat-diff`, which is a workspace of its own so that MathCAT's dependencies never enter the library's build. The comparison and its result are described in `docs/coverage.md`. Where the two programs differ, the code book decides; agreement between them is treated as corroboration and not as proof, because both could share a misreading. The experimental back-translation on MathCAT's `braille-parser` branch was read about, as recorded above, and run on this project's examples to compare the results (`docs/coverage.md`). None of it was copied.
+MathCAT is the only other implementation used, and only by `tools/mathcat-diff`, which is a workspace of its own so that MathCAT's dependencies never enter the library's build. The comparison and its result are described in `docs/comparisons.md`. Where the two programs differ, the code book decides; agreement between them is treated as corroboration and not as proof, because both could share a misreading. The experimental back-translation on MathCAT's `braille-parser` branch was read about, as recorded above, and run on this project's examples to compare the results (`docs/coverage.md`). None of it was copied.
 
 ### Abraham was read about, not read
 
@@ -507,19 +507,19 @@ Only Desmos's public documentation was consulted. The source is not public, its 
 
 ### The code-book examples in the tests
 
-The requirement that every implemented braille rule be tested against the authoritative specification cannot be met without the specification's examples. The tests therefore hold more than 500 examples from the 2022 Nemeth Code: for each, its example number, the print transcribed by hand into LaTeX, and the braille cells exactly as the book gives them, without the opening and closing Nemeth Code indicators that surround every example.
+The requirement that every implemented braille rule be tested against the authoritative specification cannot be met without the specification's examples. The tests therefore hold 606 examples from the 2022 Nemeth Code, in 627 rows: for each, its example number, the print transcribed by hand into LaTeX, and the braille cells exactly as the book gives them, without the opening and closing Nemeth Code indicators that surround every example.
 
 BANA's notice on the book is "This material may be duplicated, but not altered or sold." The project's reading is that quoting individual examples, unaltered and with their source, for the purpose of checking software against the code, is within that notice and within ordinary fair quotation. The project also treats them as BANA's material and not its own:
 
 - The examples are not covered by this repository's MIT licence. The files that hold them say so, and so does the README.
 - No rule text or prose from the book is in the repository. Rules are cited by number, and the symbol tables in the code state which cells stand for which signs in the code's own form.
-- The examples are 410 of the roughly 1,200 in the book. Some of them (3-48, 3-102, 4-64, 6-9, 8-50, 8-63, 9-7, 10-57, 14-68, 21-18, 21-38, 24-11, 25-72, 26-7, 26-10, 26-12, and 26-23) are quoted in part: the mathematics without the words or punctuation around it, or a line or two of a list of exercises. They are marked so in the table.
+- The examples are 606 of the roughly 1,200 in the book. Some of them (3-48, 3-102, 4-64, 6-9, 8-50, 8-63, 9-7, 10-57, 14-68, 21-18, 21-38, 24-11, 25-72, 26-7, 26-10, 26-12, and 26-23) are quoted in part: the mathematics without the words or punctuation around it, or a line or two of a list of exercises. They are marked so in the table.
 
 This is a judgement, not legal advice, and the project owner can revisit it. If BANA objects, the examples can be removed and the tests reduced to citations, at the cost of the traceability they provide. BANA's announcement of the 2022 edition gives a contact for questions about the code.
 
 ### The UEB examples in the tests
 
-The same need applies to UEB. `crates/mathbridge/tests/support/ueb_book.rs` holds 176 rows: 153 from the *Guidelines for Technical Material* and its revised sections, 11 from *The Rules of Unified English Braille*, and 12 from BANA's guidance. Each has its section or example number, the print transcribed by hand into LaTeX, and the braille exactly as the document gives it. Where an example is a sentence or a chain of several expressions, the row may hold one of them.
+The same need applies to UEB. `crates/mathbridge/tests/support/ueb_book.rs` holds 287 rows: 217 from the *Guidelines for Technical Material* and its revised sections, 58 from *The Rules of Unified English Braille*, and 12 from BANA's guidance. Each has its section or example number, the print transcribed by hand into LaTeX, and the braille exactly as the document gives it. Where an example is a sentence or a chain of several expressions, the row may hold one of them.
 
 The terms are less clear than for the Nemeth Code. The *Guidelines* and BANA's guidance state none. The *Rules* are under a licence that forbids commercial use and derivative works. The project's reading is that single short expressions, quoted unaltered and with their source in order to check software against the rules, are ordinary quotation, and not a copy or a derivative of the documents. They are treated as ICEB's and BANA's material: the file and the README say that they are not covered by the MIT licence, and no rule text is in the repository.
 

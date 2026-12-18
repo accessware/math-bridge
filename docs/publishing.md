@@ -8,12 +8,13 @@ Nothing is published yet. This is what to check, registry by registry, before th
   - `version` under `[workspace.package]` in `Cargo.toml` (the library and the CLI)
   - the same in `bindings/Cargo.toml` (the Python module and the UniFFI library; maturin takes the Python version from there)
   - `version` in `bindings/js/package.json`
-  - the git tag
+  - the git tag, which is the bare version, `0.1.0` and not `v0.1.0`, since Swift Package Manager expects that
 - The version is permanent. None of these registries lets a version be published twice, even after it is withdrawn. A mistake costs a version number. Use the trial run each section names first.
 - The library can be published. `publish = false` in both workspaces keeps every crate off crates.io for now, on purpose. The README says the project is experimental and not for crates.io. Change both when the time comes.
 - The descriptions are current. Every manifest lists the notations: `Cargo.toml` of the library, `pyproject.toml`, and `package.json`. Check that they name all seven, UnicodeMath included.
 - The licence goes with each package. It is MIT, in `LICENSE` at the root. The `license` field only names it, and does not put the file in a package. Cargo copies in the README, which is outside the crate's folder, but not the licence, so `crates/mathbridge/LICENSE` is a copy, and CI checks that the two agree. If the CLI is published, it needs a copy too. npm needs one in `bindings/js`, or the package goes out without one. Check that maturin's wheel and sdist have it.
 - No material that is not ours. The examples from BANA's and ICEB's books (`tests/support/code_book.rs`, `tests/support/ueb_book.rs`, the spec tests that use them, and `examples/corpus.rs`) are not covered by the MIT licence, and the library's `exclude` keeps them out of its package. CI's "The package" step checks the list. Nothing else may ship them either.
+- BANA and ICEB have answered. Both decide about the examples from their books at meetings in January 2027. The repository is public, so a release is no time to find that they object; if either does, take its examples out first.
 - CI passes on the tag, on all three systems, with every job, including Swift and Kotlin.
 - Two-factor authentication on every account below. Publish from GitHub Actions with "trusted publishing" where the registry has it, so that no token sits in the repository's secrets. crates.io, npm, and PyPI have it.
 - Names. Check them shortly before the first release, since anyone can take a free one first:
