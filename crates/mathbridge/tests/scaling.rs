@@ -1,0 +1,166 @@
+//! Work that grows faster than its input.
+//!
+//! A time limit at one size cannot tell linear work from quadratic: it is loose enough for a slow runner, and quadratic work at that size still keeps within it. So each case here is timed twice, at a size large enough to measure and at four times that, and the second must take less than six times as long. Linear work takes about four; quadratic work takes about sixteen.
+
+use std::time::{Duration, Instant};
+
+use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml, Ueb, UnicodeMath};
+use mathbridge::{Linked, Notation, Options, Side, parse, translate};
+
+/// The shortest time a case must take at its smaller size, for the ratio to say more than the noise in it.
+const ENOUGH: Duration = Duration::from_millis(40);
+
+/// The most input a case is given at its smaller size. Four times this is still within the default limit of 1 MiB.
+const MOST: usize = 200_000;
+
+/// How much longer the larger size may take.
+const RATIO: f64 = 6.0;
+
+/// The shorter of two timings of `work`, which is less disturbed by whatever else the machine is doing.
+fn time(work: &dyn Fn()) -> Duration {
+	(0..2)
+		.map(|_| {
+			let start = Instant::now();
+			work();
+			start.elapsed()
+		})
+		.min()
+		.expect("timed twice")
+}
+
+/// Checks that `run` on `make(n)` takes not much more than linear time in `n`: `n` is doubled until a run takes [`ENOUGH`], or the input is [`MOST`] bytes long, and then a run at four times `n` is compared with it.
+fn scales(label: &str, make: &dyn Fn(usize) -> String, run: &dyn Fn(&str)) -> Option<String> {
+	let mut n = 16;
+	let (small, at) = loop {
+		let input = make(n);
+		let taken = time(&|| run(&input));
+		if taken >= ENOUGH || input.len() * 2 > MOST {
+			break (taken, input.len());
+		}
+		n *= 2;
+	};
+	let input = make(4 * n);
+	let large = time(&|| run(&input));
+	let ratio = large.as_secs_f64() / small.as_secs_f64().max(1e-6);
+	// Shown with `--nocapture`.
+	println!("{label}: {small:?} at {at} bytes, {large:?} at {} bytes, {ratio:.1}", input.len());
+	if ratio <= RATIO || large <= ENOUGH {
+		return None;
+	}
+	// Once more, in case something else on the machine took the time.
+	let smaller = make(n);
+	let again = time(&|| run(&input)).as_secs_f64() / time(&|| run(&smaller)).as_secs_f64().max(1e-6);
+	(again > RATIO).then(|| {
+		format!("{label}: {small:?} at {at} bytes, {large:?} at {} bytes, {ratio:.1} times as long", input.len())
+	})
+}
+
+/// A case: a piece of input that is repeated, and what is done with it.
+struct Case {
+	label: &'static str,
+	make: Box<dyn Fn(usize) -> String>,
+	run: Box<dyn Fn(&str)>,
+}
+
+fn repeated(before: &'static str, piece: &'static str, after: &'static str) -> Box<dyn Fn(usize) -> String> {
+	Box::new(move |n| format!("{before}{}{after}", piece.repeat(n)))
+}
+
+/// Parsing from `from` and writing in `to`.
+fn translating(from: Notation, to: Notation, options: Options) -> Box<dyn Fn(&str)> {
+	Box::new(move |input| {
+		translate(input, from, to, &options);
+	})
+}
+
+/// Parsing from `from` and writing in every notation.
+fn everywhere(from: Notation) -> Box<dyn Fn(&str)> {
+	Box::new(move |input| {
+		let options = Options::default();
+		let parsed = parse(input, from, &options);
+		for to in Notation::ALL {
+			parsed.render(to, &options);
+		}
+	})
+}
+
+fn case(label: &'static str, make: Box<dyn Fn(usize) -> String>, run: Box<dyn Fn(&str)>) -> Case {
+	Case { label, make, run }
+}
+
+fn cases() -> Vec<Case> {
+	let grade1 = {
+		let mut options = Options::default();
+		options.ueb.grade1 = true;
+		options
+	};
+	vec![
+		case("UEB words in grade 1", repeated(r"\text{", "the ", "}"), translating(Latex, Ueb, grade1)),
+		case("UEB words", repeated(r"\text{", "the ", "}"), translating(Latex, Ueb, Options::default())),
+		case("invisible times", repeated("a", "\u{2062}", "b"), everywhere(UnicodeMath)),
+		case(
+			"an upright run in Office Math",
+			repeated(r#"<m:oMath><m:r><m:rPr><m:sty m:val="p"/></m:rPr><m:t>"#, "qz", "</m:t></m:r></m:oMath>"),
+			everywhere(Omml),
+		),
+		case("slashes in text", repeated("", r"\text{a/b}+", ""), everywhere(Latex)),
+		case("LaTeX primes", repeated("x", "'", ""), everywhere(Latex)),
+		case("LaTeX dollar signs", repeated("", "$", ""), everywhere(Latex)),
+		case("AsciiMath backticks", repeated("", "`", ""), everywhere(AsciiMath)),
+		case("AsciiMath primes with scripts", repeated("x", "'^a", ""), everywhere(AsciiMath)),
+		case("UEB primes", repeated("x", "7", ""), everywhere(Ueb)),
+		case("Nemeth full stops", repeated("", ".", ""), everywhere(Nemeth)),
+		case("Nemeth commas before a letter", repeated("", ",", "a"), everywhere(Nemeth)),
+		case("Nemeth percent signs", repeated("", "%", ""), everywhere(Nemeth)),
+		case("Nemeth numeral with commas", repeated("#1", ",1", ""), everywhere(Nemeth)),
+		case("Nemeth modifiers", repeated("", r#"(<"""")"#, ""), everywhere(Nemeth)),
+		case("UEB letters after digits", repeated("", "a8", ""), everywhere(Ueb)),
+		case("LaTeX question marks", repeated("", "a?", ""), everywhere(Latex)),
+		case(
+			"Office Math ampersands",
+			repeated("<m:oMath><m:r><m:t>", "&", "</m:t></m:r></m:oMath>"),
+			everywhere(Omml),
+		),
+		case(
+			"MathML",
+			repeated("<math>", "<msup><mi>x</mi><mn>2</mn></msup><mo>+</mo>", "</math>"),
+			everywhere(MathMl),
+		),
+		case("LaTeX", repeated("", r"x^2+\frac{a}{b}-", ""), everywhere(Latex)),
+		case("UnicodeMath", repeated("", "x^2+a/b-", ""), everywhere(UnicodeMath)),
+		case(
+			"an edit to linked texts",
+			repeated("", r"\frac12+", "x"),
+			Box::new(|print| {
+				let mut linked = Linked::new(Nemeth, Latex, Options::default());
+				linked.set_text(Side::Second, print);
+				let braille = linked.text(Side::First).to_string();
+				let at = braille.len() - braille.chars().next_back().map_or(0, char::len_utf8);
+				let edit = mathbridge::Edit::replace(at..braille.len(), "⠽".to_string());
+				linked.apply(Side::First, &edit).expect("the edit applies");
+			}),
+		),
+		case(
+			"finding a place in linked texts",
+			repeated("", r"\frac12+", "x"),
+			Box::new(|print| {
+				let mut linked = Linked::new(Nemeth, Latex, Options::default());
+				linked.set_text(Side::Second, print);
+				for offset in (0..print.len()).step_by(print.len() / 100 + 1) {
+					linked.locate(Side::Second, offset).expect("in range");
+				}
+			}),
+		),
+	]
+}
+
+#[test]
+fn work_grows_with_the_input_and_no_faster() {
+	let only = std::env::var("MATHBRIDGE_SCALING_ONLY").ok();
+	let failures: Vec<String> = cases()
+		.into_iter()
+		.filter(|case| only.as_deref().is_none_or(|only| case.label.contains(only)))
+		.filter_map(|case| scales(case.label, &case.make, &case.run))
+		.collect();
+	assert!(failures.is_empty(), "work that grows faster than its input:\n{}", failures.join("\n"));
+}

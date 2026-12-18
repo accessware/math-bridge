@@ -1,5 +1,7 @@
 //! The second step: the tokens written out, with the capitals and grade 1 indicators that GTM 1.7.3 chooses by counting, and what depends on neighbours.
 
+use std::ops::Range;
+
 use super::{
 	Cell, Kind, Misreading, NodeId, Options, Part, Place, Token, Writer, cells, contractions, misreading, ueb, words,
 };
@@ -46,6 +48,8 @@ pub(super) fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writ
 	let mut word = false;
 	// Its indicator has still to be written.
 	let mut begins_word = false;
+	// After the last token that writes anything, an empty item needs no braille.
+	let last_written = tokens.iter().rposition(|t| !t.cells.is_empty());
 	for (i, token) in tokens.iter().enumerate() {
 		if begins {
 			// GTM 1.7.5 (a) keeps the contracted words of a symbols-sequence and puts a symbol indicator before each sign that needs one, where a word indicator would have them spelled out.
@@ -88,7 +92,7 @@ pub(super) fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writ
 				}
 				cells.splice(0..0, std::iter::repeat_n(ueb::CAPITAL, capitals[i]));
 			}
-			Kind::EmptyItem if tokens[i + 1..].iter().any(|t| !t.cells.is_empty()) => {
+			Kind::EmptyItem if last_written.is_some_and(|last| last > i) => {
 				cells = vec![ueb::GROUPING_OPEN, ueb::GROUPING_CLOSE];
 			}
 			_ => {}
@@ -103,6 +107,8 @@ pub(super) fn emit(mut tokens: Vec<Token>, root: NodeId, options: &Options, writ
 /// Spells out the contracted words that may not be contracted where they are: all of them in grade 1 mode, and elsewhere those whose contraction is used only where the word stands alone (RUEB 2.6) or a space comes after it, where that is not so. Those that have another form for there are written in it instead.
 fn spell_out(tokens: &mut Vec<Token>, grade1: bool) {
 	let contracted = |t: &Token| matches!(t.kind, Kind::Contracted(_));
+	// What replaces each word that is spelled out, found first and put in after, in one pass: putting each in as it is found would move all that comes after it.
+	let mut replaced: Vec<(Range<usize>, Vec<Token>)> = Vec::new();
 	let mut i = 0;
 	while i < tokens.len() {
 		if !contracted(&tokens[i]) {
@@ -146,9 +152,8 @@ fn spell_out(tokens: &mut Vec<Token>, grade1: bool) {
 					token
 				})
 				.collect();
-			let count = pieces.len();
-			tokens.splice(i..end, pieces);
-			i += count;
+			replaced.push((i..end, pieces));
+			i = end;
 			continue;
 		}
 		let letters: Vec<Token> = tokens[i..end]
@@ -165,9 +170,22 @@ fn spell_out(tokens: &mut Vec<Token>, grade1: bool) {
 				})
 			})
 			.collect();
-		let count = letters.len();
-		tokens.splice(i..end, letters);
-		i += count;
+		replaced.push((i..end, letters));
+		i = end;
+	}
+	if replaced.is_empty() {
+		return;
+	}
+	let mut replaced = replaced.into_iter().peekable();
+	let mut gone = 0..0;
+	for (k, token) in std::mem::take(tokens).into_iter().enumerate() {
+		if let Some((range, new)) = replaced.next_if(|(range, _)| range.start == k) {
+			tokens.extend(new);
+			gone = range;
+		}
+		if !gone.contains(&k) {
+			tokens.push(token);
+		}
 	}
 }
 

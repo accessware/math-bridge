@@ -62,6 +62,7 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 		cells,
 		sink,
 		pos: 0,
+		primes: None,
 		open: Vec::new(),
 		always_grade1: options.ueb.grade1,
 		passage: None,
@@ -132,6 +133,8 @@ struct Parser<'a> {
 	cells: Vec<(Option<Cell>, Span)>,
 	sink: Sink<'a>,
 	pos: usize,
+	/// A row of primes that the primes after a base are being added to, and how many it has: so that what is in it need not be looked at again for each, which would take time quadratic in their number. A row with that id and another length may have more than primes.
+	primes: Option<(NodeId, usize)>,
 	open: Vec<Open>,
 	/// The whole text is in grade 1.
 	always_grade1: bool,
@@ -224,6 +227,14 @@ impl Parser<'_> {
 		self.symbol = false;
 		self.only_brackets = false;
 		grade1
+	}
+
+	/// True if `node` is a row of primes and nothing else, as [`is_primes`] says.
+	fn only_primes(&self, node: &Node) -> bool {
+		match (self.primes, node.row_items()) {
+			(Some((id, len)), Some(items)) if id == node.id && len == items.len() => true,
+			_ => is_primes(node),
+		}
 	}
 
 	/// True if the cell at `pos` has a Latin letter right before and right after it. Only there can it be one of the groupsigns `ea`, `ff`, and `gg` (RUEB 10.6.5).

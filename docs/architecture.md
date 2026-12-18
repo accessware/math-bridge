@@ -267,7 +267,7 @@ What is still missing. These are outside the subset in every notation, or are to
 
 `Session` holds the source text, applies edits (`insert`, `delete`, `replace`, with offsets validated against character boundaries), and reparses the whole text after each one. `Edit::transform_offset` carries a cursor position across an edit.
 
-Reparsing everything is a deliberate choice. A single expression is tens or hundreds of bytes, all the parsers are linear in the input, and a full parse is far below anything a person could notice. Incremental reparsing would add the most intricate kind of state to the part of the system that most needs to be obviously correct. The session interface does not expose how the parse is obtained, so this can change without changing callers.
+Reparsing everything is a deliberate choice. A single expression is tens or hundreds of bytes, the parsers and writers take time linear in the input (`tests/scaling.rs` holds them to it), and a full parse is far below anything a person could notice. Incremental reparsing would add the most intricate kind of state to the part of the system that most needs to be obviously correct. The session interface does not expose how the parse is obtained, so this can change without changing callers.
 
 Node ids are not stable across reparses; callers should hold positions, not ids.
 

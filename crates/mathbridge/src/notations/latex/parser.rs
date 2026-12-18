@@ -28,8 +28,12 @@ use crate::{
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	let mut sink = Sink::new(input, Notation::Latex, &options.limits);
 	let root_id = sink.fresh();
+	// How far the input begins and ends with nothing but the outer delimiters and spaces.
+	let outer = |c: char| c == '$' || c.is_whitespace();
+	let outer = (input.len() - input.trim_start_matches(outer).len(), input.trim_end_matches(outer).len());
 	let mut parser = Parser {
 		text: input,
+		outer,
 		pos: 0,
 		sink,
 		sized: None,
@@ -130,6 +134,8 @@ fn core_name(node: &Node) -> Option<&str> {
 
 struct Parser<'a> {
 	text: &'a str,
+	/// The input before the first offset, and after the second, is outer delimiters and spaces.
+	outer: (usize, usize),
 	pos: usize,
 	sink: Sink<'a>,
 	/// The delimiter at this position comes after `\left` or `\right`.
@@ -389,11 +395,7 @@ impl<'a> Parser<'a> {
 				}
 				let prime = self.leaf(NodeKind::Operator(sym::PRIME.to_string()), mark, "prime");
 				sup = Some(match sup.take() {
-					Some(Node { id, kind: NodeKind::Row(mut items) }) => {
-						items.push(prime);
-						let span = Span::new(self.sink.span(id).start, mark.end);
-						self.sink.node_with(id, NodeKind::Row(items), span)
-					}
+					Some(row @ Node { kind: NodeKind::Row(_), .. }) => self.sink.extend_row(row, vec![prime], mark.end),
 					_ => self.sink.node(NodeKind::Row(vec![prime]), mark),
 				});
 				primes_only = true;
@@ -431,14 +433,12 @@ impl<'a> Parser<'a> {
 				self.pos = end;
 				let (script, closed) = self.script_argument(id, slot, stop, depth);
 				open = (!closed).then_some(slot);
-				if let Some(Node { id: row, kind: NodeKind::Row(mut items) }) = sup.take() {
+				if let Some(row @ Node { kind: NodeKind::Row(_), .. }) = sup.take() {
 					let more = match script.kind {
 						NodeKind::Row(more) => more,
 						_ => vec![script],
 					};
-					items.extend(more);
-					let span = Span::new(self.sink.span(row).start, self.pos);
-					sup = Some(self.sink.node_with(row, NodeKind::Row(items), span));
+					sup = Some(self.sink.extend_row(row, more, self.pos));
 				}
 				primes_only = false;
 				continue;
@@ -770,8 +770,7 @@ impl<'a> Parser<'a> {
 
 	/// A `$` or `$$` around the whole input is accepted and ignored.
 	fn is_outer_math_shift(&self, span: Span) -> bool {
-		let blank = |s: &str| s.chars().all(|c| c == '$' || c.is_whitespace());
-		blank(&self.text[..span.start]) || blank(&self.text[span.end..])
+		span.start <= self.outer.0 || span.end >= self.outer.1
 	}
 
 	/// True if the comma at `span` stands where a comma that groups the digits of a numeral would: one to three digits directly before it and exactly three directly after.

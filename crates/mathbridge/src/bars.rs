@@ -75,8 +75,12 @@ pub(crate) fn ends_operand(items: &[Node]) -> bool {
 	{
 		return false;
 	}
-	items.iter().rev().find_map(ending).unwrap_or(false)
+	let mut budget = MARKLESS;
+	items.iter().rev().find_map(|item| ending(item, &mut budget)).unwrap_or(false)
 }
+
+/// How many nodes [`ends_operand`] looks at, going back past those that leave no mark, before it takes it that nothing is there: so that a row of many invisible operators is not gone through again for each item after them. Nothing that people write has this many in a row.
+const MARKLESS: usize = 64;
 
 /// True if a bar after `items` and a space, with nothing after it yet, is taken to mean "such that". A left bar with the rest still to come looks the same, and one could come after a function name or an ellipsis and its space.
 pub(crate) fn such_that_is_due(items: &[Node]) -> bool {
@@ -85,14 +89,16 @@ pub(crate) fn such_that_is_due(items: &[Node]) -> bool {
 	ends_operand(items) && !ellipsis && !items.last().is_some_and(is_function_base)
 }
 
-/// Whether `node` ends an operand, or nothing if it leaves no mark.
-fn ending(node: &Node) -> Option<bool> {
+/// Whether `node` ends an operand, or nothing if it leaves no mark. Each node looked at takes one from `budget`, and when it is spent the answer is no.
+fn ending(node: &Node, budget: &mut usize) -> Option<bool> {
+	let Some(left) = budget.checked_sub(1) else { return Some(false) };
+	*budget = left;
 	match &node.kind {
-		NodeKind::Row(items) => items.iter().rev().find_map(ending),
+		NodeKind::Row(items) => items.iter().rev().find_map(|item| ending(item, budget)),
 		NodeKind::Scripts { .. } if is_left_script(node) => Some(false),
 		// The limits of a sum end nothing.
 		NodeKind::Scripts { .. } | NodeKind::Modified { .. } if large_operator(node).is_some() => Some(false),
-		NodeKind::Modified { base, .. } => ending(base).or(Some(true)),
+		NodeKind::Modified { base, .. } => ending(base, budget).or(Some(true)),
 		NodeKind::Operator(op) if op == BAR => Some(false),
 		NodeKind::Operator(op) => match operator_class(op) {
 			OperatorClass::Invisible => None,
@@ -500,7 +506,8 @@ impl Place {
 	pub(crate) fn pass(&mut self, item: &Node) {
 		// The `!` of `∃!` ends nothing.
 		let one = self.after_exists && is_operator(item, FACTORIAL);
-		self.after_operand = !one && ending(item).unwrap_or(self.after_operand);
+		let mut budget = MARKLESS;
+		self.after_operand = !one && ending(item, &mut budget).unwrap_or(self.after_operand);
 		self.after_function = is_function_base(item);
 		self.after_ellipsis =
 			matches!(&item.kind, NodeKind::Operator(op) if operator_class(op) == OperatorClass::Ellipsis);

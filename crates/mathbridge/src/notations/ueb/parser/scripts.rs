@@ -2,7 +2,7 @@
 
 use super::{
 	Capitals, Cell, Close, Diagnostic, DiagnosticCode, Node, NodeId, NodeKind, Open, OperatorClass, Parser, Part, Slot,
-	Span, is_primes, leading_primes, operator_class, settle, sym, ueb,
+	Span, leading_primes, operator_class, settle, sym, ueb,
 };
 
 impl Parser<'_> {
@@ -102,7 +102,7 @@ impl Parser<'_> {
 		}
 		// A script joins the one its base already has if the two are written as GTM 7.7 writes a subscript and a superscript together, from bottom to top, or if what is there is only primes.
 		if let Some(Node { id, kind: NodeKind::Scripts { base: inner, sub, sup, open } }) = base {
-			let only_primes = |sup: &Option<Box<Node>>| sup.as_deref().is_some_and(is_primes);
+			let only_primes = |sup: &Option<Box<Node>>| sup.as_deref().is_some_and(|sup| self.only_primes(sup));
 			let joins = !sealed
 				&& match slot {
 					Slot::Subscript => sub.is_none() && only_primes(&sup),
@@ -222,23 +222,25 @@ impl Parser<'_> {
 		let joins = !sealed
 			&& match &base.kind {
 				NodeKind::Scripts { sup: None, .. } => true,
-				NodeKind::Scripts { sup: Some(sup), .. } => is_primes(sup),
+				NodeKind::Scripts { sup: Some(sup), .. } => self.only_primes(sup),
 				_ => false,
 			};
 		if joins && let Node { id, kind: NodeKind::Scripts { base, sub, sup, open } } = base {
 			let whole = self.sink.span(id);
 			let row = match sup {
-				Some(sup) => {
-					let at = self.sink.span(sup.id).cover(span);
-					let (id, mut primes) = match *sup {
-						Node { id, kind: NodeKind::Row(primes) } => (id, primes),
-						other => (self.sink.fresh(), vec![other]),
-					};
-					primes.push(prime);
-					self.sink.node_with(id, NodeKind::Row(primes), at)
-				}
+				Some(sup) => match *sup {
+					row @ Node { kind: NodeKind::Row(_), .. } => self.sink.extend_row(row, vec![prime], span.end),
+					other => {
+						let at = self.sink.span(other.id).cover(span);
+						let id = self.sink.fresh();
+						self.sink.node_with(id, NodeKind::Row(vec![other, prime]), at)
+					}
+				},
 				None => self.sink.node(NodeKind::Row(vec![prime]), span),
 			};
+			if let Some(items) = row.row_items() {
+				self.primes = Some((row.id, items.len()));
+			}
 			let kind = NodeKind::Scripts { base, sub, sup: Some(Box::new(row)), open };
 			items.push(self.sink.node_with(id, kind, Span::new(whole.start, self.here())));
 		} else {

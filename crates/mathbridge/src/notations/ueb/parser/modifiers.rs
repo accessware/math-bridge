@@ -8,7 +8,7 @@ use crate::{
 	diag::{Diagnostic, DiagnosticCode},
 	map::Part,
 	modified::{Modifiers, enlarged, layers, modify},
-	symbols::{OperatorClass, is_primes, operator_class},
+	symbols::{OperatorClass, operator_class},
 	text::Span,
 	tree::{Node, NodeId, NodeKind, Slot},
 	ueb::symbols::{self as ueb, MARKS_OVER, MARKS_UNDER, Sign},
@@ -165,7 +165,7 @@ impl Parser<'_> {
 		}
 		let placed = self.placed.filter(|&(id, _)| id == base.id).map(|(_, slot)| slot);
 		let alternative = match &base.kind {
-			NodeKind::Scripts { sub: None, sup: Some(sup), .. } if is_primes(sup) => return,
+			NodeKind::Scripts { sub: None, sup: Some(sup), .. } if self.only_primes(sup) => return,
 			NodeKind::Scripts { .. } if modifier.is_some() => "on only what is in the last superscript or subscript",
 			NodeKind::Modified { .. } => match (placed, modifier) {
 				// GTM 7.9, the sum.

@@ -42,8 +42,12 @@ const TOO_DEEP: &str = "this is nested too deeply to be read";
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	let mut sink = Sink::new(input, Notation::AsciiMath, &options.limits);
 	let root_id = sink.fresh();
+	// How far the input begins and ends with nothing but the outer delimiters and spaces.
+	let outer = |c: char| c == '`' || is_blank(c);
+	let outer = (input.len() - input.trim_start_matches(outer).len(), input.trim_end_matches(outer).len());
 	let mut parser = Parser {
 		text: input,
+		outer,
 		pos: 0,
 		sink,
 		single: None,
@@ -114,6 +118,8 @@ struct Found {
 
 struct Parser<'a> {
 	text: &'a str,
+	/// The input before the first offset, and after the second, is outer delimiters and spaces.
+	outer: (usize, usize),
 	pos: usize,
 	sink: Sink<'a>,
 	/// The vertical bar at this position is not one of a pair.
@@ -723,8 +729,7 @@ impl<'a> Parser<'a> {
 
 	/// A `` ` `` around the whole input, as in a web page, is accepted and ignored.
 	fn is_outer_delimiter(&self, span: Span) -> bool {
-		let blank = |s: &str| s.chars().all(|c| c == '`' || is_blank(c));
-		blank(&self.text[..span.start]) || blank(&self.text[span.end..])
+		span.start <= self.outer.0 || span.end >= self.outer.1
 	}
 
 	/// True if the comma at `span` stands where a comma that groups the digits of a numeral would: one to three digits directly before it and exactly three directly after.
@@ -1156,11 +1161,7 @@ impl<'a> Parser<'a> {
 	/// The row `script`, if there is one, with `more` after what is in it.
 	fn join(&mut self, script: Option<Node>, more: Vec<Node>, start: usize) -> Node {
 		match script {
-			Some(Node { id, kind: NodeKind::Row(mut items) }) => {
-				items.extend(more);
-				let span = Span::new(self.sink.span(id).start, self.pos);
-				self.sink.node_with(id, NodeKind::Row(items), span)
-			}
+			Some(row @ Node { kind: NodeKind::Row(_), .. }) => self.sink.extend_row(row, more, self.pos),
 			_ => self.sink.node(NodeKind::Row(more), Span::new(start, self.pos)),
 		}
 	}

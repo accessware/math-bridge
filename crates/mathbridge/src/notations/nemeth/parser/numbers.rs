@@ -99,6 +99,8 @@ impl<'a> Parser<'a> {
 
 	pub(super) fn number(&mut self, i: usize, after_letter: bool) -> usize {
 		let mut text = String::new();
+		// The numeral has a decimal point: looking for one in it each time would take time quadratic in its length.
+		let mut point = false;
 		let mut j = i;
 		loop {
 			if let Some(digit) = self.cell(j).and_then(nem::cell_digit) {
@@ -106,13 +108,13 @@ impl<'a> Parser<'a> {
 				j += 1;
 			} else if self.cell(j) == Some(nem::DOT6)
 				&& text.ends_with(|c: char| c.is_ascii_digit())
-				&& !text.contains('.')
+				&& !point
 				&& self.digits_at(j + 1)
 			{
 				// Rule 8.6.2: a comma inside a numeral has no space after it, which is what tells it from a comma between items.
 				text.push(',');
 				j += 1;
-			} else if self.cell(j) == Some(nem::DOTS46) && !text.contains('.') {
+			} else if self.cell(j) == Some(nem::DOTS46) && !point {
 				// A decimal point belongs to the numeral if a digit follows (Rule 3.2). At the end of a numeral it is followed by a space, by nothing, by the multipurpose indicator, or by a comma, which needs no indicator before it (Rule 24.1.g); before any other cell, dots 4-6 begins the next sign.
 				let comma = self.cell(j + 1) == Some(nem::CONTRACTED_COMMA)
 					|| (self.cell(j + 1) == Some(nem::DOT6) && (j + 2 >= self.cells.len() || self.is_blank(j + 2)));
@@ -126,6 +128,7 @@ impl<'a> Parser<'a> {
 					break;
 				}
 				text.push('.');
+				point = true;
 				j += 1;
 			} else {
 				break;

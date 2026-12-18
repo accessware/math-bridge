@@ -80,12 +80,15 @@ pub(super) fn parse(input: &str, options: &Options) -> Parsed {
 	for (i, (cell, _)) in cells.iter().enumerate().rev() {
 		ends[i] = cell.filter(|&cell| cell == nem::RADICAL || cell == nem::TERMINATION).or(ends[i + 1]);
 	}
+	let announcing = (0..cells.len()).map(|_| std::cell::Cell::new(None)).collect();
 	let mut sink = Sink::new(input, Notation::Nemeth, &options.limits);
 	let root = Frame::new(FrameKind::Root, sink.fresh(), 0, 0);
 	let mut parser = Parser {
 		text: input,
 		cells,
 		sink,
+		run: std::cell::Cell::new(None),
+		announcing,
 		stack: vec![root],
 		context: Context::Start,
 		owed: Vec::new(),
@@ -325,6 +328,10 @@ struct Parser<'a> {
 	text: &'a str,
 	cells: Vec<(Option<Cell>, Span)>,
 	sink: Sink<'a>,
+	/// The last run of one cell that [`Parser::run_end`] found: the cell, and where the run begins and ends.
+	run: std::cell::Cell<Option<(Cell, usize, usize)>>,
+	/// What [`Parser::announces`] said of each cell, once it has been asked: it looks far ahead, and is asked again of the same cells.
+	announcing: Vec<std::cell::Cell<Option<bool>>>,
 	/// Never empty: the first frame is the root.
 	stack: Vec<Frame>,
 	context: Context,
@@ -1173,10 +1180,7 @@ impl<'a> Parser<'a> {
 			return j;
 		}
 		// Rule 16.3.
-		let mut j = i;
-		while self.cell(j) == Some(nem::DOTS46) {
-			j += 1;
-		}
+		let j = self.run_end(i, nem::DOTS46);
 		match self.ascii(j) {
 			Some('>') => return self.radical_sign(i, j + 1, j - i),
 			Some('<') => return self.open_index(i, j + 1, j - i),
@@ -1212,15 +1216,28 @@ impl<'a> Parser<'a> {
 		self.unknown(i, i + 1, DiagnosticCode::UnexpectedToken, message)
 	}
 
+	/// Where the run of `cell` that begins at `i` ends. The end of the last run found is kept, so that a run read one cell at a time is not gone through again for each.
+	pub(super) fn run_end(&self, i: usize, cell: Cell) -> usize {
+		if let Some((c, start, end)) = self.run.get()
+			&& c == cell
+			&& (start..=end).contains(&i)
+		{
+			return end;
+		}
+		let mut j = i;
+		while self.cell(j) == Some(cell) {
+			j += 1;
+		}
+		self.run.set(Some((cell, i, j)));
+		j
+	}
+
 	/// Dot 6: capitalization indicator, part of a complex-fraction indicator, or a comma. (A comma between the digits of a numeral was read with the numeral.)
 	fn dot_6(&mut self, i: usize) -> usize {
 		if self.at(i, nem::INFINITY.braille) {
 			return self.sign_identifier(i, &nem::INFINITY);
 		}
-		let mut j = i;
-		while self.cell(j) == Some(nem::DOT6) {
-			j += 1;
-		}
+		let j = self.run_end(i, nem::DOT6);
 		// Rule 13.6, 13.8: one dot 6 per order of complexity.
 		match self.ascii(j) {
 			Some('?') => return self.open_fraction(i, j + 1, j - i, false),

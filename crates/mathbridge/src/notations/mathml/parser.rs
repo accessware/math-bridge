@@ -978,7 +978,12 @@ impl<'a> Parser<'a> {
 		let mut at = start;
 		while at < end {
 			let rest = &self.text[at..end];
-			let len = if rest.starts_with('&') { rest.find(';')? + 1 } else { rest.chars().next()?.len_utf8() };
+			// A reference is short, as `xml::decode` reads it.
+			let len = if rest.starts_with('&') {
+				rest.bytes().take(42).position(|b| b == b';')? + 1
+			} else {
+				rest.chars().next()?.len_utf8()
+			};
 			let (decoded, unknown) = xml::decode(&rest[..len], super::ENTITIES);
 			let mut chars = decoded.chars();
 			match (chars.next(), chars.next()) {

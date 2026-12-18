@@ -182,6 +182,9 @@ const UNSUPPORTED: &[(&str, &str)] = &[
 ];
 
 /// Elements of Word itself that hold part of a formula, and print nothing of their own.
+/// The most upright letters side by side that are read together, as a name, a unit, or a word. No word that people put in mathematics is longer.
+const LONGEST_WORD: usize = 32;
+
 const TRANSPARENT: &[&str] = &["ins", "moveTo", "smartTag", "hyperlink", "sdt", "sdtContent", "customXml"];
 
 /// Elements of Word itself that mark a place.
@@ -1159,7 +1162,7 @@ impl<'a> Parser<'a> {
 			let mut len = c.len_utf8();
 			let mut meant = c;
 			if c == '&' {
-				let reference = text[at..].find(';').filter(|end| *end <= 12).map(|end| &text[at..=at + end]);
+				let reference = text[at..].bytes().take(13).position(|b| b == b';').map(|end| &text[at..=at + end]);
 				let decoded = reference.map(|reference| (reference, xml::decode(reference, xml::XML_ENTITIES)));
 				match decoded {
 					Some((reference, (decoded, unknown))) if unknown.is_empty() => {
@@ -1270,12 +1273,19 @@ impl<'a> Parser<'a> {
 		items.push(node);
 	}
 
-	/// Letters: one identifier each, unless they are upright, as a name is.
+	/// Letters: one identifier each, unless they are upright, as a name is. Upright letters are a name, a unit, or a word only up to [`LONGEST_WORD`] of them.
 	fn letters(&mut self, glyphs: &[Glyph], items: &mut Vec<Node>) -> usize {
 		let style = glyphs[0].style;
 		// Letters that are not upright are not looked at together, and that is most of them.
 		let together = if style.upright || self.in_name { glyphs } else { &glyphs[..1] };
-		let word: String = together.iter().map(|glyph| glyph.c).take_while(char::is_ascii_alphabetic).collect();
+		let word: String =
+			together.iter().map(|glyph| glyph.c).take_while(char::is_ascii_alphabetic).take(LONGEST_WORD + 1).collect();
+		if word.len() > LONGEST_WORD && !self.in_name {
+			// Too long for a name, a unit, or a word: letters, each of them, read at once so that the rest is not looked at again for each.
+			let run = together.iter().take_while(|glyph| glyph.c.is_ascii_alphabetic()).count();
+			glyphs[..run].iter().for_each(|glyph| self.letter(glyph, items));
+			return run;
+		}
 		let len = word.len();
 		if len > 1 {
 			let span = cover(&glyphs[..len]);
@@ -1295,17 +1305,22 @@ impl<'a> Parser<'a> {
 				return len;
 			}
 		}
-		let c = glyphs[0].c;
+		self.letter(&glyphs[0], items);
+		1
+	}
+
+	/// A letter that is an identifier of its own.
+	fn letter(&mut self, glyph: &Glyph, items: &mut Vec<Node>) {
+		let Glyph { c, span, style } = *glyph;
 		let styled =
 			style.face.and_then(|face| faces::styled(face, c).filter(|_| letters::letter_spelling(c).is_some()));
 		if style.face.is_some() && styled.is_none() {
 			let message = "the typeface of this letter is not supported; it was read as plain";
-			self.sink.diag(DiagnosticCode::UnsupportedConstruct, glyphs[0].span, message);
+			self.sink.diag(DiagnosticCode::UnsupportedConstruct, span, message);
 		}
-		let node = self.sink.node(NodeKind::Identifier(styled.unwrap_or(c).to_string()), glyphs[0].span);
-		self.sink.seg(glyphs[0].span, node.id, Part::Atom, "letter");
+		let node = self.sink.node(NodeKind::Identifier(styled.unwrap_or(c).to_string()), span);
+		self.sink.seg(span, node.id, Part::Atom, "letter");
 		items.push(node);
-		1
 	}
 
 	/// Records that the characters of `glyphs` are one thing, whatever runs they are divided into.

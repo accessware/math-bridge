@@ -98,6 +98,24 @@ impl<'a> Sink<'a> {
 		node
 	}
 
+	/// Adds `more` to the end of `row`, which now ends at `end`, in time for what is added and not for what is there: a row that grows an item at a time, as primes do, is otherwise built again for each. `row` must be a row, as [`Sink::node_with`] built it.
+	pub(crate) fn extend_row(&mut self, row: Node, more: Vec<Node>, end: usize) -> Node {
+		let Node { id, kind: NodeKind::Row(mut items) } = row else { unreachable!("extend_row is given a row") };
+		let height = more.iter().map(|item| self.height(item) + 1).fold(self.height_of(id), usize::max);
+		items.extend(more);
+		let span = Span::new(self.spans[id.0 as usize].start, end.max(self.spans[id.0 as usize].end));
+		if height > self.max_height {
+			return self.node_with(id, NodeKind::Row(items), span);
+		}
+		self.spans[id.0 as usize] = span;
+		self.heights[id.0 as usize] = height as u32;
+		Node { id, kind: NodeKind::Row(items) }
+	}
+
+	fn height_of(&self, id: NodeId) -> usize {
+		self.heights[id.0 as usize] as usize
+	}
+
 	/// Keeps `node`, which covers `span`, as unparsed text. The text of the nodes in it then belongs to it.
 	fn flatten(&mut self, node: &mut Node, span: Span) {
 		let mut dropped = HashSet::new();
