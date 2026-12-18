@@ -55,7 +55,7 @@ npm allows an unpublish only within 72 hours, and never reuses the version.
 
 ## PyPI (Python)
 
-What goes up: wheels of `bindings/python` for each platform, and a source distribution. The package's version is the `bindings` workspace's, which need not be the library's.
+What goes up: wheels of `bindings/python` for each platform, and a source distribution. The package's version is the `bindings` workspace's, which need not be the library's. 0.1.0 went up on 2026-12-18, built from 7145032, with the library at 0.1.1.
 
 `.github/workflows/release-python.yml` does all of it. Start it from the Actions tab ("Release (Python)", "Run workflow"). With "publish" off it builds and tests everything and uploads nothing, which is the way to try a release; with it on, it uploads too, once every wheel has passed.
 
