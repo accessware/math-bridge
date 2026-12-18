@@ -314,6 +314,7 @@ pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	// Words are read as words by what is around them, so whether these will be is found by reading them. Enough letters side by side may be taken for one. Anything else is reported only if it is read as something different.
 	let words = lin.tokens.iter().any(|t| matches!(t.kind, Kind::Word { .. })) || letters_like_word(&lin.tokens);
 	let notices = if words || lin.doubtful { Notices::Report } else { Notices::Ignore };
+	// What could not be written was left out, and has no braille of its own to leave out of the comparison. What it was between can run together, two numerals into one, and all that is then read otherwise is the same report again.
 	if whole {
 		read_back(tree, &mut rendered, options, notices, super::parser::parse);
 	}

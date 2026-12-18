@@ -2,7 +2,7 @@
 //!
 //! `docs/architecture.md` ("Equivalence") says what is and is not kept.
 
-use mathbridge::{DiagnosticClass, Node, NodeKind, Notation, Options, parse, render, translate};
+use mathbridge::{DiagnosticClass, DiagnosticCode, Node, NodeKind, Notation, Options, parse, render, translate};
 
 /// True if `read`, which was read from braille, is `tree`. Braille has one dash for both lengths, and Nemeth one pair of double quotation marks.
 pub fn same_but_for_dashes(read: &Node, tree: &Node) -> bool {
@@ -97,7 +97,7 @@ pub fn read_otherwise(tree: &Node, options: &Options) -> Vec<(Notation, String)>
 	let mut found = Vec::new();
 	for notation in Notation::ALL {
 		let written = render(tree, notation, options);
-		if written.diagnostics.iter().any(|d| d.message.starts_with("as written here, this will be read as")) {
+		if written.diagnostics.iter().any(|d| d.code == DiagnosticCode::ReadOtherwise) {
 			found.push((notation, written.text));
 		}
 	}

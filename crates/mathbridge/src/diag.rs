@@ -83,6 +83,8 @@ pub enum DiagnosticCode {
 	// Ambiguous
 	/// The same characters have more than one reading here.
 	AmbiguousSymbol,
+	/// What a renderer wrote here will be read as something other than what it was given: its own reader, reading the output, gets another tree. The output is the best this crate can write, and it is not faithful.
+	ReadOtherwise,
 
 	// Unsupported
 	/// A construct this crate recognises but does not implement.
@@ -127,7 +129,7 @@ impl DiagnosticCode {
 			UnclosedGroup | UnclosedFraction | UnclosedRadical | UnclosedScript | UnclosedDelimiter
 			| MissingOperand | MissingNumerator | MissingDenominator | MissingRadicand | MissingIndex
 			| MissingScript | MissingBase | UnclosedModified | MissingModifier | PartialToken => DiagnosticClass::Incomplete,
-			AmbiguousSymbol => DiagnosticClass::Ambiguous,
+			AmbiguousSymbol | ReadOtherwise => DiagnosticClass::Ambiguous,
 			UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace | NestingTooDeep
 			| InputTooLong => DiagnosticClass::Unsupported,
 			UnmatchedClose | UnexpectedToken | InvalidCharacter | DoubleScript | MissingIndicator

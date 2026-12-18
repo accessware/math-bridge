@@ -2,12 +2,16 @@
 //!
 //! Braille has fewer signs than print has meanings, and a reader settles what is left by context. Where that goes wrong is hard to foresee case by case, so a renderer can have its output read and compared instead.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::{
 	Limits, Notation, Options, Parsed, Rendered,
 	bars::MAY_OPEN,
 	diag::{self, Diagnostic, DiagnosticClass, DiagnosticCode},
 	letters,
+	map::{Part, Segment},
 	symbols::{self as sym, OperatorClass, operator_class, prime_count, single_char},
+	text::Span,
 	tree::{Node, NodeId, NodeKind},
 };
 
@@ -18,7 +22,7 @@ pub(crate) enum Notices {
 	Ignore,
 }
 
-/// Reads what was written with `parse`, and reports it if that does not give `tree` again for certain. What is reported already is not reported again.
+/// Reads what was written with `parse`, and reports it if that does not give `tree` again for certain. What is reported already is not reported again, and is left out of the comparison, with what was written for it; the rest is compared all the same.
 pub(crate) fn read_back(
 	tree: &Node,
 	rendered: &mut Rendered,
@@ -39,32 +43,25 @@ pub(crate) fn read_back(
 	if rendered.notation == Notation::Nemeth && is_too_deep(&read) {
 		return;
 	}
-	let (mut wanted, mut got) = (Vec::new(), Vec::new());
-	if rendered.notation == Notation::Nemeth {
-		outline(&as_printed(tree), rendered.notation, &mut wanted);
-		outline(&as_printed(&read.tree), rendered.notation, &mut got);
+	let difference = if rendered.notation == Notation::Nemeth {
+		first_difference(&as_printed(tree), &as_printed(&read.tree), rendered, &read)
 	} else {
-		outline(tree, rendered.notation, &mut wanted);
-		outline(&read.tree, rendered.notation, &mut got);
-	}
-	if let Some(at) =
-		(0..wanted.len().max(got.len())).find(|&i| wanted.get(i).map(|w| &w.0) != got.get(i).map(|g| &g.0))
-	{
-		if rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous) {
-			return;
-		}
-		let node = wanted.get(at).map_or(tree.id, |w| w.1);
-		diag::push_capped(&mut rendered.diagnostics, read_otherwise(node, wanted.get(at), got.get(at)));
-		return;
+		first_difference(tree, &read.tree, rendered, &read)
+	};
+	if let Some((wanted, got)) = difference {
+		let node = wanted.as_ref().map_or(tree.id, |w| w.1);
+		diag::push_capped(&mut rendered.diagnostics, read_otherwise(node, wanted.as_ref(), got.as_ref()));
 	}
 	if notices == Notices::Ignore {
 		return;
 	}
+	// What the reader noticed is reported too, where it is not said already: elsewhere in the expression, a misreading that was reported does not make another reading less likely.
 	// That a bar's partner may still come concerns only what is being typed.
 	let matters = |d: &&Diagnostic| d.class() != DiagnosticClass::Incomplete && d.message != MAY_OPEN;
 	for found in read.diagnostics.iter().filter(matters) {
 		let at = found.span.map_or(0, |span| span.start);
-		let node = rendered.segments.iter().find(|s| s.span.end > at).map_or(tree.id, |s| s.node);
+		let segment = rendered.segments.get(rendered.segments.partition_point(|s| s.span.end <= at));
+		let node = segment.map_or(tree.id, |s| s.node);
 		if rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous && d.node == Some(node)) {
 			continue;
 		}
@@ -142,7 +139,7 @@ pub(crate) fn read_back_print(
 	options: &Options,
 	parse: impl Fn(&str, &Options) -> Parsed,
 ) {
-	if !rendered.diagnostics.is_empty() || !is_finished(tree) {
+	if !is_finished(tree) {
 		return;
 	}
 	let mut options = options.clone();
@@ -151,15 +148,161 @@ pub(crate) fn read_back_print(
 	if is_too_deep(&read) || read.tree.same_structure(tree) {
 		return;
 	}
+	if let Some((wanted, got)) = first_difference(tree, &read.tree, rendered, &read) {
+		let node = wanted.as_ref().map_or(tree.id, |w| w.1);
+		diag::push_capped(&mut rendered.diagnostics, read_otherwise(node, wanted.as_ref(), got.as_ref()));
+	}
+}
+
+/// What is left out of the comparison, on each side: what the renderer has reported already, and what reading that took with it, since a misreading that is reported can spread to what is next to it. A bar that is read as opening a pair, for one, takes in what follows it.
+#[derive(Default)]
+struct LeftOut {
+	/// Nodes of the tree that was written.
+	wanted: HashSet<NodeId>,
+	/// Nodes of what was read.
+	got: HashSet<NodeId>,
+	/// Nodes of the tree that was written that hold something reported. A report can be named on a part of what it concerns, such as the first of the scripts that will be read as being on something else, and a difference in one of these may be the same thing again.
+	above: HashSet<NodeId>,
+}
+
+impl LeftOut {
+	fn find(tree: &Node, rendered: &Rendered, parsed: &Parsed) -> LeftOut {
+		// That something is still to come is said of the tree, not of what was written for it, which can be read as it was meant all the same.
+		let named: HashSet<NodeId> = rendered
+			.diagnostics
+			.iter()
+			.filter(|d| d.class() != DiagnosticClass::Incomplete)
+			.filter_map(|d| d.node)
+			.collect();
+		if named.is_empty() {
+			return LeftOut::default();
+		}
+		// What was reported, with all that is in it, and what holds it.
+		let mut wanted = HashSet::new();
+		let mut parents = HashMap::new();
+		let mut inside = vec![(tree, false)];
+		while let Some((node, within)) = inside.pop() {
+			let within = within || named.contains(&node.id);
+			if within {
+				wanted.insert(node.id);
+			}
+			for (_, child) in node.children() {
+				parents.insert(child.id, node);
+				inside.push((child, within));
+			}
+		}
+		let mut above = HashSet::new();
+		for id in &named {
+			let mut at = *id;
+			while let Some(parent) = parents.get(&at) {
+				if !matches!(parent.kind, NodeKind::Row(_)) && !above.insert(parent.id) {
+					break;
+				}
+				at = parent.id;
+			}
+		}
+		// Spaces and the like are put with one node or another as it happens, and are not what it is read from.
+		let print = |s: &&Segment| s.part != Part::Extra;
+		let reported =
+			stretches(rendered.segments.iter().filter(print).filter(|s| wanted.contains(&s.node)).map(|s| s.span));
+		// What was read from any of that. A row has no print of its own to speak of, and is never left out itself, only what is in it.
+		let rows = rows_of(&parsed.tree);
+		let got: HashSet<NodeId> = parsed
+			.segments
+			.iter()
+			.filter(print)
+			.filter(|s| !rows.contains(&s.node) && touches(&reported, s.span))
+			.map(|s| s.node)
+			.collect();
+		// And what was written for something that is all in what those were read from. Where a node was read from is gone by its print, and not by its span, which can leave out the end of something in it, such as the closing tag of a script that comes before what it is on.
+		let read_extents = extents(&parsed.tree, &parsed.segments);
+		let gone = stretches(
+			reported
+				.iter()
+				.copied()
+				.chain(read_extents.iter().filter(|(id, _)| got.contains(id)).map(|(_, span)| *span)),
+		);
+		for (id, span) in extents(tree, &rendered.segments) {
+			if gone.get(gone.partition_point(|g| g.end <= span.start)).is_some_and(|g| g.contains_span(span)) {
+				wanted.insert(id);
+			}
+		}
+		for row in rows_of(tree) {
+			wanted.remove(&row);
+		}
+		LeftOut { wanted, got, above }
+	}
+}
+
+/// The stretches that `spans` make up, in order, with those that meet or overlap made one.
+fn stretches(spans: impl Iterator<Item = Span>) -> Vec<Span> {
+	let mut spans: Vec<Span> = spans.filter(|s| !s.is_empty()).collect();
+	spans.sort_by_key(|s| s.start);
+	let mut out: Vec<Span> = Vec::new();
+	for span in spans {
+		match out.last_mut() {
+			Some(last) if span.start <= last.end => last.end = last.end.max(span.end),
+			_ => out.push(span),
+		}
+	}
+	out
+}
+
+/// True if `span` shares a byte with one of `stretches`, or is empty and inside one, not at an end of it.
+fn touches(stretches: &[Span], span: Span) -> bool {
+	let i = stretches.partition_point(|s| s.end <= span.start);
+	stretches
+		.get(i)
+		.is_some_and(|s| if span.is_empty() { s.start < span.start && span.end < s.end } else { s.intersects(span) })
+}
+
+/// The rows in `tree`.
+fn rows_of(tree: &Node) -> HashSet<NodeId> {
+	let mut rows = HashSet::new();
+	tree.walk(&mut |node| {
+		if matches!(node.kind, NodeKind::Row(_)) {
+			rows.insert(node.id);
+		}
+	});
+	rows
+}
+
+/// The stretch of the print of each node in `tree` and all in it, where it has some, by `segments`.
+fn extents(tree: &Node, segments: &[Segment]) -> Vec<(NodeId, Span)> {
+	let mut own: HashMap<NodeId, Span> = HashMap::new();
+	for segment in segments.iter().filter(|s| s.part != Part::Extra && !s.span.is_empty()) {
+		own.entry(segment.node).and_modify(|span| *span = span.cover(segment.span)).or_insert(segment.span);
+	}
+	let mut out = Vec::new();
+	extent(tree, &own, &mut out);
+	out
+}
+
+/// Adds to `out` the stretch of what was written for `node` and all in it, and the same for each node in it, where something was, given in `own` what was written for each node itself. Gives that stretch.
+fn extent(node: &Node, own: &HashMap<NodeId, Span>, out: &mut Vec<(NodeId, Span)>) -> Option<Span> {
+	let inner = node.children().into_iter().filter_map(|(_, child)| extent(child, own, out));
+	let all = own.get(&node.id).copied().into_iter().chain(inner).reduce(Span::cover)?;
+	out.push((node.id, all));
+	Some(all)
+}
+
+/// The first entries of the outlines of `tree` and of `read`, which is `parsed` read from what was written for it, that differ, leaving out what is reported already. `None` if they do not differ.
+#[allow(clippy::type_complexity, reason = "a pair of entries, either of which may have run out")]
+fn first_difference(
+	tree: &Node,
+	read: &Node,
+	rendered: &Rendered,
+	parsed: &Parsed,
+) -> Option<(Option<(String, NodeId)>, Option<(String, NodeId)>)> {
+	let left_out = LeftOut::find(tree, rendered, parsed);
 	let (mut wanted, mut got) = (Vec::new(), Vec::new());
-	outline(tree, rendered.notation, &mut wanted);
-	outline(&read.tree, rendered.notation, &mut got);
-	let at = (0..wanted.len()).find(|&i| got.get(i).map(|g| &g.0) != Some(&wanted[i].0));
-	let node = at.map_or(tree.id, |at| wanted[at].1);
-	diag::push_capped(
-		&mut rendered.diagnostics,
-		read_otherwise(node, at.and_then(|at| wanted.get(at)), at.and_then(|at| got.get(at))),
-	);
+	outline(tree, rendered.notation, &mut wanted, &|node| left_out.wanted.contains(&node.id));
+	outline(read, rendered.notation, &mut got, &|node| left_out.got.contains(&node.id));
+	let at = (0..wanted.len().max(got.len())).find(|&i| wanted.get(i).map(|w| &w.0) != got.get(i).map(|g| &g.0))?;
+	if wanted.get(at).is_some_and(|(_, id)| left_out.above.contains(id)) {
+		return None;
+	}
+	Some((wanted.get(at).cloned(), got.get(at).cloned()))
 }
 
 /// True if what was written nests too deeply to be read at the caller's own limit, so that there is nothing to compare. Reading it at a higher one could take more of the stack than the caller allowed for.
@@ -178,12 +321,12 @@ fn read_otherwise(node: NodeId, wanted: Option<&(String, NodeId)>, got: Option<&
 	let named = |entry: Option<&(String, NodeId)>| entry.and_then(|(head, _)| name_of(head));
 	match (named(wanted), named(got)) {
 		(Some(meant), Some(read)) if meant != read => Diagnostic::for_node(
-			DiagnosticCode::AmbiguousSymbol,
+			DiagnosticCode::ReadOtherwise,
 			node,
 			format!("{READ_AS} {read}, where {meant} was meant"),
 		)
 		.with_alternatives(&[meant.as_str()]),
-		_ => Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, READ_OTHERWISE)
+		_ => Diagnostic::for_node(DiagnosticCode::ReadOtherwise, node, READ_OTHERWISE)
 			.with_alternatives(&["what was meant"]),
 	}
 }
@@ -254,8 +397,11 @@ fn is_finished(tree: &Node) -> bool {
 	finished
 }
 
-/// A tree as a list of what is in it, leaving out the differences that braille does not write and other diagnostics or the documentation cover.
-fn outline(node: &Node, notation: Notation, out: &mut Vec<(String, NodeId)>) {
+/// A tree as a list of what is in it, leaving out the differences that braille does not write and other diagnostics or the documentation cover, and the nodes that `skip` is true of.
+fn outline(node: &Node, notation: Notation, out: &mut Vec<(String, NodeId)>, skip: &dyn Fn(&Node) -> bool) {
+	if skip(node) {
+		return;
+	}
 	let head = match &node.kind {
 		NodeKind::Row(_) => "row".to_string(),
 		NodeKind::Number(text) => text.clone(),
@@ -310,6 +456,6 @@ fn outline(node: &Node, notation: Notation, out: &mut Vec<(String, NodeId)>) {
 		NodeKind::Unknown { text, .. } => format!("unknown {text}"),
 	};
 	out.push((head, node.id));
-	node.children().iter().for_each(|(_, child)| outline(child, notation, out));
+	node.children().iter().for_each(|(_, child)| outline(child, notation, out, skip));
 	out.push(("end".to_string(), node.id));
 }
