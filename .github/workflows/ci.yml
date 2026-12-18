@@ -60,6 +60,15 @@ jobs:
             cargo test -p mathbridge --lib --no-default-features --features "$features" --locked
             echo "::endgroup::"
           done
+      # What the first `cargo publish` would ship: the licence, and none of the braille codes' books, which are not ours to give.
+      - name: The package
+        run: |
+          cmp LICENSE crates/mathbridge/LICENSE
+          cargo package --list -p mathbridge --locked > package.txt
+          grep -qx LICENSE package.txt
+          grep -qx README.md package.txt
+          if grep -E "code_book|ueb_book|_spec|corpus" package.txt | grep -vE "^tests/(asciimath|omml|unicodemath)_spec.rs$"; then exit 1; fi
+          cargo package -p mathbridge --locked
 
   # The Python module, built as a wheel with maturin and tested on each system. The Windows wheels are kept: 32-bit for NVDA up to 2025, 64-bit after that.
   python:
