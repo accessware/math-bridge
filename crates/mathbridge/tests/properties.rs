@@ -1260,3 +1260,64 @@ proptest! {
 		check_edits(braille, print, &render(&tree, print, &options).text, &edits, &options);
 	}
 }
+
+/// How often a random edit is carried over by rewriting the other text. `MATHBRIDGE_SHOW_REWRITES=n` prints the n shortest that were.
+#[test]
+#[ignore = "a measurement"]
+fn how_often_edits_rewrite() {
+	use std::collections::HashMap;
+
+	use mathbridge::{Change, Linked, Side};
+	use proptest::{strategy::ValueTree, test_runner::TestRunner};
+	let mut runner = TestRunner::deterministic();
+	let options = Options::default();
+	let (trees, all_edits) = (tree(), random_edits());
+	let mut counts: HashMap<String, usize> = HashMap::new();
+	let show = std::env::var("MATHBRIDGE_SHOW_REWRITES").ok().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+	let mut samples: Vec<(usize, String)> = Vec::new();
+	for case in 0..3000 {
+		let tree = trees.new_tree(&mut runner).expect("a tree").current();
+		let edits = all_edits.new_tree(&mut runner).expect("edits").current();
+		let braille = [Notation::Nemeth, Notation::Ueb][case % 2];
+		let print = [Notation::Latex, Notation::AsciiMath, Notation::UnicodeMath, Notation::MathMl][case / 2 % 4];
+		let (braille_pieces, print_pieces) = (typed_pieces(braille), typed_pieces(print));
+		let mut linked = Linked::new(braille, print, options.clone());
+		linked.set_text(Side::Second, &render(&tree, print, &options).text);
+		for (on_braille, at, delete, piece) in edits {
+			let pieces = if on_braille { &braille_pieces } else { &print_pieces };
+			let edit = TypedEdit { braille: on_braille, at, delete, insert: pieces[piece % pieces.len()].clone() };
+			let side = if on_braille { Side::First } else { Side::Second };
+			let before = (linked.text(Side::First).to_string(), linked.text(Side::Second).to_string());
+			let text = editing::edited_text(linked.text(side), &edit);
+			let change = linked.set_text(side, &text);
+			*counts
+				.entry(format!(
+					"{change:?} {braille} {print} {}",
+					if on_braille { "braille edited" } else { "print edited" }
+				))
+				.or_default() += 1;
+			*counts.entry(format!("{change:?}")).or_default() += 1;
+			if change == Change::Rewritten && show > 0 {
+				let other = side.other();
+				let old = if other == Side::First { &before.0 } else { &before.1 };
+				let new_text = if side == Side::First { &before.0 } else { &before.1 };
+				samples.push((
+					old.len() + text.len(),
+					format!(
+						"--- {braille}/{print}, edited {side:?}\n  edited: {new_text:?} -> {text:?}\n  other:  {old:?} -> {:?}",
+						linked.text(other)
+					),
+				));
+			}
+		}
+	}
+	samples.sort();
+	for (_, sample) in samples.iter().take(show) {
+		println!("{sample}");
+	}
+	let mut lines: Vec<_> = counts.into_iter().collect();
+	lines.sort();
+	for (what, count) in lines {
+		println!("{what}: {count}");
+	}
+}

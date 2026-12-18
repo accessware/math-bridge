@@ -4,9 +4,12 @@
 
 use mathbridge::{DiagnosticClass, DiagnosticCode, Node, NodeKind, Notation, Options, parse, render, translate};
 
-/// True if `read`, which was read from braille, is `tree`. Braille has one dash for both lengths, and Nemeth one pair of double quotation marks.
+/// True if `read`, which was read from braille, is `tree`. Braille has one dash for both lengths, Nemeth one pair of double quotation marks, and no way to write a delimiter that prints nothing.
 pub fn same_but_for_dashes(read: &Node, tree: &Node) -> bool {
-	let plain = |node: &Node| node.to_string().replace('—', "–").replace('«', "“").replace('»', "”");
+	// A delimiter that prints nothing, as Office Math's empty `endChr` does, is not written in braille, and so the group reads back as not closed.
+	let plain = |node: &Node| {
+		node.to_string().replace('—', "–").replace('«', "“").replace('»', "”").replace(r#" "")"#, " unclosed)")
+	};
 	read.same_structure(tree) || plain(read) == plain(tree)
 }
 
@@ -122,9 +125,11 @@ pub fn check_through_others(tree: &Node, options: &Options) {
 			if prints_as_another(b, &there.parsed.tree) {
 				continue;
 			}
+			// What braille has no way to write: one length of dash, Nemeth's angle quotation marks, and a delimiter that prints nothing.
+			let printed = there.parsed.tree.to_string();
 			let kept = match b {
-				Notation::Nemeth => ["—", "«", "»"].iter().all(|sign| !there.parsed.tree.to_string().contains(sign)),
-				Notation::Ueb => !there.parsed.tree.to_string().contains('—'),
+				Notation::Nemeth => ["—", "«", "»", r#" "")"#].iter().all(|sign| !printed.contains(sign)),
+				Notation::Ueb => !printed.contains('—') && !printed.contains(r#" "")"#),
 				_ => true,
 			};
 			if !kept {

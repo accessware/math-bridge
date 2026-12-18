@@ -6,7 +6,7 @@
 //!
 //! The text that was edited is translated as it was before the edit and as it is after. The difference between the two translations is what has to happen to the other text, which may be spelled differently from either. So the three are merged, piece by piece, in the way that version control merges two changes to one file. The pieces are the [segments](crate::map) of the texts, and two of them match if they write the same part of the same kind of node, however they are spelled.
 //!
-//! A merge can go wrong, so its result is read again, and is used only if it says the same as the new translation. If nothing that was tried does, the other text is replaced by the new translation, and [`Change::Rewritten`] says so.
+//! A merge can go wrong, so its result is read again, and passes only if it says the same as the new translation, or translates to what reads as just what was typed. Of those that pass, the one that changes the author's text least is used. If nothing that was tried passes, the other text is replaced by the new translation, and [`Change::Rewritten`] says so.
 //!
 //! # Unfinished input
 //!
@@ -76,8 +76,7 @@ impl Linked {
 		let options = &self.options;
 		self.first = parse(first, self.first.notation, options);
 		let second = parse(second, self.second.notation, options);
-		let goal =
-			|from: &Parsed, to: &Parsed| Goal::new(&from.render(to.notation, options), from.notation, to, options);
+		let goal = |from: &Parsed, to: &Parsed| Goal::new(&from.render(to.notation, options), from, to, options);
 		let of_second = goal(&self.first, &second);
 		if of_second.is_met_by(&second, options) || goal(&second, &self.first).is_met_by(&self.first, options) {
 			self.second = second;
@@ -117,7 +116,7 @@ impl Linked {
 		let other = self.parsed(side.other());
 		let before = self.parsed(side).render(other.notation, &self.options);
 		let after = edited.render(other.notation, &self.options);
-		let (change, carried) = carry(&before, &after, other, edited.notation, &self.options);
+		let (change, carried) = carry(&before, &after, other, &edited, &self.options);
 		let (this, that) = match side {
 			Side::First => (&mut self.first, &mut self.second),
 			Side::Second => (&mut self.second, &mut self.first),
@@ -177,27 +176,36 @@ struct Goal {
 	read: Parsed,
 	/// The same, written in its own notation and in that of the edited text.
 	said: [String; 2],
+	/// The edited text, as it was typed, read.
+	typed: crate::Node,
 	edited: Notation,
 	/// How many faults the result may have.
 	faults: usize,
 }
 
 impl Goal {
-	fn new(translation: &Rendered, edited: Notation, other: &Parsed, options: &Options) -> Goal {
+	fn new(translation: &Rendered, edited: &Parsed, other: &Parsed, options: &Options) -> Goal {
 		let read = parse(&translation.text, translation.notation, options);
-		let said = [read.render(read.notation, options).text, read.render(edited, options).text];
+		let said = [read.render(read.notation, options).text, read.render(edited.notation, options).text];
 		let faults = faults(&read).max(faults(other));
-		Goal { read, said, edited, faults }
+		Goal { read, said, typed: edited.tree.clone(), edited: edited.notation, faults }
 	}
 
 	/// True if `text` says the same as the new translation.
 	///
-	/// It is enough if the two are the same in one of the notations. What one side has and the other cannot express, such as a typeface, is not in the translation, and is no reason to take it from the author.
+	/// It is enough if the two are the same in one of the notations. What one side has and the other cannot express, such as a typeface, is not in the translation, and is no reason to take it from the author. And it is enough if `text` translates, with nothing left out, to what reads as just what was typed: the new translation, read, can have lost what the typed text has, such as the difference between the word `C` and the letter.
 	fn is_met_by(&self, text: &Parsed, options: &Options) -> bool {
-		text.source == self.read.source
-			|| faults(text) <= self.faults
-				&& (text.render(text.notation, options).text == self.said[0]
-					|| text.render(self.edited, options).text == self.said[1])
+		if text.source == self.read.source {
+			return true;
+		}
+		if faults(text) > self.faults {
+			return false;
+		}
+		let in_edited = text.render(self.edited, options);
+		in_edited.text == self.said[1]
+			|| text.render(text.notation, options).text == self.said[0]
+			// Only a translation made without a complaint: one that leaves out what it cannot write can read as anything.
+			|| in_edited.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Ambiguous) && parse(&in_edited.text, self.edited, options).tree.same_structure(&self.typed)
 	}
 }
 
@@ -212,7 +220,7 @@ fn carry(
 	before: &Rendered,
 	after: &Rendered,
 	other: &Parsed,
-	edited: Notation,
+	edited: &Parsed,
 	options: &Options,
 ) -> (Change, Option<Parsed>) {
 	if before.text == after.text {
@@ -226,13 +234,53 @@ fn carry(
 	if goal.is_met_by(other, options) {
 		return (Change::None, None);
 	}
-	for text in merges(before, after, other, options) {
+	// Of the merges that say what the new translation does, the one that changes the least of what the author wrote. Two can both say it when one has something more that reads as nothing, as `10^{{}}` and `\left\left(` do.
+	// What is not a space counts first: a space is the author's to keep where it can be, but a brace that reads as nothing is worse. Between two that change as much, the likelier.
+	let bare = |s: &str| s.replace(char::is_whitespace, "");
+	let author = bare(&other.source);
+	let mut best: Option<((usize, usize), Parsed)> = None;
+	for (tried, text) in merges(before, after, other, options).into_iter().enumerate() {
+		if best.is_some() && tried >= LOOK_FURTHER {
+			break;
+		}
 		let merged = parse(&text, other.notation, options);
 		if goal.is_met_by(&merged, options) {
-			return (Change::Merged, Some(merged));
+			let changed = (changed(&author, &bare(&text)), changed(&other.source, &text));
+			if best.as_ref().is_none_or(|(least, _)| changed < *least) {
+				best = Some((changed, merged));
+			}
 		}
 	}
-	(Change::Rewritten, Some(goal.read))
+	match best {
+		Some((_, merged)) => (Change::Merged, Some(merged)),
+		None => (Change::Rewritten, Some(goal.read)),
+	}
+}
+
+/// How many merges [`carry`] tries in all, once one of them will do, for one that changes less.
+const LOOK_FURTHER: usize = 24;
+
+/// How much of `a` has to change to make it `b`: the characters put in, taken out, or changed between what they begin and end with alike. Where that is long, only how much longer the longer of the two is.
+fn changed(a: &str, b: &str) -> usize {
+	let (a, b) = (a.as_bytes(), b.as_bytes());
+	let prefix = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+	let suffix =
+		a.iter().rev().zip(b.iter().rev()).take(a.len().min(b.len()) - prefix).take_while(|(x, y)| x == y).count();
+	let (x, y) = (&a[prefix..a.len() - suffix], &b[prefix..b.len() - suffix]);
+	if x.len().saturating_mul(y.len()) > MAX_COMPARISONS {
+		return x.len().max(y.len());
+	}
+	let mut row: Vec<usize> = (0..=y.len()).collect();
+	for (i, p) in x.iter().enumerate() {
+		let mut diagonal = row[0];
+		row[0] = i + 1;
+		for (j, q) in y.iter().enumerate() {
+			let next = (diagonal + usize::from(p != q)).min(row[j] + 1).min(row[j + 1] + 1);
+			diagonal = row[j + 1];
+			row[j + 1] = next;
+		}
+	}
+	row[y.len()]
 }
 
 /// What a piece of text writes, in terms that two trees have in common.
@@ -432,6 +480,12 @@ fn merges(before: &Rendered, after: &Rendered, other: &Parsed, options: &Options
 	combine(&stretches)
 }
 
+/// True if `text` ends in a command of letters, as `\times` does, which a letter after it would run on.
+fn ends_in_command(text: &str) -> bool {
+	let word = text.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+	word.len() < text.len() && word.ends_with('\\') && !word.ends_with("\\\\")
+}
+
 /// The ways to put `replacement` where the author has `range`, of which the pieces in `gone` go.
 fn ways(mine: &Pieces, range: std::ops::Range<usize>, gone: &[usize], replacement: &str) -> Vec<String> {
 	let (before, after) = match (gone.iter().min(), gone.iter().max()) {
@@ -441,19 +495,33 @@ fn ways(mine: &Pieces, range: std::ops::Range<usize>, gone: &[usize], replacemen
 			let closes = |i: &usize| mine.texts[*i].starts_with('}');
 			let split = match range.end == mine.len() {
 				true => range.end,
-				false => range.clone().filter(closes).max().map_or(range.start, |i| i + 1),
+				// A space straight after a command belongs to it, as the space that ends `\times ` does. Any other is the author's before what comes next.
+				false => range.clone().filter(closes).max().map_or_else(
+					|| match range.start.checked_sub(1).is_some_and(|i| ends_in_command(mine.texts[i])) {
+						true => {
+							range.start
+								+ mine.texts[range.clone()]
+									.iter()
+									.take_while(|t| !t.is_empty() && t.trim().is_empty())
+									.count()
+						}
+						false => range.start,
+					},
+					|i| i + 1,
+				),
 			};
 			(range.start..split, split..range.end)
 		}
 	};
 	let own = range.clone().any(|i| !gone.contains(&i) && !matches!(mine.keys[i], Key::Extra(_)));
 	let (before, after) = (mine.texts[before].concat(), mine.texts[after].concat());
+	let (b, a, r) = (before.as_str(), after.as_str(), replacement);
 	let mut ways = vec![
-		format!("{before}{replacement}{after}"),
-		format!("{before}{after}{replacement}"),
-		format!("{replacement}{before}{after}"),
-		format!("{before}{replacement}"),
-		format!("{replacement}{after}"),
+		join(&[b, r, a]),
+		join(&[b, a, r]),
+		join(&[r, b, a]),
+		join(&[b, r]),
+		join(&[r, a]),
 		replacement.to_string(),
 	];
 	if replacement.is_empty() && !own {
@@ -463,6 +531,16 @@ fn ways(mine: &Pieces, range: std::ops::Range<usize>, gone: &[usize], replacemen
 	let mut seen = std::collections::HashSet::new();
 	ways.retain(|way| seen.insert(way.clone()));
 	ways
+}
+
+/// `parts` one after another, with one space where one ends in a space and the next begins with one: the author's space after a command and the one a translation writes there are one space.
+fn join(parts: &[&str]) -> String {
+	let mut text = String::new();
+	for part in parts {
+		let part = if text.ends_with(char::is_whitespace) { part.trim_start() } else { part };
+		text.push_str(part);
+	}
+	text
 }
 
 /// The whole texts that the stretches can give, the likeliest first.
@@ -486,14 +564,15 @@ fn combine(stretches: &[Stretch]) -> Vec<String> {
 	}
 	let write = |choice: Vec<usize>| {
 		let mut choice = choice.into_iter();
-		let mut text = String::new();
-		for stretch in stretches {
-			text.push_str(match stretch {
-				Stretch::Settled(written) => written,
+		let parts: Vec<&str> = stretches
+			.iter()
+			.map(|stretch| match stretch {
+				Stretch::Settled(written) => written.as_str(),
 				Stretch::Open(ways) => choice.next().map_or("", |at| &ways[at]),
-			});
-		}
-		text
+			})
+			.collect();
+		// What was between two spaces of the author's can be gone, and then one is enough.
+		join(&parts)
 	};
 	choices.into_iter().map(write).collect()
 }

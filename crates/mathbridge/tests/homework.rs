@@ -77,3 +77,94 @@ fn check(subject: &str, latex: &str, options: &Options, failures: &mut Vec<Strin
 fn messages(diagnostics: &[mathbridge::Diagnostic]) -> Vec<String> {
 	diagnostics.iter().map(ToString::to_string).collect()
 }
+
+/// How many characters have to be put in, taken out, or changed to make `a` into `b`.
+fn distance(a: &str, b: &str) -> usize {
+	let b: Vec<char> = b.chars().collect();
+	let mut row: Vec<usize> = (0..=b.len()).collect();
+	for (i, x) in a.chars().enumerate() {
+		let mut diagonal = row[0];
+		row[0] = i + 1;
+		for (j, y) in b.iter().enumerate() {
+			let next = (diagonal + usize::from(x != *y)).min(row[j] + 1).min(row[j + 1] + 1);
+			diagonal = row[j + 1];
+			row[j + 1] = next;
+		}
+	}
+	row[b.len()]
+}
+
+/// An edit to the braille of homework, one cell deleted, inserted, or replaced anywhere, is carried to the LaTeX by changing it where the edit makes a difference, and not by writing it anew. Each is tried on the LaTeX as written here and with spaces around `=` and `+`, which a translation does not write.
+///
+/// Whether a merged text says what the braille does is what [`Linked`] itself checks. What is checked here, apart from that, is that a merge changes what the author wrote, spaces aside, no more than writing it anew would, and does not double a space, and that few edits are carried by writing it anew. Most of those that are come from an expression that is listed in `KNOWN`, or from an edit that leaves the braille malformed.
+#[test]
+fn braille_edits_to_homework_keep_the_latex_as_written() {
+	use mathbridge::{Change, Linked, Side};
+	// The number of edits carried by writing the LaTeX anew when this was written. It may only go down.
+	const REWRITTEN: usize = 70;
+	let options = Options::default();
+	let mut rewritten = Vec::new();
+	let mut lost = Vec::new();
+	let mut merged = 0;
+	for (_, latex) in HOMEWORK {
+		let spaced = latex.replace('=', " = ").replace('+', " + ");
+		for print in [latex.to_string(), spaced] {
+			for code in [Notation::Nemeth, Notation::Ueb] {
+				let mut linked = Linked::new(code, Notation::Latex, options.clone());
+				linked.set_text(Side::Second, &print);
+				let braille: Vec<char> = linked.text(Side::First).chars().collect();
+				for at in 0..=braille.len() {
+					let mut edits = vec![[&braille[..at], &['⠭'][..], &braille[at..]].concat()];
+					if at < braille.len() {
+						edits.push([&braille[..at], &braille[at + 1..]].concat());
+						edits.push([&braille[..at], &['⠭'][..], &braille[at + 1..]].concat());
+					}
+					for edited in edits {
+						let edited: String = edited.into_iter().collect();
+						let mut copy = linked.clone();
+						let change = copy.set_text(Side::First, &edited);
+						let case = || {
+							format!(
+								"{code} {:?} -> {edited:?}, LaTeX {print:?} -> {:?}",
+								linked.text(Side::First),
+								copy.text(Side::Second)
+							)
+						};
+						match change {
+							Change::Rewritten => rewritten.push(case()),
+							Change::Merged => {
+								merged += 1;
+								let anew = translate(&edited, code, Notation::Latex, linked.options()).rendered.text;
+								let merged = copy.text(Side::Second);
+								// Spaces are the author's to keep, and where a translation has one too there should not be two.
+								let bare = |s: &str| s.replace(char::is_whitespace, "");
+								if distance(&bare(&print), &bare(merged)) > distance(&bare(&print), &bare(&anew))
+									|| merged.contains("  ") && !print.contains("  ")
+								{
+									lost.push(format!("{} rather than {anew:?}", case()));
+								}
+							}
+							Change::None => {}
+						}
+					}
+				}
+			}
+		}
+	}
+	assert!(merged > 30_000, "only {merged} edits were merged");
+	assert!(
+		lost.is_empty(),
+		"{} merges changed the LaTeX more than writing it anew:\n{}",
+		lost.len(),
+		lost[..lost.len().min(20)].join("\n")
+	);
+	assert!(
+		rewritten.len() <= REWRITTEN,
+		"{} edits rewrote the LaTeX, more than {REWRITTEN}:\n{}",
+		rewritten.len(),
+		rewritten[..rewritten.len().min(20)].join("\n")
+	);
+	if rewritten.len() < REWRITTEN {
+		println!("{} edits rewrote the LaTeX: lower REWRITTEN to that", rewritten.len());
+	}
+}
