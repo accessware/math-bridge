@@ -3,8 +3,14 @@ name = "mathbridge-cli"
 description = "Command-line front end for the experimental mathbridge notation translator"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+readme = "../../README.md"
+repository.workspace = true
+keywords = ["braille", "nemeth", "ueb", "latex", "cli"]
+categories = ["accessibility", "command-line-utilities", "text-processing"]
+# `LICENSE` is a copy of the one at the root of the repository, as the library's is, and CI checks that they agree.
 
 [[bin]]
 name = "mathbridge"
@@ -13,7 +19,7 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-mathbridge = { path = "../mathbridge" }
+mathbridge = { path = "../mathbridge", version = "0.1.0" }
 
 [lints]
 workspace = true

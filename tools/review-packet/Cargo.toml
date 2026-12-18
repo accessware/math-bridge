@@ -4,7 +4,8 @@ description = "Writes the braille review packet, a set of HTML pages that ask tr
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish.workspace = true
+# A tool of this repository, not a crate for others.
+publish = false
 
 [dependencies]
 mathbridge = { path = "../../crates/mathbridge" }

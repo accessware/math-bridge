@@ -64,11 +64,20 @@ jobs:
       - name: The package
         run: |
           cmp LICENSE crates/mathbridge/LICENSE
+          cmp LICENSE crates/mathbridge-cli/LICENSE
           cargo package --list -p mathbridge --locked > package.txt
           grep -qx LICENSE package.txt
           grep -qx README.md package.txt
           if grep -E "code_book|ueb_book|_spec|corpus" package.txt | grep -vE "^tests/(asciimath|omml|unicodemath)_spec.rs$"; then exit 1; fi
-          cargo package -p mathbridge --locked
+          cargo package --list -p mathbridge-cli --locked > cli.txt
+          grep -qx LICENSE cli.txt
+          grep -qx README.md cli.txt
+          cargo package -p mathbridge -p mathbridge-cli --locked
+      # The `rust-version` in Cargo.toml is a promise: the oldest Rust it names builds both crates.
+      - name: The oldest Rust
+        run: |
+          rustup toolchain install 1.95 --profile minimal
+          cargo +1.95 check -p mathbridge -p mathbridge-cli --locked
 
   # The Python module, built as a wheel with maturin and tested on each system. The Windows wheels are kept: 32-bit for NVDA up to 2025, 64-bit after that.
   python:

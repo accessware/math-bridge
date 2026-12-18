@@ -10,11 +10,11 @@ Nothing is published yet. This is what to check, registry by registry, before th
   - `version` in `bindings/js/package.json`
   - the git tag, which is the bare version, `0.1.0` and not `v0.1.0`, since Swift Package Manager expects that
 - The version is permanent. None of these registries lets a version be published twice, even after it is withdrawn. A mistake costs a version number. Use the trial run each section names first.
-- The library can be published. `publish = false` in both workspaces keeps every crate off crates.io for now, on purpose. The README says the project is experimental and not for crates.io. Change both when the time comes.
+- What can be published. In the main workspace, the library and the CLI can; the tools say `publish = false` each. The `bindings` workspace stays off crates.io, since its crates are only the means to the other packages.
 - The descriptions are current. Every manifest lists the notations: `Cargo.toml` of the library, `pyproject.toml`, and `package.json`. Check that they name all seven, UnicodeMath included.
 - The licence goes with each package. It is MIT, in `LICENSE` at the root. The `license` field only names it, and does not put the file in a package. Cargo copies in the README, which is outside the crate's folder, but not the licence, so `crates/mathbridge/LICENSE` is a copy, and CI checks that the two agree. If the CLI is published, it needs a copy too. npm needs one in `bindings/js`, or the package goes out without one. Check that maturin's wheel and sdist have it.
 - No material that is not ours. The examples from BANA's and ICEB's books (`tests/support/code_book.rs`, `tests/support/ueb_book.rs`, the spec tests that use them, and `examples/corpus.rs`) are not covered by the MIT licence, and the library's `exclude` keeps them out of its package. CI's "The package" step checks the list. Nothing else may ship them either.
-- BANA and ICEB have answered. Both decide about the examples from their books at meetings in January 2027. The repository is public, so a release is no time to find that they object; if either does, take its examples out first.
+- BANA and ICEB decide about the examples from their books at meetings in January 2027. No package ships any of them, and CI checks that, so their answer concerns the tests in the repository and does not hold up a release. The examples from *The Rules of Unified English Braille* are already out of the tests until ICEB answers.
 - CI passes on the tag, on all three systems, with every job, including Swift and Kotlin.
 - Two-factor authentication on every account below. Publish from GitHub Actions with "trusted publishing" where the registry has it, so that no token sits in the repository's secrets. crates.io, npm, and PyPI have it.
 - Names. Check them shortly before the first release, since anyone can take a free one first:
@@ -26,15 +26,15 @@ Nothing is published yet. This is what to check, registry by registry, before th
 
 ## crates.io (Rust)
 
-What goes up: the library, `mathbridge`. Perhaps the CLI, `mathbridge-cli`. The binding crates stay unpublished, since they are only the means to the other packages.
+What goes up: the library, `mathbridge`, and the CLI, `mathbridge-cli`, which installs the command `mathbridge`. The binding crates stay unpublished, since they are only the means to the other packages. 0.1.0 of both went up on 2026-12-18.
 
-1. Set `publish = true` (or remove the field) for the library.
-2. Add `rust-version` to the workspace. Edition 2024 needs Rust 1.85 at least, so the real minimum is whatever CI's oldest build proves.
-3. `cargo package --list -p mathbridge`: check that `README.md` and `LICENSE` are in the list, and that nothing large or private is, and none of the code books. CI does this on every push. The README sits outside the crate's folder, and Cargo copies it in; this checks that it did. The packaged crate's own tests leave out the code-book tests, which need the files left out.
-4. `cargo publish --dry-run -p mathbridge` builds the package exactly as crates.io will. The limit is 10 MB.
+1. The version is set once, in `[workspace.package]`. The CLI's dependency on the library names it too, so change that with it.
+2. `rust-version` is 1.95, since the code uses `if let` guards. CI's "The oldest Rust" step builds both crates with it; raise both together.
+3. `cargo package --list -p mathbridge`, and the same for `mathbridge-cli`: check that `README.md` and `LICENSE` are in each list, and that nothing large or private is, and none of the code books. CI does this on every push. The README sits outside the crate's folder, and Cargo copies it in; this checks that it did. The packaged crate's own tests leave out the code-book tests, which need the files left out.
+4. `cargo publish --dry-run -p mathbridge -p mathbridge-cli` builds both packages exactly as crates.io will, the CLI against the library as packaged. The limit is 10 MB.
 5. `cargo doc --no-deps` with no warnings: docs.rs builds the same thing, with the default features, which are all seven notations.
 6. Keywords are at most five, and the categories have to be slugs from crates.io's list. Both are fine now.
-7. Publish: `cargo publish -p mathbridge`, or from CI with crates.io's trusted publishing.
+7. Publish: `cargo publish -p mathbridge -p mathbridge-cli`, which puts the library up first. The first version had to be published by hand; trusted publishing from CI can be set up on crates.io now that both crates exist.
 
 A version can be yanked later, which stops new projects from picking it, but it cannot be deleted.
 

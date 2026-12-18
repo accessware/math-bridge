@@ -5,11 +5,13 @@ members = ["crates/mathbridge", "crates/mathbridge-cli", "tools/review-packet"]
 exclude = ["tools/mathcat-diff", "tools/openstax-check", "fuzz", "web", "bindings"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
+# The oldest Rust that builds the library and the CLI; CI checks it.
+rust-version = "1.95"
 license = "MIT"
-# Experimental. Not for crates.io; see README.md.
-publish = false
+repository = "https://github.com/accessware/mathbridge"
+publish = true
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -67,6 +67,12 @@ unsupported at 0..5: "\\oint" was not understood as latex and was left out of th
 
 ## Using the library
 
+The library is on crates.io as [`mathbridge`](https://crates.io/crates/mathbridge), and needs Rust 1.95 or later:
+
+```text
+cargo add mathbridge
+```
+
 ```rust
 use mathbridge::{translate, Affinity, DiagnosticClass, Notation, Options};
 
@@ -115,9 +121,14 @@ A notation that is left out is reported as unsupported. The web page has all sev
 
 ## The command-line tool
 
+The tool is on crates.io as [`mathbridge-cli`](https://crates.io/crates/mathbridge-cli), and installs a command called `mathbridge`:
+
 ```text
-cargo run -p mathbridge-cli -- help
+cargo install mathbridge-cli
+mathbridge help
 ```
+
+From a clone of the repository, `cargo run -p mathbridge-cli -- help` does the same.
 
 - `mathbridge translate --from latex --to nemeth '\frac{1}{2}'` writes the translation, with diagnostics on standard error.
 - `mathbridge inspect --from nemeth --to latex '⠹⠂⠌⠆⠼'` shows how the input was read: the tree, the diagnostics, every segment of the text and what it belongs to, the translation, and where each cursor position goes.
