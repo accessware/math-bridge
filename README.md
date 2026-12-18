@@ -16,7 +16,7 @@ Software that lets someone enter mathematics in braille, or read in braille what
 - Positions carry across. Every character of the input and of the output is tied to the part of the expression it writes, so a cursor or a selection in one notation can be placed in the other, including next to indicators and delimiters that exist on one side only.
 - Problems are classified. Each diagnostic is `incomplete`, `ambiguous`, `unsupported`, or `malformed`, so an editor can tell "keep typing" from "this is wrong".
 
-- Both sides can be edited. `Linked` keeps two texts of one expression, and carries an edit to either over to the other without disturbing how the rest of it was written. The web page in [`web/`](web/README.md) is an editor made with it.
+- Both sides can be edited. `Linked` keeps two texts of one expression, and carries an edit to either over to the other without disturbing how the rest of it was written. The web page in [`web/`](https://github.com/accessware/mathbridge/blob/main/web/README.md) is an editor made with it.
 
 ## What it handles
 
@@ -24,7 +24,7 @@ Numbers, letters (English and Greek), the signs `+ − ± ∓ × ⋅ ÷ /` and `
 < > ≤ ≥`, the signs of set notation `∪ ∩ ∖ ∈ ∋ ⊂ ⊃ ⊆ ⊇` with their
 negations and `∅`, the quantifiers `∀ ∃ ∃!`, the signs of logic `∧ ∨ ∼ ¬` (`¬` has no symbol in Nemeth), `≡ ≈ ≅ ≃ ∝ ∥ ⟂ ≪ ≫ ∴ ∵` and most of their negations, arrows such as `→`, `⇔`, `↗`, and `⇌`, the vertical bars that mean "such that", "divides", "given", and "evaluated at", primes, the factorial sign, the marks of punctuation `, : ; . ?`, quotation marks `“ ” ‘ ’ « »`, the dashes `– —`, ratio and proportion `∶ ∷`, the ellipsis, twenty-three function names such as `sin` and `lim`, words and abbreviations such as units, parentheses, brackets, braces, absolute values, double vertical bars, blanks and question marks that stand for something left out (`3+?=7`), fractions, radicals with and without an index, superscripts and subscripts on either side, bars, hats, dots, arrows, braces, and anything else directly over or under an expression, limits, sums, products, integrals, `∞ ∂ ∇`, percent signs, angles, shapes such as `△` and `□`, whether they name something (`△ABC`) or stand for something left out (`2+□=5`), any nesting of these, and unfinished forms of all of them.
 
-Letters can be in bold, double-struck, script, Fraktur, or sans-serif type, Greek letters in bold, and numerals in bold, double-struck, or sans-serif type. That is all. There are no binomial coefficients or matrices yet, and no words in a typeface. UEB covers a little less than Nemeth: it spells words out and does not read contracted ones, and it reports and leaves out the few marks it has no sign for, such as a horizontal brace or a star. [`docs/coverage.md`](docs/coverage.md) is the exact statement of the subset, and [`docs/limitations.md`](docs/limitations.md) lists what is missing or uncertain.
+Letters can be in bold, double-struck, script, Fraktur, or sans-serif type, Greek letters in bold, and numerals in bold, double-struck, or sans-serif type. That is all. There are no binomial coefficients or matrices yet, and no words in a typeface. UEB covers a little less than Nemeth: it spells words out and does not read contracted ones, and it reports and leaves out the few marks it has no sign for, such as a horizontal brace or a star. [`docs/coverage.md`](https://github.com/accessware/mathbridge/blob/main/docs/coverage.md) is the exact statement of the subset, and [`docs/limitations.md`](https://github.com/accessware/mathbridge/blob/main/docs/limitations.md) lists what is missing or uncertain.
 
 ## Examples
 
@@ -113,11 +113,11 @@ A notation that is left out is reported as unsupported. The web page has all sev
 
 ### From JavaScript, Python, Swift, and Kotlin
 
-`bindings/python` is a Python module, `mathbridge`, with the same translation and the same two-sided editing, and offsets counted in characters as Python counts them. One build works with every Python from 3.9 on, 32-bit or 64-bit, so an NVDA add-on can use it. See its [README](bindings/python/README.md).
+`bindings/python` is a Python module, `mathbridge`, with the same translation and the same two-sided editing, and offsets counted in characters as Python counts them. One build works with every Python from 3.9 on, 32-bit or 64-bit, so an NVDA add-on can use it. See its [README](https://github.com/accessware/mathbridge/blob/main/bindings/python/README.md).
 
-`bindings/uniffi` offers the same to Swift and Kotlin, through UniFFI, with offsets in UTF-16 units. See [bindings/README.md](bindings/README.md).
+`bindings/uniffi` offers the same to Swift and Kotlin, through UniFFI, with offsets in UTF-16 units. See [bindings/README.md](https://github.com/accessware/mathbridge/blob/main/bindings/README.md).
 
-`bindings/js` is an npm package, `mathbridge`: one ES module with the WebAssembly inside, so it needs no bundler setting and nothing started before it is used, in browsers, Node, Deno, and Bun. A page can import it only when braille is wanted. See its [README](bindings/js/README.md).
+`bindings/js` is an npm package, `mathbridge`: one ES module with the WebAssembly inside, so it needs no bundler setting and nothing started before it is used, in browsers, Node, Deno, and Bun. A page can import it only when braille is wanted. See its [README](https://github.com/accessware/mathbridge/blob/main/bindings/js/README.md).
 
 ## The command-line tool
 
@@ -145,7 +145,7 @@ Each notation has its own parser and its own renderer, and they meet in a shared
 
 Braille is written and read by explicit code in which each rule cites the rule of the code it implements. The symbol tables are data; the contextual rules are not, because the rule for writing an indicator is not the rule for reading one.
 
-[`docs/architecture.md`](docs/architecture.md) explains the design and the alternatives that were considered.
+[`docs/architecture.md`](https://github.com/accessware/mathbridge/blob/main/docs/architecture.md) explains the design and the alternatives that were considered.
 
 ## Testing
 
@@ -158,7 +158,7 @@ cargo test
 - Against the standard for Office Math. Examples from section 22.1 of ECMA-376 are tests, and what the library writes is checked with the validator in Microsoft's Open XML SDK (`tools/omml-check`). That shows that the XML is well made. Nobody has yet looked at it in Word.
 - Against the note that defines UnicodeMath. Examples from each section of Unicode Technical Note 28 are tests. Nobody has yet compared them with what Word builds from them.
 - Unfinished and damaged input. Every prefix, every suffix, every single deletion, and every single insertion of representative expressions in each notation, plus generated and arbitrary text, must parse without a panic, lose nothing, and produce valid trees and maps.
-- Fuzzing. The targets in `fuzz/` check the same things, for text that changes with an eye to what code it reaches. See [`fuzz/README.md`](fuzz/README.md).
+- Fuzzing. The targets in `fuzz/` check the same things, for text that changes with an eye to what code it reaches. See [`fuzz/README.md`](https://github.com/accessware/mathbridge/blob/main/fuzz/README.md).
 - Round trips, golden translations, and source mapping, each stating what kind of equivalence it checks.
 - Against MathCAT. `tools/mathcat-diff` compares this library's braille with [MathCAT](https://github.com/daisy/MathCAT)'s for the same expressions. In Nemeth they agree on 530 of 659. Of the 129 differences, 124 are the book's own examples, and there the book agrees with this library. In UEB they agree on 552 of 715, and on 146 of the 154 published examples compared; most of the differences are places where the rules leave a choice. `docs/comparisons.md` describes them all. The tool is a separate workspace so that MathCAT is never a dependency of the library.
 
@@ -166,21 +166,21 @@ Formatting uses nightly rustfmt (`cargo +nightly fmt --all`), and `cargo clippy 
 
 ## Documentation
 
-- [`docs/architecture.md`](docs/architecture.md): the design, and why.
-- [`docs/history.md`](docs/history.md): what adding each notation showed about the design.
-- [`docs/coverage.md`](docs/coverage.md): what is supported, rule by rule, and the tests behind it.
-- [`docs/comparisons.md`](docs/comparisons.md): how the output compares with MathCAT's and with `ASCIIMathML.js`.
-- [`docs/limitations.md`](docs/limitations.md): what is missing, and where the library's behaviour is a judgement.
-- [`docs/research.md`](docs/research.md): the specifications, the existing systems, the libraries considered, and their licences.
-- [`docs/roadmap.md`](docs/roadmap.md): what might come next.
+- [`docs/architecture.md`](https://github.com/accessware/mathbridge/blob/main/docs/architecture.md): the design, and why.
+- [`docs/history.md`](https://github.com/accessware/mathbridge/blob/main/docs/history.md): what adding each notation showed about the design.
+- [`docs/coverage.md`](https://github.com/accessware/mathbridge/blob/main/docs/coverage.md): what is supported, rule by rule, and the tests behind it.
+- [`docs/comparisons.md`](https://github.com/accessware/mathbridge/blob/main/docs/comparisons.md): how the output compares with MathCAT's and with `ASCIIMathML.js`.
+- [`docs/limitations.md`](https://github.com/accessware/mathbridge/blob/main/docs/limitations.md): what is missing, and where the library's behaviour is a judgement.
+- [`docs/research.md`](https://github.com/accessware/mathbridge/blob/main/docs/research.md): the specifications, the existing systems, the libraries considered, and their licences.
+- [`docs/roadmap.md`](https://github.com/accessware/mathbridge/blob/main/docs/roadmap.md): what might come next.
 
 ## Licence
 
-The code and documentation are under the [MIT licence](LICENSE).
+The code and documentation are under the [MIT licence](https://github.com/accessware/mathbridge/blob/main/LICENSE).
 
 Third-party material. The test files `crates/mathbridge/tests/support/code_book.rs` and `crates/mathbridge/tests/nemeth_spec.rs` quote individual examples from *The Nemeth Braille Code for Mathematics and Science Notation 2022*, © 2022 The Braille Authority of North America, each cited by its number. Those examples are BANA's, are quoted to check this software against the code, and are not covered by the MIT licence; BANA's notice on the book is "This material may be duplicated, but not altered or sold." The book itself is available from
 <https://www.brailleauthority.org/nemeth-code>. See
-[`docs/research.md`](docs/research.md) for the reasoning.
+[`docs/research.md`](https://github.com/accessware/mathbridge/blob/main/docs/research.md) for the reasoning.
 
 `crates/mathbridge/tests/support/ueb_book.rs` in the same way quotes examples from the International Council on English Braille's *Guidelines for Technical Material* and from BANA's 2026 guidance on UEB mathematics. Those are theirs and are not covered by the MIT licence either. *The Rules of Unified English Braille*, third edition, © 2024, is licensed under CC BY-NC-ND 2.5 AU; its rules are cited by number, and its examples were taken out of the tests until ICEB says whether they may be quoted.
 
