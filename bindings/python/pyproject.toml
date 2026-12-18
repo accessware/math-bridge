@@ -3,7 +3,8 @@ requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "mathbridge"
+# On PyPI as `mathbridge-py`, since PyPI takes `mathbridge` to be the same name as an unrelated `math-bridge`. The module is still imported as `mathbridge`, the name of the library in Cargo.toml.
+name = "mathbridge-py"
 description = "Translation between math notations: Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math"
 requires-python = ">=3.9"
 license = "MIT"

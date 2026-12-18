@@ -20,7 +20,7 @@ Nothing is published yet. This is what to check, registry by registry, before th
 - Names. Check them shortly before the first release, since anyone can take a free one first:
   - crates.io: `mathbridge`
   - npm: `mathbridge`, which was free in December 2026, or a scope such as `@accessware/mathbridge`, which no one else can take
-  - PyPI: `mathbridge`
+  - PyPI: `mathbridge-py`. PyPI would not take `mathbridge`, which it counts as the same name as `math-bridge`, an unrelated project. The module is still imported as `mathbridge`.
   - Maven Central: `org.accessware:mathbridge`
   - Swift Package Manager has no registry and no names to claim
 
@@ -60,13 +60,13 @@ What goes up: wheels of `bindings/python` for each platform, and a source distri
 
 1. The module is built with pyo3's `abi3-py39`, so one wheel per platform serves every Python from 3.9. The workflow builds:
    - Windows x64, x86 (for NVDA up to 2025), and Arm
-   - macOS Arm and Intel. The Intel wheel is built on an Arm runner and is not tested.
+   - macOS, one universal2 wheel for Arm and Intel. It is tested on Arm only.
    - Linux x86_64 and aarch64, manylinux, and x86_64 musllinux for Alpine
 2. Each wheel is installed in a fresh virtual environment and `tests/test_mathbridge.py` is run against it, from another folder so that it imports the installed module. The source distribution is installed too, which builds the module from it, and tested the same way, and it is checked for the licence and for none of the code books.
 3. maturin puts `mathbridge.pyi` in each wheel with a `py.typed` marker, so that editors see the types. The test step prints what the installed package holds.
 4. `bindings/python/LICENSE` is a copy of the root one, since a wheel only takes the licence from beside `pyproject.toml`. CI checks that the two agree.
-5. The upload uses PyPI's trusted publishing: on pypi.org, the project trusts the workflow `release-python.yml` of `accessware/mathbridge` in the environment `pypi`, and no token is stored. `pypa/gh-action-pypi-publish` checks the metadata before it uploads, and adds attestations of where each file was built.
-6. Afterwards, `pip install mathbridge` in a fresh virtual environment on another machine, and translate one expression.
+5. The upload uses PyPI's trusted publishing: on pypi.org, the project `mathbridge-py` trusts the workflow `release-python.yml` of `accessware/mathbridge` in the environment `pypi`, and no token is stored. `pypa/gh-action-pypi-publish` checks the metadata before it uploads, and adds attestations of where each file was built.
+6. Afterwards, `pip install mathbridge-py` in a fresh virtual environment on another machine, and translate one expression.
 
 A file name can never be uploaded twice on PyPI, even after deletion. A broken wheel needs a new version.
 

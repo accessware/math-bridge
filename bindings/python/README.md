@@ -2,6 +2,12 @@
 
 Python bindings of [mathbridge](https://github.com/accessware/mathbridge): translation between Nemeth braille, UEB, LaTeX, AsciiMath, UnicodeMath, MathML, and Office Math, that keeps working on unfinished input.
 
+```text
+pip install mathbridge-py
+```
+
+The package is `mathbridge-py`, and the module it installs is `mathbridge`:
+
 ```python
 import mathbridge
 
@@ -32,6 +38,6 @@ With [maturin](https://www.maturin.rs/):
 
 ```text
 maturin build --release
-pip install target/wheels/mathbridge-*.whl
+pip install target/wheels/mathbridge_py-*.whl
 python -m unittest discover -s tests
 ```

@@ -113,7 +113,7 @@ A notation that is left out is reported as unsupported. The web page has all sev
 
 ### From JavaScript, Python, Swift, and Kotlin
 
-`bindings/python` is a Python module, `mathbridge`, with the same translation and the same two-sided editing, and offsets counted in characters as Python counts them. One build works with every Python from 3.9 on, 32-bit or 64-bit, so an NVDA add-on can use it. See its [README](https://github.com/accessware/mathbridge/blob/main/bindings/python/README.md).
+`bindings/python` is a Python module, `mathbridge`, on PyPI as `mathbridge-py`, with the same translation and the same two-sided editing, and offsets counted in characters as Python counts them. One build works with every Python from 3.9 on, 32-bit or 64-bit, so an NVDA add-on can use it. See its [README](https://github.com/accessware/mathbridge/blob/main/bindings/python/README.md).
 
 `bindings/uniffi` offers the same to Swift and Kotlin, through UniFFI, with offsets in UTF-16 units. See [bindings/README.md](https://github.com/accessware/mathbridge/blob/main/bindings/README.md).
 
