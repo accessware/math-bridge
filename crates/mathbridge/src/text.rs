@@ -32,9 +32,9 @@ impl Span {
 		Span { start: offset, end: offset }
 	}
 
-	/// Number of bytes covered.
+	/// Number of bytes covered. A span made with its end before its start, which the public fields allow, covers none.
 	pub fn len(self) -> usize {
-		self.end - self.start
+		self.end.saturating_sub(self.start)
 	}
 
 	/// True if no bytes are covered.

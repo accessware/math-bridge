@@ -253,7 +253,8 @@ impl Linearizer {
 		const MARKS: [char; 4] = [',', ';', ':', '?'];
 		let words = text.trim_start_matches(MARKS);
 		let leading = &text[..text.len() - words.len()];
-		for word in words.split_whitespace() {
+		// Words are divided as they are written below, by single spaces, so that what is checked is what is written. A text is made with single spaces between its words, but a tree built by hand can have anything.
+		for word in words.split(' ').filter(|word| !word.is_empty()) {
 			let body = word.trim_end_matches(MARKS);
 			let other = body.chars().find(|c| !(c.is_ascii_alphabetic() || matches!(c, '.' | '-' | '\'')));
 			if other.is_some() || !body.contains(|c: char| c.is_ascii_alphabetic()) {
@@ -312,7 +313,7 @@ impl Linearizer {
 					'.' => nem::LITERARY_PERIOD,
 					_ => nem::DOT3,
 				});
-				rest = &rest[1..];
+				rest = &rest[c.len_utf8()..];
 				continue;
 			}
 			let all_capital = letters.len() > 1 && letters.bytes().all(|b| b.is_ascii_uppercase());

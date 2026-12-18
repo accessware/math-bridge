@@ -466,6 +466,9 @@ fn deep_nesting_is_bounded() {
 		(Notation::Nemeth, "x .k ".repeat(n)),
 		(Notation::Nemeth, "_;".repeat(n)),
 		(Notation::Ueb, "^2".repeat(n)),
+		// A question mark between two things is reported each time, and a diagnostic from reading back what was written is reported for each.
+		(Notation::Ueb, "a8".repeat(n)),
+		(Notation::Latex, "a?".repeat(n)),
 		(Notation::Ueb, "^2;".repeat(n)),
 		(Notation::Ueb, "@<".repeat(n)),
 		(Notation::Ueb, format!("{}a{}", "@<".repeat(n), "@>".repeat(n))),
@@ -601,6 +604,28 @@ fn a_tree_built_by_hand_can_be_too_deep_to_write() {
 	for to in Notation::ALL {
 		let rendered = mathbridge::render(&root, to, &options);
 		assert!(rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep), "{to}");
+	}
+}
+
+#[test]
+fn a_text_built_by_hand_can_have_any_spaces() {
+	// The parsers give a text single spaces between its words, but a caller building a tree can give it anything.
+	let options = Options::default();
+	for text in ["ab\u{00A0}cd", "ab\tcd", "ab  cd", " ab", "ab\u{3000}", "a\u{2028}b", "\u{00A0}"] {
+		let mut tree = mathbridge::tree::TreeBuilder::new();
+		let words = tree.text(text);
+		let root = tree.row(vec![words]);
+		for to in Notation::ALL {
+			let rendered = mathbridge::render(&root, to, &options);
+			mathbridge::map::check_coverage(&rendered.segments, rendered.text.len()).unwrap();
+			if to == Notation::Nemeth && text.contains(|c: char| c.is_whitespace() && c != ' ') {
+				assert!(
+					!rendered.diagnostics.is_empty(),
+					"{text:?} was written as {:?} with nothing said",
+					rendered.text
+				);
+			}
+		}
 	}
 }
 

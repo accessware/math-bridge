@@ -39,11 +39,12 @@ impl Edit {
 	/// Positions before the edit stay put, and positions after it shift by the change in length. A position inside the replaced stretch, or exactly at an insertion point, has no single image: `Before` keeps it in front of the new text and `After` puts it behind.
 	pub fn transform_offset(&self, offset: usize, affinity: Affinity) -> usize {
 		let Span { start, end } = self.range;
-		let new_end = start + self.replacement.len();
+		// Offsets near `usize::MAX` cannot be in any text, but this must not overflow on them.
+		let new_end = start.saturating_add(self.replacement.len());
 		if offset < start || (offset == start && start < end) {
 			offset
 		} else if offset > end || (offset == end && start < end) {
-			offset - end + new_end
+			(offset - end).saturating_add(new_end)
 		} else {
 			match affinity {
 				Affinity::Before => start,
@@ -209,6 +210,14 @@ mod tests {
 		assert_eq!(r.transform_offset(4, Affinity::After), 3);
 		assert_eq!(r.transform_offset(5, Affinity::Before), 3);
 		assert_eq!(r.transform_offset(6, Affinity::Before), 4);
+	}
+
+	#[test]
+	fn offsets_far_past_any_text_do_not_overflow() {
+		let e = Edit::insert(usize::MAX, "x");
+		assert_eq!(e.transform_offset(usize::MAX, Affinity::After), usize::MAX);
+		assert_eq!(e.transform_offset(usize::MAX, Affinity::Before), usize::MAX);
+		assert_eq!(Edit::insert(5, "x").transform_offset(usize::MAX, Affinity::Before), usize::MAX);
 	}
 
 	#[test]

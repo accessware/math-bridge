@@ -5,7 +5,7 @@
 use crate::{
 	Limits, Notation, Options, Parsed, Rendered,
 	bars::MAY_OPEN,
-	diag::{Diagnostic, DiagnosticClass, DiagnosticCode},
+	diag::{self, Diagnostic, DiagnosticClass, DiagnosticCode},
 	letters,
 	symbols::{self as sym, OperatorClass, operator_class, prime_count, single_char},
 	tree::{Node, NodeId, NodeKind},
@@ -54,7 +54,7 @@ pub(crate) fn read_back(
 			return;
 		}
 		let node = wanted.get(at).map_or(tree.id, |w| w.1);
-		rendered.diagnostics.push(read_otherwise(node, wanted.get(at), got.get(at)));
+		diag::push_capped(&mut rendered.diagnostics, read_otherwise(node, wanted.get(at), got.get(at)));
 		return;
 	}
 	if notices == Notices::Ignore {
@@ -70,7 +70,7 @@ pub(crate) fn read_back(
 		}
 		let mut diagnostic = Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, found.message.clone());
 		diagnostic.alternatives = found.alternatives.clone();
-		rendered.diagnostics.push(diagnostic);
+		diag::push_capped(&mut rendered.diagnostics, diagnostic);
 	}
 }
 
@@ -156,7 +156,10 @@ pub(crate) fn read_back_print(
 	outline(&read.tree, rendered.notation, &mut got);
 	let at = (0..wanted.len()).find(|&i| got.get(i).map(|g| &g.0) != Some(&wanted[i].0));
 	let node = at.map_or(tree.id, |at| wanted[at].1);
-	rendered.diagnostics.push(read_otherwise(node, at.and_then(|at| wanted.get(at)), at.and_then(|at| got.get(at))));
+	diag::push_capped(
+		&mut rendered.diagnostics,
+		read_otherwise(node, at.and_then(|at| wanted.get(at)), at.and_then(|at| got.get(at))),
+	);
 }
 
 /// True if what was written nests too deeply to be read at the caller's own limit, so that there is nothing to compare. Reading it at a higher one could take more of the stack than the caller allowed for.

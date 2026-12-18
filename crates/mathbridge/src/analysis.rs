@@ -188,7 +188,8 @@ fn check_row(items: &[Node], span_of: &dyn Fn(&Node) -> Span, out: &mut Vec<Diag
 			&& out.iter().all(|found| found.node != Some(node.id))
 		{
 			let message = "a question mark between two things, read as punctuation";
-			out.push(
+			diag::push_capped(
+				out,
 				Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span_of(node), message)
 					.with_node(node.id)
 					.with_alternatives(&["something that was left out"]),
