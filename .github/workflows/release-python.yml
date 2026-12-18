@@ -1,0 +1,125 @@
+# The Python package on PyPI. Started by hand from the Actions tab: with "publish" left off it only builds and tests the wheels, and with it on it uploads them too. The upload uses PyPI's trusted publishing, so no token is kept anywhere: PyPI trusts this workflow, in the environment `pypi`, and nothing else. See docs/publishing.md.
+name: Release (Python)
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload to PyPI once every wheel has been built and tested
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # One wheel for each system and processor. The module is built against the stable ABI from Python 3.9 on, so each wheel serves every Python from 3.9. `test` is false where the runner cannot run what was built.
+  wheels:
+    name: Wheel (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc, python: x64, test: true }
+          # NVDA up to 2025 is a 32-bit program, with a 32-bit Python inside.
+          - { name: Windows x86, os: windows-latest, target: i686-pc-windows-msvc, python: x86, test: true }
+          - { name: Windows Arm, os: windows-11-arm, target: aarch64-pc-windows-msvc, python: arm64, test: true }
+          - { name: macOS Arm, os: macos-latest, target: aarch64-apple-darwin, test: true }
+          - { name: macOS Intel, os: macos-latest, target: x86_64-apple-darwin, test: false }
+          - { name: Linux x64, os: ubuntu-latest, target: x86_64-unknown-linux-gnu, manylinux: auto, test: true }
+          - { name: Linux Arm, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, manylinux: auto, test: true }
+          # Alpine, and other systems built on musl.
+          - { name: Linux x64 musl, os: ubuntu-latest, target: x86_64-unknown-linux-musl, manylinux: musllinux_1_2, test: musl }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.python }}
+      - name: Build the wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: bindings/python
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --locked --out dist
+      - name: Test the wheel, installed as a user would install it
+        if: matrix.test == true
+        shell: bash
+        working-directory: bindings/python
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          if [ -d "$RUNNER_TEMP/venv/Scripts" ]; then bin="$RUNNER_TEMP/venv/Scripts"; else bin="$RUNNER_TEMP/venv/bin"; fi
+          "$bin/python" -m pip install --no-index --find-links dist mathbridge
+          # From another folder, so that the tests import the installed module and not anything here.
+          cp -r tests "$RUNNER_TEMP/tests"
+          cd "$RUNNER_TEMP"
+          "$bin/python" -m unittest discover -s tests -v
+          "$bin/python" -c "import mathbridge, pathlib; p = pathlib.Path(mathbridge.__file__).parent; print(sorted(f.name for f in p.iterdir()))"
+      - name: Test the wheel on Alpine
+        if: matrix.test == 'musl'
+        run: |
+          docker run --rm -v "$PWD/bindings/python:/io" -w /io python:3.12-alpine sh -c \
+            "pip install --no-index --find-links dist mathbridge && cp -r tests /tmp/tests && cd /tmp && python -m unittest discover -s tests -v"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.target }}
+          path: bindings/python/dist/*.whl
+          if-no-files-found: error
+
+  # The source, for any system without a wheel. Built from it here, with Rust, to show that it is complete.
+  sdist:
+    name: Source distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build it
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: bindings/python
+          command: sdist
+          args: --out dist
+      - name: Install it, which builds the module from it, and test it
+        working-directory: bindings/python
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.tar.gz
+          cp -r tests "$RUNNER_TEMP/tests"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -v
+      - name: None of the braille codes' books
+        working-directory: bindings/python
+        run: |
+          tar -tzf dist/*.tar.gz > sdist.txt
+          if grep -E "code_book|ueb_book|nemeth_spec|ueb_spec|corpus" sdist.txt; then exit 1; fi
+          grep -q "/LICENSE$" sdist.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: bindings/python/dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Upload to PyPI
+    if: inputs.publish
+    needs: [wheels, sdist]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mathbridge/
+    permissions:
+      # For trusted publishing, and for the attestations that say where each file was built.
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -l dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist

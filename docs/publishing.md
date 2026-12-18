@@ -54,20 +54,21 @@ npm allows an unpublish only within 72 hours, and never reuses the version.
 
 ## PyPI (Python)
 
-What goes up: wheels of `bindings/python` for each platform, and a source distribution.
+What goes up: wheels of `bindings/python` for each platform, and a source distribution. The package's version is the `bindings` workspace's, which need not be the library's.
 
-1. The module is built with pyo3's `abi3-py39`, so one wheel per platform serves every Python from 3.9. Build wheels for:
-   - Windows x64, and Windows arm64 if NVDA users on Arm matter
-   - macOS arm64 and x86_64 (or one universal2 wheel)
-   - Linux x86_64 and aarch64, manylinux. Add musllinux for Alpine.
-2. Build them in CI with `PyO3/maturin-action`, and the source distribution with `maturin sdist`.
-3. Install each wheel into a fresh virtual environment and run `tests/test_mathbridge.py` against it, not against the source tree.
-4. Check the metadata: `twine check dist/*` says whether the README will render on PyPI. Check the classifiers and the `license` field, and add `[project.urls]` entries for documentation and issues if wanted.
-5. maturin should put `mathbridge.pyi` in each wheel, with a `py.typed` marker, so that editors see the types. Check with `unzip -l` on a wheel.
-6. Upload to TestPyPI first, and install from there: `pip install -i https://test.pypi.org/simple/ mathbridge`.
-7. Publish from CI with `pypa/gh-action-pypi-publish` and a trusted publisher set up on PyPI for this repository and workflow.
+`.github/workflows/release-python.yml` does all of it. Start it from the Actions tab ("Release (Python)", "Run workflow"). With "publish" off it builds and tests everything and uploads nothing, which is the way to try a release; with it on, it uploads too, once every wheel has passed.
 
-A file name can never be uploaded twice on PyPI, even after deletion. A broken wheel needs a new version, or a build number.
+1. The module is built with pyo3's `abi3-py39`, so one wheel per platform serves every Python from 3.9. The workflow builds:
+   - Windows x64, x86 (for NVDA up to 2025), and Arm
+   - macOS Arm and Intel. The Intel wheel is built on an Arm runner and is not tested.
+   - Linux x86_64 and aarch64, manylinux, and x86_64 musllinux for Alpine
+2. Each wheel is installed in a fresh virtual environment and `tests/test_mathbridge.py` is run against it, from another folder so that it imports the installed module. The source distribution is installed too, which builds the module from it, and tested the same way, and it is checked for the licence and for none of the code books.
+3. maturin puts `mathbridge.pyi` in each wheel with a `py.typed` marker, so that editors see the types. The test step prints what the installed package holds.
+4. `bindings/python/LICENSE` is a copy of the root one, since a wheel only takes the licence from beside `pyproject.toml`. CI checks that the two agree.
+5. The upload uses PyPI's trusted publishing: on pypi.org, the project trusts the workflow `release-python.yml` of `accessware/mathbridge` in the environment `pypi`, and no token is stored. `pypa/gh-action-pypi-publish` checks the metadata before it uploads, and adds attestations of where each file was built.
+6. Afterwards, `pip install mathbridge` in a fresh virtual environment on another machine, and translate one expression.
+
+A file name can never be uploaded twice on PyPI, even after deletion. A broken wheel needs a new version.
 
 ## Maven Central (Kotlin, for the JVM and Android)
 
