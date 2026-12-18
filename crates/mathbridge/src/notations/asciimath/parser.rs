@@ -1101,7 +1101,8 @@ impl<'a> Parser<'a> {
 					continue;
 				}
 				Kind::Symbol(Symbol::Degree) if sup.is_none() => {
-					// A ring in a superscript, as TeX writes a degree.
+					// A ring in a superscript, as TeX writes a degree. A space before it is the row's, as one before a prime is.
+					self.skip_space(owner);
 					let ring = self.operator(sym::RING, span, "degree sign");
 					sup = Some(self.sink.node(NodeKind::Row(vec![ring]), span));
 					after_prime = false;

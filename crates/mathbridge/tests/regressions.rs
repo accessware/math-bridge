@@ -2377,6 +2377,14 @@ fn a_script_on_a_script_keeps_to_the_depth_limit() {
 	}
 }
 
+/// A space before a degree sign in AsciiMath belongs to the row, as one before a prime does, and is not left out of the segments.
+#[test]
+fn a_space_before_a_degree_sign_is_kept() {
+	for input in ["a °", "\u{1c3b} °", "°C", "1+ °C", "x' °"] {
+		check_everything(input, AsciiMath, &Options::default());
+	}
+}
+
 /// A slash in a text of several words is prose, and stays in the text: only a unit, one word, is split at its slash.
 #[test]
 fn a_slash_in_prose_stays_in_the_text() {
