@@ -261,22 +261,23 @@ fn carry(
 /// How many merges [`carry`] tries in all, once one of them will do, for one that changes less.
 const LOOK_FURTHER: usize = 24;
 
-/// How much of `a` has to change to make it `b`: the characters put in, taken out, or changed between what they begin and end with alike. Where that is long, only how much longer the longer of the two is.
+/// How much of `a` has to change to make it `b`: the characters taken out and put in, between what they begin and end with alike. A character is never counted as changed into another, so a merge that keeps one of the author's, such as a space at the end, always counts less than one that takes it out and puts something else in its place. Where that is long, every character between is counted.
 fn changed(a: &str, b: &str) -> usize {
-	let (a, b) = (a.as_bytes(), b.as_bytes());
-	let prefix = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+	let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+	let prefix = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
 	let suffix =
 		a.iter().rev().zip(b.iter().rev()).take(a.len().min(b.len()) - prefix).take_while(|(x, y)| x == y).count();
 	let (x, y) = (&a[prefix..a.len() - suffix], &b[prefix..b.len() - suffix]);
 	if x.len().saturating_mul(y.len()) > MAX_COMPARISONS {
-		return x.len().max(y.len());
+		return x.len() + y.len();
 	}
 	let mut row: Vec<usize> = (0..=y.len()).collect();
 	for (i, p) in x.iter().enumerate() {
 		let mut diagonal = row[0];
 		row[0] = i + 1;
 		for (j, q) in y.iter().enumerate() {
-			let next = (diagonal + usize::from(p != q)).min(row[j] + 1).min(row[j + 1] + 1);
+			let kept = if p == q { diagonal } else { usize::MAX };
+			let next = kept.min(row[j] + 1).min(row[j + 1] + 1);
 			diagonal = row[j + 1];
 			row[j + 1] = next;
 		}

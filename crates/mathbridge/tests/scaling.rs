@@ -1,6 +1,6 @@
 //! Work that grows faster than its input.
 //!
-//! A time limit at one size cannot tell linear work from quadratic: it is loose enough for a slow runner, and quadratic work at that size still keeps within it. So each case here is timed twice, at a size large enough to measure and at four times that, and the second must take less than six times as long. Linear work takes about four; quadratic work takes about sixteen.
+//! A time limit at one size cannot tell linear work from quadratic: it is loose enough for a slow runner, and quadratic work at that size still keeps within it. So each case here is timed twice, at a size large enough to measure and at four times that, and the second must take less than six times as long. Linear work takes about four; quadratic work takes about sixteen. A case that takes longer is timed again, at the same sizes and at twice them, and fails only if both take longer too.
 
 use std::time::{Duration, Instant};
 
@@ -47,11 +47,20 @@ fn scales(label: &str, make: &dyn Fn(usize) -> String, run: &dyn Fn(&str)) -> Op
 	if ratio <= RATIO || large <= ENOUGH {
 		return None;
 	}
-	// Once more, in case something else on the machine took the time.
-	let smaller = make(n);
-	let again = time(&|| run(&input)).as_secs_f64() / time(&|| run(&smaller)).as_secs_f64().max(1e-6);
-	(again > RATIO).then(|| {
-		format!("{label}: {small:?} at {at} bytes, {large:?} at {} bytes, {ratio:.1} times as long", input.len())
+	// Once more, in case something else on the machine took the time, and once at twice the sizes, in case the smaller input fitted in a cache that the larger did not. That slows work once, where quadratic work is slower at every size.
+	let ratio_at = |m: usize| {
+		let (smaller, larger) = (make(m), make(4 * m));
+		(larger.len() <= Options::default().limits.max_input_bytes)
+			.then(|| time(&|| run(&larger)).as_secs_f64() / time(&|| run(&smaller)).as_secs_f64().max(1e-6))
+	};
+	let again = [ratio_at(n), ratio_at(2 * n)];
+	again.iter().all(|ratio| ratio.is_none_or(|ratio| ratio > RATIO)).then(|| {
+		let again: Vec<String> = again.iter().flatten().map(|ratio| format!("{ratio:.1}")).collect();
+		format!(
+			"{label}: {small:?} at {at} bytes, {large:?} at {} bytes, {ratio:.1} times as long, and then {}",
+			input.len(),
+			again.join(" and ")
+		)
 	})
 }
 

@@ -78,7 +78,7 @@ fn messages(diagnostics: &[mathbridge::Diagnostic]) -> Vec<String> {
 	diagnostics.iter().map(ToString::to_string).collect()
 }
 
-/// How many characters have to be put in, taken out, or changed to make `a` into `b`.
+/// How many characters have to be taken out of `a` and put in to make it `b`. None is counted as changed into another, so what is kept of `a` counts, wherever it is.
 fn distance(a: &str, b: &str) -> usize {
 	let b: Vec<char> = b.chars().collect();
 	let mut row: Vec<usize> = (0..=b.len()).collect();
@@ -86,7 +86,8 @@ fn distance(a: &str, b: &str) -> usize {
 		let mut diagonal = row[0];
 		row[0] = i + 1;
 		for (j, y) in b.iter().enumerate() {
-			let next = (diagonal + usize::from(x != *y)).min(row[j] + 1).min(row[j + 1] + 1);
+			let kept = if x == *y { diagonal } else { usize::MAX };
+			let next = kept.min(row[j] + 1).min(row[j + 1] + 1);
 			diagonal = row[j + 1];
 			row[j + 1] = next;
 		}
