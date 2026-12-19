@@ -15,8 +15,8 @@ fuzz_target!(|data: &[u8]| -> Corpus {
 	options.limits = Limits::default();
 	let parsed = parse(text, notation, &options);
 	if parsed.diagnostics.is_empty() {
-		check_read_back(&parsed.tree(), &options);
-		check_through_others(&parsed.tree(), &options);
+		check_read_back(parsed.tree(), &options);
+		check_through_others(parsed.tree(), &options);
 	}
 	Corpus::Keep
 });
