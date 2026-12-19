@@ -422,6 +422,7 @@ mod tests {
 		let _: &options::AsciiMathOptions = &options.asciimath;
 		let _: &options::OmmlOptions = &options.omml;
 		options.unicodemath = options::UnicodeMathOptions::default();
+		assert_eq!(options.unicodemath.unclosed, Unclosed::Close);
 	}
 
 	#[test]
