@@ -1,6 +1,6 @@
 # Publishing to the package registries
 
-Nothing is published yet. This is what to check, registry by registry, before the first release and before each one after it. The first section applies to all of them.
+The first release is done: crates.io (`mathbridge` and `mathbridge-cli` 0.1.1), PyPI (`mathbridge-py` 0.1.0), and npm (`mathbridge` 0.1.0), all on 2026-12-18 and 19. Maven Central and Swift are still to come. This is what to check, registry by registry, before each release. The first section applies to all of them.
 
 ## Before any of them
 
@@ -40,7 +40,7 @@ A version can be yanked later, which stops new projects from picking it, but it 
 
 ## npm (JavaScript)
 
-What goes up: `bindings/js`, built. The package is the one file `dist/mathbridge.js` and its types, `dist/mathbridge.d.ts`, with the README, the licence, and `package.json`.
+What goes up: `bindings/js`, built. The package is the one file `dist/mathbridge.js` and its types, `dist/mathbridge.d.ts`, with the README, the licence, and `package.json`. On npm it is `mathbridge`, the name was free; 0.1.0 went up on 2026-12-19.
 
 `.github/workflows/release-npm.yml` does it. Start it from the Actions tab ("Release (npm)", "Run workflow"). With "publish" off it builds, tests, and packs the package, and keeps the packed file as an artifact; with it on, it uploads that file too.
 
@@ -48,7 +48,7 @@ What goes up: `bindings/js`, built. The package is the one file `dist/mathbridge
 2. It packs the package and checks that it holds exactly `dist/mathbridge.js`, `dist/mathbridge.d.ts`, `README.md`, `LICENSE`, and `package.json`.
 3. It installs the packed file in an empty project and translates with it in Node.
 4. `bindings/js/LICENSE` is a copy of the root one, which CI checks. Links in `bindings/js/README.md` have to be full URLs, since npmjs.com does not resolve relative ones against the repository.
-5. The upload uses npm's trusted publishing: on npmjs.com, the package's settings trust the workflow `release-npm.yml` of `accessware/mathbridge`. No token is stored, and npm records provenance, which lets anyone see that the package was built from this repository. npm lets a package trust a workflow only once it exists, so its first version is uploaded by hand: download the `npm-package` artifact of a run with "publish" off, and `npm publish mathbridge-0.1.0.tgz --access public` while logged in.
+5. The upload uses npm's trusted publishing: on npmjs.com, the package's settings trust the workflow `release-npm.yml` of `accessware/mathbridge`, with "Allow npm publish" ticked (and "Allow npm dist-tag" left off), so CI publishes directly rather than only staging. No token is stored, and npm records provenance, which lets anyone see that the package was built from this repository. npm lets a package trust a workflow only once it exists, and new accounts can no longer set up an authenticator-app second factor, only a passkey or security key, which CI cannot do; so 0.1.0 was uploaded by hand, logged in as the owner, from the `npm-package` artifact of a run with "publish" off: `npm publish mathbridge-0.1.0.tgz --access public`. From 0.1.1 on, the workflow with "publish" on does it.
 6. Afterwards, `npm install mathbridge` in a clean folder, and run one translation in Node and in a browser.
 
 npm allows an unpublish only within 72 hours, and never reuses the version.
