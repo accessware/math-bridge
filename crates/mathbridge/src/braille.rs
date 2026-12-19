@@ -158,17 +158,19 @@ pub(crate) fn decode(c: char, encoding: Option<BrailleEncoding>) -> Option<Cell>
 	}
 }
 
-/// The cells of `input`, each with the span of its character, read as [`decode`] reads them. A carriage return before a line feed is part of the one line break and is left out. Also the span of the first character of the fewer encoding, if `input` has no encoding given and mixes Unicode braille with ASCII braille. The blank pattern and white space belong to neither.
+/// The cells of `input`, each with the span of its character, read as [`decode`] reads them. A carriage return before a line feed is part of the one line break, and of its cell. Also the span of the first character of the fewer encoding, if `input` has no encoding given and mixes Unicode braille with ASCII braille. The blank pattern and white space belong to neither.
 #[allow(clippy::type_complexity, reason = "cells with their spans, and a span")]
 pub(crate) fn cells(input: &str, encoding: Option<BrailleEncoding>) -> (Vec<(Option<Cell>, Span)>, Option<Span>) {
 	let mut cells = Vec::with_capacity(input.len());
 	let (mut unicode, mut ascii): ((usize, Option<Span>), (usize, Option<Span>)) = ((0, None), (0, None));
 	let mut chars = input.char_indices().peekable();
+	let mut line_break = None;
 	while let Some((start, ch)) = chars.next() {
 		if ch == '\r' && chars.peek().is_some_and(|&(_, next)| next == '\n') {
+			line_break = Some(start);
 			continue;
 		}
-		let span = Span::new(start, start + ch.len_utf8());
+		let span = Span::new(line_break.take().unwrap_or(start), start + ch.len_utf8());
 		let cell = decode(ch, encoding);
 		if encoding.is_none() && cell.is_some_and(|cell| cell != Cell::BLANK) {
 			let kind = if Cell::from_unicode(ch).is_some() { &mut unicode } else { &mut ascii };
