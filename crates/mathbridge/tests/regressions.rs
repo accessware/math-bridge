@@ -1295,7 +1295,7 @@ fn barred_digits_in_a_numeral() {
 	}
 	let mut b = TreeBuilder::new();
 	let (a, stop, three, bar) = (b.identifier("a"), b.operator("."), b.number("3"), b.operator("¯"));
-	let three = b.modified(three, None, Some(vec![bar]));
+	let three = b.modified(three, mathbridge::tree::UnderOver::Over(vec![bar]));
 	let tree = b.row(vec![a, stop, three]);
 	let written = render(&tree, Latex, &options);
 	assert!(mathbridge::parse(&written.text, Latex, &options).tree.same_structure(&tree), "{}", written.text);

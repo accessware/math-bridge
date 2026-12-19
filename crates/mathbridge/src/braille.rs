@@ -37,12 +37,10 @@ impl Cell {
 		Cell(mask)
 	}
 
-	/// The cell an ASCII braille character stands for, in a constant.
-	///
-	/// # Panics
+	/// The cell an ASCII braille character stands for, for a character known to be one: in a constant, or a letter. [`Cell::from_ascii`] is the public form.
 	///
 	/// Panics (at compile time, when used in a constant) if `c` is not an ASCII braille character.
-	pub const fn ascii(c: u8) -> Cell {
+	pub(crate) const fn ascii(c: u8) -> Cell {
 		match Cell::from_ascii_byte(c) {
 			Some(cell) => cell,
 			None => panic!("not an ASCII braille character"),

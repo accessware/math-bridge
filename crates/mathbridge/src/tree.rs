@@ -586,6 +586,52 @@ impl fmt::Display for Node {
 	}
 }
 
+/// The scripts given to [`TreeBuilder::scripts`]: a subscript, a superscript, or both, each the items of its row.
+#[derive(Clone, Debug)]
+pub enum SubSup {
+	/// A subscript only.
+	Sub(Vec<Node>),
+	/// A superscript only.
+	Sup(Vec<Node>),
+	/// A subscript and a superscript.
+	Both(Vec<Node>, Vec<Node>),
+}
+
+impl SubSup {
+	/// The scripts that are there, or `None` if neither is.
+	pub fn new(sub: Option<Vec<Node>>, sup: Option<Vec<Node>>) -> Option<SubSup> {
+		match (sub, sup) {
+			(Some(sub), Some(sup)) => Some(SubSup::Both(sub, sup)),
+			(Some(sub), None) => Some(SubSup::Sub(sub)),
+			(None, Some(sup)) => Some(SubSup::Sup(sup)),
+			(None, None) => None,
+		}
+	}
+}
+
+/// What [`TreeBuilder::modified`] puts under an expression, over it, or both, each the items of its row.
+#[derive(Clone, Debug)]
+pub enum UnderOver {
+	/// Something under it only.
+	Under(Vec<Node>),
+	/// Something over it only.
+	Over(Vec<Node>),
+	/// Something under it and something over it.
+	Both(Vec<Node>, Vec<Node>),
+}
+
+impl UnderOver {
+	/// What is there, or `None` if nothing is under or over.
+	pub fn new(under: Option<Vec<Node>>, over: Option<Vec<Node>>) -> Option<UnderOver> {
+		match (under, over) {
+			(Some(under), Some(over)) => Some(UnderOver::Both(under, over)),
+			(Some(under), None) => Some(UnderOver::Under(under)),
+			(None, Some(over)) => Some(UnderOver::Over(over)),
+			(None, None) => None,
+		}
+	}
+}
+
 /// Builds trees by hand, for tests and for consumers that construct notation rather than parse it. Each method allocates a fresh id.
 ///
 /// ```
@@ -671,12 +717,12 @@ impl TreeBuilder {
 	}
 
 	/// `base` with a subscript, a superscript, or both. `base` is used as is unless it is a one-item row, which is unwrapped.
-	///
-	/// # Panics
-	///
-	/// Panics if both scripts are `None`.
-	pub fn scripts(&mut self, base: Node, sub: Option<Vec<Node>>, sup: Option<Vec<Node>>) -> Node {
-		assert!(sub.is_some() || sup.is_some(), "a Scripts node needs at least one script");
+	pub fn scripts(&mut self, base: Node, scripts: SubSup) -> Node {
+		let (sub, sup) = match scripts {
+			SubSup::Sub(sub) => (Some(sub), None),
+			SubSup::Sup(sup) => (None, Some(sup)),
+			SubSup::Both(sub, sup) => (Some(sub), Some(sup)),
+		};
 		let base = match base.kind {
 			NodeKind::Row(mut items) if items.len() == 1 => items.pop().expect("one item"),
 			kind => Node { id: base.id, kind },
@@ -687,12 +733,12 @@ impl TreeBuilder {
 	}
 
 	/// `base` with something printed under it, over it, or both. `base` is used as is unless it is a one-item row, which is unwrapped.
-	///
-	/// # Panics
-	///
-	/// Panics if both `under` and `over` are `None`.
-	pub fn modified(&mut self, base: Node, under: Option<Vec<Node>>, over: Option<Vec<Node>>) -> Node {
-		assert!(under.is_some() || over.is_some(), "a Modified node needs something over or under its base");
+	pub fn modified(&mut self, base: Node, marks: UnderOver) -> Node {
+		let (under, over) = match marks {
+			UnderOver::Under(under) => (Some(under), None),
+			UnderOver::Over(over) => (None, Some(over)),
+			UnderOver::Both(under, over) => (Some(under), Some(over)),
+		};
 		let base = match base.kind {
 			NodeKind::Row(mut items) if items.len() == 1 => items.pop().expect("one item"),
 			kind => Node { id: base.id, kind },
@@ -710,7 +756,7 @@ mod tests {
 	fn sample(b: &mut TreeBuilder) -> Node {
 		let x = b.identifier("x");
 		let two = b.number("2");
-		let x2 = b.scripts(x, None, Some(vec![two]));
+		let x2 = b.scripts(x, SubSup::Sup(vec![two]));
 		let plus = b.operator("+");
 		let one = b.number("1");
 		let rad = b.sqrt(vec![x2, plus, one]);
@@ -772,7 +818,7 @@ mod tests {
 		let x = b.identifier("x");
 		let inner = b.row(vec![x]);
 		let two = b.number("2");
-		let s = b.scripts(inner, None, Some(vec![two]));
+		let s = b.scripts(inner, SubSup::Sup(vec![two]));
 		let t = b.row(vec![s]);
 		t.check_invariants().unwrap();
 		assert_eq!(t.to_string(), r#"(row (scripts (id "x") (sup (row (num "2")))))"#);

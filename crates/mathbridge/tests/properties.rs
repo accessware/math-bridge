@@ -16,7 +16,10 @@ use editing::{TypedEdit, check_edits};
 use equivalence::{check_read_back, check_through_others, read_otherwise, same_but_for_dashes};
 use mathbridge::{
 	Affinity, Diagnostic, DiagnosticClass, DiagnosticCode, Node, NodeId, NodeKind, Notation, Options, Part, Span,
-	Unclosed, braille::ascii_to_unicode, parse, render, translate, tree::TreeBuilder,
+	Unclosed,
+	braille::ascii_to_unicode,
+	parse, render, translate,
+	tree::{SubSup, TreeBuilder, UnderOver},
 };
 use proptest::{collection::vec, option, prelude::*, sample::select, test_runner::Config};
 
@@ -819,7 +822,7 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 					items.push(b.operator(compound));
 				} else {
 					let sign = b.operator(sign);
-					items.push(b.modified(sign, None, Some(over)));
+					items.push(b.modified(sign, UnderOver::Over(over)));
 				}
 				items.push(into_node(b, inner));
 			}
@@ -827,7 +830,11 @@ fn into_row(b: &mut TreeBuilder, row: &Row) -> Vec<Node> {
 				let sub = sub.as_ref().map(|row| into_row(b, row));
 				let sup = into_row(b, sup);
 				let base = b.row(Vec::new());
-				items.push(b.scripts(base, sub, Some(sup)));
+				let scripts = match sub {
+					Some(sub) => SubSup::Both(sub, sup),
+					None => SubSup::Sup(sup),
+				};
+				items.push(b.scripts(base, scripts));
 				items.push(into_node(b, inner));
 			}
 			_ => items.push(into_node(b, operand)),
@@ -859,7 +866,11 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 			let base = if name.is_ascii() { b.identifier(name) } else { b.operator(name) };
 			let under = into_row(b, under);
 			let over = over.as_ref().map(|row| into_row(b, row));
-			b.modified(base, Some(under), over)
+			let marks = match over {
+				Some(over) => UnderOver::Both(under, over),
+				None => UnderOver::Under(under),
+			};
+			b.modified(base, marks)
 		}
 		Expr::Modified(base, unders, overs) => {
 			let mut items = into_row(b, base);
@@ -881,7 +892,8 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 					Some(if joins { vec![b.operator("^")] } else { modifier_row(b, modifier) })
 				};
 				let (under, over) = (side(b, 0, unders), side(b, 1, overs));
-				node = b.modified(node, under, over);
+				let marks = UnderOver::new(under, over).expect("one side has a modifier at this index");
+				node = b.modified(node, marks);
 			}
 			node
 		}
@@ -913,12 +925,15 @@ fn into_node(b: &mut TreeBuilder, e: &Expr) -> Node {
 				items.extend(into_row(b, r));
 			}
 			let sup = (!items.is_empty()).then_some(items);
-			b.scripts(base, sub, sup)
+			match SubSup::new(sub, sup) {
+				Some(scripts) => b.scripts(base, scripts),
+				None => base,
+			}
 		}
 		Expr::Degree(base) => {
 			let base = into_node(b, base);
 			let ring = b.operator("\u{2218}");
-			b.scripts(base, None, Some(vec![ring]))
+			b.scripts(base, SubSup::Sup(vec![ring]))
 		}
 	}
 }

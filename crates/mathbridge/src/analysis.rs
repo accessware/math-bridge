@@ -342,12 +342,12 @@ mod tests {
 		assert_eq!(codes(&b.row(vec![r])), [DiagnosticCode::MissingRadicand]);
 
 		let x = b.identifier("x");
-		let s = b.scripts(x, None, Some(vec![]));
+		let s = b.scripts(x, crate::tree::SubSup::Sup(vec![]));
 		assert_eq!(codes(&b.row(vec![s])), [DiagnosticCode::MissingScript]);
 
 		let empty = b.row(vec![]);
 		let two = b.number("2");
-		let s = b.scripts(empty, None, Some(vec![two]));
+		let s = b.scripts(empty, crate::tree::SubSup::Sup(vec![two]));
 		assert_eq!(codes(&b.row(vec![s])), [DiagnosticCode::MissingBase]);
 	}
 }
