@@ -138,10 +138,10 @@ Parsing and rendering never fail; they report. A `Diagnostic` has a code, a mess
 |---|---|---|
 | `Incomplete` | Correct so far; something is still to come. | `\frac{1}{`, `x^`, a lone numeric indicator. |
 | `Ambiguous` | The input has more than one reading and one was chosen. | A Nemeth radical sign with no termination indicator yet. |
-| `Unsupported` | Valid notation outside the supported subset. | `<mtable>`, a Nemeth binomial coefficient, `\oint`. |
+| `Unsupported` | Valid notation outside the supported subset, or output that will be read as something else. | `<mtable>`, a Nemeth binomial coefficient, `\oint`; `=` alone in Nemeth, which reads as kappa. |
 | `Malformed` | The notation's own rules are broken. | A closing parenthesis with nothing to close, a closing indicator at the wrong level. |
 
-Diagnostics come from three places: the parser (things only it can see, such as a misplaced indicator), the shared tree analysis (missing parts and operands), and the renderer (things the target notation cannot write, class `Unsupported`, code `NotRepresentable`; and, from reading back what it wrote, things that will be read as something else, class `Ambiguous`, code `ReadOtherwise`). A renderer that leaves something out always says so.
+Diagnostics come from three places: the parser (things only it can see, such as a misplaced indicator), the shared tree analysis (missing parts and operands), and the renderer (things the target notation cannot write, class `Unsupported`, code `NotRepresentable`; and, from reading back what it wrote, things that will be read as something else, class `Unsupported`, code `ReadOtherwise`: the output is not faithful, and that is the library's shortcoming, not the input's). A renderer that leaves something out always says so.
 
 The number of diagnostics from one parse or rendering is capped (256), so hostile input cannot make the list grow with the input.
 
@@ -201,7 +201,7 @@ UEB encloses things. A fraction has an opening and a closing indicator, and a le
 
 What is hard is grade 1 mode. Most of the indicators are contractions too (the superscript indicator is `in`), and an indicator has to say where the mathematical meaning is in force. The number and kind of those indicators depend on everything between two spaces, and then on how many such stretches need one. `ueb/render.rs` therefore works in two steps, as the Nemeth renderer does: the tree is flattened into signs (`ueb/render/linearize.rs`), and then the needs are counted and the indicators placed (`ueb/render/emit.rs`).
 
-The renderer then reads its own output back. If that gives another tree, or the reader had to guess, the output carries an `Ambiguous` diagnostic. The Nemeth renderer foresees each such case by itself, and the property tests kept finding ones it had missed. Reading back finds every one that this library's own reader would stumble on. The danger is that it would also cover for mistakes in the renderer, so a property test requires that generated trees come out with no such diagnostic, except for the one thing UEB really has two readings for: vertical bars.
+The renderer then reads its own output back. If that gives another tree, the output carries a `ReadOtherwise` diagnostic, of class `Unsupported`, since the output is then not faithful; if the reader had to guess, an `Ambiguous` one. The Nemeth renderer foresees each such case by itself, and the property tests kept finding ones it had missed. Reading back finds every one that this library's own reader would stumble on. The danger is that it would also cover for mistakes in the renderer, so a property test requires that generated trees come out with no such diagnostic, except for the one thing UEB really has two readings for: vertical bars.
 
 The reader always takes the mathematical meaning, since it reads nothing else, and reports where an indicator is missing.
 

@@ -14,7 +14,7 @@
 
 use crate::{
 	Notation, Options, Parsed, Rendered, Unclosed,
-	diag::{Diagnostic, DiagnosticClass},
+	diag::{Diagnostic, DiagnosticClass, DiagnosticCode},
 	map::{MapKind, MappedOffset, OffsetOutOfRange, Part, Segment, SourceMap, map_offset},
 	parse,
 	session::{Edit, EditError, apply_edit},
@@ -206,7 +206,7 @@ impl Goal {
 		in_edited.text == self.said[1]
 			|| text.render(text.notation, options).text == self.said[0]
 			// Only a translation made without a complaint: one that leaves out what it cannot write can read as anything.
-			|| in_edited.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Ambiguous) && parse(&in_edited.text, self.edited, options).tree.same_structure(&self.typed)
+			|| in_edited.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Ambiguous || d.code == DiagnosticCode::ReadOtherwise) && parse(&in_edited.text, self.edited, options).tree.same_structure(&self.typed)
 	}
 }
 

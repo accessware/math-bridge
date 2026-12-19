@@ -6,7 +6,7 @@
 //!
 //! * [`Incomplete`](DiagnosticClass::Incomplete): more typing can fix it. Do not treat it as an error while the user is still entering the expression.
 //! * [`Ambiguous`](DiagnosticClass::Ambiguous): there was more than one reading and one was chosen. The alternatives are listed.
-//! * [`Unsupported`](DiagnosticClass::Unsupported): the input may well be valid, but this crate does not handle it. The translation is missing something.
+//! * [`Unsupported`](DiagnosticClass::Unsupported): the input may well be valid, but this crate does not handle it. The translation is missing something, or will be read as something else ([`DiagnosticCode::ReadOtherwise`]).
 //! * [`Malformed`](DiagnosticClass::Malformed): the input breaks a rule of its notation in a way that more typing at the end cannot repair.
 
 use std::fmt;
@@ -84,10 +84,12 @@ pub enum DiagnosticCode {
 	// Ambiguous
 	/// The same characters have more than one reading here.
 	AmbiguousSymbol,
-	/// What a renderer wrote here will be read as something other than what it was given: its own reader, reading the output, gets another tree. The output is the best this crate can write, and it is not faithful.
-	ReadOtherwise,
+	/// A vertical bar is read as a single one, since nothing after it pairs with it, and may yet be the first of a pair whose partner is still to be typed.
+	BarMayOpen,
 
 	// Unsupported
+	/// What a renderer wrote here will be read as something other than what it was given: its own reader, reading the output, gets another tree. The output is the best this crate can write, and it is not faithful.
+	ReadOtherwise,
 	/// A construct this crate recognises but does not implement.
 	UnsupportedConstruct,
 	/// A name this crate has no meaning for, such as an unknown LaTeX command.
@@ -143,6 +145,7 @@ impl DiagnosticCode {
 			MissingBase,
 			PartialToken,
 			AmbiguousSymbol,
+			BarMayOpen,
 			ReadOtherwise,
 			UnsupportedConstruct,
 			UnknownName,
@@ -182,6 +185,7 @@ impl DiagnosticCode {
 			MissingBase => "missing_base",
 			PartialToken => "partial_token",
 			AmbiguousSymbol => "ambiguous_symbol",
+			BarMayOpen => "bar_may_open",
 			ReadOtherwise => "read_otherwise",
 			UnsupportedConstruct => "unsupported_construct",
 			UnknownName => "unknown_name",
@@ -208,9 +212,9 @@ impl DiagnosticCode {
 			UnclosedGroup | UnclosedFraction | UnclosedRadical | UnclosedScript | UnclosedDelimiter
 			| MissingOperand | MissingNumerator | MissingDenominator | MissingRadicand | MissingIndex
 			| MissingScript | MissingBase | UnclosedModified | MissingModifier | PartialToken => DiagnosticClass::Incomplete,
-			AmbiguousSymbol | ReadOtherwise => DiagnosticClass::Ambiguous,
-			UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace | NestingTooDeep
-			| InputTooLong => DiagnosticClass::Unsupported,
+			AmbiguousSymbol | BarMayOpen => DiagnosticClass::Ambiguous,
+			ReadOtherwise | UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace
+			| NestingTooDeep | InputTooLong => DiagnosticClass::Unsupported,
 			UnmatchedClose | UnexpectedToken | InvalidCharacter | DoubleScript | MissingIndicator
 			| MisplacedIndicator | MissingSpace | Syntax | WrongArity => DiagnosticClass::Malformed,
 		}
@@ -338,6 +342,7 @@ mod name_tests {
 			(MissingBase, "missing_base"),
 			(PartialToken, "partial_token"),
 			(AmbiguousSymbol, "ambiguous_symbol"),
+			(BarMayOpen, "bar_may_open"),
 			(ReadOtherwise, "read_otherwise"),
 			(UnsupportedConstruct, "unsupported_construct"),
 			(UnknownName, "unknown_name"),

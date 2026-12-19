@@ -6,7 +6,6 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{
 	Limits, Notation, Options, Parsed, Rendered,
-	bars::MAY_OPEN,
 	diag::{self, Diagnostic, DiagnosticClass, DiagnosticCode},
 	letters,
 	map::{Part, Segment},
@@ -57,12 +56,13 @@ pub(crate) fn read_back(
 	}
 	// What the reader noticed is reported too, where it is not said already: elsewhere in the expression, a misreading that was reported does not make another reading less likely.
 	// That a bar's partner may still come concerns only what is being typed.
-	let matters = |d: &&Diagnostic| d.class() != DiagnosticClass::Incomplete && d.message != MAY_OPEN;
+	let matters = |d: &&Diagnostic| d.class() != DiagnosticClass::Incomplete && d.code != DiagnosticCode::BarMayOpen;
 	for found in read.diagnostics.iter().filter(matters) {
 		let at = found.span.map_or(0, |span| span.start);
 		let segment = rendered.segments.get(rendered.segments.partition_point(|s| s.span.end <= at));
 		let node = segment.map_or(tree.id, |s| s.node);
-		if rendered.diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous && d.node == Some(node)) {
+		let said = |d: &Diagnostic| d.class() == DiagnosticClass::Ambiguous || d.code == DiagnosticCode::ReadOtherwise;
+		if rendered.diagnostics.iter().any(|d| said(d) && d.node == Some(node)) {
 			continue;
 		}
 		let mut diagnostic = Diagnostic::for_node(DiagnosticCode::AmbiguousSymbol, node, found.message.clone());

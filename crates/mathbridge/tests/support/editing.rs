@@ -33,8 +33,9 @@ pub fn says_the_same(text: &Parsed, edited: &Parsed, options: &Options) -> bool 
 	text.source() == fresh.source()
 		|| text.render(text.notation, options).text() == fresh.render(text.notation, options).text()
 		|| in_edited.text() == fresh.render(edited.notation, options).text()
-		|| in_edited.diagnostics.iter().all(|d| d.class() == mathbridge::DiagnosticClass::Ambiguous)
-			&& parse(in_edited.text(), edited.notation, options).tree().same_structure(edited.tree())
+		|| in_edited.diagnostics.iter().all(|d| {
+			d.class() == mathbridge::DiagnosticClass::Ambiguous || d.code == mathbridge::DiagnosticCode::ReadOtherwise
+		}) && parse(in_edited.text(), edited.notation, options).tree().same_structure(edited.tree())
 }
 
 /// Starts a [`Linked`] with `print`, makes `edits` to it in turn, and checks after each that both texts are whole, that the text that was not edited was left alone if the edit made no difference to it and says what the edited one says if it did, and that a cursor anywhere is carried to a place in the other text. Panics if not.

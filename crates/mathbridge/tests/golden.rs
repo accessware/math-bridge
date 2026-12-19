@@ -588,7 +588,8 @@ fn an_equals_sign_alone() {
 	let options = options();
 	let t = translate("=", Latex, Nemeth, &options);
 	assert_eq!(t.text(), ".k");
-	assert!(t.parsed().has(Incomplete) && t.rendered().diagnostics.iter().any(|d| d.class() == Ambiguous));
+	assert!(t.parsed().has(Incomplete));
+	assert!(t.rendered().diagnostics.iter().any(|d| d.code == mathbridge::DiagnosticCode::ReadOtherwise));
 	assert_eq!(translate(".k", Nemeth, Latex, &options).text(), r"\kappa");
 	let t = translate("=", Latex, MathMl, &options);
 	assert_eq!(t.text(), "<math><mo>=</mo></math>");

@@ -21,12 +21,9 @@ use crate::{
 	words::ends_in_text,
 };
 
-/// The message for a bar after an operand whose partner could still come.
-pub(crate) const MAY_OPEN: &str = "read as a single vertical bar";
-
 /// Says that the bar at `span`, read as a single one because the input ends before any partner, may be the first of a pair.
 pub(crate) fn may_open(bar: NodeId, span: Span) -> Diagnostic {
-	Diagnostic::new(DiagnosticCode::AmbiguousSymbol, span, MAY_OPEN)
+	Diagnostic::new(DiagnosticCode::BarMayOpen, span, "read as a single vertical bar")
 		.with_node(bar)
 		.with_alternatives(&["a left vertical bar whose partner is still to come"])
 }

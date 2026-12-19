@@ -139,8 +139,10 @@ fn codes(t: &mathbridge::Translation) -> Vec<DiagnosticCode> {
 }
 
 /// True if something is reported to have another reading: the same characters as something else, or written so that it will be read as something else.
-fn is_ambiguous(t: &mathbridge::Translation) -> bool {
-	t.diagnostics().any(|d| d.class() == mathbridge::DiagnosticClass::Ambiguous)
+/// True if something is reported as having another reading: in the input, or in what was written, which will be read otherwise.
+fn is_doubtful(t: &mathbridge::Translation) -> bool {
+	t.diagnostics()
+		.any(|d| d.class() == mathbridge::DiagnosticClass::Ambiguous || d.code == DiagnosticCode::ReadOtherwise)
 }
 
 /// A function name that ends a subscript of another function name gets no space of its own (Rule 18.4.1 puts the space after the script), and the space after that script then reads as the inner name's. Both sides say so. Found by the property tests.
@@ -258,7 +260,7 @@ fn commas_in_latex_numerals() {
 fn an_ellipsis_beside_a_function_names_scripts() {
 	for latex in [r"\sin^{\ldots} 0", r"\sin^{\ldots 0}", r"\sin^{0} \ldots"] {
 		let t = translate(latex, Latex, Nemeth, &ascii());
-		assert!(is_ambiguous(&t), "{latex}: {:?}", codes(&t));
+		assert!(is_doubtful(&t), "{latex}: {:?}", codes(&t));
 		let back = translate(t.text(), Nemeth, Latex, &ascii());
 		assert!(back.parsed().has(DiagnosticClass::Ambiguous), "{latex}");
 	}
@@ -330,7 +332,7 @@ fn primes() {
 	// Primes on an ellipsis, or scripts on a base that ends in primes, cannot be told apart in braille.
 	for latex in [r"\ldots'", "{x'}'", "{x'}^2"] {
 		let t = translate(latex, Latex, Nemeth, &ascii());
-		assert!(is_ambiguous(&t), "{latex}: {:?}", codes(&t));
+		assert!(is_doubtful(&t), "{latex}: {:?}", codes(&t));
 	}
 	// `\prime` in a superscript is a prime there.
 	assert_eq!(translate(r"x^{\prime}", Latex, Latex, &ascii()).text(), "x'");
@@ -450,7 +452,7 @@ fn a_bar_whose_partner_may_come() {
 	{
 		let t = translate(input, notation, Latex, &ascii());
 		assert_eq!(t.text(), r"a\mid b", "{input}");
-		assert_eq!(codes(&t), [DiagnosticCode::AmbiguousSymbol], "{input}");
+		assert_eq!(codes(&t), [DiagnosticCode::BarMayOpen], "{input}");
 	}
 	// Nothing comes before this one, so it can only open.
 	for (input, notation) in [("|b", Latex), (r"\b", Nemeth), (r"_\b", Ueb)] {
@@ -473,7 +475,7 @@ fn single_bars_that_braille_would_pair() {
 		assert!(print.is_clean(), "{latex}");
 		for to in [Nemeth, Ueb] {
 			let t = translate(latex, Latex, to, &ascii());
-			assert!(is_ambiguous(&t), "{latex} to {to}");
+			assert!(is_doubtful(&t), "{latex} to {to}");
 		}
 	}
 }
@@ -611,14 +613,14 @@ fn double_bars() {
 	for latex in ["||x||", r"|\|x\||", r"\||x|\|"] {
 		for to in [Nemeth, Ueb] {
 			let t = translate(latex, Latex, to, &ascii());
-			assert!(is_ambiguous(&t), "{latex} to {to}");
+			assert!(is_doubtful(&t), "{latex} to {to}");
 			assert!(translate(latex, Latex, AsciiMath, &ascii()).is_clean());
 		}
 	}
 	for (braille, notation) in [(r"\\x", Nemeth), (r"_\_\x", Ueb)] {
 		let t = translate(braille, notation, Latex, &ascii());
 		assert_eq!(t.text(), r"\lVert x");
-		assert!(is_ambiguous(&t), "{notation}");
+		assert!(is_doubtful(&t), "{notation}");
 		assert!(t.parsed().has(DiagnosticClass::Incomplete), "{notation}");
 	}
 	for (text, notation) in [
@@ -863,7 +865,10 @@ fn a_single_bar_in_a_script() {
 		assert!(t.is_clean(), "{latex}: {:?}", codes(&t));
 		let back = translate(braille, Nemeth, Latex, &ascii());
 		assert_eq!(back.text(), latex, "{braille}");
-		let other: Vec<_> = codes(&back).into_iter().filter(|&c| c != DiagnosticCode::AmbiguousSymbol).collect();
+		let other: Vec<_> = codes(&back)
+			.into_iter()
+			.filter(|c| !matches!(c, DiagnosticCode::AmbiguousSymbol | DiagnosticCode::BarMayOpen))
+			.collect();
 		assert!(other.is_empty(), "{braille}: {other:?}");
 	}
 }
@@ -920,7 +925,7 @@ fn a_tilde_before_kappa() {
 	for (latex, braille) in [(r"\sim\kappa", "@:.k"), (r"(0\mid\sim\kappa)", r"(0\@:.k)")] {
 		let t = translate(latex, Latex, Nemeth, &ascii());
 		assert_eq!(t.text(), braille, "{latex}");
-		assert!(is_ambiguous(&t), "{latex}: {:?}", codes(&t));
+		assert!(is_doubtful(&t), "{latex}: {:?}", codes(&t));
 	}
 	let t = translate(r"\sim\kappa x", Latex, Nemeth, &ascii());
 	assert!(t.is_clean(), "{:?}", codes(&t));
@@ -931,7 +936,7 @@ fn a_tilde_before_kappa() {
 #[test]
 fn a_tilde_before_an_ellipsis() {
 	let t = translate(r"x=\sim\ldots", Latex, Nemeth, &ascii());
-	assert!(is_ambiguous(&t), "{:?}", codes(&t));
+	assert!(is_doubtful(&t), "{:?}", codes(&t));
 }
 
 /// A tilde is spaced after an operand and unspaced anywhere else.
@@ -967,7 +972,7 @@ fn the_not_sign_in_nemeth() {
 fn a_bar_after_exists() {
 	let t = translate(r"\exists|x|", Latex, Nemeth, &ascii());
 	assert_eq!(t.text(), r"@=\x\");
-	assert!(is_ambiguous(&t), "{:?}", codes(&t));
+	assert!(is_doubtful(&t), "{:?}", codes(&t));
 }
 
 /// Long arrows keep their length in print and lose it in braille.
@@ -999,7 +1004,7 @@ fn colons_and_ratio_signs() {
 	] {
 		let t = translate(latex, Latex, Nemeth, &ascii());
 		assert_eq!(t.text(), nemeth, "{latex}");
-		assert_eq!(is_ambiguous(&t), doubtful, "{latex}: {:?}", codes(&t));
+		assert_eq!(is_doubtful(&t), doubtful, "{latex}: {:?}", codes(&t));
 		let back = translate(nemeth, Nemeth, Nemeth, &ascii());
 		assert_eq!(back.text(), nemeth);
 		assert!(back.is_clean(), "{nemeth}: {:?}", codes(&back));
@@ -1024,7 +1029,7 @@ fn a_colon_in_ueb() {
 	assert_eq!(spaced.text(), r"f\colon x");
 	assert!(spaced.is_clean(), "{:?}", codes(&spaced));
 	let unspaced = translate("x;3y", Ueb, Latex, &ascii());
-	assert!(is_ambiguous(&unspaced), "{:?}", codes(&unspaced));
+	assert!(is_doubtful(&unspaced), "{:?}", codes(&unspaced));
 }
 
 /// A full stop after a numeral is braille of its own in Nemeth. In UEB it is a decimal point too, and LaTeX input that ends in one may be either.
@@ -1033,7 +1038,7 @@ fn a_full_stop_after_a_numeral() {
 	assert_eq!(translate("3{.}", Latex, Nemeth, &ascii()).text(), "#3_4");
 	assert_eq!(translate("3.", Latex, Nemeth, &ascii()).text(), "#3.");
 	for t in [translate("3.", Latex, Nemeth, &ascii()), translate("#c4", Ueb, Latex, &ascii())] {
-		assert!(is_ambiguous(&t), "{}: {:?}", t.text(), codes(&t));
+		assert!(is_doubtful(&t), "{}: {:?}", t.text(), codes(&t));
 	}
 }
 
@@ -1377,11 +1382,11 @@ fn a_left_script_with_nothing_after_it() {
 fn a_left_script_after_an_operand_is_reported() {
 	for (latex, notation) in [("2{}^3y", Nemeth), ("2{}^3y", Ueb), ("p_b{}^cx", Ueb), (r"\sqrt{{}^3x}", Ueb)] {
 		let t = translate(latex, Latex, notation, &ascii());
-		assert!(is_ambiguous(&t), "{latex}: {:?}", codes(&t));
+		assert!(is_doubtful(&t), "{latex}: {:?}", codes(&t));
 	}
 	// So does what is not finished.
 	let t = translate(";<#j<9", Ueb, Ueb, &ascii());
-	assert!(is_ambiguous(&t), "{:?}", codes(&t));
+	assert!(is_doubtful(&t), "{:?}", codes(&t));
 	// The space after a function name keeps the two apart.
 	let t = translate(r"\sin{}^ax", Latex, Nemeth, &ascii());
 	assert_eq!(t.text(), r#"sin ^a"x"#);
@@ -1460,10 +1465,10 @@ fn recurring_decimals_in_ueb() {
 fn signs_ueb_cannot_tell_apart_are_reported() {
 	for latex in [r"\sum x", r"\int\int x", r"\overset{\ldots}{x}"] {
 		let t = translate(latex, Latex, Ueb, &ascii());
-		assert!(is_ambiguous(&t), "{latex}: {:?}", codes(&t));
+		assert!(is_doubtful(&t), "{latex}: {:?}", codes(&t));
 	}
 	let t = translate(r#";;x9<<"6_\#j>"#, Ueb, Ueb, &ascii());
-	assert!(is_ambiguous(&t), "{:?}", codes(&t));
+	assert!(is_doubtful(&t), "{:?}", codes(&t));
 }
 
 /// Words in UEB are contracted where the crate has a form for them, and otherwise spelled out, with grade 1 indicators where they could have been contracted (GTM 1.7.5). Units are spaced (GTM 3.1.5).
@@ -1528,7 +1533,7 @@ fn contracted_words_in_ueb() {
 fn words_ueb_cannot_tell_apart_are_reported() {
 	for latex in [r"\text{rate}=5", r"S_{\text{max}}", r"\text{SD}=1.9", r"\text{m}=5"] {
 		let t = translate(latex, Latex, Ueb, &ascii());
-		assert!(is_ambiguous(&t), "{latex}: {:?}", codes(&t));
+		assert!(is_doubtful(&t), "{latex}: {:?}", codes(&t));
 	}
 	// And letters that spell nothing are a product.
 	for braille in ["xyz", "abcd", ",,xy", "mx"] {
@@ -1620,10 +1625,10 @@ fn a_cursor_before_a_closing_indicator() {
 fn unfinished_ueb_that_changes_is_reported() {
 	for braille in ["⠸⠳⠰⠣⠼⠚⠸⠳⠼⠚⠜", "⠰⠰⠩⠣⠔", "⠐⠶⠰⠱⠀⠰⠰⠤⠏⠇⠁⠝⠑⠢"]
 	{
-		assert!(is_ambiguous(&translate(braille, Ueb, Ueb, &ascii())), "{braille}");
+		assert!(is_doubtful(&translate(braille, Ueb, Ueb, &ascii())), "{braille}");
 	}
 	for latex in [r"\frac{1}{", r"\sqrt{x", "x^", "(a+b", r"\overline{x+y"] {
-		assert!(!is_ambiguous(&translate(latex, Latex, Ueb, &ascii())), "{latex}");
+		assert!(!is_doubtful(&translate(latex, Latex, Ueb, &ascii())), "{latex}");
 	}
 }
 
@@ -1888,7 +1893,11 @@ fn written_as_something_else() {
 		("a+\"{\"b", AsciiMath, Latex),
 	] {
 		let t = translate(input, from, to, &ascii());
-		let reported = t.rendered().diagnostics.iter().any(|d| d.class() == DiagnosticClass::Ambiguous);
+		let reported = t
+			.rendered()
+			.diagnostics
+			.iter()
+			.any(|d| d.class() == DiagnosticClass::Ambiguous || d.code == DiagnosticCode::ReadOtherwise);
 		assert!(reported, "{input} in {to}: {}", t.text());
 	}
 	// These print the same as what will be read, so there is nothing to say.
@@ -2240,7 +2249,7 @@ fn what_will_be_read_otherwise_is_found_beside_other_reports() {
 		let found = |text: &str| t.rendered().diagnostics.iter().find(|d| d.message.contains(text));
 		let read_otherwise = found(sigma).unwrap_or_else(|| panic!("{latex}: {:?}", t.rendered().diagnostics));
 		assert_eq!(read_otherwise.code, DiagnosticCode::ReadOtherwise);
-		assert_eq!(read_otherwise.class(), mathbridge::DiagnosticClass::Ambiguous);
+		assert_eq!(read_otherwise.class(), mathbridge::DiagnosticClass::Unsupported);
 		if let Some(other) = other {
 			assert!(found(other).is_some(), "{latex}: {:?}", t.rendered().diagnostics);
 		}

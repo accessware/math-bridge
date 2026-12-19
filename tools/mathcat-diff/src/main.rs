@@ -18,7 +18,7 @@ mod code_book;
 mod ueb_book;
 
 use mathbridge::{
-	DiagnosticClass, Notation, Options, Translation,
+	Diagnostic, DiagnosticClass, DiagnosticCode, Notation, Options, Translation,
 	braille::{BrailleEncoding, ascii_to_unicode, unicode_to_ascii},
 	translate,
 };
@@ -199,8 +199,10 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 			// Borrowed from the Nemeth book, and ambiguous in UEB: the decimal point that ends `3.` may be a full stop.
 			continue;
 		}
-		// That braille or print has another reading is no reason to leave an expression out.
-		let fails = |t: &Translation| t.diagnostics().any(|d| d.class() != DiagnosticClass::Ambiguous);
+		// That braille or print has another reading, or will be read otherwise, is no reason to leave an expression out.
+		let doubtful =
+			|d: &Diagnostic| d.class() == DiagnosticClass::Ambiguous || d.code == DiagnosticCode::ReadOtherwise;
+		let fails = |t: &Translation| t.diagnostics().any(|d| !doubtful(d));
 		if fails(&ours) || fails(&mathml) {
 			return Err(format!("{latex} did not translate cleanly; it does not belong in this comparison"));
 		}
