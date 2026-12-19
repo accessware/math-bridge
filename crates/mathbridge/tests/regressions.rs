@@ -2580,3 +2580,37 @@ fn a_multipurpose_indicator_in_a_closed_group_is_not_waiting() {
 		assert!(!codes_of(&read.diagnostics).contains(&DiagnosticCode::MisplacedIndicator), "{braille}");
 	}
 }
+
+/// An empty `begChr` in Office Math is a left delimiter that prints nothing, as `\left.` is in LaTeX. With a bar on the right and scripts on the group, it is how Word writes "evaluated at", which the tree has as what is evaluated and then the bar with the scripts.
+#[test]
+fn an_empty_left_delimiter_in_office_math() {
+	let options = Options::default();
+	let math = |inner: &str| {
+		format!(r#"<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">{inner}</m:oMath>"#)
+	};
+	let group = |close: &str| {
+		format!(
+			r#"<m:d><m:dPr><m:begChr m:val=""/><m:endChr m:val="{close}"/></m:dPr><m:e><m:r><m:t>x</m:t></m:r></m:e></m:d>"#
+		)
+	};
+	let evaluated = format!(
+		"<m:sSubSup><m:e>{}</m:e><m:sub><m:r><m:t>0</m:t></m:r></m:sub><m:sup><m:r><m:t>1</m:t></m:r></m:sup></m:sSubSup>",
+		group("|")
+	);
+	for (word, latex) in [
+		(math(&group(")")), r"\left.x\right)"),
+		(math(&group("|")), r"\left.x\right|"),
+		(math(&evaluated), r"\left.x\right|_0^1"),
+	] {
+		let t = translate(&word, Omml, Latex, &options);
+		assert!(t.is_clean(), "{latex}: {:?}", codes_of(&t.parsed.diagnostics));
+		assert!(t.parsed.tree.same_structure(&parse(latex, Latex, &options).tree), "{latex}: {}", t.parsed.tree);
+		check_everything(&word, Omml, &options);
+	}
+	// What the writer makes of `\left.` reads back as it was.
+	for latex in [r"\left.x\right)", r"\left.x\right|"] {
+		let t = translate(latex, Latex, Omml, &options);
+		assert!(t.is_clean(), "{latex}: {:?}", codes_of(&t.rendered.diagnostics));
+		assert_eq!(translate(t.text(), Omml, Latex, &options).text(), latex);
+	}
+}

@@ -240,6 +240,12 @@ impl<'a> Sink<'a> {
 	}
 
 	/// Gives the segments from `from` on that belong to `old` to `new`, for when `old` turns out not to be in the tree.
+	pub(crate) fn demote(&mut self, from: usize, node: NodeId) {
+		for segment in self.segments.iter_mut().skip(from).filter(|s| s.node == node) {
+			segment.part = Part::Extra;
+		}
+	}
+
 	pub(crate) fn reassign(&mut self, from: usize, old: NodeId, new: NodeId) {
 		for segment in self.segments.iter_mut().skip(from).filter(|s| s.node == old) {
 			segment.node = new;

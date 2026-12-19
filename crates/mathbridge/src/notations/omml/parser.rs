@@ -720,6 +720,7 @@ impl<'a> Parser<'a> {
 	}
 
 	fn scripts(&mut self, local: &str, owner: NodeId, depth: usize, items: &mut Vec<Node>) {
+		let from = self.sink.mark();
 		let id = self.sink.fresh();
 		let names = match local {
 			"sSub" => shape(&["e", "sub"]),
@@ -729,7 +730,20 @@ impl<'a> Parser<'a> {
 		let mut parts = self.structure(&names, Some(id), owner, depth);
 		self.sink.seg(parts.head, id, Part::Open, "start tag");
 		let base = parts.take(0);
-		let base = self.base(base, parts.head.end);
+		let mut base = self.base(base, parts.head.end);
+		// Evaluated at: Word writes the bar as the right delimiter of a group with no left one, and puts the scripts on the group. The tree has what is evaluated, and then the bar with the scripts, as LaTeX's `\left. x \right|_0^1` is read.
+		if let NodeKind::Group { open, body, close: Some(close) } = &mut base.kind
+			&& open.is_empty()
+			&& (close == BAR || close == DOUBLE_BAR)
+		{
+			let bar = std::mem::take(close);
+			if let NodeKind::Row(inside) = &mut body.kind {
+				items.append(inside);
+			}
+			self.sink.demote(from, base.id);
+			let at = Span::empty(self.sink.span(base.id).end);
+			base = self.sink.node_with(base.id, NodeKind::Operator(bar), at);
+		}
 		if base.is_empty_row() {
 			let message = "the script has nothing to attach to";
 			self.gaps.push((id, self.sink.span(base.id), DiagnosticCode::MissingBase, message));
@@ -873,7 +887,9 @@ impl<'a> Parser<'a> {
 		let closes = |op: &str| {
 			op == BAR || op == DOUBLE_BAR || matches!(operator_class(op), OperatorClass::Open | OperatorClass::Close)
 		};
-		let is_group = known(&open) && (close.is_empty() || closes(&close));
+		// An empty `begChr` is a left delimiter that prints nothing, as LaTeX's `\left.` is: a group, if something closes it.
+		let is_group =
+			if open.is_empty() { closes(&close) } else { known(&open) && (close.is_empty() || closes(&close)) };
 		let own = is_group.then_some(id);
 		let shape = if is_group { shape } else { Shape { spliced: &["e"], ..shape } };
 		let mut parts = self.structure(&shape, own, owner, depth);

@@ -214,7 +214,7 @@ Office Math, or OMML, is the XML in which Word keeps an equation: section 22.1 o
 | `<m:sSup>`, `<m:sSub>`, `<m:sSubSup>`, `<m:sPre>` | Scripts, on the right and on the left. |
 | `<m:nary>` | A large operator with its scripts or limits, and then what it applies to. Where the limits go, if it is not said, is beside an integral and over and under the rest. |
 | `<m:func>` | The name, and then what it applies to. |
-| `<m:d>` | A group. Several parts have the separator between them, a vertical bar if none is named. With no right delimiter the group is not closed. |
+| `<m:d>` | A group. Several parts have the separator between them, a vertical bar if none is named. With no right delimiter the group is not closed. An empty left delimiter prints nothing, as `\left.` does in LaTeX; with a bar on the right and scripts on the group, as Word writes it, it is "evaluated at". |
 | `<m:acc>`, `<m:bar>`, `<m:groupChr>`, `<m:limLow>`, `<m:limUpp>` | Something over or under an expression. |
 | `<m:box>` | What is in it. |
 
