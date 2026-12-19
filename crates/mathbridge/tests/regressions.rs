@@ -2663,3 +2663,16 @@ fn invisible_operators_are_not_a_misreading() {
 		}
 	}
 }
+
+/// Unfinished print that is written as it was typed reads back as it was, so it is read back and compared like finished print. Closed for display, it would not, and is not compared. `--` in a LaTeX text is a dash to TeX, which is a misreading the writer has yet to avoid; when it does, take another.
+#[test]
+fn unfinished_print_written_as_typed_is_read_back() {
+	let mut options = Options::default();
+	let input = "(text(a--b)";
+	let t = translate(input, AsciiMath, Latex, &options);
+	assert!(!codes(&t).contains(&DiagnosticCode::ReadOtherwise), "{:?}", codes(&t));
+	options.latex.unclosed = Unclosed::AsTyped;
+	let t = translate(input, AsciiMath, Latex, &options);
+	assert!(codes(&t).contains(&DiagnosticCode::ReadOtherwise), "{:?}", codes(&t));
+	assert!(translate("(x+1", AsciiMath, Latex, &options).rendered().diagnostics.is_empty());
+}

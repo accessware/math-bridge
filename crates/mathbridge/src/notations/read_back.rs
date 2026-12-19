@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-	Limits, Notation, Options, Parsed, Rendered,
+	Limits, Notation, Options, Parsed, Rendered, Unclosed,
 	diag::{self, Diagnostic, DiagnosticClass, DiagnosticCode},
 	letters,
 	map::{Part, Segment},
@@ -132,14 +132,20 @@ fn push_as_printed(out: &mut Vec<Node>, mut item: Node) {
 	out.push(item);
 }
 
-/// Does the same for what was written in print, where a finished tree has to come back as it was. One with something still open does not, since most print is closed for the reader's sake.
+/// Does the same for what was written in print, where a finished tree has to come back as it was. One with something still open comes back as it was only where the writer leaves it open as it was typed; by default print is closed for the reader's sake, and is then not compared. Nor is a tree with something in it that was not understood, which is written as it came.
 pub(crate) fn read_back_print(
 	tree: &Node,
 	rendered: &mut Rendered,
 	options: &Options,
 	parse: impl Fn(&str, &Options) -> Parsed,
 ) {
-	if !is_finished(tree) {
+	let unclosed = match rendered.notation {
+		Notation::Latex => options.latex.unclosed,
+		Notation::AsciiMath => options.asciimath.unclosed,
+		Notation::UnicodeMath => options.unicodemath.unclosed,
+		_ => Unclosed::Close,
+	};
+	if has_unknown(tree) || (!is_closed(tree) && unclosed != Unclosed::AsTyped) {
 		return;
 	}
 	let mut options = options.clone();
@@ -380,8 +386,15 @@ const LOOKALIKES: &[(&str, &str)] = &[
 	(sym::SUCH_THAT, "a single vertical bar"),
 ];
 
-/// True if nothing in `tree` is still to be completed or was not understood.
-fn is_finished(tree: &Node) -> bool {
+/// True if something in `tree` was not understood.
+fn has_unknown(tree: &Node) -> bool {
+	let mut unknown = false;
+	tree.walk(&mut |node| unknown |= matches!(node.kind, NodeKind::Unknown { .. }));
+	unknown
+}
+
+/// True if nothing in `tree` is still to be completed.
+fn is_closed(tree: &Node) -> bool {
 	let mut finished = true;
 	tree.walk(&mut |node| {
 		finished &= match &node.kind {
@@ -390,7 +403,6 @@ fn is_finished(tree: &Node) -> bool {
 			NodeKind::Radical { closed, .. } => *closed,
 			NodeKind::Scripts { open, .. } => open.is_none(),
 			NodeKind::Modified { open, .. } => open.is_none(),
-			NodeKind::Unknown { .. } => false,
 			_ => true,
 		};
 	});
