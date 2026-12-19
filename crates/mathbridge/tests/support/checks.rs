@@ -115,8 +115,7 @@ pub fn check_everything(input: &str, from: Notation, options: &Options) {
 	for to in Notation::ALL {
 		let rendered = parsed.render(to, options);
 		check_rendered(&parsed, &rendered);
-		let map = parsed.map_to(&rendered);
-		let translation = Translation { parsed: parsed.clone(), rendered, map };
+		let translation = Translation::new(parsed.clone(), rendered);
 		check_map(&translation);
 		checked_parse(&translation.rendered.text, to, options);
 	}

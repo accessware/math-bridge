@@ -96,6 +96,7 @@ fn kinds(tree: &Node) -> HashMap<NodeId, &'static str> {
 			NodeKind::Scripts { .. } => "scripts",
 			NodeKind::Modified { .. } => "modified",
 			NodeKind::Unknown { .. } => "unknown",
+			_ => "other",
 		};
 		kinds.insert(node.id, name);
 	});
@@ -196,6 +197,7 @@ fn kind_name(kind: MapKind) -> &'static str {
 		MapKind::Interior => "inside a symbol",
 		MapKind::Snapped => "moved to the nearest mapped text",
 		MapKind::Unmapped => "nothing corresponds",
+		_ => "another kind of match",
 	}
 }
 

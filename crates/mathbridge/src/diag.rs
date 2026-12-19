@@ -15,6 +15,7 @@ use crate::{text::Span, tree::NodeId};
 
 /// The four kinds of problem. See the [module docs](self).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
 pub enum DiagnosticClass {
 	/// Something is missing that further input could supply.
 	Incomplete,
@@ -224,6 +225,7 @@ impl fmt::Display for DiagnosticCode {
 
 /// One finding from a parser or a renderer.
 #[derive(Clone, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub struct Diagnostic {
 	/// What was found.
 	pub code: DiagnosticCode,

@@ -100,6 +100,7 @@ impl fmt::Debug for Cell {
 
 /// How braille cells are written as text. See the [module docs](self).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[non_exhaustive]
 pub enum BrailleEncoding {
 	/// Unicode braille patterns.
 	#[default]

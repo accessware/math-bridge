@@ -29,7 +29,8 @@ fn main() -> ExitCode {
 		println!("{notation} {text:?}");
 		let result = panic::catch_unwind(|| {
 			check_everything(text, notation, &options);
-			let options = Options { limits: Limits::default(), ..options.clone() };
+			let mut options = options.clone();
+			options.limits = Limits::default();
 			let parsed = parse(text, notation, &options);
 			if parsed.diagnostics.is_empty() {
 				check_read_back(&parsed.tree, &options);

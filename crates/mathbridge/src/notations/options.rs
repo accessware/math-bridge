@@ -4,6 +4,7 @@ use crate::{Unclosed, braille::BrailleEncoding};
 
 /// Settings for reading and writing LaTeX.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct LatexOptions {
 	/// What to do about braces the source left open. The default, [`Unclosed::Close`], writes them, because unbalanced braces make the output useless to anything that typesets LaTeX. A missing parenthesis is never supplied: it is part of the mathematics, not of the markup.
 	pub unclosed: Unclosed,
@@ -17,6 +18,7 @@ impl Default for LatexOptions {
 
 /// Settings for reading and writing MathML.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct MathMlOptions {
 	/// Whether the `<math>` element that is written declares the MathML namespace. True by default; turn it off for MathML embedded in HTML, where the declaration is unnecessary.
 	pub xmlns: bool,
@@ -30,6 +32,7 @@ impl Default for MathMlOptions {
 
 /// Settings for reading and writing Nemeth.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct NemethOptions {
 	/// How the braille being parsed is encoded. `None`, the default, treats the input as Unicode braille if it contains any braille pattern and as ASCII braille otherwise.
 	pub input: Option<BrailleEncoding>,
@@ -47,6 +50,7 @@ impl Default for NemethOptions {
 
 /// Settings for reading and writing UEB.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct UebOptions {
 	/// How the braille being parsed is encoded. `None`, the default, treats the input as Unicode braille if it contains any braille pattern and as ASCII braille otherwise.
 	pub input: Option<BrailleEncoding>,
@@ -66,6 +70,7 @@ impl Default for UebOptions {
 
 /// Settings for reading and writing AsciiMath.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct AsciiMathOptions {
 	/// What to do about the brackets around an argument, such as those of `sqrt(x)`, that the source left open. The default, [`Unclosed::Close`], writes them. A missing bracket that is part of the mathematics is never supplied.
 	pub unclosed: Unclosed,
@@ -79,6 +84,7 @@ impl Default for AsciiMathOptions {
 
 /// Settings for reading and writing UnicodeMath.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct UnicodeMathOptions {
 	/// What to do about the brackets around an argument, such as those of `√(x`, that the source left open. The default, [`Unclosed::Close`], writes them. A missing bracket that is part of the mathematics is never supplied.
 	pub unclosed: Unclosed,
@@ -92,6 +98,7 @@ impl Default for UnicodeMathOptions {
 
 /// Settings for reading and writing Office Math.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct OmmlOptions {
 	/// Whether the `<m:oMath>` element that is written declares the namespace of its prefix. True by default; turn it off for an equation that goes into a document that declares it, as a Word document does.
 	pub xmlns: bool,

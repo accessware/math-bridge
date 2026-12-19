@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use checks::{check_everything, checked_parse};
 use mathbridge::{
-	DiagnosticClass, DiagnosticCode, Edit, Limits, Node, NodeKind, Notation, Options, Session,
-	braille::ascii_to_unicode, parse, translate,
+	DiagnosticClass, DiagnosticCode, Edit, Node, NodeKind, Notation, Options, Session, braille::ascii_to_unicode,
+	parse, translate,
 };
 
 /// Expressions that between them use every construct in the subset.
@@ -649,7 +649,8 @@ fn a_text_built_by_hand_can_have_any_spaces() {
 
 #[test]
 fn long_input_is_refused_whole() {
-	let options = Options { limits: Limits { max_input_bytes: 1000, ..Limits::default() }, ..Options::default() };
+	let mut options = Options::default();
+	options.limits.max_input_bytes = 1000;
 	let input = "x+".repeat(501);
 	for notation in Notation::ALL {
 		let parsed = checked_parse(&input, notation, &options);

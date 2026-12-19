@@ -11,6 +11,7 @@ use crate::{
 
 /// A change to a text: replace the bytes in `range` with `replacement`.
 #[derive(Clone, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub struct Edit {
 	/// The stretch of the current text to remove. Empty for a pure insertion.
 	pub range: Span,
@@ -56,6 +57,7 @@ impl Edit {
 
 /// Why an [`Edit`] could not be applied. The session is unchanged.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub enum EditError {
 	/// The range reaches past the end of the text.
 	OutOfRange {

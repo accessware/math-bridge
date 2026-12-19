@@ -14,6 +14,7 @@ use std::fmt;
 
 /// A half-open range of UTF-8 byte offsets, `start..end`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[non_exhaustive]
 pub struct Span {
 	/// Offset of the first byte.
 	pub start: usize,

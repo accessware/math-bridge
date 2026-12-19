@@ -422,6 +422,7 @@ pub(crate) fn is_function_name(text: &str) -> bool {
 
 /// The role an operator character plays in a row.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
 pub enum OperatorClass {
 	/// `+ − ± ∓`: stands between two operands, or before one as a sign.
 	Sign,

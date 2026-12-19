@@ -61,6 +61,7 @@ pub struct Node {
 
 /// The kinds of notation the tree can express.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum NodeKind {
 	/// A horizontal sequence of items, in reading order.
 	Row(Vec<Node>),
@@ -136,6 +137,7 @@ pub enum NodeKind {
 
 /// Names a child position of a node.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
 pub enum Slot {
 	/// The body of a [`NodeKind::Group`].
 	Body,

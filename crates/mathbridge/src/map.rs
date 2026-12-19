@@ -22,6 +22,7 @@ use crate::{
 
 /// The part of a node that a piece of text writes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
 pub enum Part {
 	/// The whole text of an indivisible leaf: an identifier, an operator, or unknown input.
 	Atom,
@@ -55,6 +56,7 @@ impl std::fmt::Display for Part {
 
 /// A piece of text and the node part it writes. See the [module docs](self).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub struct Segment {
 	/// Where the text is.
 	pub span: Span,
@@ -68,6 +70,7 @@ pub struct Segment {
 
 /// How a mapped offset was arrived at.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
 pub enum MapKind {
 	/// The position is an end of a segment that has a counterpart, and the result is the same end of that counterpart.
 	Exact,
@@ -81,6 +84,7 @@ pub enum MapKind {
 
 /// The image of one offset in the other notation.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub struct MappedOffset {
 	/// A UTF-8 byte offset in the other text, on a character boundary.
 	pub offset: usize,

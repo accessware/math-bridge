@@ -163,6 +163,7 @@ impl std::fmt::Display for Notation {
 
 /// Bounds that keep hostile input from exhausting the stack or memory.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Limits {
 	/// How deeply constructs may nest. Deeper input is kept as unknown text and reported, not parsed. The default is 64.
 	pub max_depth: usize,
@@ -185,6 +186,7 @@ impl Default for Limits {
 
 /// How a renderer writes a construct the source left unfinished.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
 pub enum Unclosed {
 	/// Leave it open, as the source did. A braille reader following along sees exactly how far the entry has got.
 	AsTyped,
@@ -194,6 +196,7 @@ pub enum Unclosed {
 
 /// Settings for parsing and rendering. `Options::default()` is a sensible starting point for every notation.
 #[derive(Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct Options {
 	/// Resource bounds.
 	pub limits: Limits,
@@ -215,6 +218,7 @@ pub struct Options {
 
 /// The result of parsing: the tree, plus everything needed to relate it back to the text it came from.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Parsed {
 	/// The notation the input was read as.
 	pub notation: Notation,
@@ -264,6 +268,7 @@ impl Parsed {
 
 /// The result of rendering a tree.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Rendered {
 	/// The notation that was written.
 	pub notation: Notation,
@@ -277,6 +282,7 @@ pub struct Rendered {
 
 /// A parse, a rendering of it, and the map between the two texts.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Translation {
 	/// The parse of the input.
 	pub parsed: Parsed,
@@ -287,6 +293,12 @@ pub struct Translation {
 }
 
 impl Translation {
+	/// The translation of what was parsed into what was written from it, with the map between them.
+	pub fn new(parsed: Parsed, rendered: Rendered) -> Translation {
+		let map = parsed.map_to(&rendered);
+		Translation { parsed, rendered, map }
+	}
+
 	/// The translated text.
 	pub fn text(&self) -> &str {
 		&self.rendered.text
@@ -386,8 +398,7 @@ pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
 pub fn translate(input: &str, from: Notation, to: Notation, options: &Options) -> Translation {
 	let parsed = parse(input, from, options);
 	let rendered = parsed.render(to, options);
-	let map = parsed.map_to(&rendered);
-	Translation { parsed, rendered, map }
+	Translation::new(parsed, rendered)
 }
 
 #[cfg(test)]
