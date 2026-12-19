@@ -588,11 +588,11 @@ fn an_equals_sign_alone() {
 	let options = options();
 	let t = translate("=", Latex, Nemeth, &options);
 	assert_eq!(t.text(), ".k");
-	assert!(t.parsed.has(Incomplete) && t.rendered.diagnostics.iter().any(|d| d.class() == Ambiguous));
+	assert!(t.parsed().has(Incomplete) && t.rendered().diagnostics.iter().any(|d| d.class() == Ambiguous));
 	assert_eq!(translate(".k", Nemeth, Latex, &options).text(), r"\kappa");
 	let t = translate("=", Latex, MathMl, &options);
 	assert_eq!(t.text(), "<math><mo>=</mo></math>");
-	assert!(t.rendered.diagnostics.is_empty());
+	assert!(t.rendered().diagnostics.is_empty());
 }
 
 /// What was typed is always kept, whatever became of it.
@@ -601,8 +601,8 @@ fn the_input_is_kept() {
 	let options = options();
 	for case in PARTIAL {
 		let t = translate(case.input, case.from, case.outputs[0].0, &options);
-		assert_eq!(t.parsed.source, case.input);
-		let rebuilt: String = t.parsed.segments.iter().filter_map(|s| s.span.slice(case.input)).collect();
+		assert_eq!(t.parsed().source(), case.input);
+		let rebuilt: String = t.parsed().segments().iter().filter_map(|s| s.span.slice(case.input)).collect();
 		assert_eq!(rebuilt, case.input, "the segments of {:?} do not spell it", case.input);
 	}
 }
@@ -644,8 +644,8 @@ fn unclosed_constructs_as_typed_or_closed() {
 	for options in [&as_typed, &closed] {
 		let t = translate("(a+b", Latex, Nemeth, options);
 		assert_eq!(t.text(), "(a+b");
-		assert!(t.parsed.has(Incomplete));
+		assert!(t.parsed().has(Incomplete));
 		let t = translate(r"\frac{1}{2", Latex, Nemeth, options);
-		assert!(t.parsed.has(Incomplete));
+		assert!(t.parsed().has(Incomplete));
 	}
 }

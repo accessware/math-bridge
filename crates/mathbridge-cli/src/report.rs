@@ -48,7 +48,7 @@ pub fn diagnostic(d: &Diagnostic, parsed: &Parsed) -> String {
 	let span = d.span.or_else(|| d.node.and_then(|id| parsed.span_of(id)));
 	let mut line = d.class().name().to_string();
 	if let Some(span) = span {
-		write!(line, " at {}", char_span(&parsed.source, span)).unwrap_or(());
+		write!(line, " at {}", char_span(parsed.source(), span)).unwrap_or(());
 	}
 	write!(line, ": {}", d.message).unwrap_or(());
 	if !d.alternatives.is_empty() {
@@ -112,25 +112,25 @@ fn segment_line(text: &str, segment: &Segment, kinds: &HashMap<NodeId, &'static 
 		quoted(piece),
 		segment.label,
 		segment.part,
-		segment.node.0
+		segment.node.index()
 	)
 }
 
 /// The tree, the diagnostics, and the segments of a parse.
 pub fn parsed(parsed: &Parsed) -> String {
 	let mut out = String::new();
-	out.push_str(&text_lines(parsed.notation, &parsed.source));
+	out.push_str(&text_lines(parsed.notation, parsed.source()));
 	writeln!(out, "status: {}", status(parsed.diagnostics.iter())).unwrap_or(());
 	out.push_str("\ntree:\n");
-	for line in parsed.tree.pretty().lines() {
+	for line in parsed.tree().pretty().lines() {
 		writeln!(out, "  {line}").unwrap_or(());
 	}
-	writeln!(out, "\ntree on one line: {}", parsed.tree).unwrap_or(());
+	writeln!(out, "\ntree on one line: {}", parsed.tree()).unwrap_or(());
 	out.push_str(&diagnostics("diagnostics from reading", parsed.diagnostics.iter(), parsed));
 	out.push_str("\nsegments (positions in characters):\n");
-	let kinds = kinds(&parsed.tree);
-	for segment in &parsed.segments {
-		writeln!(out, "  {}", segment_line(&parsed.source, segment, &kinds)).unwrap_or(());
+	let kinds = kinds(parsed.tree());
+	for segment in parsed.segments() {
+		writeln!(out, "  {}", segment_line(parsed.source(), segment, &kinds)).unwrap_or(());
 	}
 	out
 }
@@ -151,20 +151,20 @@ pub fn diagnostics<'a>(heading: &str, list: impl Iterator<Item = &'a Diagnostic>
 /// The translation and how its text corresponds to the source text.
 pub fn translation(t: &Translation) -> String {
 	let mut out = String::new();
-	out.push_str(&text_lines(t.rendered.notation, &t.rendered.text));
-	out.push_str(&diagnostics("diagnostics from writing", t.rendered.diagnostics.iter(), &t.parsed));
+	out.push_str(&text_lines(t.rendered().notation, t.rendered().text()));
+	out.push_str(&diagnostics("diagnostics from writing", t.rendered().diagnostics.iter(), t.parsed()));
 	out.push_str(&correspondence(t));
 	out.push_str(&cursors(t));
 	out
 }
 
 fn correspondence(t: &Translation) -> String {
-	let source = &t.parsed.source;
-	let target = &t.rendered.text;
-	let kinds = kinds(&t.parsed.tree);
+	let source = &t.parsed().source();
+	let target = &t.rendered().text();
+	let kinds = kinds(t.parsed().tree());
 	let mut out =
-		format!("\ncorrespondence, {} to {} (positions in characters):\n", t.parsed.notation, t.rendered.notation);
-	for (segment, counterpart) in t.map.source_segments() {
+		format!("\ncorrespondence, {} to {} (positions in characters):\n", t.parsed().notation, t.rendered().notation);
+	for (segment, counterpart) in t.map().source_segments() {
 		let from = format!("{} {}", char_span(source, segment.span), quoted(segment.span.slice(source).unwrap_or("")));
 		let kind = kinds.get(&segment.node).copied().unwrap_or("node");
 		match counterpart {
@@ -174,15 +174,15 @@ fn correspondence(t: &Translation) -> String {
 				char_span(target, c.span),
 				quoted(c.span.slice(target).unwrap_or("")),
 				segment.part,
-				segment.node.0
+				segment.node.index()
 			),
 			None => writeln!(out, "  {from} has no counterpart ({})", segment.label),
 		}
 		.unwrap_or(());
 	}
-	let unmatched: Vec<&Segment> = t.map.target_segments().filter(|(_, c)| c.is_none()).map(|(s, _)| s).collect();
+	let unmatched: Vec<&Segment> = t.map().target_segments().filter(|(_, c)| c.is_none()).map(|(s, _)| s).collect();
 	if !unmatched.is_empty() {
-		writeln!(out, "\nonly in the {}:", t.rendered.notation).unwrap_or(());
+		writeln!(out, "\nonly in the {}:", t.rendered().notation).unwrap_or(());
 		for segment in unmatched {
 			let piece = quoted(segment.span.slice(target).unwrap_or(""));
 			writeln!(out, "  {} {piece} ({})", char_span(target, segment.span), segment.label).unwrap_or(());
@@ -204,13 +204,13 @@ fn kind_name(kind: MapKind) -> &'static str {
 /// Where a cursor at byte `offset` of the source is in the translation, for one affinity.
 pub fn cursor(t: &Translation, offset: usize, affinity: Affinity) -> String {
 	match t.to_target(offset, affinity) {
-		Ok(mapped) => format!("{} ({})", char_offset(&t.rendered.text, mapped.offset), kind_name(mapped.kind)),
+		Ok(mapped) => format!("{} ({})", char_offset(t.rendered().text(), mapped.offset), kind_name(mapped.kind)),
 		Err(e) => e.to_string(),
 	}
 }
 
 fn cursors(t: &Translation) -> String {
-	let source = &t.parsed.source;
+	let source = &t.parsed().source();
 	let mut out = String::from(
 		"\ncursor positions (source, then target for a cursor attached to the character before it, then after it):\n",
 	);
@@ -231,8 +231,8 @@ fn cursors(t: &Translation) -> String {
 /// The current state of an editing session in a few lines.
 pub fn summary(parsed: &Parsed, rendered: &Rendered) -> String {
 	let mut out = String::new();
-	out.push_str(&text_lines(parsed.notation, &parsed.source));
-	out.push_str(&text_lines(rendered.notation, &rendered.text));
+	out.push_str(&text_lines(parsed.notation, parsed.source()));
+	out.push_str(&text_lines(rendered.notation, rendered.text()));
 	let all = parsed.diagnostics.iter().chain(&rendered.diagnostics);
 	writeln!(out, "status: {}", status(all.clone())).unwrap_or(());
 	for d in all {

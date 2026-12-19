@@ -214,14 +214,14 @@ fn a_session_agrees_with_parsing_from_scratch() {
 		for (at, c) in input.char_indices() {
 			session.apply(&Edit::insert(at, c.to_string())).expect("an insertion at the end is valid");
 			let fresh = parse(session.text(), notation, &options);
-			assert!(session.parsed().tree.same_structure(&fresh.tree));
+			assert!(session.parsed().tree().same_structure(fresh.tree()));
 			assert_eq!(session.parsed().diagnostics, fresh.diagnostics);
 		}
 		assert_eq!(session.text(), input);
 		while let Some(c) = session.text().chars().next() {
 			session.delete(0..c.len_utf8()).expect("deleting the first character is valid");
 			let fresh = parse(session.text(), notation, &options);
-			assert!(session.parsed().tree.same_structure(&fresh.tree));
+			assert!(session.parsed().tree().same_structure(fresh.tree()));
 		}
 		assert_eq!(session.text(), "");
 	}
@@ -411,12 +411,12 @@ fn nothing_is_dropped_without_a_diagnostic() {
 		let parsed = checked_parse(input, notation, &options);
 		assert!(!parsed.diagnostics.is_empty(), "{notation} {input:?}: nothing was reported");
 		let mut found = false;
-		parsed.tree.walk(&mut |node| {
+		parsed.tree().walk(&mut |node| {
 			if let mathbridge::NodeKind::Unknown { text, .. } = &node.kind {
 				found |= text == kept;
 			}
 		});
-		assert!(found, "{notation} {input:?}: {kept:?} is not in the tree {}", parsed.tree);
+		assert!(found, "{notation} {input:?}: {kept:?} is not in the tree {}", parsed.tree());
 	}
 }
 
@@ -603,7 +603,7 @@ fn a_tree_built_by_hand_can_be_too_deep_to_write() {
 		let root = tree.row(vec![node]);
 		for to in Notation::ALL {
 			let rendered = mathbridge::render(&root, to, &options);
-			assert_eq!(rendered.text, "", "{to}, {radicals} radicals");
+			assert_eq!(rendered.text(), "", "{to}, {radicals} radicals");
 			assert!(
 				rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep),
 				"{to}, {radicals} radicals"
@@ -620,7 +620,7 @@ fn a_tree_built_by_hand_can_be_too_deep_to_write() {
 	assert!(root.depth() <= options.limits.max_tree_height());
 	for to in Notation::ALL {
 		let rendered = mathbridge::render(&root, to, &options);
-		assert!(!rendered.text.is_empty(), "{to}");
+		assert!(!rendered.text().is_empty(), "{to}");
 		assert!(!rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep), "{to}");
 	}
 }
@@ -635,12 +635,12 @@ fn a_text_built_by_hand_can_have_any_spaces() {
 		let root = tree.row(vec![words]);
 		for to in Notation::ALL {
 			let rendered = mathbridge::render(&root, to, &options);
-			mathbridge::map::check_coverage(&rendered.segments, rendered.text.len()).unwrap();
+			mathbridge::map::check_coverage(rendered.segments(), rendered.text().len()).unwrap();
 			if to == Notation::Nemeth && text.contains(|c: char| c.is_whitespace() && c != ' ') {
 				assert!(
 					!rendered.diagnostics.is_empty(),
 					"{text:?} was written as {:?} with nothing said",
-					rendered.text
+					rendered.text()
 				);
 			}
 		}
@@ -657,11 +657,11 @@ fn long_input_is_refused_whole() {
 		assert_eq!(parsed.diagnostics.len(), 1);
 		assert_eq!(parsed.diagnostics[0].code, DiagnosticCode::InputTooLong);
 		// Nothing is thrown away: the whole input is one unknown node.
-		let items = parsed.tree.row_items().expect("the root is a row");
+		let items = parsed.tree().row_items().expect("the root is a row");
 		assert!(
 			matches!(items, [Node { kind: NodeKind::Unknown { text, .. }, .. }] if *text == input),
 			"{notation}: {}",
-			parsed.tree
+			parsed.tree()
 		);
 	}
 	// At the limit it is read normally.

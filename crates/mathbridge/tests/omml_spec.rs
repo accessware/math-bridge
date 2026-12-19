@@ -93,7 +93,7 @@ fn delimiters() {
 	let input = runs("<m:d><m:dPr><m:endChr m:val=\"\"/></m:dPr><m:e>«x»</m:e></m:d>");
 	let t = translate(&input, Omml, Latex, &options());
 	assert_eq!(t.text(), r"\left(x\right.");
-	assert!(!t.parsed.has(DiagnosticClass::Incomplete));
+	assert!(!t.parsed().has(DiagnosticClass::Incomplete));
 }
 
 #[test]
@@ -176,20 +176,20 @@ fn what_is_not_supported() {
 	] {
 		let input = runs(&format!("<m:oMath>{input}</m:oMath>"));
 		let t = translate(&input, Omml, Omml, &options());
-		let found = t.parsed.diagnostics.iter().find(|d| d.message.contains(what));
-		let found = found.unwrap_or_else(|| panic!("{input}: {:?}", t.parsed.diagnostics));
+		let found = t.parsed().diagnostics.iter().find(|d| d.message.contains(what));
+		let found = found.unwrap_or_else(|| panic!("{input}: {:?}", t.parsed().diagnostics));
 		assert_eq!(found.class(), DiagnosticClass::Unsupported, "{input}");
 		assert_eq!(t.text(), input, "it can be written back as it was");
 	}
 	// 22.1.2.94: a typeface braille has nothing for. The letters are still there.
 	let t = translate("<m:r><m:rPr><m:scr m:val=\"monospace\"/></m:rPr><m:t>a</m:t></m:r>", Omml, Latex, &options());
 	assert_eq!(t.text(), "a");
-	assert!(t.parsed.has(DiagnosticClass::Unsupported));
+	assert!(t.parsed().has(DiagnosticClass::Unsupported));
 	// 22.1.2.78, example: two formulas in a paragraph.
 	let two = runs("<m:oMathPara><m:oMath>«1+1=2»</m:oMath><m:oMath>«2+2=4»</m:oMath></m:oMathPara>");
 	let t = translate(&two, Omml, Latex, &options());
 	assert_eq!(t.text(), "1+1=2");
-	assert!(t.parsed.has(DiagnosticClass::Unsupported));
+	assert!(t.parsed().has(DiagnosticClass::Unsupported));
 }
 
 /// 22.1.2.94 and 22.1.2.111: the typeface of a run, from `<m:scr>`, or bold from `<m:sty>`.
@@ -209,13 +209,13 @@ fn typefaces() {
 	] {
 		let t = translate(&input, Omml, Latex, &options());
 		assert_eq!(t.text(), latex, "{input}");
-		assert!(t.parsed.diagnostics.is_empty(), "{input}: {:?}", t.parsed.diagnostics);
+		assert!(t.parsed().diagnostics.is_empty(), "{input}: {:?}", t.parsed().diagnostics);
 	}
 	// Bold and another face: the other face is kept.
 	let input = run("<m:scr m:val=\"fraktur\"/><m:sty m:val=\"b\"/>", "g");
 	let t = translate(&input, Omml, Latex, &options());
 	assert_eq!(t.text(), r"\mathfrak{g}");
-	assert!(t.parsed.has(DiagnosticClass::Unsupported));
+	assert!(t.parsed().has(DiagnosticClass::Unsupported));
 }
 
 /// An empty part is where Word shows a dotted box. 22.1.2.32.
@@ -230,8 +230,8 @@ fn empty_parts() {
 	] {
 		let t = translate(&runs(input), Omml, Latex, &options());
 		assert_eq!(t.text(), latex, "{input}");
-		assert!(t.parsed.diagnostics.iter().any(|d| d.code == code), "{input}: {:?}", t.parsed.diagnostics);
-		assert!(t.parsed.has(DiagnosticClass::Incomplete), "{input}");
+		assert!(t.parsed().diagnostics.iter().any(|d| d.code == code), "{input}: {:?}", t.parsed().diagnostics);
+		assert!(t.parsed().has(DiagnosticClass::Incomplete), "{input}");
 	}
 }
 
@@ -279,5 +279,5 @@ fn characters() {
 	let t = translate("a\u{1}<b", Latex, Omml, &options());
 	assert!(!t.text().contains('\u{1}'), "{}", t.text());
 	assert!(t.text().contains('\u{FFFD}') && t.text().contains("&lt;"), "{}", t.text());
-	assert!(t.rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::NotRepresentable));
+	assert!(t.rendered().diagnostics.iter().any(|d| d.code == DiagnosticCode::NotRepresentable));
 }

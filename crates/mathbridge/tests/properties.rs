@@ -1021,7 +1021,7 @@ proptest! {
 		});
 		doubtful |= less && greater;
 		if !doubtful {
-			prop_assert!(written.diagnostics.is_empty(), "{:?}: {:?} from {tree}", written.text, written.diagnostics);
+			prop_assert!(written.diagnostics.is_empty(), "{:?}: {:?} from {tree}", written.text(), written.diagnostics);
 		}
 	}
 
@@ -1046,8 +1046,8 @@ proptest! {
 			if !whole.diagnostics.is_empty() {
 				continue;
 			}
-			for (end, _) in whole.text.char_indices() {
-				let prefix = &whole.text[..end];
+			for (end, _) in whole.text().char_indices() {
+				let prefix = &whole.text()[..end];
 				let read = parse(prefix, notation, &options);
 				// A prefix can be something a notation has no unambiguous way to write, or have a reading that depends on what comes next. Half a symbol joins with whatever is written after it.
 				let unsettled =
@@ -1058,7 +1058,7 @@ proptest! {
 				// The tree does not record a base in grouping indicators that are not closed, and those can be all that keeps a word from what is next to it (see `docs/limitations.md`).
 				let grouping = |d: &Diagnostic| d.message.contains("braille grouping indicator has not been closed");
 				let mut words = false;
-				read.tree.walk(&mut |node| words |= matches!(node.kind, NodeKind::Text(_)));
+				read.tree().walk(&mut |node| words |= matches!(node.kind, NodeKind::Text(_)));
 				if words && read.diagnostics.iter().any(grouping) {
 					continue;
 				}
@@ -1066,12 +1066,12 @@ proptest! {
 				if !written.diagnostics.is_empty() {
 					continue;
 				}
-				let again = parse(&written.text, notation, &options);
+				let again = parse(written.text(), notation, &options);
 				prop_assert!(
-					again.tree.same_structure(&read.tree)
-						|| (notation == Notation::Ueb && same_but_for_dashes(&again.tree, &read.tree)),
+					again.tree().same_structure(read.tree())
+						|| (notation == Notation::Ueb && same_but_for_dashes(again.tree(), read.tree())),
 					"{notation}: {prefix:?} is {}\n  written {:?}\n  which is {}",
-					read.tree, written.text, again.tree
+					read.tree(), written.text(), again.tree()
 				);
 			}
 		}
@@ -1083,7 +1083,7 @@ proptest! {
 		let options = Options::default();
 		for notation in Notation::ALL {
 			let written = render(&tree, notation, &options);
-			let text = &written.text;
+			let text = &written.text();
 			// MathML is long. Take a spread of prefixes, not every one.
 			let ends: Vec<usize> = text.char_indices().map(|(i, _)| i).chain([text.len()]).collect();
 			let step = ends.len().div_ceil(40);
@@ -1108,12 +1108,12 @@ proptest! {
 				continue;
 			}
 			for b in Notation::ALL {
-				let t = translate(&first.text, a, b, &options);
+				let t = translate(first.text(), a, b, &options);
 				if !t.is_clean() {
 					continue;
 				}
 				let mut structures: Vec<&Node> = Vec::new();
-				t.parsed.tree.walk(&mut |n| {
+				t.parsed().tree().walk(&mut |n| {
 					if matches!(n.kind, NodeKind::Fraction { .. } | NodeKind::Radical { .. } | NodeKind::Group { .. }) {
 						structures.push(n);
 					}
@@ -1123,16 +1123,16 @@ proptest! {
 					let extent = |segments: &[mathbridge::Segment]| {
 						segments.iter().filter(|s| ids.contains(&s.node)).map(|s| s.span).reduce(Span::cover)
 					};
-					let (Some(source), Some(target)) = (extent(&t.parsed.segments), extent(&t.rendered.segments)) else {
+					let (Some(source), Some(target)) = (extent(t.parsed().segments()), extent(t.rendered().segments())) else {
 						continue;
 					};
-					for offset in (source.start + 1..source.end).filter(|&o| first.text.is_char_boundary(o)) {
+					for offset in (source.start + 1..source.end).filter(|&o| first.text().is_char_boundary(o)) {
 						for affinity in [Affinity::Before, Affinity::After] {
 							let mapped = t.to_target(offset, affinity).expect("in range").offset;
 							prop_assert!(
 								target.start <= mapped && mapped <= target.end,
 								"{a} {:?} to {b} {:?}: offset {offset} ({affinity:?}) inside node {} at {source} mapped to {mapped}, outside {target}",
-								first.text, t.text(), node.id.0
+								first.text(), t.text(), node.id.index()
 							);
 						}
 					}
@@ -1148,8 +1148,8 @@ proptest! {
 		for a in Notation::ALL {
 			let first = render(&tree, a, &options);
 			for b in Notation::ALL {
-				let t = translate(&first.text, a, b, &options);
-				for (source, target) in t.map.source_segments() {
+				let t = translate(first.text(), a, b, &options);
+				for (source, target) in t.map().source_segments() {
 					let Some(target) = target else { continue };
 					prop_assert_eq!(source.node, target.node);
 					prop_assert_eq!(source.part, target.part);
@@ -1223,9 +1223,9 @@ fn formulas_for_the_office_math_checker() {
 		let text = text.new_tree(&mut runner).expect("text").current();
 		for written in [
 			render(&tree, Notation::Omml, &options),
-			translate(&text, Notation::Latex, Notation::Omml, &options).rendered,
+			translate(&text, Notation::Latex, Notation::Omml, &options).rendered().clone(),
 		] {
-			lines.push_str(&written.text.replace(['\n', '\r'], " "));
+			lines.push_str(&written.text().replace(['\n', '\r'], " "));
 			lines.push('\n');
 		}
 	}
@@ -1272,7 +1272,7 @@ proptest! {
 				TypedEdit { braille: on_braille, at, delete, insert: pieces[piece % pieces.len()].clone() }
 			})
 			.collect();
-		check_edits(braille, print, &render(&tree, print, &options).text, &edits, &options);
+		check_edits(braille, print, render(&tree, print, &options).text(), &edits, &options);
 	}
 }
 
@@ -1297,7 +1297,7 @@ fn how_often_edits_rewrite() {
 		let print = [Notation::Latex, Notation::AsciiMath, Notation::UnicodeMath, Notation::MathMl][case / 2 % 4];
 		let (braille_pieces, print_pieces) = (typed_pieces(braille), typed_pieces(print));
 		let mut linked = Linked::new(braille, print, options.clone());
-		linked.set_text(Side::Second, &render(&tree, print, &options).text);
+		linked.set_text(Side::Second, render(&tree, print, &options).text());
 		for (on_braille, at, delete, piece) in edits {
 			let pieces = if on_braille { &braille_pieces } else { &print_pieces };
 			let edit = TypedEdit { braille: on_braille, at, delete, insert: pieces[piece % pieces.len()].clone() };

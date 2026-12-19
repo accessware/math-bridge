@@ -41,7 +41,7 @@ fn main() -> std::io::Result<()> {
 		fs::create_dir_all(directory)?;
 		for (i, latex) in EXPRESSIONS.iter().enumerate() {
 			for to in Notation::ALL {
-				let text = translate(latex, Notation::Latex, to, &options).rendered.text;
+				let text = translate(latex, Notation::Latex, to, &options).into_parts().1.into_text();
 				// `@` is for the default options.
 				fs::write(directory.join(format!("seed-{to}-{i:02}")), format!("{}@{text}", letter(to)))?;
 			}

@@ -222,18 +222,30 @@ pub struct Options {
 pub struct Parsed {
 	/// The notation the input was read as.
 	pub notation: Notation,
-	/// The input, unchanged.
-	pub source: String,
-	/// The notation tree. Its root is always a row.
-	pub tree: Node,
-	/// The input cut into pieces, each attributed to a node. Sorted, and covering every byte exactly once. See [`map`].
-	pub segments: Vec<Segment>,
+	pub(crate) source: String,
+	pub(crate) tree: Node,
+	pub(crate) segments: Vec<Segment>,
 	/// What the parser found, in source order.
 	pub diagnostics: Vec<Diagnostic>,
 	pub(crate) spans: Vec<Span>,
 }
 
 impl Parsed {
+	/// The input, unchanged.
+	pub fn source(&self) -> &str {
+		&self.source
+	}
+
+	/// The notation tree. Its root is always a row.
+	pub fn tree(&self) -> &Node {
+		&self.tree
+	}
+
+	/// The input cut into pieces, each attributed to a node. Sorted, and covering every byte exactly once. See [`map`].
+	pub fn segments(&self) -> &[Segment] {
+		&self.segments
+	}
+
 	/// The stretch of source text `node` was parsed from. `None` if the node is not from this parse.
 	pub fn span_of(&self, node: NodeId) -> Option<Span> {
 		self.spans.get(node.0 as usize).copied()
@@ -272,24 +284,36 @@ impl Parsed {
 pub struct Rendered {
 	/// The notation that was written.
 	pub notation: Notation,
-	/// The text.
-	pub text: String,
-	/// The text cut into pieces, each attributed to a node. Sorted, and covering every byte exactly once. See [`map`].
-	pub segments: Vec<Segment>,
+	pub(crate) text: String,
+	pub(crate) segments: Vec<Segment>,
 	/// What could not be written faithfully.
 	pub diagnostics: Vec<Diagnostic>,
+}
+
+impl Rendered {
+	/// The text.
+	pub fn text(&self) -> &str {
+		&self.text
+	}
+
+	/// The text, for a caller that wants only that.
+	pub fn into_text(self) -> String {
+		self.text
+	}
+
+	/// The text cut into pieces, each attributed to a node. Sorted, and covering every byte exactly once. See [`map`].
+	pub fn segments(&self) -> &[Segment] {
+		&self.segments
+	}
 }
 
 /// A parse, a rendering of it, and the map between the two texts.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Translation {
-	/// The parse of the input.
-	pub parsed: Parsed,
-	/// The output.
-	pub rendered: Rendered,
-	/// How positions in the input relate to positions in the output.
-	pub map: SourceMap,
+	parsed: Parsed,
+	rendered: Rendered,
+	map: SourceMap,
 }
 
 impl Translation {
@@ -297,6 +321,26 @@ impl Translation {
 	pub fn new(parsed: Parsed, rendered: Rendered) -> Translation {
 		let map = parsed.map_to(&rendered);
 		Translation { parsed, rendered, map }
+	}
+
+	/// The parse of the input.
+	pub fn parsed(&self) -> &Parsed {
+		&self.parsed
+	}
+
+	/// The output.
+	pub fn rendered(&self) -> &Rendered {
+		&self.rendered
+	}
+
+	/// How positions in the input relate to positions in the output.
+	pub fn map(&self) -> &SourceMap {
+		&self.map
+	}
+
+	/// The parse, the output, and the map, for a caller that wants to keep them.
+	pub fn into_parts(self) -> (Parsed, Rendered, SourceMap) {
+		(self.parsed, self.rendered, self.map)
 	}
 
 	/// The translated text.

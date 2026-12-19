@@ -74,21 +74,21 @@ pub fn check_read_back(tree: &Node, options: &Options) {
 		if prints_as_another(notation, tree) {
 			continue;
 		}
-		let read = parse(&written.text, notation, options);
+		let read = parse(written.text(), notation, options);
 		assert!(
-			read.tree.same_structure(tree)
-				|| (matches!(notation, Notation::Nemeth | Notation::Ueb) && same_but_for_dashes(&read.tree, tree)),
+			read.tree().same_structure(tree)
+				|| (matches!(notation, Notation::Nemeth | Notation::Ueb) && same_but_for_dashes(read.tree(), tree)),
 			"{notation}: {:?}\n  was written from {tree}\n  and read back as {}",
-			written.text,
-			read.tree
+			written.text(),
+			read.tree()
 		);
 		let again = read.render(notation, options);
-		assert_eq!(again.text, written.text, "{notation}: not stable");
+		assert_eq!(again.text(), written.text(), "{notation}: not stable");
 		// Mere brackets and commas are not written as a matrix.
 		assert!(
 			notation != Notation::AsciiMath || !read.has(DiagnosticClass::Unsupported),
 			"{:?} from {tree}: {:?}",
-			written.text,
+			written.text(),
 			read.diagnostics
 		);
 	}
@@ -101,7 +101,7 @@ pub fn read_otherwise(tree: &Node, options: &Options) -> Vec<(Notation, String)>
 	for notation in Notation::ALL {
 		let written = render(tree, notation, options);
 		if written.diagnostics.iter().any(|d| d.code == DiagnosticCode::ReadOtherwise) {
-			found.push((notation, written.text));
+			found.push((notation, written.text().to_string()));
 		}
 	}
 	found
@@ -118,15 +118,15 @@ pub fn check_through_others(tree: &Node, options: &Options) {
 			continue;
 		}
 		for b in Notation::ALL {
-			let there = translate(&first.text, a, b, options);
-			if !there.rendered.diagnostics.is_empty() {
+			let there = translate(first.text(), a, b, options);
+			if !there.rendered().diagnostics.is_empty() {
 				continue;
 			}
-			if prints_as_another(b, &there.parsed.tree) {
+			if prints_as_another(b, there.parsed().tree()) {
 				continue;
 			}
 			// What braille has no way to write: one length of dash, Nemeth's angle quotation marks, and a delimiter that prints nothing.
-			let printed = there.parsed.tree.to_string();
+			let printed = there.parsed().tree().to_string();
 			let kept = match b {
 				Notation::Nemeth => ["—", "«", "»", r#" "")"#].iter().all(|sign| !printed.contains(sign)),
 				Notation::Ueb => !printed.contains('—') && !printed.contains(r#" "")"#),
@@ -136,7 +136,7 @@ pub fn check_through_others(tree: &Node, options: &Options) {
 				continue;
 			}
 			let back = translate(there.text(), b, a, options);
-			assert_eq!(back.text(), first.text, "{a} through {b}, which was {:?}", there.text());
+			assert_eq!(back.text(), first.text(), "{a} through {b}, which was {:?}", there.text());
 		}
 	}
 }

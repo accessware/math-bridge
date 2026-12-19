@@ -76,7 +76,7 @@ fn main() {
 		for notation in Notation::ALL {
 			let t = translate(mathml, Notation::MathMl, notation, &options);
 			let shown = format!("{show}\n      -> {}", t.text());
-			for d in &t.rendered.diagnostics {
+			for d in &t.rendered().diagnostics {
 				clean = false;
 				groups
 					.entry(format!("write {notation:?}: {:?}: {}", d.code, key(&d.message)))
@@ -84,12 +84,12 @@ fn main() {
 					.push(shown.clone());
 			}
 			let back = parse(t.text(), notation, &options);
-			if !back.tree.same_structure(&print.tree) {
+			if !back.tree().same_structure(print.tree()) {
 				clean = false;
 				groups
 					.entry(format!("round trip {notation:?}: read back as something else"))
 					.or_default()
-					.push(format!("{shown}\n      tree {}\n      back {}", print.tree, back.tree));
+					.push(format!("{shown}\n      tree {}\n      back {}", print.tree(), back.tree()));
 				continue;
 			}
 			// Notes of ambiguity that the source had too are expected.

@@ -12,11 +12,11 @@ pub fn checked_parse(input: &str, notation: Notation, options: &Options) -> Pars
 	let context = format!("{notation} input {input:?}");
 
 	// The input is kept, and the segments account for every byte of it.
-	assert_eq!(parsed.source, input, "{context}: the source was not kept");
-	if let Err(problem) = check_coverage(&parsed.segments, input.len()) {
+	assert_eq!(parsed.source(), input, "{context}: the source was not kept");
+	if let Err(problem) = check_coverage(parsed.segments(), input.len()) {
 		panic!("{context}: segments do not cover the input: {problem}");
 	}
-	for segment in &parsed.segments {
+	for segment in parsed.segments() {
 		assert!(
 			input.is_char_boundary(segment.span.start) && input.is_char_boundary(segment.span.end),
 			"{context}: segment {segment:?} splits a character"
@@ -24,19 +24,19 @@ pub fn checked_parse(input: &str, notation: Notation, options: &Options) -> Pars
 	}
 
 	// The tree is well formed and bounded.
-	if let Err(problem) = parsed.tree.check_invariants() {
-		panic!("{context}: {problem}\n{}", parsed.tree.pretty());
+	if let Err(problem) = parsed.tree().check_invariants() {
+		panic!("{context}: {problem}\n{}", parsed.tree().pretty());
 	}
 	assert!(
-		parsed.tree.depth() <= options.limits.max_tree_height(),
+		parsed.tree().depth() <= options.limits.max_tree_height(),
 		"{context}: the tree is {} high, over the limit of {}",
-		parsed.tree.depth(),
+		parsed.tree().depth(),
 		options.limits.max_tree_height()
 	);
 
 	// Segments and diagnostics point at real nodes and real text.
 	let ids = node_ids(&parsed);
-	for segment in &parsed.segments {
+	for segment in parsed.segments() {
 		assert!(ids.contains(&segment.node), "{context}: segment {segment:?} names a node that is not in the tree");
 	}
 	for diagnostic in &parsed.diagnostics {
@@ -57,7 +57,7 @@ pub fn checked_parse(input: &str, notation: Notation, options: &Options) -> Pars
 
 fn node_ids(parsed: &Parsed) -> HashSet<NodeId> {
 	let mut ids = HashSet::new();
-	parsed.tree.walk(&mut |node| {
+	parsed.tree().walk(&mut |node| {
 		ids.insert(node.id);
 	});
 	ids
@@ -65,15 +65,15 @@ fn node_ids(parsed: &Parsed) -> HashSet<NodeId> {
 
 /// Checks everything that must be true of any rendering of `parsed`.
 pub fn check_rendered(parsed: &Parsed, rendered: &Rendered) {
-	let context = format!("{} input {:?} written as {}", parsed.notation, parsed.source, rendered.notation);
-	if let Err(problem) = check_coverage(&rendered.segments, rendered.text.len()) {
-		panic!("{context}: segments do not cover the output {:?}: {problem}", rendered.text);
+	let context = format!("{} input {:?} written as {}", parsed.notation, parsed.source(), rendered.notation);
+	if let Err(problem) = check_coverage(rendered.segments(), rendered.text().len()) {
+		panic!("{context}: segments do not cover the output {:?}: {problem}", rendered.text());
 	}
 	let ids = node_ids(parsed);
-	for segment in &rendered.segments {
+	for segment in rendered.segments() {
 		assert!(ids.contains(&segment.node), "{context}: segment {segment:?} names a node that is not in the tree");
 		assert!(
-			rendered.text.is_char_boundary(segment.span.start) && rendered.text.is_char_boundary(segment.span.end),
+			rendered.text().is_char_boundary(segment.span.start) && rendered.text().is_char_boundary(segment.span.end),
 			"{context}: segment {segment:?} splits a character"
 		);
 	}
@@ -86,9 +86,9 @@ pub fn check_rendered(parsed: &Parsed, rendered: &Rendered) {
 
 /// Checks that every position maps somewhere safe in both directions.
 pub fn check_map(t: &Translation) {
-	let source = &t.parsed.source;
-	let target = &t.rendered.text;
-	let context = format!("{} input {source:?} mapped to {} {target:?}", t.parsed.notation, t.rendered.notation);
+	let source = &t.parsed().source();
+	let target = &t.rendered().text();
+	let context = format!("{} input {source:?} mapped to {} {target:?}", t.parsed().notation, t.rendered().notation);
 	for affinity in [Affinity::Before, Affinity::After] {
 		for offset in (0..=source.len()).filter(|&o| source.is_char_boundary(o)) {
 			let mapped = t.to_target(offset, affinity).unwrap_or_else(|e| panic!("{context}: {e}"));
@@ -117,6 +117,6 @@ pub fn check_everything(input: &str, from: Notation, options: &Options) {
 		check_rendered(&parsed, &rendered);
 		let translation = Translation::new(parsed.clone(), rendered);
 		check_map(&translation);
-		checked_parse(&translation.rendered.text, to, options);
+		checked_parse(translation.rendered().text(), to, options);
 	}
 }

@@ -49,20 +49,20 @@ fn check(subject: &str, latex: &str, options: &Options, failures: &mut Vec<Strin
 	}
 	for notation in NOTATIONS {
 		let t = translate(latex, Notation::Latex, notation, options);
-		if !t.rendered.diagnostics.is_empty() {
+		if !t.rendered().diagnostics.is_empty() {
 			failures.push(format!(
 				"{subject}: {latex} in {notation:?} is {:?}, with {:?}",
 				t.text(),
-				messages(&t.rendered.diagnostics)
+				messages(&t.rendered().diagnostics)
 			));
 		}
 		let back = parse(t.text(), notation, options);
-		if !back.tree.same_structure(&print.tree) {
+		if !back.tree().same_structure(print.tree()) {
 			failures.push(format!(
 				"{subject}: {latex} in {notation:?} is {:?}, which is read as {}, not {}",
 				t.text(),
-				back.tree,
-				print.tree
+				back.tree(),
+				print.tree()
 			));
 		} else if !back.diagnostics.is_empty() {
 			failures.push(format!(
@@ -135,7 +135,10 @@ fn braille_edits_to_homework_keep_the_latex_as_written() {
 							Change::Rewritten => rewritten.push(case()),
 							Change::Merged => {
 								merged += 1;
-								let anew = translate(&edited, code, Notation::Latex, linked.options()).rendered.text;
+								let anew = translate(&edited, code, Notation::Latex, linked.options())
+									.rendered()
+									.text()
+									.to_string();
 								let merged = copy.text(Side::Second);
 								// Spaces are the author's to keep, and where a translation has one too there should not be two.
 								let bare = |s: &str| s.replace(char::is_whitespace, "");

@@ -33,8 +33,8 @@ fn main() -> ExitCode {
 			options.limits = Limits::default();
 			let parsed = parse(text, notation, &options);
 			if parsed.diagnostics.is_empty() {
-				check_read_back(&parsed.tree, &options);
-				check_through_others(&parsed.tree, &options);
+				check_read_back(&parsed.tree(), &options);
+				check_through_others(&parsed.tree(), &options);
 			}
 		});
 		failures += usize::from(result.is_err());

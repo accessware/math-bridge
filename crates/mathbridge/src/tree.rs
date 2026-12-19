@@ -28,7 +28,14 @@ use crate::Notation;
 
 /// Identifies a node within one tree.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
-pub struct NodeId(pub u32);
+pub struct NodeId(pub(crate) u32);
+
+impl NodeId {
+	/// The number of the node: the parser numbers the nodes of a tree from 0.
+	pub fn index(self) -> u32 {
+		self.0
+	}
+}
 
 /// Hands out fresh [`NodeId`]s for one tree.
 #[derive(Debug, Default, Clone)]

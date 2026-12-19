@@ -140,7 +140,7 @@ fn run(args: Args) -> Result<(), String> {
 			let t = translate(&text(&args)?, from, to, &args.options);
 			println!("{}", t.text());
 			for d in t.diagnostics() {
-				eprintln!("{}", report::diagnostic(d, &t.parsed));
+				eprintln!("{}", report::diagnostic(d, t.parsed()));
 			}
 		}
 		"inspect" => {
@@ -149,7 +149,7 @@ fn run(args: Args) -> Result<(), String> {
 			match args.to {
 				Some(to) => {
 					let t = translate(&text, from, to, &args.options);
-					print!("{}\n{}", report::parsed(&t.parsed), report::translation(&t));
+					print!("{}\n{}", report::parsed(t.parsed()), report::translation(&t));
 				}
 				None => print!("{}", report::parsed(&parse(&text, from, &args.options))),
 			}

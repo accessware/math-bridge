@@ -195,7 +195,7 @@ pub fn rows(code: Notation) -> Result<Vec<Row>, String> {
 		}
 		let ours = translate(latex, Notation::Latex, code, &options);
 		let mathml = translate(latex, Notation::Latex, Notation::MathMl, &options);
-		if code == Notation::Ueb && book.is_none() && !ours.rendered.diagnostics.is_empty() {
+		if code == Notation::Ueb && book.is_none() && !ours.rendered().diagnostics.is_empty() {
 			// Borrowed from the Nemeth book, and ambiguous in UEB: the decimal point that ends `3.` may be a full stop.
 			continue;
 		}

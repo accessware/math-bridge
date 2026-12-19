@@ -124,21 +124,25 @@ fn write_item(item: &Item) -> Result<Written, Problem> {
 	if let Some(d) = print.diagnostics.iter().find(|d| !allowed(d)) {
 		return Err(Problem::Table(format!("the LaTeX {} does not read cleanly: {d}", item.latex)));
 	}
-	let mathml = print.render(Notation::MathMl, &options).text;
-	let nemeth = braille(&print.tree, Notation::Nemeth, &options, &mathml)?;
-	let ueb = braille(&print.tree, Notation::Ueb, &options, &mathml)?;
+	let mathml = print.render(Notation::MathMl, &options).text().to_string();
+	let nemeth = braille(print.tree(), Notation::Nemeth, &options, &mathml)?;
+	let ueb = braille(print.tree(), Notation::Ueb, &options, &mathml)?;
 	Ok(Written { mathml, print: print.diagnostics, nemeth, ueb })
 }
 
 /// Writes `tree` in a braille code, and reads it back to see that it gives the same print.
 fn braille(tree: &mathbridge::Node, notation: Notation, options: &Options, mathml: &str) -> Result<Braille, Problem> {
 	let rendered = mathbridge::render(tree, notation, options);
-	let read = mathbridge::parse(&rendered.text, notation, options);
-	let same = read.tree.same_structure(tree) || read.render(Notation::MathMl, options).text == mathml;
+	let read = mathbridge::parse(rendered.text(), notation, options);
+	let same = read.tree().same_structure(tree) || read.render(Notation::MathMl, options).text() == mathml;
 	if !same && rendered.diagnostics.is_empty() {
-		return Err(Problem::ReadBack(format!("its {} {} reads back as other print", name(notation), rendered.text)));
+		return Err(Problem::ReadBack(format!("its {} {} reads back as other print", name(notation), rendered.text())));
 	}
-	Ok(Braille { ascii: unicode_to_ascii(&rendered.text), unicode: rendered.text, diagnostics: rendered.diagnostics })
+	Ok(Braille {
+		ascii: unicode_to_ascii(rendered.text()),
+		unicode: rendered.text().to_string(),
+		diagnostics: rendered.diagnostics,
+	})
 }
 
 fn name(notation: Notation) -> &'static str {

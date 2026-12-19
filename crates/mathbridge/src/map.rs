@@ -124,7 +124,7 @@ pub struct SourceMap {
 
 impl SourceMap {
 	/// Builds the map from the segments of a parse and of a rendering of the same tree. Both lists must be sorted and cover their text without gaps, which is what [`crate::Parsed::segments`] and [`crate::Rendered::segments`] guarantee.
-	pub fn new(source: &[Segment], source_len: usize, target: &[Segment], target_len: usize) -> Self {
+	pub(crate) fn new(source: &[Segment], source_len: usize, target: &[Segment], target_len: usize) -> Self {
 		use std::collections::HashMap;
 		let mut by_key: HashMap<(NodeId, Part), usize> = HashMap::new();
 		for (i, seg) in target.iter().enumerate() {

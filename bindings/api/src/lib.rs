@@ -168,7 +168,7 @@ impl Translation {
 
 	/// The text that was read.
 	pub fn source(&self) -> &str {
-		&self.inner.parsed.source
+		self.inner.parsed().source()
 	}
 
 	/// What was found in reading the source, and then what could not be written. All of the positions are in the source.
@@ -347,7 +347,7 @@ impl Editor {
 	/// The text of `side` in another notation, such as MathML for a screen reader to speak.
 	pub fn render(&self, side: Side, to: &str) -> Result<String, Error> {
 		let to = notation(to)?;
-		Ok(self.linked.parsed(side.into()).render(to, self.linked.options()).text)
+		Ok(self.linked.parsed(side.into()).render(to, self.linked.options()).into_text())
 	}
 }
 

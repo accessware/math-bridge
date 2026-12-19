@@ -195,7 +195,7 @@ fn command(session: &mut Session, to: &mut Notation, line: &str, out: &mut impl 
 fn show(session: &Session, to: Notation, cursor: Option<usize>, out: &mut impl Write) -> io::Result<()> {
 	let t = session.translate(to);
 	writeln!(out, "revision {}", session.revision())?;
-	write!(out, "{}", report::summary(&t.parsed, &t.rendered))?;
+	write!(out, "{}", report::summary(t.parsed(), t.rendered()))?;
 	if let Some(offset) = cursor {
 		let position = report::char_offset(session.text(), offset);
 		writeln!(

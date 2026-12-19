@@ -75,9 +75,12 @@ fn braille_is_read_as_the_print_it_stands_for() {
 		let expected = parse(&latex.replace(r"\text{---}", r"\text{--}"), Notation::Latex, &options);
 		for input in [braille.to_string(), ascii_to_unicode(braille)] {
 			let read = parse(&input, Notation::Nemeth, &options);
-			if !read.tree.same_structure(&expected.tree) {
-				failures
-					.push(format!("Example {id}: {input} was read as {}, the print is {}", read.tree, expected.tree));
+			if !read.tree().same_structure(expected.tree()) {
+				failures.push(format!(
+					"Example {id}: {input} was read as {}, the print is {}",
+					read.tree(),
+					expected.tree()
+				));
 			}
 			if !read.diagnostics.is_empty() {
 				let all: Vec<String> = read.diagnostics.iter().map(|d| d.to_string()).collect();
@@ -107,10 +110,10 @@ fn what_has_another_reading_is_read_and_reported() {
 	for &(id, latex, braille) in DOUBTFUL_WORDS.iter().chain(DOUBTFUL_LEFT_SCRIPTS).chain(DOUBTFUL_QUOTATIONS) {
 		let t = translate(latex, Notation::Latex, Notation::Nemeth, &options);
 		assert_eq!(t.text(), canonical(braille), "Example {id}");
-		assert!(!t.rendered.diagnostics.is_empty(), "Example {id}");
+		assert!(!t.rendered().diagnostics.is_empty(), "Example {id}");
 		assert!(t.diagnostics().all(|d| d.class() == DiagnosticClass::Ambiguous), "Example {id}");
 		let read = parse(braille, Notation::Nemeth, &options);
-		assert!(read.tree.same_structure(&t.parsed.tree), "Example {id}: read as {}", read.tree);
+		assert!(read.tree().same_structure(t.parsed().tree()), "Example {id}: read as {}", read.tree());
 		assert!(read.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Ambiguous), "Example {id}");
 		assert!(read.has(DiagnosticClass::Ambiguous), "Example {id}");
 	}
@@ -124,7 +127,11 @@ fn lone_signs() {
 		assert_eq!(t.text(), canonical(braille), "Example {id}");
 		assert!(t.diagnostics().all(|d| d.class() == DiagnosticClass::Incomplete), "Example {id}");
 		let back = translate(braille, Notation::Nemeth, Notation::Latex, &options);
-		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "Example {id}: read as {}", back.parsed.tree);
+		assert!(
+			back.parsed().tree().same_structure(t.parsed().tree()),
+			"Example {id}: read as {}",
+			back.parsed().tree()
+		);
 	}
 }
 
@@ -134,7 +141,7 @@ fn diagonal_fraction_lines_are_read_and_reported() {
 	for &(id, latex, braille) in DIAGONAL_FRACTIONS {
 		let expected = parse(latex, Notation::Latex, &options);
 		let read = parse(braille, Notation::Nemeth, &options);
-		assert!(read.tree.same_structure(&expected.tree), "Example {id}: read as {}", read.tree);
+		assert!(read.tree().same_structure(expected.tree()), "Example {id}: read as {}", read.tree());
 		assert!(!read.diagnostics.is_empty(), "Example {id}: the diagonal line must be reported");
 		assert!(read.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Unsupported), "Example {id}");
 	}
@@ -146,11 +153,11 @@ fn function_names_without_a_space_are_read_and_reported() {
 	for &(id, latex, braille) in UNSPACED_FUNCTION_NAMES {
 		let print = parse(latex, Notation::Latex, &options);
 		assert!(print.diagnostics.is_empty(), "Example {id}: {:?}", print.diagnostics);
-		let written = render(&print.tree, Notation::Nemeth, &options);
-		assert_eq!(written.text, canonical(braille), "Example {id}");
+		let written = render(print.tree(), Notation::Nemeth, &options);
+		assert_eq!(written.text(), canonical(braille), "Example {id}");
 		assert!(written.diagnostics.is_empty(), "Example {id}: {:?}", written.diagnostics);
 		let read = parse(braille, Notation::Nemeth, &options);
-		assert!(read.tree.same_structure(&print.tree), "Example {id}: read as {}", read.tree);
+		assert!(read.tree().same_structure(print.tree()), "Example {id}: read as {}", read.tree());
 		assert!(read.has(DiagnosticClass::Ambiguous), "Example {id}");
 		let other: Vec<String> = read
 			.diagnostics
@@ -168,11 +175,11 @@ fn a_bar_for_an_operation() {
 	let options = ascii_options();
 	let print = parse(r"a\mid b", Notation::Latex, &options);
 	assert!(print.diagnostics.is_empty());
-	let written = render(&print.tree, Notation::Nemeth, &options);
-	assert_eq!(written.text, canonical("a|b"));
+	let written = render(print.tree(), Notation::Nemeth, &options);
+	assert_eq!(written.text(), canonical("a|b"));
 	assert!(written.diagnostics.is_empty());
 	let read = parse("a|b", Notation::Nemeth, &options);
-	assert!(read.tree.same_structure(&print.tree), "{}", read.tree);
+	assert!(read.tree().same_structure(print.tree()), "{}", read.tree());
 	assert_eq!(read.diagnostics.iter().map(|d| d.class()).collect::<Vec<_>>(), [DiagnosticClass::Ambiguous]);
 }
 
@@ -182,9 +189,9 @@ fn such_that_without_braces() {
 	let options = ascii_options();
 	let t = translate("x | x .k y~2", Notation::Nemeth, Notation::Latex, &options);
 	assert_eq!(t.text(), r"x\mid x=y^2");
-	assert!(t.parsed.diagnostics.is_empty());
-	assert_eq!(t.rendered.diagnostics.iter().map(|d| d.class()).collect::<Vec<_>>(), [DiagnosticClass::Ambiguous]);
-	assert_eq!(t.parsed.render(Notation::Nemeth, &options).text, canonical("x | x .k y~2"));
+	assert!(t.parsed().diagnostics.is_empty());
+	assert_eq!(t.rendered().diagnostics.iter().map(|d| d.class()).collect::<Vec<_>>(), [DiagnosticClass::Ambiguous]);
+	assert_eq!(t.parsed().render(Notation::Nemeth, &options).text(), canonical("x | x .k y~2"));
 	assert!(parse(t.text(), Notation::Latex, &options).has(DiagnosticClass::Ambiguous));
 }
 
@@ -192,7 +199,7 @@ fn such_that_without_braces() {
 fn quotation_marks_around_what_is_not_supported() {
 	for &(id, braille) in QUOTATION_MARKS {
 		let read = parse(braille, Notation::Nemeth, &Options::default());
-		let tree = read.tree.to_string();
+		let tree = read.tree().to_string();
 		assert!(tree.contains(r#"(op "“")"#) && tree.contains(r#"(op "”")"#), "Example {id}: read as {tree}");
 		assert!(!read.diagnostics.is_empty(), "Example {id}");
 	}
@@ -212,7 +219,7 @@ fn the_empty_set_and_the_closing_quotation_mark() {
 	] {
 		let read = parse(braille, Notation::Nemeth, &options);
 		let print = parse(latex, Notation::Latex, &options);
-		assert!(read.tree.same_structure(&print.tree), "{braille}: read as {}", read.tree);
+		assert!(read.tree().same_structure(print.tree()), "{braille}: read as {}", read.tree());
 		let quotation = |d: &mathbridge::Diagnostic| d.alternatives.iter().any(|a| a.contains("quotation"));
 		assert_eq!(read.diagnostics.iter().any(quotation), doubt, "{braille}");
 	}
@@ -223,7 +230,7 @@ fn lookalikes_are_unsupported_and_not_mistakes() {
 	let options = Options::default();
 	for &(id, braille, what) in LOOKALIKES {
 		let read = parse(braille, Notation::Nemeth, &options);
-		assert!(read.has(DiagnosticClass::Unsupported), "Example {id} ({what}): read as {}", read.tree);
+		assert!(read.has(DiagnosticClass::Unsupported), "Example {id} ({what}): read as {}", read.tree());
 		let other: Vec<String> = read
 			.diagnostics
 			.iter()
@@ -240,9 +247,9 @@ fn shapes_that_stand_for_something_omitted() {
 	for &(id, latex, braille) in DOUBTFUL_SHAPES.iter().chain(SPACED_SHAPES) {
 		let print = parse(latex, Notation::Latex, &options);
 		let read = parse(braille, Notation::Nemeth, &options);
-		assert!(read.tree.same_structure(&print.tree), "Example {id}: read as {}", read.tree);
+		assert!(read.tree().same_structure(print.tree()), "Example {id}: read as {}", read.tree());
 		assert!(read.diagnostics.is_empty(), "Example {id}: {:?}", read.diagnostics);
-		let written = render(&print.tree, Notation::Nemeth, &options);
+		let written = render(print.tree(), Notation::Nemeth, &options);
 		assert!(!written.diagnostics.is_empty(), "Example {id}");
 		assert!(written.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Ambiguous), "Example {id}");
 	}
@@ -257,10 +264,10 @@ fn shapes_that_are_not_supported_are_kept_whole() {
 		let read = parse(braille, Notation::Nemeth, &Options::default());
 		assert!(read.has(DiagnosticClass::Unsupported), "Example {id}");
 		let mut kept = false;
-		read.tree.walk(&mut |node| {
+		read.tree().walk(&mut |node| {
 			kept |= matches!(&node.kind, mathbridge::NodeKind::Unknown { text, .. } if text == shape);
 		});
-		assert!(kept, "Example {id}: read as {}", read.tree);
+		assert!(kept, "Example {id}: read as {}", read.tree());
 	}
 }
 

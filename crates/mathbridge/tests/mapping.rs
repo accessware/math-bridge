@@ -25,22 +25,22 @@ fn chars(text: &str, bytes: usize) -> usize {
 
 /// Where the cursor at character `at` of the input belongs in the output.
 fn forward(t: &Translation, at: usize, affinity: Affinity) -> (usize, MapKind) {
-	let mapped = t.to_target(bytes(&t.parsed.source, at), affinity).expect("an offset within the input");
+	let mapped = t.to_target(bytes(t.parsed().source(), at), affinity).expect("an offset within the input");
 	(chars(t.text(), mapped.offset), mapped.kind)
 }
 
 /// Where the cursor at character `at` of the output belongs in the input.
 fn backward(t: &Translation, at: usize, affinity: Affinity) -> (usize, MapKind) {
 	let mapped = t.to_source(bytes(t.text(), at), affinity).expect("an offset within the output");
-	(chars(&t.parsed.source, mapped.offset), mapped.kind)
+	(chars(t.parsed().source(), mapped.offset), mapped.kind)
 }
 
 /// The correspondence as text: each piece of the input with its counterpart, or `-` if it has none.
 fn pairs(t: &Translation) -> Vec<(String, String)> {
-	t.map
+	t.map()
 		.source_segments()
 		.map(|(source, target)| {
-			let from = source.span.slice(&t.parsed.source).unwrap_or_default().to_string();
+			let from = source.span.slice(t.parsed().source()).unwrap_or_default().to_string();
 			let to = target.and_then(|s| s.span.slice(t.text())).unwrap_or("-").to_string();
 			(from, to)
 		})
@@ -72,7 +72,7 @@ fn the_parts_of_a_fraction_correspond() {
 	);
 
 	// What each piece is, in terms of the tree.
-	let parts: Vec<Part> = t.parsed.segments.iter().map(|s| s.part).collect();
+	let parts: Vec<Part> = t.parsed().segments().iter().map(|s| s.part).collect();
 	assert_eq!(
 		parts,
 		[
@@ -110,7 +110,7 @@ fn an_indicator_has_no_counterpart() {
 	assert_eq!(t.text(), "⠭⠘⠆⠐⠬⠂");
 	assert_eq!(pairs(&t), [pair("x", "⠭"), pair("^", "⠘"), pair("2", "⠆"), pair("+", "⠬"), pair("1", "⠂")]);
 	let unmatched: Vec<&str> = t
-		.map
+		.map()
 		.target_segments()
 		.filter(|(_, source)| source.is_none())
 		.filter_map(|(segment, _)| segment.span.slice(t.text()))
@@ -163,15 +163,15 @@ fn order_may_differ_between_notations() {
 	assert_eq!(pairs(&t), [pair("x", "⠭"), pair("^", "⠘"), pair("2", "⠆"), pair("_", "-"), pair("1", "⠂")]);
 
 	// The text `^2`, and the text `_1`, wherever they went.
-	let source = &t.parsed.source;
+	let source = &t.parsed().source();
 	let span = |from: usize, to: usize| Span::new(bytes(source, from), bytes(source, to));
 	let cells = |spans: Vec<Span>| -> Vec<(usize, usize)> {
 		spans.into_iter().map(|s| (chars(t.text(), s.start), chars(t.text(), s.end))).collect()
 	};
-	assert_eq!(cells(t.map.target_spans(span(1, 3))), [(2, 4)]);
-	assert_eq!(cells(t.map.target_spans(span(3, 5))), [(1, 2)]);
+	assert_eq!(cells(t.map().target_spans(span(1, 3))), [(2, 4)]);
+	assert_eq!(cells(t.map().target_spans(span(3, 5))), [(1, 2)]);
 	// A selection across both is two stretches of the braille joined up.
-	assert_eq!(cells(t.map.target_spans(span(0, 5))), [(0, 4)]);
+	assert_eq!(cells(t.map().target_spans(span(0, 5))), [(0, 4)]);
 
 	// After the `_` is the start of the subscript, though the mark itself has no counterpart.
 	assert_eq!(forward(&t, 4, Before), (1, MapKind::Snapped));

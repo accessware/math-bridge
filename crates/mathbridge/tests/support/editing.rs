@@ -28,13 +28,13 @@ pub fn edited_text(text: &str, edit: &TypedEdit) -> String {
 
 /// True if `text` says what a new translation of `edited` says, in one of the two notations, or translates without a complaint to what reads as `edited` itself, as [`Linked`] promises. This is the promise, and so the rule `Linked` keeps to; `tests/homework.rs` checks merges by another.
 pub fn says_the_same(text: &Parsed, edited: &Parsed, options: &Options) -> bool {
-	let fresh = parse(&edited.render(text.notation, options).text, text.notation, options);
+	let fresh = parse(edited.render(text.notation, options).text(), text.notation, options);
 	let in_edited = text.render(edited.notation, options);
-	text.source == fresh.source
-		|| text.render(text.notation, options).text == fresh.render(text.notation, options).text
-		|| in_edited.text == fresh.render(edited.notation, options).text
+	text.source() == fresh.source()
+		|| text.render(text.notation, options).text() == fresh.render(text.notation, options).text()
+		|| in_edited.text() == fresh.render(edited.notation, options).text()
 		|| in_edited.diagnostics.iter().all(|d| d.class() == mathbridge::DiagnosticClass::Ambiguous)
-			&& parse(&in_edited.text, edited.notation, options).tree.same_structure(&edited.tree)
+			&& parse(in_edited.text(), edited.notation, options).tree().same_structure(edited.tree())
 }
 
 /// Starts a [`Linked`] with `print`, makes `edits` to it in turn, and checks after each that both texts are whole, that the text that was not edited was left alone if the edit made no difference to it and says what the edited one says if it did, and that a cursor anywhere is carried to a place in the other text. Panics if not.
@@ -48,10 +48,10 @@ pub fn check_edits(braille: Notation, print: Notation, start: &str, edits: &[Typ
 		let other_before = linked.text(side.other()).to_string();
 		let change = linked.set_text(side, &text);
 		let (this, that) = (linked.parsed(side), linked.parsed(side.other()));
-		assert_eq!(this.source, text);
+		assert_eq!(this.source(), text);
 		for parsed in [this, that] {
-			if let Err(fault) = check_coverage(&parsed.segments, parsed.source.len()) {
-				panic!("{:?} {:?}: {fault}", parsed.notation, parsed.source);
+			if let Err(fault) = check_coverage(parsed.segments(), parsed.source().len()) {
+				panic!("{:?} {:?}: {fault}", parsed.notation, parsed.source());
 			}
 		}
 		for from in [side, side.other()] {
@@ -73,14 +73,14 @@ pub fn check_edits(braille: Notation, print: Notation, start: &str, edits: &[Typ
 		}
 		// What is promised is that the text that was changed says what the edited one does. Where the edit makes no difference to the translation, nothing is changed, and the two may still differ in what one of them cannot say.
 		if change == Change::None {
-			assert_eq!(that.source, other_before, "{notation:?} {text:?}: nothing was to change");
+			assert_eq!(that.source(), other_before, "{notation:?} {text:?}: nothing was to change");
 			continue;
 		}
 		assert!(
 			says_the_same(that, this, linked.options()),
 			"{notation:?} {text:?} gave {:?} {:?} ({change:?}), which says something else",
 			that.notation,
-			that.source
+			that.source()
 		);
 	}
 }

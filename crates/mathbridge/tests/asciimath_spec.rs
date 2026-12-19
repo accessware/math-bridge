@@ -143,12 +143,12 @@ fn the_symbols_of_the_site() {
 		let backslash = format!("\\{tex}");
 		for input in [name, tex, &backslash].into_iter().filter(|input| !matches!(*input, "" | "\\")) {
 			let parsed = parse(input, AsciiMath, &options);
-			let items = parsed.tree.row_items().unwrap_or_default();
+			let items = parsed.tree().row_items().unwrap_or_default();
 			assert!(
 				matches!(items, [only] if matches!(&only.kind,
 					NodeKind::Operator(text) | NodeKind::Identifier(text) if text == sign)),
 				"{input:?} is {}",
-				parsed.tree
+				parsed.tree()
 			);
 		}
 	}
@@ -165,23 +165,23 @@ fn the_symbols_that_are_not_supported() {
 	             sech csch dim mod gcd lcm lub glb";
 	for name in names.split_whitespace() {
 		let parsed = parse(name, AsciiMath, &options);
-		let items = parsed.tree.row_items().unwrap_or_default();
+		let items = parsed.tree().row_items().unwrap_or_default();
 		assert!(
 			matches!(items, [only] if matches!(&only.kind, NodeKind::Unknown { text, .. } if text == name)),
 			"{name:?} is {}",
-			parsed.tree
+			parsed.tree()
 		);
 		assert!(parsed.has(DiagnosticClass::Unsupported), "{name:?}");
 	}
 	// These apply to what comes after them, which is kept too.
 	for name in ["floor", "ceil", "cancel", "color(red)", "tt", "mathtt", "bbsf", "bbfr"] {
 		let parsed = parse(&format!("{name}(x)"), AsciiMath, &options);
-		let items = parsed.tree.row_items().unwrap_or_default();
+		let items = parsed.tree().row_items().unwrap_or_default();
 		assert!(
 			matches!(items, [sign, x] if matches!(&sign.kind, NodeKind::Unknown { text, .. } if text == name)
 				&& matches!(&x.kind, NodeKind::Identifier(x) if x == "x")),
 			"{name:?} is {}",
-			parsed.tree
+			parsed.tree()
 		);
 		assert!(parsed.has(DiagnosticClass::Unsupported), "{name:?}");
 	}
@@ -212,7 +212,7 @@ fn typefaces() {
 		("ZZ", "ℤ"),
 	] {
 		let parsed = parse(input, AsciiMath, &options);
-		let items = parsed.tree.row_items().unwrap_or_default();
+		let items = parsed.tree().row_items().unwrap_or_default();
 		let found: String = items
 			.iter()
 			.map(|item| match &item.kind {
@@ -220,13 +220,13 @@ fn typefaces() {
 				_ => "?",
 			})
 			.collect();
-		assert_eq!(found, letters, "{input:?} is {}", parsed.tree);
+		assert_eq!(found, letters, "{input:?} is {}", parsed.tree());
 		assert_eq!(parsed.diagnostics.len(), 0, "{input:?}");
 	}
 	// Numerals are in the face too.
 	let parsed = parse("bb(0)", AsciiMath, &options);
 	assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
-	assert!(matches!(parsed.tree.row_items(), Some([n]) if matches!(&n.kind, NodeKind::Number(t) if t == "𝟎")));
+	assert!(matches!(parsed.tree().row_items(), Some([n]) if matches!(&n.kind, NodeKind::Number(t) if t == "𝟎")));
 	// Anything but letters and numerals is read as it is, and that is reported.
 	let parsed = parse("bb(+)", AsciiMath, &options);
 	assert!(parsed.has(DiagnosticClass::Unsupported));
@@ -344,7 +344,7 @@ fn brackets_that_group() {
 	]);
 	// An invisible right bracket closes a visible left one.
 	let t = translate("(a:}+b", AsciiMath, AsciiMath, &Options::default());
-	assert_eq!(t.parsed.tree.to_string(), r#"(row (group "(" (row (id "a")) unclosed) (op "+") (id "b"))"#);
+	assert_eq!(t.parsed().tree().to_string(), r#"(row (group "(" (row (id "a")) unclosed) (op "+") (id "b"))"#);
 	assert_eq!(t.text(), "(a:}+b");
 }
 
@@ -427,9 +427,9 @@ fn limits() {
 		("{:sum:}_1 x", false),
 	] {
 		let parsed = parse(input, AsciiMath, &options);
-		let first = &parsed.tree.row_items().unwrap_or_default()[0].kind;
-		assert_eq!(matches!(first, NodeKind::Modified { .. }), over_and_under, "{input}: {}", parsed.tree);
-		assert_eq!(matches!(first, NodeKind::Scripts { .. }), !over_and_under, "{input}: {}", parsed.tree);
+		let first = &parsed.tree().row_items().unwrap_or_default()[0].kind;
+		assert_eq!(matches!(first, NodeKind::Modified { .. }), over_and_under, "{input}: {}", parsed.tree());
+		assert_eq!(matches!(first, NodeKind::Scripts { .. }), !over_and_under, "{input}: {}", parsed.tree());
 	}
 }
 
@@ -516,7 +516,7 @@ fn what_is_not_read_as_it_would_be_printed() {
 	{
 		let t = translate(input, AsciiMath, Latex, &options);
 		assert_eq!(t.text(), latex, "{input}");
-		assert!(t.parsed.has(DiagnosticClass::Ambiguous), "{input}");
+		assert!(t.parsed().has(DiagnosticClass::Ambiguous), "{input}");
 	}
 }
 
@@ -574,7 +574,12 @@ fn what_is_written_is_cut_as_it_was_meant() {
 		let t = translate(latex, Latex, AsciiMath, &options);
 		assert_eq!(t.text(), asciimath, "{latex}");
 		let back = translate(asciimath, AsciiMath, Latex, &options);
-		assert!(back.parsed.tree.same_structure(&t.parsed.tree), "{asciimath}: {} {}", back.parsed.tree, t.parsed.tree);
+		assert!(
+			back.parsed().tree().same_structure(t.parsed().tree()),
+			"{asciimath}: {} {}",
+			back.parsed().tree(),
+			t.parsed().tree()
+		);
 	}
 }
 

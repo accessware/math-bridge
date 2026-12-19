@@ -117,7 +117,7 @@ impl Editor {
 	pub fn set_latex(&mut self, latex: &str) -> String {
 		let print = parse(latex, Notation::Latex, self.linked.options())
 			.render(self.linked.parsed(Side::Second).notation, self.linked.options())
-			.text;
+			.into_text();
 		self.set_text(false, &print)
 	}
 
@@ -192,12 +192,12 @@ impl Editor {
 	/// True if the braille is just what the print translates to, so that a link needs only the print.
 	pub fn braille_follows(&self) -> bool {
 		let print = self.linked.parsed(Side::Second);
-		print.render(self.linked.parsed(Side::First).notation, self.linked.options()).text == self.text(true)
+		print.render(self.linked.parsed(Side::First).notation, self.linked.options()).text() == self.text(true)
 	}
 
 	/// The expression in MathML, as one of the texts has it.
 	pub fn mathml(&self, braille: bool) -> String {
-		self.linked.parsed(side(braille)).render(Notation::MathMl, self.linked.options()).text
+		self.linked.parsed(side(braille)).render(Notation::MathMl, self.linked.options()).into_text()
 	}
 }
 

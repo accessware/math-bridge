@@ -51,8 +51,8 @@ fn braille_is_read_as_the_print_it_stands_for() {
 		let expected = parse(&latex.replace(r"\text{---}", r"\text{--}"), Notation::Latex, &options);
 		for input in [braille.to_string(), ascii_to_unicode(braille)] {
 			let read = parse(&input, Notation::Ueb, &options);
-			if !read.tree.same_structure(&expected.tree) {
-				failures.push(format!("{id}: {input} was read as {}, the print is {}", read.tree, expected.tree));
+			if !read.tree().same_structure(expected.tree()) {
+				failures.push(format!("{id}: {input} was read as {}, the print is {}", read.tree(), expected.tree()));
 			}
 			let all: Vec<String> = read.diagnostics.iter().map(|d| d.to_string()).collect();
 			if !all.is_empty() {
@@ -71,7 +71,7 @@ fn what_is_outside_the_subset_is_reported() {
 		assert!(
 			read.diagnostics.iter().any(|d| d.class() != DiagnosticClass::Malformed),
 			"{id} ({what}): read as {} without a word",
-			read.tree
+			read.tree()
 		);
 	}
 }
@@ -85,7 +85,7 @@ fn mathematics_already_in_grade1() {
 		assert_eq!(t.text(), canonical(braille), "{id}: {latex}");
 		assert!(t.is_clean(), "{id}: {latex}");
 		let read = parse(braille, Notation::Ueb, &options);
-		assert!(read.tree.same_structure(&t.parsed.tree), "{id}: {braille} was read as {}", read.tree);
+		assert!(read.tree().same_structure(t.parsed().tree()), "{id}: {braille} was read as {}", read.tree());
 		assert!(read.diagnostics.is_empty(), "{id}: {:?}", read.diagnostics);
 	}
 }
@@ -97,7 +97,7 @@ fn signs_with_nothing_after_them() {
 		let t = translate(latex, Notation::Latex, Notation::Ueb, &options);
 		assert_eq!(t.text(), canonical(braille), "{id}");
 		let read = parse(braille, Notation::Ueb, &options);
-		assert!(read.tree.same_structure(&t.parsed.tree), "{id}: read as {}", read.tree);
+		assert!(read.tree().same_structure(t.parsed().tree()), "{id}: read as {}", read.tree());
 		assert!(read.diagnostics.iter().all(|d| d.class() == DiagnosticClass::Incomplete), "{id}");
 	}
 }
@@ -109,7 +109,7 @@ fn signs_with_two_readings() {
 		let t = translate(latex, Notation::Latex, Notation::Ueb, &options);
 		assert_eq!(t.text(), canonical(braille), "{id}");
 		let read = parse(braille, Notation::Ueb, &options);
-		assert!(read.tree.same_structure(&t.parsed.tree), "{id}: read as {}", read.tree);
+		assert!(read.tree().same_structure(t.parsed().tree()), "{id}: read as {}", read.tree());
 		assert!(!read.diagnostics.is_empty(), "{id}");
 		let ambiguous = |d: &mathbridge::Diagnostic| d.class() == DiagnosticClass::Ambiguous;
 		assert!(t.diagnostics().chain(&read.diagnostics).all(ambiguous), "{id}");
@@ -156,7 +156,7 @@ fn typefaces() {
 	// Before a digit it goes before the numeric indicator (GTM 2.7).
 	let read = parse("^2#a", Notation::Ueb, &options);
 	assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
-	assert_eq!(read.tree.to_string(), r#"(row (num "𝟏"))"#);
+	assert_eq!(read.tree().to_string(), r#"(row (num "𝟏"))"#);
 	// It sets only the first digit of a longer numeral, which the tree has no form for, and that is reported.
 	let read = parse("^2#ab", Notation::Ueb, &options);
 	assert!(read.has(DiagnosticClass::Unsupported));
@@ -184,7 +184,7 @@ fn function_names_are_written_in_full() {
 		let print = parse(latex, Notation::Latex, &options);
 		for input in [braille, contracted] {
 			let read = parse(input, Notation::Ueb, &options);
-			assert!(read.tree.same_structure(&print.tree), "{input} was read as {}", read.tree);
+			assert!(read.tree().same_structure(print.tree()), "{input} was read as {}", read.tree());
 			assert!(read.diagnostics.is_empty(), "{input}: {:?}", read.diagnostics);
 		}
 	}

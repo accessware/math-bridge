@@ -236,18 +236,18 @@ fn the_texts_agree_after_any_edits() {
 
 			let (this, that) = (linked.parsed(side), linked.parsed(side.other()));
 			let options = linked.options();
-			let translation = this.render(that.notation, options).text;
+			let translation = this.render(that.notation, options).text().to_string();
 			let read = mathbridge::parse(&translation, that.notation, options);
 			let back = that.render(this.notation, options);
 			let agree = [this.notation, that.notation]
 				.iter()
-				.any(|n| read.render(*n, options).text == that.render(*n, options).text)
+				.any(|n| read.render(*n, options).text() == that.render(*n, options).text())
 				|| back.diagnostics.iter().all(|d| d.class() == mathbridge::DiagnosticClass::Ambiguous)
-					&& mathbridge::parse(&back.text, this.notation, options).tree.same_structure(&this.tree);
-			assert!(agree, "{:?} and {:?}, where {:?} was expected", this.source, that.source, translation);
+					&& mathbridge::parse(back.text(), this.notation, options).tree().same_structure(this.tree());
+			assert!(agree, "{:?} and {:?}, where {:?} was expected", this.source(), that.source(), translation);
 			for offset in (0..=text.len()).filter(|&i| text.is_char_boundary(i)) {
 				let there = linked.locate(side, offset).unwrap().offset;
-				assert!(that.source.is_char_boundary(there));
+				assert!(that.source().is_char_boundary(there));
 			}
 		}
 	}
