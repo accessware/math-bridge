@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-	Limits, Notation, Options, Parsed, Rendered, Unclosed,
+	Notation, Options, Parsed, Rendered, Unclosed,
 	diag::{self, Diagnostic, DiagnosticClass, DiagnosticCode},
 	letters,
 	map::{Part, Segment},
@@ -29,17 +29,13 @@ pub(crate) fn read_back(
 	notices: Notices,
 	parse: impl Fn(&str, &Options) -> Parsed,
 ) {
-	// What was written in UEB nests a little deeper than the tree: a base in grouping indicators is one more thing to read. Nemeth has none.
-	let depth = match rendered.notation {
-		Notation::Ueb => options.limits.max_depth.saturating_mul(2).saturating_add(2),
-		_ => options.limits.max_depth,
-	};
+	// Read at the caller's own depth: what was written can nest deeper than the tree, as a base in UEB's grouping indicators does, and a reader allowed deeper could take more of the stack than the caller allowed for. What nests too deeply to read is not compared.
 	let mut options = options.clone();
-	options.limits = Limits { max_depth: depth, max_input_bytes: usize::MAX };
+	options.limits.max_input_bytes = usize::MAX;
 	options.ueb.input = Some(options.ueb.output);
 	options.nemeth.input = Some(options.nemeth.output);
 	let read = parse(&rendered.text, &options);
-	if rendered.notation == Notation::Nemeth && is_too_deep(&read) {
+	if is_too_deep(&read) {
 		return;
 	}
 	let difference = if rendered.notation == Notation::Nemeth {
@@ -514,4 +510,28 @@ fn outline(node: &Node, notation: Notation, out: &mut Vec<(String, NodeId)>, ski
 	out.push((head, node.id));
 	node.children().iter().for_each(|(_, child)| outline(child, notation, out, skip));
 	out.push(("end".to_string(), node.id));
+}
+
+#[cfg(test)]
+mod tests {
+	use std::cell::Cell;
+
+	use super::*;
+
+	/// What was written is read at the caller's own depth in every notation, never deeper, so read-back takes no more of the stack than parsing did.
+	#[test]
+	fn reads_at_the_callers_depth() {
+		let mut options = Options::default();
+		options.limits.max_depth = 12;
+		let tree = crate::parse(r"\overline{a+\overline{b}^2}^2+\frac{1}{x}", Notation::Latex, &options).tree().clone();
+		for notation in Notation::ALL {
+			let seen = Cell::new(None);
+			let mut rendered = crate::render(&tree, notation, &options);
+			read_back(&tree, &mut rendered, &options, Notices::Report, |text, read_options| {
+				seen.set(Some(read_options.limits.max_depth));
+				crate::parse(text, notation, read_options)
+			});
+			assert_eq!(seen.get(), Some(12), "{notation}");
+		}
+	}
 }
