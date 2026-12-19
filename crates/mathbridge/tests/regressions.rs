@@ -2565,3 +2565,18 @@ fn double_bars_after_a_single_one_are_written_as_a_pair() {
 	assert_eq!(translate(r"\lVert b\rVert", Latex, Latex, &Options::default()).text(), r"\|b\|");
 	check_everything(r"0\|a\lVert b\rVert", Latex, &Options::default());
 }
+
+/// A multipurpose indicator that announces an expression with something over or under it is incomplete only while that can still come. Once the group it is in has closed, nothing typed later can complete it.
+#[test]
+fn a_multipurpose_indicator_in_a_closed_group_is_not_waiting() {
+	let options = Options::default();
+	for braille in ["(\"x)", "(\"x) .k y"] {
+		let read = parse(braille, Nemeth, &options);
+		assert_eq!(codes_of(&read.diagnostics), [DiagnosticCode::MisplacedIndicator], "{braille}");
+	}
+	for braille in ["\"x", "(\"x", "\"x .k y"] {
+		let read = parse(braille, Nemeth, &options);
+		assert!(codes_of(&read.diagnostics).contains(&DiagnosticCode::PartialToken), "{braille}");
+		assert!(!codes_of(&read.diagnostics).contains(&DiagnosticCode::MisplacedIndicator), "{braille}");
+	}
+}

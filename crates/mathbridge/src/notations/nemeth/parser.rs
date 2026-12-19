@@ -1139,9 +1139,17 @@ impl<'a> Parser<'a> {
 			self.function_name_without_space(owed);
 		}
 		for span in std::mem::take(&mut self.announced) {
-			let message = "this multipurpose indicator comes before an expression with something over or under it (Nemeth \
-			               Rule 15.2.1), and that has not come yet";
-			self.sink.diag(DiagnosticCode::PartialToken, span, message);
+			// A frame that has closed, or a row that has ended, takes its markers with it: what follows them can no longer have anything put over or under it.
+			let waiting = self.stack.iter().any(|frame| frame.markers.iter().any(|marker| marker.span() == span));
+			if waiting {
+				let message = "this multipurpose indicator comes before an expression with something over or under it \
+				               (Nemeth Rule 15.2.1), and that has not come yet";
+				self.sink.diag(DiagnosticCode::PartialToken, span, message);
+			} else {
+				let message = "this multipurpose indicator comes before an expression with something over or under it \
+				               (Nemeth Rule 15.2.1), and nothing is over or under what follows it";
+				self.sink.diag(DiagnosticCode::MisplacedIndicator, span, message);
+			}
 		}
 		let end = self.text.len();
 		self.finishing = true;

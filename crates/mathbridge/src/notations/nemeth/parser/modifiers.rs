@@ -33,6 +33,11 @@ impl Marker {
 	pub(super) fn moved(self, before: usize) -> Marker {
 		Marker { at: self.at + before, ..self }
 	}
+
+	/// The indicator.
+	pub(super) fn span(&self) -> Span {
+		self.span
+	}
 }
 
 /// What is known of the modifiers while they are being read.
