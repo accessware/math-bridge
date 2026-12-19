@@ -9,6 +9,8 @@ use super::{
 };
 
 pub(super) struct Linearizer {
+	/// The encoding braille input is read in, if one was given.
+	pub(super) input: Option<BrailleEncoding>,
 	pub(super) tokens: Vec<Token>,
 	pub(super) problems: Vec<(DiagnosticCode, NodeId, String)>,
 	/// Something in the tree is unfinished.
@@ -243,8 +245,8 @@ impl Linearizer {
 				self.scripts(node, base, [sub.as_deref(), sup.as_deref()], open, height);
 			}
 			NodeKind::Unknown { notation: Notation::Ueb, text } => {
-				let encoding = BrailleEncoding::detect(text);
-				let cells: Vec<Cell> = text.chars().filter_map(|c| encoding.decode(c)).collect();
+				// Read as the parser read it, so that what was not braille to it is not made into braille here.
+				let cells: Vec<Cell> = text.chars().filter_map(|c| crate::braille::decode(c, self.input)).collect();
 				if cells.len() < text.chars().count() {
 					let message =
 						format!("{text:?} contains characters that are not braille cells; they were left out");

@@ -34,7 +34,7 @@ impl Default for MathMlOptions {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct NemethOptions {
-	/// How the braille being parsed is encoded. `None`, the default, treats the input as Unicode braille if it contains any braille pattern and as ASCII braille otherwise.
+	/// How the braille being parsed is encoded. `None`, the default, reads each character as what it is: a braille pattern as Unicode braille and anything else as ASCII braille, and reports input that mixes the two.
 	pub input: Option<BrailleEncoding>,
 	/// How to encode the braille that is written. Unicode by default.
 	pub output: BrailleEncoding,
@@ -52,7 +52,7 @@ impl Default for NemethOptions {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct UebOptions {
-	/// How the braille being parsed is encoded. `None`, the default, treats the input as Unicode braille if it contains any braille pattern and as ASCII braille otherwise.
+	/// How the braille being parsed is encoded. `None`, the default, reads each character as what it is: a braille pattern as Unicode braille and anything else as ASCII braille, and reports input that mixes the two.
 	pub input: Option<BrailleEncoding>,
 	/// How to encode the braille that is written. Unicode by default.
 	pub output: BrailleEncoding,

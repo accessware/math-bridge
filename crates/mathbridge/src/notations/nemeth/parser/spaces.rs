@@ -188,7 +188,9 @@ impl<'a> Parser<'a> {
 		self.gap = Some((j, after_word));
 		// Rule 17.10.2: a shape that stands for a sign of comparison or a word is spaced as that would be.
 		let omission = self.shape_at(j).is_some_and(|sign| sign.print != sym::ANGLE && !sym::is_circled(sign.print));
-		if !after_word && !omission && !self.quotation_or_dash_at(j) && self.word_at(j).is_none() {
+		// A line break where no space belongs is where a long expression was run over onto the next line.
+		let run_over = self.text[span.start..span.end].contains('\n');
+		if !after_word && !omission && !run_over && !self.quotation_or_dash_at(j) && self.word_at(j).is_none() {
 			self.sink.diag(
 				DiagnosticCode::SignificantSpace,
 				span,

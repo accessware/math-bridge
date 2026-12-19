@@ -6,8 +6,8 @@ mod checks;
 use Notation::{AsciiMath, Latex, MathMl, Nemeth, Omml, Ueb};
 use checks::check_everything;
 use mathbridge::{
-	Affinity, DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, Unclosed, parse, render, translate,
-	tree::TreeBuilder,
+	Affinity, DiagnosticClass, DiagnosticCode, NodeKind, Notation, Options, Unclosed, braille::BrailleEncoding, parse,
+	render, translate, tree::TreeBuilder,
 };
 
 /// ASCII braille as the library writes it.
@@ -2704,4 +2704,46 @@ fn a_word_read_as_letters_is_named_whole() {
 		let report = report.unwrap_or_else(|| panic!("{latex} in {to}: {:?}", codes(&t)));
 		assert!(report.message.contains(&format!("read as {read},")), "{latex} in {to}: {}", report.message);
 	}
+}
+
+/// Braille input is read a character at a time, so that a Unicode blank in ASCII braille, or ASCII braille in Unicode braille, spoils nothing. Where the two encodings are mixed, that is said, since print may have been meant; the blank pattern belongs to neither.
+#[test]
+fn braille_input_is_read_a_character_at_a_time() {
+	let options = Options::default();
+	for from in [Nemeth, Ueb] {
+		let alone = translate("x9#b", from, Latex, &options);
+		let with_blank = translate("x9#b⠀", from, Latex, &options);
+		assert_eq!(with_blank.text(), alone.text(), "{from}");
+		assert_eq!(codes(&with_blank), codes(&alone), "{from}");
+	}
+	let mixed = translate("⠭⠀⠨⠅⠀x+1", Nemeth, Latex, &options);
+	assert_eq!(mixed.text(), translate("⠭⠀⠨⠅⠀⠭⠬⠂", Nemeth, Latex, &options).text());
+	assert_eq!(codes(&mixed), [DiagnosticCode::MixedBraille]);
+}
+
+/// With the input encoding given, what is not braille in it is reported and left out, and the braille writers do not make it into cells of the other encoding: `x+1` in Unicode braille is not `⠭⠬⠂`.
+#[test]
+fn text_that_is_not_braille_is_not_written_as_braille() {
+	let mut options = Options::default();
+	options.nemeth.input = Some(BrailleEncoding::Unicode);
+	options.ueb.input = Some(BrailleEncoding::Unicode);
+	for notation in [Nemeth, Ueb] {
+		let t = translate("⠭⠀⠨⠅⠀x+1", notation, notation, &options);
+		assert!(!t.text().contains('⠬'), "{notation}: {}", t.text());
+		assert!(codes(&t).contains(&DiagnosticCode::InvalidCharacter), "{notation}: {:?}", codes(&t));
+	}
+}
+
+/// A line break is where a long expression was run over onto the next line. Where no space belongs it is passed over without a report, and a carriage return before it is not a second blank cell.
+#[test]
+fn a_line_break_is_a_run_over() {
+	let options = Options::default();
+	for (input, latex) in [("x+\ny", "x+y"), ("x .k y\r\n+z", "x=y+z"), ("(x+\r\ny)", "(x+y)")] {
+		let t = translate(input, Nemeth, Latex, &options);
+		assert_eq!((t.text(), codes(&t)), (latex, vec![]), "{input:?}");
+	}
+	let spaced = translate(";x 9#b", Ueb, Latex, &options);
+	assert!(codes(&spaced).contains(&DiagnosticCode::SignificantSpace));
+	let broken = translate(";x\n9#b", Ueb, Latex, &options);
+	assert!(!codes(&broken).contains(&DiagnosticCode::SignificantSpace), "{:?}", codes(&broken));
 }

@@ -11,6 +11,8 @@
 
 use std::fmt;
 
+use crate::text::Span;
+
 /// ASCII braille, indexed by dot mask.
 const ASCII: &[u8; 64] = b" A1B'K2L@CIF/MSP\"E3H9O6R^DJG>NTQ,*5<-U8V.%[$+X!&;:4\\0Z7(_?W]#Y)=";
 
@@ -145,6 +147,42 @@ pub fn ascii_to_unicode(text: &str) -> String {
 /// Rewrites Unicode braille as ASCII braille (lower-case letters). Characters that are not six-dot braille patterns are copied unchanged.
 pub fn unicode_to_ascii(text: &str) -> String {
 	text.chars().map(|c| Cell::from_unicode(c).map_or(c, |cell| BrailleEncoding::Ascii.encode(cell))).collect()
+}
+
+/// The cell `c` stands for, read as `encoding`, or with none given, as what it is: a braille pattern as Unicode braille and anything else as ASCII braille. White space is a blank cell in both.
+pub(crate) fn decode(c: char, encoding: Option<BrailleEncoding>) -> Option<Cell> {
+	match encoding {
+		_ if c.is_ascii_whitespace() => Some(Cell::BLANK),
+		Some(encoding) => encoding.decode(c),
+		None => Cell::from_unicode(c).or_else(|| Cell::from_ascii(c)),
+	}
+}
+
+/// The cells of `input`, each with the span of its character, read as [`decode`] reads them. A carriage return before a line feed is part of the one line break and is left out. Also the span of the first character of the fewer encoding, if `input` has no encoding given and mixes Unicode braille with ASCII braille. The blank pattern and white space belong to neither.
+#[allow(clippy::type_complexity, reason = "cells with their spans, and a span")]
+pub(crate) fn cells(input: &str, encoding: Option<BrailleEncoding>) -> (Vec<(Option<Cell>, Span)>, Option<Span>) {
+	let mut cells = Vec::with_capacity(input.len());
+	let (mut unicode, mut ascii): ((usize, Option<Span>), (usize, Option<Span>)) = ((0, None), (0, None));
+	let mut chars = input.char_indices().peekable();
+	while let Some((start, ch)) = chars.next() {
+		if ch == '\r' && chars.peek().is_some_and(|&(_, next)| next == '\n') {
+			continue;
+		}
+		let span = Span::new(start, start + ch.len_utf8());
+		let cell = decode(ch, encoding);
+		if encoding.is_none() && cell.is_some_and(|cell| cell != Cell::BLANK) {
+			let kind = if Cell::from_unicode(ch).is_some() { &mut unicode } else { &mut ascii };
+			kind.0 += 1;
+			kind.1.get_or_insert(span);
+		}
+		cells.push((cell, span));
+	}
+	let mixed = match (unicode, ascii) {
+		((u, Some(first)), (a, Some(_))) if u < a => Some(first),
+		((_, Some(_)), (_, Some(first))) => Some(first),
+		_ => None,
+	};
+	(cells, mixed)
 }
 
 #[cfg(test)]

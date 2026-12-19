@@ -86,6 +86,8 @@ pub enum DiagnosticCode {
 	AmbiguousSymbol,
 	/// A vertical bar is read as a single one, since nothing after it pairs with it, and may yet be the first of a pair whose partner is still to be typed.
 	BarMayOpen,
+	/// Unicode braille and ASCII braille in one input, with no encoding given. Each character is read as the braille it stands for, but print may have been meant.
+	MixedBraille,
 
 	// Unsupported
 	/// What a renderer wrote here will be read as something other than what it was given: its own reader, reading the output, gets another tree. The output is the best this crate can write, and it is not faithful.
@@ -146,6 +148,7 @@ impl DiagnosticCode {
 			PartialToken,
 			AmbiguousSymbol,
 			BarMayOpen,
+			MixedBraille,
 			ReadOtherwise,
 			UnsupportedConstruct,
 			UnknownName,
@@ -186,6 +189,7 @@ impl DiagnosticCode {
 			PartialToken => "partial_token",
 			AmbiguousSymbol => "ambiguous_symbol",
 			BarMayOpen => "bar_may_open",
+			MixedBraille => "mixed_braille",
 			ReadOtherwise => "read_otherwise",
 			UnsupportedConstruct => "unsupported_construct",
 			UnknownName => "unknown_name",
@@ -212,7 +216,7 @@ impl DiagnosticCode {
 			UnclosedGroup | UnclosedFraction | UnclosedRadical | UnclosedScript | UnclosedDelimiter
 			| MissingOperand | MissingNumerator | MissingDenominator | MissingRadicand | MissingIndex
 			| MissingScript | MissingBase | UnclosedModified | MissingModifier | PartialToken => DiagnosticClass::Incomplete,
-			AmbiguousSymbol | BarMayOpen => DiagnosticClass::Ambiguous,
+			AmbiguousSymbol | BarMayOpen | MixedBraille => DiagnosticClass::Ambiguous,
 			ReadOtherwise | UnsupportedConstruct | UnknownName | NotRepresentable | SignificantSpace
 			| NestingTooDeep | InputTooLong => DiagnosticClass::Unsupported,
 			UnmatchedClose | UnexpectedToken | InvalidCharacter | DoubleScript | MissingIndicator
@@ -343,6 +347,7 @@ mod name_tests {
 			(PartialToken, "partial_token"),
 			(AmbiguousSymbol, "ambiguous_symbol"),
 			(BarMayOpen, "bar_may_open"),
+			(MixedBraille, "mixed_braille"),
 			(ReadOtherwise, "read_otherwise"),
 			(UnsupportedConstruct, "unsupported_construct"),
 			(UnknownName, "unknown_name"),

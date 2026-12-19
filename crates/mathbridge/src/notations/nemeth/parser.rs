@@ -53,7 +53,7 @@ use super::{
 use crate::{
 	Notation, Options, Parsed,
 	bars::{could_pair_otherwise, ends_operand, is_bar_group, may_open, such_that_is_due},
-	braille::{BrailleEncoding, Cell},
+	braille::{self, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	double_bars::join,
 	faces::{self, Face},
@@ -68,20 +68,18 @@ use crate::{
 };
 
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
-	let encoding = options.nemeth.input.unwrap_or_else(|| BrailleEncoding::detect(input));
-	let cells: Vec<(Option<Cell>, Span)> = input
-		.char_indices()
-		.map(|(start, ch)| {
-			let cell = if ch.is_ascii_whitespace() { Some(Cell::BLANK) } else { encoding.decode(ch) };
-			(cell, Span::new(start, start + ch.len_utf8()))
-		})
-		.collect();
+	let (cells, mixed) = braille::cells(input, options.nemeth.input);
 	let mut ends = vec![None; cells.len() + 1];
 	for (i, (cell, _)) in cells.iter().enumerate().rev() {
 		ends[i] = cell.filter(|&cell| cell == nem::RADICAL || cell == nem::TERMINATION).or(ends[i + 1]);
 	}
 	let announcing = (0..cells.len()).map(|_| std::cell::Cell::new(None)).collect();
 	let mut sink = Sink::new(input, Notation::Nemeth, &options.limits);
+	if let Some(span) = mixed {
+		let message =
+			"Unicode braille and ASCII braille are mixed here; each character was read as the braille it stands for";
+		sink.diag_full(Diagnostic::new(DiagnosticCode::MixedBraille, span, message).with_alternatives(&["print"]));
+	}
 	let root = Frame::new(FrameKind::Root, sink.fresh(), 0, 0);
 	let mut parser = Parser {
 		text: input,

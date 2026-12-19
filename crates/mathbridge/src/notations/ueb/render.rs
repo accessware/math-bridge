@@ -42,6 +42,7 @@ use crate::{
 pub(super) fn render(tree: &Node, options: &Options) -> Rendered {
 	let split = double_bars::split(tree);
 	let mut lin = Linearizer {
+		input: options.ueb.input,
 		tokens: Vec::new(),
 		problems: Vec::new(),
 		incomplete: false,

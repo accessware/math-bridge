@@ -124,6 +124,8 @@ fn is_enclosed_list(open: &str, body: &Node, budget: usize) -> bool {
 }
 
 pub(super) struct Linearizer {
+	/// The encoding braille input is read in, if one was given.
+	pub(super) input: Option<BrailleEncoding>,
 	pub(super) tokens: Vec<Token>,
 	pub(super) levels: Levels,
 	pub(super) problems: Vec<(DiagnosticCode, NodeId, String)>,
@@ -591,8 +593,8 @@ impl Linearizer {
 			}
 			NodeKind::Modified { open, .. } => self.modified(node, *open, level, radicals, height, place),
 			NodeKind::Unknown { notation: Notation::Nemeth, text } => {
-				let encoding = BrailleEncoding::detect(text);
-				let cells: Vec<Cell> = text.chars().filter_map(|c| encoding.decode(c)).collect();
+				// Read as the parser read it, so that what was not braille to it is not made into braille here.
+				let cells: Vec<Cell> = text.chars().filter_map(|c| crate::braille::decode(c, self.input)).collect();
 				if cells.len() < text.chars().count() {
 					self.unsupported(
 						node,

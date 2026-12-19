@@ -263,7 +263,7 @@ Always well formed. The root is `<math>` with the MathML namespace (an option tu
 
 The authority is *The Nemeth Braille Code for Mathematics and Science Notation 2022* (Braille Authority of North America), with the errata approved in October 2025. Rule and example numbers below are that book's. The braille is read and written without the opening and closing Nemeth Code indicators that surround Nemeth inside UEB text; switching between codes is outside this library.
 
-Braille may be given as Unicode braille patterns or as ASCII braille, and is written as either.
+Braille may be given as Unicode braille patterns or as ASCII braille, and is written as either. Unless the encoding is given, each character is read as what it is, so a Unicode blank in a BRF file spoils nothing; input that mixes the two encodings is reported, since print may have been meant. A line break where no space belongs is read as a run-over line and passed over.
 
 ### Rules implemented, and the examples that test them
 

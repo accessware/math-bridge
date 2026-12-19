@@ -30,7 +30,7 @@ use super::symbols::{
 use crate::{
 	Notation, Options, Parsed,
 	bars::{could_pair_otherwise, ends_operand, is_function_base, may_open, settle, such_that_is_due},
-	braille::{BrailleEncoding, Cell},
+	braille::{self, Cell},
 	diag::{Diagnostic, DiagnosticCode},
 	double_bars::join,
 	faces::{self, Face},
@@ -47,15 +47,13 @@ use crate::{
 };
 
 pub(super) fn parse(input: &str, options: &Options) -> Parsed {
-	let encoding = options.ueb.input.unwrap_or_else(|| BrailleEncoding::detect(input));
-	let cells = input
-		.char_indices()
-		.map(|(start, ch)| {
-			let cell = if ch.is_ascii_whitespace() { Some(Cell::BLANK) } else { encoding.decode(ch) };
-			(cell, Span::new(start, start + ch.len_utf8()))
-		})
-		.collect();
+	let (cells, mixed) = braille::cells(input, options.ueb.input);
 	let mut sink = Sink::new(input, Notation::Ueb, &options.limits);
+	if let Some(span) = mixed {
+		let message =
+			"Unicode braille and ASCII braille are mixed here; each character was read as the braille it stands for";
+		sink.diag_full(Diagnostic::new(DiagnosticCode::MixedBraille, span, message).with_alternatives(&["print"]));
+	}
 	let root = sink.fresh();
 	let mut parser = Parser {
 		text: input,
@@ -430,7 +428,8 @@ impl Parser<'_> {
 			} else {
 				self.symbols(&mut items, owner, depth, false);
 			}
-			if let Some(span) = space.take()
+			// A line break where no space belongs is where a long expression was run over onto the next line.
+			if let Some(span) = space.take().filter(|span| !self.text[span.start..span.end].contains('\n'))
 				&& !spaced_word
 				&& !before.checked_sub(1).is_some_and(|last| closes_quotation(&items[last]))
 				&& items.get(before).is_some_and(|item| !goes_with_space(item))
