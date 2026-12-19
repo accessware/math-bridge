@@ -88,7 +88,7 @@ pub const EXISTS: &str = "\u{2203}";
 pub const NOT_EXISTS: &str = "\u{2204}";
 /// `¬` NOT SIGN, U+00AC. The Nemeth Code has no symbol for it.
 pub const NOT: &str = "\u{00AC}";
-/// `∼` TILDE OPERATOR, U+223C. After an operand it is a sign of comparison, "is related to". With nothing before it to relate, it means "not". See [`tilde_means_not`].
+/// `∼` TILDE OPERATOR, U+223C. After an operand it is a sign of comparison, "is related to". With nothing before it to relate, it means "not" (Nemeth Rules 20.9 and 21.6).
 pub const TILDE: &str = "\u{223C}";
 /// `∧` LOGICAL AND, U+2227.
 pub const AND: &str = "\u{2227}";
@@ -319,7 +319,7 @@ pub const FRANC: &str = "\u{20A3}";
 pub const NAIRA: &str = "\u{20A6}";
 
 /// True for the currency signs that both braille codes have.
-pub fn is_currency(text: &str) -> bool {
+pub(crate) fn is_currency(text: &str) -> bool {
 	matches!(text, DOLLAR | CENT | POUND | YEN | EURO | FRANC | NAIRA)
 }
 /// `∠` ANGLE, U+2220. This and the shapes after it are identifiers in the tree: each names something (`△ABC`), or stands for something left out (`2+□=5`).
@@ -388,12 +388,12 @@ pub(crate) const LARGE: &[(&str, &str)] = &[
 ];
 
 /// True for `∫`, `∬`, `∭`, and `∮`.
-pub fn is_integral(op: &str) -> bool {
+pub(crate) fn is_integral(op: &str) -> bool {
 	matches!(op, INTEGRAL | DOUBLE_INTEGRAL | TRIPLE_INTEGRAL | CONTOUR_INTEGRAL)
 }
 
 /// True for an integral sign, or for a sum, a product, or another large operator that applies to everything after it.
-pub fn is_large_operator(op: &str) -> bool {
+pub(crate) fn is_large_operator(op: &str) -> bool {
 	is_integral(op) || LARGE.iter().any(|(large, _)| *large == op)
 }
 
@@ -411,12 +411,12 @@ pub const FUNCTION_NAMES: &[&str] = &[
 pub(crate) const LIMIT: &str = "lim";
 
 /// The names in [`FUNCTION_NAMES`] whose limits are printed under them in a displayed formula.
-pub fn takes_limits(name: &str) -> bool {
+pub(crate) fn takes_limits(name: &str) -> bool {
 	matches!(name, "det" | "inf" | LIMIT | "max" | "min" | "sup")
 }
 
 /// True if `text` is one of [`FUNCTION_NAMES`].
-pub fn is_function_name(text: &str) -> bool {
+pub(crate) fn is_function_name(text: &str) -> bool {
 	FUNCTION_NAMES.contains(&text)
 }
 
@@ -495,12 +495,12 @@ pub(crate) fn is_punctuation(op: &str) -> bool {
 }
 
 /// True for a letter, or a numeral up to twenty, in a circle: `Ⓐ`, `ⓐ`, `①`.
-pub fn is_circled(text: &str) -> bool {
+pub(crate) fn is_circled(text: &str) -> bool {
 	single_char(text).is_some_and(|c| matches!(c, '\u{24B6}'..='\u{24E9}' | '\u{2460}'..='\u{2473}' | '\u{24EA}'))
 }
 
 /// True for `∠`, the shapes, and what is in a circle.
-pub fn is_shape(text: &str) -> bool {
+pub(crate) fn is_shape(text: &str) -> bool {
 	is_circled(text)
 		|| matches!(
 			text,
@@ -530,7 +530,7 @@ pub(crate) fn may_be_omission(node: &crate::Node) -> bool {
 }
 
 /// True for the signs that are identifiers in the tree though they are not letters: `∅ ∞ ∂ ∇`, the shapes, and the currency signs.
-pub fn is_sign_identifier(text: &str) -> bool {
+pub(crate) fn is_sign_identifier(text: &str) -> bool {
 	matches!(text, EMPTY_SET | INFINITY | PARTIAL | NABLA) || is_shape(text) || is_currency(text)
 }
 
@@ -567,7 +567,7 @@ const LONG_ARROWS: &[(&str, &str)] = &[
 ];
 
 /// True if `op` is an arrow this crate knows.
-pub fn is_arrow(op: &str) -> bool {
+pub(crate) fn is_arrow(op: &str) -> bool {
 	let ordinary = [
 		RIGHT_ARROW,
 		LEFT_ARROW,
@@ -608,17 +608,17 @@ pub fn is_arrow(op: &str) -> bool {
 }
 
 /// The arrow of ordinary length that a long arrow is a form of, and anything else unchanged. Braille shows the length of an arrow only where it means something (Nemeth Rule 22.5.3; *Guidelines for Technical Material* 13.2 for UEB), which print alone does not say, so `⟹` and `⇒` are written the same.
-pub fn ordinary_length(op: &str) -> &str {
+pub(crate) fn ordinary_length(op: &str) -> &str {
 	LONG_ARROWS.iter().find(|(long, _)| *long == op).map_or(op, |&(_, ordinary)| ordinary)
 }
 
 /// True if a tilde that comes after `before` in a row means "not": there is nothing there for it to relate to what follows (Nemeth Rules 20.9 and 21.6).
-pub fn tilde_means_not(before: &[crate::Node]) -> bool {
+pub(crate) fn tilde_means_not(before: &[crate::Node]) -> bool {
 	!crate::bars::ends_operand(before)
 }
 
 /// Maps the alternative spellings of an operator to the canonical character the tree uses, and returns anything else unchanged.
-pub fn canonical_operator(op: &str) -> &str {
+pub(crate) fn canonical_operator(op: &str) -> &str {
 	match op {
 		"-" => MINUS,
 		"\u{00B7}" => DOT,
@@ -694,7 +694,7 @@ pub(crate) fn without_negation(op: &str) -> Option<&'static str> {
 }
 
 /// How many primes `op` is: 1 for `′`, 2 for `″`, 3 for `‴`, and 0 for anything else.
-pub fn prime_count(op: &str) -> usize {
+pub(crate) fn prime_count(op: &str) -> usize {
 	match op {
 		PRIME => 1,
 		DOUBLE_PRIME => 2,
@@ -704,7 +704,7 @@ pub fn prime_count(op: &str) -> usize {
 }
 
 /// The primes a superscript begins with: how many items they take up.
-pub fn leading_primes(script: &[crate::Node]) -> usize {
+pub(crate) fn leading_primes(script: &[crate::Node]) -> usize {
 	script.iter().take_while(|n| matches!(&n.kind, crate::NodeKind::Operator(op) if prime_count(op) > 0)).count()
 }
 
@@ -739,17 +739,17 @@ pub(crate) fn is_primes(node: &crate::Node) -> bool {
 }
 
 /// True for `(`, `[`, `{`, and `⟨`.
-pub fn is_open_delimiter(s: &str) -> bool {
+pub(crate) fn is_open_delimiter(s: &str) -> bool {
 	operator_class(s) == OperatorClass::Open
 }
 
 /// True for `)`, `]`, `}`, and `⟩`.
-pub fn is_close_delimiter(s: &str) -> bool {
+pub(crate) fn is_close_delimiter(s: &str) -> bool {
 	operator_class(s) == OperatorClass::Close
 }
 
 /// True if `text` is a numeral this crate can translate: ASCII digits with at most one decimal point, and at least one digit.
-pub fn is_plain_number(text: &str) -> bool {
+pub(crate) fn is_plain_number(text: &str) -> bool {
 	let mut digits = 0;
 	let mut points = 0;
 	for b in text.bytes() {
@@ -763,7 +763,7 @@ pub fn is_plain_number(text: &str) -> bool {
 }
 
 /// True if `text` is a numeral as [`is_plain_number`] has it, or one whose whole part is also grouped by commas: every comma stands between two digits and before the decimal point, as in `1,000,000` and `12,345.5`.
-pub fn is_grouped_number(text: &str) -> bool {
+pub(crate) fn is_grouped_number(text: &str) -> bool {
 	let bytes = text.as_bytes();
 	let digit_at = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_digit);
 	let whole_part = text.find('.').unwrap_or(text.len());
@@ -780,7 +780,7 @@ pub(crate) fn is_numeral_start(text: &str) -> bool {
 }
 
 /// The one character of `text`, if it is exactly one character long.
-pub fn single_char(text: &str) -> Option<char> {
+pub(crate) fn single_char(text: &str) -> Option<char> {
 	let mut chars = text.chars();
 	let c = chars.next()?;
 	chars.next().is_none().then_some(c)

@@ -32,7 +32,7 @@ pub struct NodeId(pub u32);
 
 /// Hands out fresh [`NodeId`]s for one tree.
 #[derive(Debug, Default, Clone)]
-pub struct NodeIds {
+pub(crate) struct NodeIds {
 	next: u32,
 }
 
@@ -47,11 +47,6 @@ impl NodeIds {
 		let id = NodeId(self.next);
 		self.next += 1;
 		id
-	}
-
-	/// How many ids have been handed out.
-	pub fn count(&self) -> usize {
-		self.next as usize
 	}
 }
 
