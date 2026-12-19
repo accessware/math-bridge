@@ -54,6 +54,12 @@ pub mod diag;
 pub mod linked;
 pub mod map;
 pub mod notations;
+/// The settings of each notation, which [`Options`] holds. They can be named in every build, whichever notations its features leave out.
+pub mod options {
+	pub use crate::notations::options::{
+		AsciiMathOptions, LatexOptions, MathMlOptions, NemethOptions, OmmlOptions, UebOptions, UnicodeMathOptions,
+	};
+}
 pub mod session;
 pub mod symbols;
 pub mod text;
@@ -192,19 +198,19 @@ pub struct Options {
 	/// Resource bounds.
 	pub limits: Limits,
 	/// LaTeX settings.
-	pub latex: notations::options::LatexOptions,
+	pub latex: options::LatexOptions,
 	/// MathML settings.
-	pub mathml: notations::options::MathMlOptions,
+	pub mathml: options::MathMlOptions,
 	/// Nemeth settings.
-	pub nemeth: notations::options::NemethOptions,
+	pub nemeth: options::NemethOptions,
 	/// UEB settings.
-	pub ueb: notations::options::UebOptions,
+	pub ueb: options::UebOptions,
 	/// AsciiMath settings.
-	pub asciimath: notations::options::AsciiMathOptions,
+	pub asciimath: options::AsciiMathOptions,
 	/// Office Math settings.
-	pub omml: notations::options::OmmlOptions,
+	pub omml: options::OmmlOptions,
 	/// UnicodeMath settings.
-	pub unicodemath: notations::options::UnicodeMathOptions,
+	pub unicodemath: options::UnicodeMathOptions,
 }
 
 /// The result of parsing: the tree, plus everything needed to relate it back to the text it came from.
@@ -403,6 +409,19 @@ mod tests {
 		assert_eq!(rendered.diagnostics[0].code.class(), diag::DiagnosticClass::Unsupported);
 		let empty = parse("", Notation::Omml, &options);
 		map::check_coverage(&empty.segments, 0).unwrap();
+	}
+
+	/// Built with each set of features in CI: the settings of a notation left out can still be named and set.
+	#[test]
+	fn every_option_type_can_be_named() {
+		let mut options = Options::default();
+		let _: &options::LatexOptions = &options.latex;
+		let _: &options::MathMlOptions = &options.mathml;
+		let _: &options::NemethOptions = &options.nemeth;
+		let _: &options::UebOptions = &options.ueb;
+		let _: &options::AsciiMathOptions = &options.asciimath;
+		let _: &options::OmmlOptions = &options.omml;
+		options.unicodemath = options::UnicodeMathOptions::default();
 	}
 
 	#[test]
