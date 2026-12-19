@@ -2676,3 +2676,16 @@ fn unfinished_print_written_as_typed_is_read_back() {
 	assert!(codes(&t).contains(&DiagnosticCode::ReadOtherwise), "{:?}", codes(&t));
 	assert!(translate("(x+1", AsciiMath, Latex, &options).rendered().diagnostics.is_empty());
 }
+
+/// Nemeth reads back what it wrote even where it left something out. What was on each side can then run together, and the braille says something that was not meant: `1¬2`, with no symbol for `¬`, is written as the numeral 12. That is reported beside what was left out.
+#[test]
+fn nemeth_reads_back_around_what_it_left_out() {
+	let options = Options::default();
+	for latex in [r"1\neg 2", r"\sum + \text{ab cd}"] {
+		let t = translate(latex, Latex, Nemeth, &options);
+		assert!(codes(&t).contains(&DiagnosticCode::ReadOtherwise), "{latex}: {} {:?}", t.text(), codes(&t));
+	}
+	// Where nothing runs together, nothing more is said.
+	let t = translate(r"x\neg y", Latex, Nemeth, &options);
+	assert!(!codes(&t).contains(&DiagnosticCode::ReadOtherwise), "{:?}", codes(&t));
+}
