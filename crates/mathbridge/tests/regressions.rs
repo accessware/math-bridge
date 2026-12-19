@@ -2689,3 +2689,19 @@ fn nemeth_reads_back_around_what_it_left_out() {
 	let t = translate(r"x\neg y", Latex, Nemeth, &options);
 	assert!(!codes(&t).contains(&DiagnosticCode::ReadOtherwise), "{:?}", codes(&t));
 }
+
+/// A word written so that it reads as letters is reported with what it reads as, all of it, and not only the first letter. This test is of the message itself.
+#[test]
+fn a_word_read_as_letters_is_named_whole() {
+	let options = Options::default();
+	for (latex, to, read) in [
+		(r"\text{ab}", Nemeth, r#"the letters "ab""#),
+		(r"\text{ab}", Ueb, r#"the letters "ab""#),
+		(r"\sum + \text{ab cd}", Nemeth, r#"the letters "ab" and the word "cd""#),
+	] {
+		let t = translate(latex, Latex, to, &options);
+		let report = t.diagnostics().find(|d| d.code == DiagnosticCode::ReadOtherwise);
+		let report = report.unwrap_or_else(|| panic!("{latex} in {to}: {:?}", codes(&t)));
+		assert!(report.message.contains(&format!("read as {read},")), "{latex} in {to}: {}", report.message);
+	}
+}

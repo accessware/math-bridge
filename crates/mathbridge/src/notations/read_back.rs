@@ -49,7 +49,7 @@ pub(crate) fn read_back(
 	};
 	if let Some((wanted, got)) = difference {
 		let node = wanted.as_ref().map_or(tree.id, |w| w.1);
-		diag::push_capped(&mut rendered.diagnostics, read_otherwise(node, wanted.as_ref(), got.as_ref()));
+		diag::push_capped(&mut rendered.diagnostics, read_otherwise(node, wanted.as_ref(), &got));
 	}
 	if notices == Notices::Ignore {
 		return;
@@ -156,7 +156,7 @@ pub(crate) fn read_back_print(
 	}
 	if let Some((wanted, got)) = first_difference(tree, &read.tree, rendered, &read) {
 		let node = wanted.as_ref().map_or(tree.id, |w| w.1);
-		diag::push_capped(&mut rendered.diagnostics, read_otherwise(node, wanted.as_ref(), got.as_ref()));
+		diag::push_capped(&mut rendered.diagnostics, read_otherwise(node, wanted.as_ref(), &got));
 	}
 }
 
@@ -292,14 +292,13 @@ fn extent(node: &Node, own: &HashMap<NodeId, Span>, out: &mut Vec<(NodeId, Span)
 	Some(all)
 }
 
-/// The first entries of the outlines of `tree` and of `read`, which is `parsed` read from what was written for it, that differ, leaving out what is reported already. `None` if they do not differ.
-#[allow(clippy::type_complexity, reason = "a pair of entries, either of which may have run out")]
+/// The first entries of the outlines of `tree` and of `read`, which is `parsed` read from what was written for it, that differ, leaving out what is reported already, with a few of the entries that were read after that one. `None` if they do not differ.
 fn first_difference(
 	tree: &Node,
 	read: &Node,
 	rendered: &Rendered,
 	parsed: &Parsed,
-) -> Option<(Option<(String, NodeId)>, Option<(String, NodeId)>)> {
+) -> Option<(Option<Entry>, Vec<Entry>)> {
 	let left_out = LeftOut::find(tree, rendered, parsed);
 	let (mut wanted, mut got) = (Vec::new(), Vec::new());
 	outline(tree, rendered.notation, &mut wanted, &|node| left_out.wanted.contains(&node.id));
@@ -308,8 +307,11 @@ fn first_difference(
 	if wanted.get(at).is_some_and(|(_, id)| left_out.above.contains(id)) {
 		return None;
 	}
-	Some((wanted.get(at).cloned(), got.get(at).cloned()))
+	Some((wanted.get(at).cloned(), got.get(at..(at + 32).min(got.len())).unwrap_or_default().to_vec()))
 }
+
+/// An entry of an outline: what a node is, and the node.
+type Entry = (String, NodeId);
 
 /// True if what was written nests too deeply to be read at the caller's own limit, so that there is nothing to compare. Reading it at a higher one could take more of the stack than the caller allowed for.
 fn is_too_deep(read: &Parsed) -> bool {
@@ -322,10 +324,12 @@ const READ_OTHERWISE: &str = "as written here, this will be read as something el
 /// The start of the same, where something does.
 const READ_AS: &str = "as written here, this will be read as";
 
-/// The report that what was written will be read otherwise, given the first entry of each outline that differs. It says what will be read and what was meant where both are something a person can name, and only that it will be read otherwise where they are not.
-fn read_otherwise(node: NodeId, wanted: Option<&(String, NodeId)>, got: Option<&(String, NodeId)>) -> Diagnostic {
-	let named = |entry: Option<&(String, NodeId)>| entry.and_then(|(head, _)| name_of(head));
-	match (named(wanted), named(got)) {
+/// The report that what was written will be read otherwise, given the first entry of the outline that was wanted that differs, and what was read from there on. It says what will be read and what was meant where both are something a person can name, and only that it will be read otherwise where they are not.
+fn read_otherwise(node: NodeId, wanted: Option<&Entry>, got: &[Entry]) -> Diagnostic {
+	let named = |entry: Option<&Entry>| entry.and_then(|(head, _)| name_of(head));
+	// In place of a word, what reads in its place, which is seldom only its first letter.
+	let in_place = wanted.and_then(|(head, _)| head.strip_prefix("text ")).and_then(|word| in_place_of_word(word, got));
+	match (named(wanted), in_place.or_else(|| named(got.first()))) {
 		(Some(meant), Some(read)) if meant != read => Diagnostic::for_node(
 			DiagnosticCode::ReadOtherwise,
 			node,
@@ -335,6 +339,42 @@ fn read_otherwise(node: NodeId, wanted: Option<&(String, NodeId)>, got: Option<&
 		_ => Diagnostic::for_node(DiagnosticCode::ReadOtherwise, node, READ_OTHERWISE)
 			.with_alternatives(&["what was meant"]),
 	}
+}
+
+/// What was read in place of `word`, where that is letters and words that spell it: `the letters "ab" and the word "cd"`. `None` if it is anything else.
+fn in_place_of_word(word: &str, got: &[Entry]) -> Option<String> {
+	let letters = |text: &str| text.chars().filter(|c| !c.is_whitespace()).count();
+	let wanted = letters(word);
+	// Each a word, or letters side by side.
+	let mut parts: Vec<(bool, String)> = Vec::new();
+	let mut have = 0;
+	for (head, _) in got.iter().filter(|(head, _)| head != "end") {
+		if have >= wanted {
+			break;
+		}
+		let (is_word, text) = match head.strip_prefix("text ") {
+			Some(text) => (true, text),
+			None if head.chars().count() == 1 && head.chars().all(char::is_alphabetic) => (false, head.as_str()),
+			None => return None,
+		};
+		have += letters(text);
+		match parts.last_mut() {
+			Some((false, run)) if !is_word => run.push_str(text),
+			_ => parts.push((is_word, text.to_string())),
+		}
+	}
+	if have != wanted || parts.iter().all(|(is_word, _)| *is_word) {
+		return None;
+	}
+	let named: Vec<String> = parts
+		.iter()
+		.map(|(is_word, text)| match (is_word, text.chars().count()) {
+			(true, _) => format!("the word \"{text}\""),
+			(false, 1) => format!("the letter \"{text}\""),
+			(false, _) => format!("the letters \"{text}\""),
+		})
+		.collect();
+	Some(named.join(" and "))
 }
 
 /// An entry of an outline in words, if it is something a person can name.
