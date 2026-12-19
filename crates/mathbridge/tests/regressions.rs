@@ -2645,3 +2645,21 @@ fn an_empty_left_delimiter_in_office_math() {
 		assert_eq!(translate(t.text(), Omml, Latex, &options).text(), latex);
 	}
 }
+
+/// Invisible operators, which MathJax, Pandoc, and Word put between a function and its argument and between factors, are not written in the other notations, and what is written reads back as what was meant: nothing is reported.
+#[test]
+fn invisible_operators_are_not_a_misreading() {
+	let options = Options::default();
+	for mathml in [
+		"<math><mi>sin</mi><mo>&#x2061;</mo><mi>x</mi></math>",
+		"<math><mn>2</mn><mo>&#x2062;</mo><mi>x</mi></math>",
+		"<math><mi>f</mi><mo>&#x2061;</mo><mo>(</mo><mi>x</mi><mo>)</mo></math>",
+		"<math><mi>a</mi><mo>&#x2063;</mo><mi>b</mi></math>",
+	] {
+		for to in Notation::ALL {
+			let t = translate(mathml, MathMl, to, &options);
+			let read_otherwise = t.diagnostics().filter(|d| d.code == DiagnosticCode::ReadOtherwise).count();
+			assert_eq!(read_otherwise, 0, "{mathml} to {to}: {}: {:?}", t.text(), codes(&t));
+		}
+	}
+}
