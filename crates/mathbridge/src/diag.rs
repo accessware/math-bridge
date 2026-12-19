@@ -122,6 +122,84 @@ pub enum DiagnosticCode {
 }
 
 impl DiagnosticCode {
+	/// Every code, in the order of their classes.
+	pub const ALL: &[DiagnosticCode] = {
+		use DiagnosticCode::*;
+		&[
+			UnclosedGroup,
+			UnclosedFraction,
+			UnclosedRadical,
+			UnclosedScript,
+			UnclosedDelimiter,
+			MissingOperand,
+			MissingNumerator,
+			MissingDenominator,
+			MissingRadicand,
+			MissingIndex,
+			MissingScript,
+			UnclosedModified,
+			MissingModifier,
+			MissingBase,
+			PartialToken,
+			AmbiguousSymbol,
+			ReadOtherwise,
+			UnsupportedConstruct,
+			UnknownName,
+			NotRepresentable,
+			SignificantSpace,
+			NestingTooDeep,
+			InputTooLong,
+			UnmatchedClose,
+			UnexpectedToken,
+			InvalidCharacter,
+			DoubleScript,
+			MissingIndicator,
+			MisplacedIndicator,
+			MissingSpace,
+			Syntax,
+			WrongArity,
+		]
+	};
+
+	/// A lower-case name, such as `missing_denominator`. Names are stable: a code is not renamed.
+	pub fn name(self) -> &'static str {
+		use DiagnosticCode::*;
+		match self {
+			UnclosedGroup => "unclosed_group",
+			UnclosedFraction => "unclosed_fraction",
+			UnclosedRadical => "unclosed_radical",
+			UnclosedScript => "unclosed_script",
+			UnclosedDelimiter => "unclosed_delimiter",
+			MissingOperand => "missing_operand",
+			MissingNumerator => "missing_numerator",
+			MissingDenominator => "missing_denominator",
+			MissingRadicand => "missing_radicand",
+			MissingIndex => "missing_index",
+			MissingScript => "missing_script",
+			UnclosedModified => "unclosed_modified",
+			MissingModifier => "missing_modifier",
+			MissingBase => "missing_base",
+			PartialToken => "partial_token",
+			AmbiguousSymbol => "ambiguous_symbol",
+			ReadOtherwise => "read_otherwise",
+			UnsupportedConstruct => "unsupported_construct",
+			UnknownName => "unknown_name",
+			NotRepresentable => "not_representable",
+			SignificantSpace => "significant_space",
+			NestingTooDeep => "nesting_too_deep",
+			InputTooLong => "input_too_long",
+			UnmatchedClose => "unmatched_close",
+			UnexpectedToken => "unexpected_token",
+			InvalidCharacter => "invalid_character",
+			DoubleScript => "double_script",
+			MissingIndicator => "missing_indicator",
+			MisplacedIndicator => "misplaced_indicator",
+			MissingSpace => "missing_space",
+			Syntax => "syntax",
+			WrongArity => "wrong_arity",
+		}
+	}
+
 	/// The class this code belongs to.
 	pub fn class(self) -> DiagnosticClass {
 		use DiagnosticCode::*;
@@ -135,6 +213,12 @@ impl DiagnosticCode {
 			UnmatchedClose | UnexpectedToken | InvalidCharacter | DoubleScript | MissingIndicator
 			| MisplacedIndicator | MissingSpace | Syntax | WrongArity => DiagnosticClass::Malformed,
 		}
+	}
+}
+
+impl fmt::Display for DiagnosticCode {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.write_str(self.name())
 	}
 }
 
@@ -225,5 +309,55 @@ mod tests {
 			push_capped(&mut v, Diagnostic::new(DiagnosticCode::InvalidCharacter, Span::empty(0), "x"));
 		}
 		assert_eq!(v.len(), MAX_DIAGNOSTICS);
+	}
+}
+
+#[cfg(test)]
+mod name_tests {
+	use super::DiagnosticCode::{self, *};
+
+	/// The bindings send these names, so they are part of the API: change one only in a breaking release.
+	#[test]
+	fn every_code_has_its_name() {
+		let pinned = [
+			(UnclosedGroup, "unclosed_group"),
+			(UnclosedFraction, "unclosed_fraction"),
+			(UnclosedRadical, "unclosed_radical"),
+			(UnclosedScript, "unclosed_script"),
+			(UnclosedDelimiter, "unclosed_delimiter"),
+			(MissingOperand, "missing_operand"),
+			(MissingNumerator, "missing_numerator"),
+			(MissingDenominator, "missing_denominator"),
+			(MissingRadicand, "missing_radicand"),
+			(MissingIndex, "missing_index"),
+			(MissingScript, "missing_script"),
+			(UnclosedModified, "unclosed_modified"),
+			(MissingModifier, "missing_modifier"),
+			(MissingBase, "missing_base"),
+			(PartialToken, "partial_token"),
+			(AmbiguousSymbol, "ambiguous_symbol"),
+			(ReadOtherwise, "read_otherwise"),
+			(UnsupportedConstruct, "unsupported_construct"),
+			(UnknownName, "unknown_name"),
+			(NotRepresentable, "not_representable"),
+			(SignificantSpace, "significant_space"),
+			(NestingTooDeep, "nesting_too_deep"),
+			(InputTooLong, "input_too_long"),
+			(UnmatchedClose, "unmatched_close"),
+			(UnexpectedToken, "unexpected_token"),
+			(InvalidCharacter, "invalid_character"),
+			(DoubleScript, "double_script"),
+			(MissingIndicator, "missing_indicator"),
+			(MisplacedIndicator, "misplaced_indicator"),
+			(MissingSpace, "missing_space"),
+			(Syntax, "syntax"),
+			(WrongArity, "wrong_arity"),
+		];
+		assert_eq!(pinned.len(), DiagnosticCode::ALL.len());
+		for ((code, name), &listed) in pinned.into_iter().zip(DiagnosticCode::ALL) {
+			assert_eq!(code, listed);
+			assert_eq!(code.name(), name);
+			assert_eq!(code.to_string(), name);
+		}
 	}
 }

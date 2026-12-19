@@ -121,18 +121,6 @@ pub struct Problem {
 	pub alternatives: Vec<String>,
 }
 
-/// The name of a diagnostic code, such as `missing_denominator`.
-fn code_name(diagnostic: &Diagnostic) -> String {
-	let mut name = String::new();
-	for c in format!("{:?}", diagnostic.code).chars() {
-		if c.is_ascii_uppercase() && !name.is_empty() {
-			name.push('_');
-		}
-		name.push(c.to_ascii_lowercase());
-	}
-	name
-}
-
 /// Counts a library offset, in UTF-8 bytes, in `unit`. The library's offsets are always on character boundaries.
 fn out(text: &str, offset: usize, unit: OffsetUnit) -> usize {
 	convert_offset(text, offset, OffsetUnit::Utf8, unit).unwrap_or_else(|| length(text, unit))
@@ -156,7 +144,7 @@ fn problems<'a>(diagnostics: impl Iterator<Item = &'a Diagnostic>, text: &str, u
 	diagnostics
 		.map(|d| Problem {
 			class: d.class().name(),
-			code: code_name(d),
+			code: d.code.name().to_string(),
 			message: d.message.clone(),
 			start: d.span.map(|s| out(text, s.start, unit)),
 			end: d.span.map(|s| out(text, s.end, unit)),
