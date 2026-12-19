@@ -338,8 +338,18 @@ pub fn parse(input: &str, notation: Notation, options: &Options) -> Parsed {
 ///
 /// This never fails and never panics. Whatever the target notation cannot express (or this crate cannot yet write) is left out of the text and listed in [`Rendered::diagnostics`].
 ///
+/// A tree taller than [`Limits::max_tree_height`], which only a tree built by hand can be, is not written at all, and that is reported.
+///
 /// What was written is also read again, and anything that would be read as something different is reported. A notation that this build leaves out is written as nothing, and that is reported.
 pub fn render(tree: &Node, notation: Notation, options: &Options) -> Rendered {
+	// A tree built by hand can be taller than any parser builds. Measuring it, reading it back, and some of the writers' own passes recurse over it, so it is refused before any of them.
+	let height = options.limits.max_tree_height();
+	if tree.is_taller_than(height) {
+		let mut writer = sink::Writer::new();
+		let message = format!("this tree is more than {height} levels high, the limit, and was not written");
+		writer.diag(DiagnosticCode::NestingTooDeep, tree.id, message);
+		return writer.finish(notation);
+	}
 	type Read = fn(&str, &Options) -> Parsed;
 	let (mut rendered, read): (Rendered, Option<Read>) = match notation {
 		// These two compare what they wrote themselves.

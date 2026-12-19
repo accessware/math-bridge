@@ -20,7 +20,7 @@
 //!
 //! # Height
 //!
-//! The methods of [`Node`], and cloning, comparing, printing, and dropping a tree, recurse over it. Every tree a parser returns is at most [`Limits::max_tree_height`](crate::Limits::max_tree_height) high, so for those the recursion is bounded. A tree built by hand with [`TreeBuilder`] has whatever height it is given. The renderers stop descending at the same limit and report it, but nothing else in this module guards against a tree tall enough to exhaust the stack; keeping hand-built trees to a sensible height is the caller's part.
+//! The methods of [`Node`], and cloning, comparing, printing, and dropping a tree, recurse over it. Every tree a parser returns is at most [`Limits::max_tree_height`](crate::Limits::max_tree_height) high, so for those the recursion is bounded. A tree built by hand with [`TreeBuilder`] has whatever height it is given. [`render`](crate::render) refuses a tree taller than that limit, without recursing, and reports it, but nothing else in this module guards against a tree tall enough to exhaust the stack; keeping hand-built trees to a sensible height is the caller's part.
 
 use std::fmt;
 
@@ -265,6 +265,18 @@ impl Node {
 		let mut n = 0;
 		self.walk(&mut |_| n += 1);
 		n
+	}
+
+	/// True if this subtree has more than `height` levels of nodes. Unlike [`Node::depth`] this does not recurse, so it is safe on a tree of any height.
+	pub(crate) fn is_taller_than(&self, height: usize) -> bool {
+		let mut stack = vec![(self, 1usize)];
+		while let Some((node, level)) = stack.pop() {
+			if level > height {
+				return true;
+			}
+			stack.extend(node.children().into_iter().map(|(_, child)| (child, level + 1)));
+		}
+		false
 	}
 
 	/// How many levels of nodes this subtree has. A leaf has depth 1.

@@ -592,18 +592,36 @@ fn deep_nesting_is_bounded() {
 
 #[test]
 fn a_tree_built_by_hand_can_be_too_deep_to_write() {
-	// Parsers never build a tree higher than `Limits::max_tree_height`, but a caller can. The renderers stop at that height and say so.
+	// Parsers never build a tree higher than `Limits::max_tree_height`, but a caller can. `render` refuses such a tree before anything recurses over it: 3,000 radicals overflowed the stack in five of the writers.
 	let options = Options::default();
+	for radicals in [options.limits.max_tree_height(), 3_000] {
+		let mut tree = mathbridge::tree::TreeBuilder::new();
+		let mut node = tree.identifier("x");
+		for _ in 0..radicals {
+			node = tree.sqrt(vec![node]);
+		}
+		let root = tree.row(vec![node]);
+		for to in Notation::ALL {
+			let rendered = mathbridge::render(&root, to, &options);
+			assert_eq!(rendered.text, "", "{to}, {radicals} radicals");
+			assert!(
+				rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep),
+				"{to}, {radicals} radicals"
+			);
+		}
+	}
+	// A tree as tall as the limit is written.
 	let mut tree = mathbridge::tree::TreeBuilder::new();
 	let mut node = tree.identifier("x");
-	for _ in 0..options.limits.max_tree_height() {
+	for _ in 0..options.limits.max_depth {
 		node = tree.sqrt(vec![node]);
 	}
 	let root = tree.row(vec![node]);
-	assert!(root.depth() > options.limits.max_tree_height());
+	assert!(root.depth() <= options.limits.max_tree_height());
 	for to in Notation::ALL {
 		let rendered = mathbridge::render(&root, to, &options);
-		assert!(rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep), "{to}");
+		assert!(!rendered.text.is_empty(), "{to}");
+		assert!(!rendered.diagnostics.iter().any(|d| d.code == DiagnosticCode::NestingTooDeep), "{to}");
 	}
 }
 

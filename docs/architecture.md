@@ -260,7 +260,7 @@ An unfinished construct stays open on both sides, so print is written as typed h
 - `Limits::max_tree_height()` bounds the height of any tree a parser builds. Chains such as `{{x^2}^2}^2...` nest without opening a construct, so the parsers also check height before wrapping a node, and the code that creates nodes checks again as a backstop.
 - `Limits::max_input_bytes` (1 MiB) bounds the input. Longer input is not truncated: the whole text becomes one unknown node with one diagnostic.
 - The number of diagnostics is capped.
-- The parsers' own recursion is bounded by `max_depth`. The methods of `Node`, and dropping or cloning a tree, recurse over the tree; that is bounded for any tree a parser returns. A tree built by hand through `TreeBuilder` can be made deeper than that. The renderers refuse to descend past `max_tree_height` and report it, but the tree's own methods do not guard against such a tree.
+- The parsers' own recursion is bounded by `max_depth`. The methods of `Node`, and dropping or cloning a tree, recurse over the tree; that is bounded for any tree a parser returns. A tree built by hand through `TreeBuilder` can be made deeper than that. `render` measures the tree's height without recursing and refuses a tree taller than `max_tree_height` before anything walks it, and reports it; the tree's own methods do not guard against such a tree.
 
 ## Equivalence
 
